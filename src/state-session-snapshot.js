@@ -1,5 +1,9 @@
 "use strict";
-const { isLocalApprovalReminderSession, isTerminalWaitSession } = require("./approval-reminder-session");
+
+const {
+  isLocalApprovalReminderSession,
+  isTerminalWaitSession,
+} = require("./approval-reminder-session");
 const { hasSubagentHoldEvidence } = require("./subagent-lifecycle");
 
 const crypto = require("crypto");
@@ -14,7 +18,11 @@ const {
   buildLatestLocalCodexProcessIds,
   isSupersededLocalCodexProcessSession,
 } = require("./state-session-dedupe");
-const { bareCodexSessionId, readCodexThreadName, readCodexThreadNames } = require("../hooks/codex-session-index");
+const {
+  bareCodexSessionId,
+  readCodexThreadName,
+  readCodexThreadNames,
+} = require("../hooks/codex-session-index");
 const { isWslSourced } = require("./remote-process-metadata");
 const { normalizePlanProgress } = require("../hooks/codex-plan-progress");
 
@@ -81,22 +89,24 @@ function isDoneEvent(event) {
 // Defense in depth for every agent title that reaches shared UI snapshots.
 // Bidi formatting marks are not HTML injection, but can visually reorder and
 // disguise filenames or commands even when renderers use textContent.
-const SESSION_TITLE_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F\u061C\u200E-\u200F\u202A-\u202E\u2066-\u2069]+/g;
+const SESSION_TITLE_CONTROL_RE =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional stripping of ASCII control and bidi marks
+  /[\u0000-\u001F\u007F-\u009F\u061C\u200E-\u200F\u202A-\u202E\u2066-\u2069]+/g;
 const SESSION_TITLE_MAX = 80;
 
 function replaceUnpairedSurrogates(value) {
   let result = "";
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
-    if (code >= 0xD800 && code <= 0xDBFF) {
+    if (code >= 0xd800 && code <= 0xdbff) {
       const next = value.charCodeAt(index + 1);
-      if (next >= 0xDC00 && next <= 0xDFFF) {
+      if (next >= 0xdc00 && next <= 0xdfff) {
         result += value[index] + value[index + 1];
         index += 1;
       } else {
         result += "\uFFFD";
       }
-    } else if (code >= 0xDC00 && code <= 0xDFFF) {
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
       result += "\uFFFD";
     } else {
       result += value[index];
@@ -142,7 +152,12 @@ function deriveSessionBadge(session) {
   const events = Array.isArray(session.recentEvents) ? session.recentEvents : [];
   const latest = events.length ? events[events.length - 1] : null;
   const latestEvent = latest && latest.event;
-  if (latestEvent === "StopFailure" || latestEvent === "PostToolUseFailure" || latestEvent === "ApiError") return "interrupted";
+  if (
+    latestEvent === "StopFailure" ||
+    latestEvent === "PostToolUseFailure" ||
+    latestEvent === "ApiError"
+  )
+    return "interrupted";
   if (isDoneEvent(latestEvent)) return "done";
   return "idle";
 }
@@ -169,9 +184,8 @@ function shouldAutoClearDetachedSession(session, badge, options = {}) {
   if (isWslSourced({ wslDistro: session.wslDistro, host: session.host })) return false;
   if (!session.pidReachable || !session.sourcePid) return false;
   if (!isEndedSessionBadge(badge)) return false;
-  const isProcessAlive = typeof options.isProcessAlive === "function"
-    ? options.isProcessAlive
-    : () => true;
+  const isProcessAlive =
+    typeof options.isProcessAlive === "function" ? options.isProcessAlive : () => true;
   return !isProcessAlive(session.sourcePid);
 }
 
@@ -195,18 +209,27 @@ function getSessionAliasEntry(id, sessionLike, sessionAliases = {}) {
     sessionLike && sessionLike.agentId,
     rawSessionId
   );
-  if (sessionLike && sessionLike.codexProfileId && sessionLike.codexProfileId !== "default") return null;
-  if (legacyAliasKey && legacyAliasKey !== scopedAliasKey) return sessionAliases[legacyAliasKey] || null;
+  if (sessionLike && sessionLike.codexProfileId && sessionLike.codexProfileId !== "default")
+    return null;
+  if (legacyAliasKey && legacyAliasKey !== scopedAliasKey)
+    return sessionAliases[legacyAliasKey] || null;
   return legacyAliasKey ? sessionAliases[legacyAliasKey] : null;
 }
 
 function getEffectiveSessionTitle(id, sessionLike, options = {}) {
-  const readThreadName = typeof options.readCodexThreadName === "function"
-    ? options.readCodexThreadName
-    : readCodexThreadName;
-  if (sessionLike && sessionLike.agentId === "codex" && !sessionLike.host
-    && (!sessionLike.codexProfileId || sessionLike.codexProfileId === "default")) {
-    const threadName = normalizeTitle(readThreadName((sessionLike && sessionLike.rawSessionId) || id));
+  const readThreadName =
+    typeof options.readCodexThreadName === "function"
+      ? options.readCodexThreadName
+      : readCodexThreadName;
+  if (
+    sessionLike &&
+    sessionLike.agentId === "codex" &&
+    !sessionLike.host &&
+    (!sessionLike.codexProfileId || sessionLike.codexProfileId === "default")
+  ) {
+    const threadName = normalizeTitle(
+      readThreadName((sessionLike && sessionLike.rawSessionId) || id)
+    );
     if (threadName) return threadName;
   }
   return normalizeTitle(sessionLike && sessionLike.sessionTitle);
@@ -250,8 +273,9 @@ function isInternalWorkspaceCwd(id, sessionLike, cwd) {
   // exposed merely because QwenWork/QoderWork reported a directory form.
   const posixCwd = cwd.replace(/\\/g, "/").replace(/\/+$/, "");
   for (const entry of INTERNAL_WORKSPACE_AGENTS) {
-    const belongsToAgent = agentId === entry.agentId
-      || (!agentId && typeof id === "string" && id.startsWith(entry.sessionPrefix));
+    const belongsToAgent =
+      agentId === entry.agentId ||
+      (!agentId && typeof id === "string" && id.startsWith(entry.sessionPrefix));
     if (!belongsToAgent) continue;
     if (entry.cwdPattern.test(posixCwd)) return true;
   }
@@ -272,9 +296,7 @@ function sessionDisplayFolder(id, sessionLike) {
   // from the value instead of the host, while preserving backslashes that
   // are legal characters in a POSIX path component.
   const windowsPath = /^[A-Za-z]:[\\/]/.test(cwd) || /^([\\/])\1/.test(cwd);
-  const cwdBasename = windowsPath
-    ? path.win32.basename(cwd)
-    : path.posix.basename(cwd);
+  const cwdBasename = windowsPath ? path.win32.basename(cwd) : path.posix.basename(cwd);
   return cwdBasename || "";
 }
 
@@ -320,20 +342,28 @@ function sessionDisplayTitle(id, sessionLike, sessionAliases = {}, options = {})
   // Official child state is normalized to headless before reaching snapshots.
   const source = sessionLike && sessionLike.codexSource;
   const sourceName = typeof source === "string" ? source.trim().toLowerCase() : "";
-  if (sessionLike && sessionLike.agentId === "codex"
-    && isCodexDesktopOriginator(sessionLike.codexOriginator)
-    && !sessionLike.host && !isWslSourced(sessionLike)
-    && (!sessionLike.profileId || sessionLike.profileId === "local")
-    && !sessionLike.headless
-    && (source == null || typeof source === "string")
-    && !["cli", "codex-cli", "codex-tui", "exec", "internal", "subagent", "agent-subagent"].includes(sourceName)) {
+  if (
+    sessionLike &&
+    sessionLike.agentId === "codex" &&
+    isCodexDesktopOriginator(sessionLike.codexOriginator) &&
+    !sessionLike.host &&
+    !isWslSourced(sessionLike) &&
+    (!sessionLike.profileId || sessionLike.profileId === "local") &&
+    !sessionLike.headless &&
+    (source == null || typeof source === "string") &&
+    !["cli", "codex-cli", "codex-tui", "exec", "internal", "subagent", "agent-subagent"].includes(
+      sourceName
+    )
+  ) {
     const tag = buildDisplaySessionTag(id);
     if (tag) {
       const folder = normalizeTitle(sessionDisplayFolder(id, sessionLike));
       if (folder) return `${folder} · ${tag}`;
       const translated = typeof options.t === "function" ? options.t("sessionCodexUntitled") : null;
-      const template = typeof translated === "string" && translated.includes("{tag}")
-        ? translated : i18n.en.sessionCodexUntitled;
+      const template =
+        typeof translated === "string" && translated.includes("{tag}")
+          ? translated
+          : i18n.en.sessionCodexUntitled;
       return template.replace("{tag}", tag);
     }
   }
@@ -370,49 +400,83 @@ function sessionUpdatedAtComparator(a, b) {
 const AWAITING_ACTIVITY_AGENTS = new Set(["deepseek-harness", "kimi-cli", "copilot-cli"]);
 
 function isSessionAwaitingActivity(session) {
-  return !!session
-    && AWAITING_ACTIVITY_AGENTS.has(session.agentId)
-    && session.awaitingActivity === true;
+  return (
+    !!session && AWAITING_ACTIVITY_AGENTS.has(session.agentId) && session.awaitingActivity === true
+  );
 }
 
 // An opt-in HUD presentation preference, not internal-source classification or
 // session retirement. Keep every canonical entry available to other consumers.
 function shouldHideCodexEphemeralFromHud(id, session, badge, options = {}) {
-  const hideCompleted = options.sessionHudHideCompletedCodexEphemeral === true
-    && session?.state === "idle" && badge === "done";
-  const hideActive = options.sessionHudHideActiveCodexEphemeral === true
-    && (session?.state === "thinking" || session?.state === "working");
+  const hideCompleted =
+    options.sessionHudHideCompletedCodexEphemeral === true &&
+    session?.state === "idle" &&
+    badge === "done";
+  const hideActive =
+    options.sessionHudHideActiveCodexEphemeral === true &&
+    (session?.state === "thinking" || session?.state === "working");
   if (!hideCompleted && !hideActive) return false;
   const originator = session && (session.codexOriginator || session.originator);
-  const source = typeof session?.codexSource === "string" ? session.codexSource.trim().toLowerCase() : "";
-  if (!session
-      || session.agentId !== "codex" || session.codexClientEphemeral !== true
-      // Native macOS hooks can report typed ephemeral without an originator.
-      // This display fact must not manufacture Desktop dedupe/automation identity.
-      || (originator && !isCodexDesktopOriginator(originator))
-      || ["cli", "exec", "mcp", "internal", "subagent", "agent-subagent"].includes(source)
-      || (session.profileId || "local") !== "local" || session.host
-      || session.wslDistro || String(session.platform || "").trim().toLowerCase() === "wsl" || session.headless
-      || session.subagentId || session.subagentType || session.recapIsSubagent) return false;
-  if (session.transcriptPath != null
-      && (typeof session.transcriptPath !== "string" || session.transcriptPath.trim())) return false;
+  const source =
+    typeof session?.codexSource === "string" ? session.codexSource.trim().toLowerCase() : "";
+  if (
+    !session ||
+    session.agentId !== "codex" ||
+    session.codexClientEphemeral !== true ||
+    // Native macOS hooks can report typed ephemeral without an originator.
+    // This display fact must not manufacture Desktop dedupe/automation identity.
+    (originator && !isCodexDesktopOriginator(originator)) ||
+    ["cli", "exec", "mcp", "internal", "subagent", "agent-subagent"].includes(source) ||
+    (session.profileId || "local") !== "local" ||
+    session.host ||
+    session.wslDistro ||
+    String(session.platform || "")
+      .trim()
+      .toLowerCase() === "wsl" ||
+    session.headless ||
+    session.subagentId ||
+    session.subagentType ||
+    session.recapIsSubagent
+  )
+    return false;
+  if (
+    session.transcriptPath != null &&
+    (typeof session.transcriptPath !== "string" || session.transcriptPath.trim())
+  )
+    return false;
   const events = Array.isArray(session.recentEvents) ? session.recentEvents : [];
   const lastEvent = events.at(-1)?.event;
   if (hideCompleted && !isDoneEvent(lastEvent)) return false;
   // A request can arrive before the pending-permission snapshot catches up.
   // Never collapse the active row while it is asking the user for a decision.
-  if (hideActive && (session.requiresCompletionAck === true
-      || hasSubagentHoldEvidence(session)
-      || ["PermissionRequest", "CodexUserInputRequest", "Elicitation", "Notification", "StopFailure", "PostToolUseFailure", "ApiError", "Interrupt"].includes(lastEvent))) return false;
-  return !(options.pendingPermissionSessionIds instanceof Set
-    && options.pendingPermissionSessionIds.has(id));
+  if (
+    hideActive &&
+    (session.requiresCompletionAck === true ||
+      hasSubagentHoldEvidence(session) ||
+      [
+        "PermissionRequest",
+        "CodexUserInputRequest",
+        "Elicitation",
+        "Notification",
+        "StopFailure",
+        "PostToolUseFailure",
+        "ApiError",
+        "Interrupt",
+      ].includes(lastEvent))
+  )
+    return false;
+  return !(
+    options.pendingPermissionSessionIds instanceof Set &&
+    options.pendingPermissionSessionIds.has(id)
+  );
 }
 
 // Share the strict active-only policy with the pet without applying the
 // independent completed-row HUD option to completion animations.
 function shouldHideActiveCodexEphemeral(id, session, options = {}) {
   return shouldHideCodexEphemeralFromHud(id, session, deriveSessionBadge(session), {
-    ...options, sessionHudHideCompletedCodexEphemeral: false,
+    ...options,
+    sessionHudHideCompletedCodexEphemeral: false,
   });
 }
 
@@ -426,31 +490,36 @@ function deriveSessionClaudeProfileLabel(session, claudeConfigDirs) {
 
 function buildSessionSnapshotEntry(id, session, sessionAliases = {}, options = {}) {
   const alias = getSessionAliasEntry(id, session, sessionAliases);
-  const recentEvents = Array.isArray(session && session.recentEvents)
-    ? session.recentEvents
-    : [];
+  const recentEvents = Array.isArray(session && session.recentEvents) ? session.recentEvents : [];
   const latestEvent = getDisplayLastEvent(session, recentEvents);
   const rawEvent = latestEvent && latestEvent.event ? latestEvent.event : null;
   const eventAt = Number(latestEvent && latestEvent.at);
   const badge = deriveSessionBadge(session);
-  const getAgentIconUrl = typeof options.getAgentIconUrl === "function"
-    ? options.getAgentIconUrl
-    : () => null;
-  const resolveAgentDisplayName = typeof options.resolveAgentDisplayName === "function"
-    ? options.resolveAgentDisplayName
-    : () => "";
+  const getAgentIconUrl =
+    typeof options.getAgentIconUrl === "function" ? options.getAgentIconUrl : () => null;
+  const resolveAgentDisplayName =
+    typeof options.resolveAgentDisplayName === "function"
+      ? options.resolveAgentDisplayName
+      : () => "";
   const agentId = (session && session.agentId) || null;
-  const planProgress = agentId === "codex" ? normalizePlanProgress(session && session.planProgress) : null;
+  const planProgress =
+    agentId === "codex" ? normalizePlanProgress(session && session.planProgress) : null;
   const state = (session && session.state) || "idle";
-  const isLocalSession = !session.headless && !session.host && !session.wslDistro
-    && session.platform !== "wsl"
-    && (session.profileId || "local") === "local";
-  const localPresentation = isLocalSession
-    && (agentId === "codex" || agentId === "qoder" || isLocalApprovalReminderSession(session));
+  const isLocalSession =
+    !session.headless &&
+    !session.host &&
+    !session.wslDistro &&
+    session.platform !== "wsl" &&
+    (session.profileId || "local") === "local";
+  const localPresentation =
+    isLocalSession &&
+    (agentId === "codex" || agentId === "qoder" || isLocalApprovalReminderSession(session));
   const canPresent = isLocalSession && typeof options.getSessionPresentation === "function";
-  let presentation = (localPresentation || isTerminalWaitSession(session))
-    && typeof options.getSessionPresentation === "function"
-    ? options.getSessionPresentation(id) : null;
+  let presentation =
+    (localPresentation || isTerminalWaitSession(session)) &&
+    typeof options.getSessionPresentation === "function"
+      ? options.getSessionPresentation(id)
+      : null;
   if (agentId === "claude-code" && canPresent) {
     // #1326: a Claude session only takes the pending-attention part (Claude
     // Desktop's wrap_up question card), so its row shows the same "needs input"
@@ -461,51 +530,70 @@ function buildSessionSnapshotEntry(id, session, sessionAliases = {}, options = {
     const candidate = options.getSessionPresentation(id);
     if (candidate && candidate.pendingAttention === true) presentation = { pendingAttention: true };
   }
-  const activeSubagentCount = (agentId === "codex" || agentId === "qoder")
-    && Number.isSafeInteger(presentation?.activeSubagentCount)
-    && presentation.activeSubagentCount > 0 && presentation.activeSubagentCount <= 200
-    ? presentation.activeSubagentCount : 0;
+  const activeSubagentCount =
+    (agentId === "codex" || agentId === "qoder") &&
+    Number.isSafeInteger(presentation?.activeSubagentCount) &&
+    presentation.activeSubagentCount > 0 &&
+    presentation.activeSubagentCount <= 200
+      ? presentation.activeSubagentCount
+      : 0;
   const pendingAttention = presentation?.pendingAttention === true;
-  const hasPendingPermission = options.pendingPermissionSessionIds instanceof Set
-    && options.pendingPermissionSessionIds.has(id);
-  const effectiveState = pendingAttention ? "notification"
-    : activeSubagentCount > 0 && presentation.effectiveState === "juggling" ? "juggling" : state;
-  const stateEnteredAt = typeof options.resolveStateEnteredAt === "function"
-    ? options.resolveStateEnteredAt(id, effectiveState, session)
-    : (Number.isFinite(session && session.stateEnteredAt)
-      ? session.stateEnteredAt
-      : sessionUpdatedAt(session));
+  const hasPendingPermission =
+    options.pendingPermissionSessionIds instanceof Set &&
+    options.pendingPermissionSessionIds.has(id);
+  const effectiveState = pendingAttention
+    ? "notification"
+    : activeSubagentCount > 0 && presentation.effectiveState === "juggling"
+      ? "juggling"
+      : state;
+  const stateEnteredAt =
+    typeof options.resolveStateEnteredAt === "function"
+      ? options.resolveStateEnteredAt(id, effectiveState, session)
+      : Number.isFinite(session && session.stateEnteredAt)
+        ? session.stateEnteredAt
+        : sessionUpdatedAt(session);
   // Existing hidden reasons also disable focus (there is nothing to jump to).
   // The awaiting-activity marker is different: it only hides the HUD row, so the
   // Dashboard can still list the conversation and open it on demand.
-  const hiddenByExistingReason = shouldAutoClearDetachedSession(session, badge, options)
-    || isSupersededLocalCodexProcessSession(id, session, options.latestLocalCodexProcessIds);
+  const hiddenByExistingReason =
+    shouldAutoClearDetachedSession(session, badge, options) ||
+    isSupersededLocalCodexProcessSession(id, session, options.latestLocalCodexProcessIds);
   // Positive delegated-work / pending-attention facts keep the parent visible,
   // but do not prove a focus target or change the shared process dedupe policy.
   // An untouched conversation is idle by definition; once it shows activity or a
   // pending question (whose effective state is "notification"), keep it in the HUD.
   const hideAwaitingActivity = isSessionAwaitingActivity(session) && effectiveState === "idle";
-  const hiddenFromHud = (hiddenByExistingReason && activeSubagentCount === 0 && !pendingAttention)
-    || hideAwaitingActivity;
+  const hiddenFromHud =
+    (hiddenByExistingReason && activeSubagentCount === 0 && !pendingAttention) ||
+    hideAwaitingActivity;
   const hudHiddenByPreference = shouldHideCodexEphemeralFromHud(id, session, badge, options);
   const startupRecovered = !!(session && session.startupRecovered === true);
-  const focusTarget = session && !session.headless && !startupRecovered && state !== "sleeping" && !hiddenByExistingReason
-    ? getSessionFocusTarget({ ...(session || {}), id }, {
-      osPlatform: options.focusHostPlatform || options.osPlatform,
-    })
-    : { canFocus: false, type: null, url: null };
+  const focusTarget =
+    session &&
+    !session.headless &&
+    !startupRecovered &&
+    state !== "sleeping" &&
+    !hiddenByExistingReason
+      ? getSessionFocusTarget(
+          { ...(session || {}), id },
+          {
+            osPlatform: options.focusHostPlatform || options.osPlatform,
+          }
+        )
+      : { canFocus: false, type: null, url: null };
   const source = deriveSourceInfo(session && session.host);
   const automationRecord = options.sessionAutomationRecord || null;
   const automationIdentity = session && session.sessionAutomationIdentity;
   const canConfigureSessionAutomation = !!(
-    automationIdentity
-    && automationIdentity.eligible === true
-    && agentId
+    automationIdentity &&
+    automationIdentity.eligible === true &&
+    agentId
   );
-  const globalAutomationMode = options.permissionAutomationMode === "auto-tools"
-    || options.permissionAutomationMode === "unattended"
-    ? options.permissionAutomationMode
-    : "off";
+  const globalAutomationMode =
+    options.permissionAutomationMode === "auto-tools" ||
+    options.permissionAutomationMode === "unattended"
+      ? options.permissionAutomationMode
+      : "off";
   return {
     id,
     profileId: (session && session.profileId) || "local",
@@ -530,7 +618,8 @@ function buildSessionSnapshotEntry(id, session, sessionAliases = {}, options = {
     updatedAt: sessionUpdatedAt(session),
     // Quota/context freshness (statusline metadata POSTs, which do not bump
     // updatedAt). Excluded from sessionSnapshotSignature, like updatedAt.
-    metadataUpdatedAt: (session && Number.isFinite(session.metadataUpdatedAt)) ? session.metadataUpdatedAt : null,
+    metadataUpdatedAt:
+      session && Number.isFinite(session.metadataUpdatedAt) ? session.metadataUpdatedAt : null,
     sourcePid: (session && session.sourcePid) || null,
     wtHwnd: (session && session.wtHwnd) || null,
     editor: (session && session.editor) || null,
@@ -562,41 +651,41 @@ function buildSessionSnapshotEntry(id, session, sessionAliases = {}, options = {
     codexSource: (session && session.codexSource) || null,
     ...(session && session.codexProfileId && session.codexProfileId !== "default"
       ? {
-        codexProfileId: session.codexProfileId,
-        codexProfileLabel: session.codexProfileLabel || session.codexProfileId,
-      }
+          codexProfileId: session.codexProfileId,
+          codexProfileLabel: session.codexProfileLabel || session.codexProfileId,
+        }
       : {}),
     ...(planProgress ? { planProgress } : {}),
     ...(session && typeof session.codexClientEphemeral === "boolean"
-      ? { codexClientEphemeral: session.codexClientEphemeral } : {}),
+      ? { codexClientEphemeral: session.codexClientEphemeral }
+      : {}),
     dshCarrier: (session && session.dshCarrier) || null,
     codebuddyClient: (session && session.codebuddyClient) || null,
     contextUsage: snapshotContextUsage(session),
-    assistantLastOutput: (session && typeof session.assistantLastOutput === "string")
-      ? session.assistantLastOutput
-      : null,
+    assistantLastOutput:
+      session && typeof session.assistantLastOutput === "string"
+        ? session.assistantLastOutput
+        : null,
     assistantLastOutputTruncated: !!(session && session.assistantLastOutputTruncated === true),
-    lastEvent: latestEvent ? {
-      labelKey: rawEvent ? (EVENT_LABEL_KEYS[rawEvent] || null) : null,
-      rawEvent,
-      at: Number.isFinite(eventAt) ? eventAt : 0,
-    } : null,
+    lastEvent: latestEvent
+      ? {
+          labelKey: rawEvent ? EVENT_LABEL_KEYS[rawEvent] || null : null,
+          rawEvent,
+          at: Number.isFinite(eventAt) ? eventAt : 0,
+        }
+      : null,
     // Lifecycle flag for the Dashboard "Mark read" button visibility (PR2).
     // ackedAt stays internal — only the boolean reaches renderers.
     requiresCompletionAck: !!(session && session.requiresCompletionAck === true),
     sessionAutomationMode: automationRecord ? automationRecord.mode : null,
     sessionAutomationGrantId: automationRecord ? automationRecord.grantId : null,
-    sessionAutomationEffectiveMode: automationRecord
-      ? automationRecord.mode
-      : globalAutomationMode,
+    sessionAutomationEffectiveMode: automationRecord ? automationRecord.mode : globalAutomationMode,
     canConfigureSessionAutomation,
     sessionAutomationDisabledReason: canConfigureSessionAutomation
       ? null
-      : (
-          automationIdentity && typeof automationIdentity.reason === "string"
-            ? automationIdentity.reason
-            : "identity-not-verified"
-        ),
+      : automationIdentity && typeof automationIdentity.reason === "string"
+        ? automationIdentity.reason
+        : "identity-not-verified",
     // Keep this final so a HUD-only preference field added by another feature
     // cannot overwrite the verified activity/attention visibility veto.
     ...(activeSubagentCount > 0 || pendingAttention ? { hudHiddenByPreference: false } : {}),
@@ -616,7 +705,15 @@ function snapshotContextUsage(session) {
   const limit = Number(usage.limit);
   if (Number.isFinite(limit) && limit > 0) out.limit = limit;
   if (percentKnown) out.percent = Math.max(0, Math.min(100, Math.round(percent)));
-  if (usage.source === "claude" || usage.source === "codex" || usage.source === "antigravity" || usage.source === "opencode" || usage.source === "workbuddy" || usage.source === "qoder") out.source = usage.source;
+  if (
+    usage.source === "claude" ||
+    usage.source === "codex" ||
+    usage.source === "antigravity" ||
+    usage.source === "opencode" ||
+    usage.source === "workbuddy" ||
+    usage.source === "qoder"
+  )
+    out.source = usage.source;
   return out;
 }
 
@@ -632,8 +729,12 @@ function buildSessionSnapshot(sessions, options = {}) {
   if (typeof readThreadName !== "function") {
     const localCodexSessionIds = [];
     for (const [id, session] of normalizeSessionsIterable(sessions)) {
-      if (session && session.agentId === "codex" && !session.host
-        && (!session.codexProfileId || session.codexProfileId === "default")) {
+      if (
+        session &&
+        session.agentId === "codex" &&
+        !session.host &&
+        (!session.codexProfileId || session.codexProfileId === "default")
+      ) {
         localCodexSessionIds.push(session.rawSessionId || id);
       }
     }
@@ -641,37 +742,45 @@ function buildSessionSnapshot(sessions, options = {}) {
     readThreadName = (id) => threadNames.get(bareCodexSessionId(id)) || null;
   }
   const entries = [];
-  const sessionAliases = options.sessionAliases && typeof options.sessionAliases === "object"
-    ? options.sessionAliases
-    : {};
+  const sessionAliases =
+    options.sessionAliases && typeof options.sessionAliases === "object"
+      ? options.sessionAliases
+      : {};
   const latestLocalCodexProcessIds = buildLatestLocalCodexProcessIds(sessions);
   const automationRecords = Array.isArray(options.sessionAutomationRecords)
     ? options.sessionAutomationRecords
     : [];
-  const automationByIdentity = new Map(automationRecords.map((record) => [
-    `${record.agentId}\u0000${record.sessionId}`,
-    record,
-  ]));
+  const automationByIdentity = new Map(
+    automationRecords.map((record) => [`${record.agentId}\u0000${record.sessionId}`, record])
+  );
   const matchedAutomationGrantIds = new Set();
   for (const [id, session] of normalizeSessionsIterable(sessions)) {
-    const automationRecord = automationByIdentity.get(
-      `${session && session.agentId ? session.agentId : ""}\u0000${id}`
-    ) || null;
+    const automationRecord =
+      automationByIdentity.get(`${session && session.agentId ? session.agentId : ""}\u0000${id}`) ||
+      null;
     if (automationRecord) matchedAutomationGrantIds.add(automationRecord.grantId);
-    entries.push(buildSessionSnapshotEntry(id, session, sessionAliases, {
-      ...options,
-      readCodexThreadName: readThreadName,
-      latestLocalCodexProcessIds,
-      sessionAutomationRecord: automationRecord,
-    }));
+    entries.push(
+      buildSessionSnapshotEntry(id, session, sessionAliases, {
+        ...options,
+        readCodexThreadName: readThreadName,
+        latestLocalCodexProcessIds,
+        sessionAutomationRecord: automationRecord,
+      })
+    );
   }
 
   const dashboardEntries = entries.slice().sort(sessionUpdatedAtComparator);
-  const menuEntries = entries.slice().sort((a, b) => sessionMenuComparator(a, b, options.statePriority));
+  const menuEntries = entries
+    .slice()
+    .sort((a, b) => sessionMenuComparator(a, b, options.statePriority));
   const orderedIds = dashboardEntries.map((entry) => entry.id);
   const menuOrderedIds = menuEntries.map((entry) => entry.id);
-  const hudEntries = dashboardEntries.filter((entry) =>
-    !entry.headless && entry.state !== "sleeping" && !entry.hiddenFromHud && !entry.hudHiddenByPreference
+  const hudEntries = dashboardEntries.filter(
+    (entry) =>
+      !entry.headless &&
+      entry.state !== "sleeping" &&
+      !entry.hiddenFromHud &&
+      !entry.hudHiddenByPreference
   );
 
   const groupMap = new Map();
@@ -716,9 +825,8 @@ function buildSessionSnapshot(sessions, options = {}) {
     // use, resolved via the injected accessor). Static per run — excluded
     // from the snapshot signature.
     quotaAgentIcons: (() => {
-      const iconFor = typeof options.getAgentIconUrl === "function"
-        ? options.getAgentIconUrl
-        : () => null;
+      const iconFor =
+        typeof options.getAgentIconUrl === "function" ? options.getAgentIconUrl : () => null;
       return {
         antigravityQuota: iconFor("antigravity-cli"),
         claudeQuota: iconFor("claude-code"),
@@ -831,10 +939,12 @@ function sessionSnapshotSignature(snapshot) {
       provider: entry.provider,
       codexOriginator: entry.codexOriginator,
       codexSource: entry.codexSource,
-      ...(entry.codexProfileId ? {
-        codexProfileId: entry.codexProfileId,
-        codexProfileLabel: entry.codexProfileLabel,
-      } : {}),
+      ...(entry.codexProfileId
+        ? {
+            codexProfileId: entry.codexProfileId,
+            codexProfileLabel: entry.codexProfileLabel,
+          }
+        : {}),
       planProgress: entry.planProgress || null,
       codexClientEphemeral: entry.codexClientEphemeral,
       dshCarrier: entry.dshCarrier,

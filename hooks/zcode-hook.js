@@ -32,12 +32,18 @@ const {
   readStdinJsonDetailed,
   getPlatformConfig,
   applyOrcaPaneKey,
+  applyLocalProcessFields,
 } = require("./shared-process");
+const {
+  TOOL_MATCH_STRING_MAX,
+  TOOL_MATCH_ARRAY_MAX,
+  TOOL_MATCH_OBJECT_KEYS_MAX,
+  TOOL_MATCH_DEPTH_MAX,
+  normalizeToolUseId,
+  normalizeToolMatchValue,
+  buildToolInputFingerprint,
+} = require("./tool-match");
 
-const TOOL_MATCH_STRING_MAX = 240;
-const TOOL_MATCH_ARRAY_MAX = 16;
-const TOOL_MATCH_OBJECT_KEYS_MAX = 32;
-const TOOL_MATCH_DEPTH_MAX = 6;
 const DEFAULT_HOOK_DEBUG_MAX_BYTES = 256 * 1024;
 // 10s headroom under the installer's 600000ms PermissionRequest timeoutMs: the
 // HTTP wait must end before ZCode kills the hook, so a wedged server still
@@ -95,9 +101,8 @@ function normalizeZcodeSessionId(value) {
 }
 
 function getZcodePidResolverContext(hookName, payload) {
-  const rawSessionId = payload && typeof payload.session_id === "string"
-    ? payload.session_id.trim()
-    : "";
+  const rawSessionId =
+    payload && typeof payload.session_id === "string" ? payload.session_id.trim() : "";
   const cacheCwd = payload && typeof payload.cwd === "string" ? payload.cwd : "";
   const isDefaultSession = rawSessionId === "default" || rawSessionId === "zcode:default";
   return {
@@ -109,47 +114,12 @@ function getZcodePidResolverContext(hookName, payload) {
   };
 }
 
-function normalizeToolUseId(value) {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed || null;
-}
-
-function normalizeToolMatchValue(value, depth = 0) {
-  if (depth > TOOL_MATCH_DEPTH_MAX) return null;
-  if (Array.isArray(value)) {
-    return value
-      .slice(0, TOOL_MATCH_ARRAY_MAX)
-      .map((entry) => normalizeToolMatchValue(entry, depth + 1));
-  }
-  if (value && typeof value === "object") {
-    const out = {};
-    for (const key of Object.keys(value).sort().slice(0, TOOL_MATCH_OBJECT_KEYS_MAX)) {
-      out[key] = normalizeToolMatchValue(value[key], depth + 1);
-    }
-    return out;
-  }
-  if (typeof value === "string") {
-    return value.length > TOOL_MATCH_STRING_MAX
-      ? `${value.slice(0, Math.max(0, TOOL_MATCH_STRING_MAX - 3))}...`
-      : value;
-  }
-  return value;
-}
-
-function buildToolInputFingerprint(toolInput) {
-  if (!toolInput || typeof toolInput !== "object") return null;
-  const normalized = normalizeToolMatchValue(toolInput);
-  return require("crypto")
-    .createHash("sha1")
-    .update(JSON.stringify(normalized))
-    .digest("hex");
-}
-
 function resolveHookName(payload, argvEvent) {
-  return (payload && typeof payload.hook_event_name === "string" && payload.hook_event_name)
-    || (typeof argvEvent === "string" ? argvEvent : "")
-    || "";
+  return (
+    (payload && typeof payload.hook_event_name === "string" && payload.hook_event_name) ||
+    (typeof argvEvent === "string" ? argvEvent : "") ||
+    ""
+  );
 }
 
 function readHookDebugMaxBytes(env = process.env) {
@@ -162,8 +132,8 @@ function readHookDebugMaxBytes(env = process.env) {
 
 function appendHookDebug(entry, env = process.env) {
   if (env.CLAWD_ZCODE_HOOK_DEBUG !== "1") return;
-  const debugPath = env.CLAWD_ZCODE_HOOK_DEBUG_PATH
-    || path.join(os.homedir(), ".clawd", "zcode-hook-debug.jsonl");
+  const debugPath =
+    env.CLAWD_ZCODE_HOOK_DEBUG_PATH || path.join(os.homedir(), ".clawd", "zcode-hook-debug.jsonl");
   try {
     const line = `${JSON.stringify(entry)}\n`;
     const maxBytes = readHookDebugMaxBytes(env);
@@ -191,10 +161,12 @@ function stdinParseErrorCategory(value) {
 function isZcodeAgentCommandLine(cmd) {
   if (typeof cmd !== "string") return false;
   const normalized = cmd.toLowerCase().replace(/\\/g, "/");
-  return /(^|[\s"'/])zcode-cli(\.js|\.exe)?($|[\s"'/])/.test(normalized)
-    || normalized.includes("/zcode-cli")
-    || normalized.includes("zcode-hook.js")
-    || normalized.includes("zcode.cjs");
+  return (
+    /(^|[\s"'/])zcode-cli(\.js|\.exe)?($|[\s"'/])/.test(normalized) ||
+    normalized.includes("/zcode-cli") ||
+    normalized.includes("zcode-hook.js") ||
+    normalized.includes("zcode.cjs")
+  );
 }
 
 function getZcodePidResolverOptions(platformConfig) {
@@ -223,20 +195,14 @@ function getZcodePlatformConfig(factory = getPlatformConfig) {
   });
 }
 
-function applyLocalProcessFields(body, resolved = {}) {
-  const { stablePid, agentPid, detectedEditor, pidChain, tmuxSocket, tmuxClient } = resolved;
-  if (Number.isFinite(stablePid) && stablePid > 0) body.source_pid = Math.floor(stablePid);
-  if (detectedEditor) body.editor = detectedEditor;
-  if (Number.isFinite(agentPid) && agentPid > 0) body.agent_pid = Math.floor(agentPid);
-  if (Array.isArray(pidChain) && pidChain.length) body.pid_chain = pidChain;
-  if (tmuxSocket) body.tmux_socket = tmuxSocket;
-  if (tmuxClient) body.tmux_client = tmuxClient;
-}
-
 function maybeAddToolMetadata(body, payload) {
-  const toolName = typeof payload.tool_name === "string" && payload.tool_name ? payload.tool_name : null;
-  const toolUseId = normalizeToolUseId(payload.tool_use_id ?? payload.toolUseId ?? payload.toolUseID);
-  const toolInput = payload.tool_input && typeof payload.tool_input === "object" ? payload.tool_input : null;
+  const toolName =
+    typeof payload.tool_name === "string" && payload.tool_name ? payload.tool_name : null;
+  const toolUseId = normalizeToolUseId(
+    payload.tool_use_id ?? payload.toolUseId ?? payload.toolUseID
+  );
+  const toolInput =
+    payload.tool_input && typeof payload.tool_input === "object" ? payload.tool_input : null;
   const toolInputFingerprint = buildToolInputFingerprint(toolInput);
   if (toolName) body.tool_name = toolName;
   if (toolUseId) body.tool_use_id = toolUseId;
@@ -282,7 +248,7 @@ function applySourceAndProcessFields(body, hookName, payload, resolve, options =
     applyWslSourceFields(body);
     applyOrcaPaneKey(body, options.env);
     const resolved = resolve(getZcodePidResolverContext(hookName, payload)) || {};
-    applyLocalProcessFields(body, resolved);
+    applyLocalProcessFields(body, resolved, { includeOrcaPaneKey: false });
     if (typeof options.onProcessMeta === "function") options.onProcessMeta(resolved);
   }
 }
@@ -306,8 +272,12 @@ const ZCODE_ELICITATION_INPUT_MAX_BYTES = 65536;
 function isZcodeElicitationUpdatedInput(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const questions = value.questions;
-  if (!Array.isArray(questions) || questions.length === 0
-    || questions.length > ZCODE_ELICITATION_INPUT_MAX_QUESTIONS) return false;
+  if (
+    !Array.isArray(questions) ||
+    questions.length === 0 ||
+    questions.length > ZCODE_ELICITATION_INPUT_MAX_QUESTIONS
+  )
+    return false;
   const questionTexts = new Set();
   for (const question of questions) {
     if (!question || typeof question !== "object" || Array.isArray(question)) return false;
@@ -319,9 +289,17 @@ function isZcodeElicitationUpdatedInput(value) {
   if (!answers || typeof answers !== "object" || Array.isArray(answers)) return false;
   const keys = Object.keys(answers);
   if (keys.length === 0 || keys.length > ZCODE_ELICITATION_INPUT_MAX_ANSWERS) return false;
-  if (!keys.every((key) => typeof key === "string" && key.length > 0
-    && questionTexts.has(key)
-    && typeof answers[key] === "string" && answers[key].length > 0)) return false;
+  if (
+    !keys.every(
+      (key) =>
+        typeof key === "string" &&
+        key.length > 0 &&
+        questionTexts.has(key) &&
+        typeof answers[key] === "string" &&
+        answers[key].length > 0
+    )
+  )
+    return false;
   try {
     return Buffer.byteLength(JSON.stringify(value)) <= ZCODE_ELICITATION_INPUT_MAX_BYTES;
   } catch {
@@ -331,8 +309,8 @@ function isZcodeElicitationUpdatedInput(value) {
 
 function sanitizeZcodePermissionDecision(decision) {
   if (!decision || typeof decision !== "object") return null;
-  const behavior = decision.behavior === "deny" ? "deny"
-    : (decision.behavior === "allow" ? "allow" : null);
+  const behavior =
+    decision.behavior === "deny" ? "deny" : decision.behavior === "allow" ? "allow" : null;
   if (!behavior) return null;
   const out = { behavior };
   if (behavior === "deny" && typeof decision.message === "string" && decision.message) {
@@ -342,9 +320,11 @@ function sanitizeZcodePermissionDecision(decision) {
   // answer object. A present-but-invalid updatedInput means the answer cannot
   // be vouched for — answer "{}" (no decision) so ZCode's native prompt keeps
   // the question, instead of a bare allow that would run it with no answers.
-  if (behavior === "allow"
-    && Object.prototype.hasOwnProperty.call(decision, "updatedInput")
-    && decision.updatedInput !== undefined) {
+  if (
+    behavior === "allow" &&
+    Object.prototype.hasOwnProperty.call(decision, "updatedInput") &&
+    decision.updatedInput !== undefined
+  ) {
     if (!isZcodeElicitationUpdatedInput(decision.updatedInput)) return null;
     out.updatedInput = decision.updatedInput;
   }
@@ -373,22 +353,22 @@ function sanitizeZcodePermissionOutput(rawBody) {
   } catch {
     return buildNoDecisionOutput();
   }
-  const decision = parsed
-    && parsed.hookSpecificOutput
-    && parsed.hookSpecificOutput.hookEventName === "PermissionRequest"
-    ? parsed.hookSpecificOutput.decision
-    : null;
+  const decision =
+    parsed &&
+    parsed.hookSpecificOutput &&
+    parsed.hookSpecificOutput.hookEventName === "PermissionRequest"
+      ? parsed.hookSpecificOutput.decision
+      : null;
   return buildZcodePermissionOutput(decision);
 }
 
 function buildPermissionBody(hookName, payload, resolve, options = {}) {
   if (hookName !== "PermissionRequest") return null;
-  const rawToolInput = payload && payload.tool_input && typeof payload.tool_input === "object"
-    ? payload.tool_input
-    : {};
-  const toolName = payload && typeof payload.tool_name === "string"
-    ? payload.tool_name.trim()
-    : "";
+  const rawToolInput =
+    payload && payload.tool_input && typeof payload.tool_input === "object"
+      ? payload.tool_input
+      : {};
+  const toolName = payload && typeof payload.tool_name === "string" ? payload.tool_name.trim() : "";
   // Fail closed on a missing or "unknown" tool name: the bubble could not
   // describe the request, so return null and let the caller fall through to
   // the state path (PermissionRequest → notification); ZCode's native
@@ -421,7 +401,9 @@ function buildPermissionBody(hookName, payload, resolve, options = {}) {
     body.transcript_path = payload.transcript_path;
   }
 
-  const toolUseId = normalizeToolUseId(payload && (payload.tool_use_id ?? payload.toolUseId ?? payload.toolUseID));
+  const toolUseId = normalizeToolUseId(
+    payload && (payload.tool_use_id ?? payload.toolUseId ?? payload.toolUseID)
+  );
   const toolInputFingerprint = buildToolInputFingerprint(rawToolInput);
   if (toolUseId) body.tool_use_id = toolUseId;
   if (toolInputFingerprint) body.tool_input_fingerprint = toolInputFingerprint;
@@ -494,17 +476,21 @@ async function run(payload, argvEvent, deps = {}) {
         });
         return;
       }
-      requestZcodePermission(permissionBody, (stdout) => {
-        resolveRun({
-          hookName,
-          stdout,
-          body: permissionBody,
-          posted: true,
-          permission: true,
-          permissionBehavior: permissionBehaviorFromOutput(stdout),
-          processMeta,
-        });
-      }, deps);
+      requestZcodePermission(
+        permissionBody,
+        (stdout) => {
+          resolveRun({
+            hookName,
+            stdout,
+            body: permissionBody,
+            posted: true,
+            permission: true,
+            permissionBehavior: permissionBehaviorFromOutput(stdout),
+            processMeta,
+          });
+        },
+        deps
+      );
     });
   }
 
@@ -566,42 +552,52 @@ async function main(argvEvent = process.argv[2], deps = {}) {
       resolvePid: resolve,
       readHostPrefix: deps.readHostPrefix || readHostPrefix,
     });
-    appendHookDebug({
-      at: new Date().toISOString(),
-      event: result.hookName,
-      posted: result.posted,
-      body_event: result.body && result.body.event,
-      body_state: result.body && result.body.state,
-      permission_path: result.permission === true,
-      permission_behavior: result.permissionBehavior || null,
-      has_session_id: typeof payload.session_id === "string" && !!payload.session_id.trim(),
-      has_cwd: typeof payload.cwd === "string" && !!payload.cwd,
-      stdin_bytes: stdinResult.bytes,
-      stdin_timed_out: stdinResult.timedOut === true,
-      // JSON.parse errors can include input fragments on newer Node releases.
-      // Keep diagnostics useful without copying hook payload into JSONL.
-      stdin_parse_error: stdinParseErrorCategory(stdinResult.parseError),
-      cache_source: result.processMeta && result.processMeta.cacheSource
-        ? result.processMeta.cacheSource
-        : null,
-      source_pid_found: !!(result.body && result.body.source_pid),
-      agent_pid_found: !!(result.body && result.body.agent_pid),
-    }, deps.env || process.env);
+    appendHookDebug(
+      {
+        at: new Date().toISOString(),
+        event: result.hookName,
+        posted: result.posted,
+        body_event: result.body && result.body.event,
+        body_state: result.body && result.body.state,
+        permission_path: result.permission === true,
+        permission_behavior: result.permissionBehavior || null,
+        has_session_id: typeof payload.session_id === "string" && !!payload.session_id.trim(),
+        has_cwd: typeof payload.cwd === "string" && !!payload.cwd,
+        stdin_bytes: stdinResult.bytes,
+        stdin_timed_out: stdinResult.timedOut === true,
+        // JSON.parse errors can include input fragments on newer Node releases.
+        // Keep diagnostics useful without copying hook payload into JSONL.
+        stdin_parse_error: stdinParseErrorCategory(stdinResult.parseError),
+        cache_source:
+          result.processMeta && result.processMeta.cacheSource
+            ? result.processMeta.cacheSource
+            : null,
+        source_pid_found: !!(result.body && result.body.source_pid),
+        agent_pid_found: !!(result.body && result.body.agent_pid),
+      },
+      deps.env || process.env
+    );
     process.stdout.write(`${result.stdout}\n`);
   } catch (err) {
-    appendHookDebug({
-      at: new Date().toISOString(),
-      error: err && err.message ? err.message : String(err),
-    }, deps.env || process.env);
+    appendHookDebug(
+      {
+        at: new Date().toISOString(),
+        error: err && err.message ? err.message : String(err),
+      },
+      deps.env || process.env
+    );
     process.stdout.write(`${buildNoDecisionOutput()}\n`);
   }
 }
 
 if (require.main === module) {
-  main().then(() => process.exit(0), () => {
-    process.stdout.write(`${buildNoDecisionOutput()}\n`);
-    process.exit(0);
-  });
+  main().then(
+    () => process.exit(0),
+    () => {
+      process.stdout.write(`${buildNoDecisionOutput()}\n`);
+      process.exit(0);
+    }
+  );
 }
 
 module.exports = {

@@ -2,7 +2,7 @@
 
 /* ── Theme variables ── */
 :root {
-  --ease-spring: var(--ease-spring);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --card-bg: #ffffff;
   --card-border: rgba(0, 0, 0, 0.08);
   --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
@@ -223,23 +223,22 @@ body { padding: 6px; }
   from { transform: translateX(0); }
   to   { transform: translateX(var(--marquee-shift, 0)); }
 }
-.tool-pill[data-tool="Bash"]  { background: #d97757; }
-.tool-pill[data-tool="Edit"]  { background: #5b8dd9; }
-.tool-pill[data-tool="Write"] { background: #8b7ec7; }
-.tool-pill[data-tool="Read"]  { background: #5a9e6f; }
-.tool-pill[data-tool="Glob"]  { background: #5a9eab; }
-.tool-pill[data-tool="Grep"]  { background: #5a9eab; }
-.tool-pill[data-tool="Agent"] { background: #c47a9a; }
-.tool-pill[data-tool="Shell"] { background: #d97757; }
-.tool-pill[data-tool="CodexExec"] { background: #2563eb; }
-.tool-pill[data-tool="KimiPermission"] { background: #3b82f6; }
+.tool-pill[data-tool="Bash"]  { background: var(--pill-orange); color: var(--pill-text); }
+.tool-pill[data-tool="Edit"]  { background: var(--pill-blue); color: var(--pill-text); }
+.tool-pill[data-tool="Write"] { background: var(--pill-purple); color: var(--pill-text); }
+.tool-pill[data-tool="Read"]  { background: var(--pill-green); color: var(--pill-text); }
+.tool-pill[data-tool="Glob"]  { background: var(--pill-teal); color: var(--pill-text); }
+.tool-pill[data-tool="Grep"]  { background: var(--pill-teal); color: var(--pill-text); }
+.tool-pill[data-tool="Agent"] { background: var(--pill-pink); color: var(--pill-text); }
+.tool-pill[data-tool="Shell"] { background: var(--pill-orange); color: var(--pill-text); }
+.tool-pill[data-tool="CodexExec"] { background: var(--pill-indigo); color: var(--pill-text); }
+.tool-pill[data-tool="KimiPermission"] { background: var(--pill-indigo); color: var(--pill-text); }
 
 /* ── Session tag (folder + short id, hidden when absent) ── */
 .session-tag {
   display: none;
   font-size: 11px;
-  color: var(--cmd-color);
-  opacity: 0.7;
+  color: var(--text-tertiary);
   font-family: "SF Mono", "ui-monospace", "Cascadia Code", "Fira Code", monospace;
   letter-spacing: 0.02em;
   margin-top: -2px;
@@ -577,12 +576,12 @@ body { padding: 6px; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .btn-allow {
-  background: #d97757;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   border: 1px solid transparent;
 }
 .btn-allow:hover:not(:disabled) {
-  background: #c4684a;
+  background: var(--accent-hover);
 }
 
 .btn-deny {

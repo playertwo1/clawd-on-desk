@@ -607,6 +607,129 @@ describe("Playwright + axe-core accessibility audit", () => {
     await assertMotionHalted("toggle");
   });
 
+  it("reports zero axe-core label violations on Settings slider tabs (General, Notifications, Pet, Animation Overrides)", async (t) => {
+    if (!browser) return t.skip("No Chromium/Chrome executable found");
+    const context = await browser.newContext({
+      bypassCSP: true,
+      viewport: { width: 1080, height: 820 },
+    });
+    try {
+      const page = await context.newPage();
+      await page.addInitScript(() => {
+        const snapshot = {
+          lang: "en",
+          reducedMotion: false,
+          textScale: 100,
+          size: "P:9",
+          soundMuted: false,
+          soundVolume: 0.75,
+          theme: "clawd",
+          themeOverrides: {},
+        };
+        const animCard = {
+          id: "state:idle",
+          slotType: "state",
+          stateKey: "idle",
+          triggerKind: "idle",
+          label: "Idle",
+          currentFile: "clawd-idle.svg",
+          defaultFile: "clawd-idle.svg",
+          supportsAutoReturn: true,
+          supportsDuration: true,
+          autoReturnMs: 3000,
+          durationMs: 4000,
+          suggestedDurationMs: 3000,
+          transition: { in: 200, out: 150 },
+        };
+        window.settingsAPI = {
+          getSnapshot: () => Promise.resolve({ prefs: snapshot, version: "1.8.0" }),
+          getTextScaleContext: () => Promise.resolve({ percent: 100, min: 80, max: 200, step: 5 }),
+          getSizeContext: () => Promise.resolve({ ui: 30, synced: true, overMax: false }),
+          getPreviewSoundUrl: () => Promise.resolve(null),
+          getAnimationOverridesData: () =>
+            Promise.resolve({
+              theme: { id: "clawd", name: "Clawd" },
+              assets: [],
+              sections: [{ id: "idle", cards: [animCard] }],
+              cards: [animCard],
+              sounds: [],
+            }),
+          onTextScaleContextChanged: () => () => {},
+          onSizeContextChanged: () => () => {},
+          onChanged: () => () => {},
+          command: () => Promise.resolve({ status: "ok" }),
+          update: () => Promise.resolve({ status: "ok" }),
+        };
+      });
+
+      await page.goto(`${baseUrl}/src/settings.html`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("#content h1", { timeout: 5000 });
+
+      const tabsToAudit = [
+        { id: "general", expectedSlider: ".text-scale-slider" },
+        { id: "notifications", expectedSlider: ".volume-slider" },
+        { id: "pet", expectedSlider: ".size-slider" },
+      ];
+
+      for (const tab of tabsToAudit) {
+        await page.evaluate((tabId) => {
+          window.ClawdSettingsCore.ops.selectTab(tabId);
+        }, tab.id);
+        await page.waitForSelector(tab.expectedSlider, { timeout: 5000 });
+        const results = await runAxeAudit(page, ["label"]);
+        assert.deepEqual(
+          results.violations.map((v) => ({
+            id: v.id,
+            nodes: v.nodes.map((n) => n.html),
+          })),
+          [],
+          `Settings tab "${tab.id}" had axe-core label violations: ${JSON.stringify(results.violations, null, 2)}`
+        );
+      }
+
+      // Animation Overrides tab: switch to animations subtab and expand the card drawer
+      await page.evaluate(() => {
+        const core = window.ClawdSettingsCore;
+        core.runtime.animOverridesSubtab = "animations";
+        core.runtime.expandedOverrideRowIds.add("state:idle");
+        core.ops.selectTab("animOverrides");
+      });
+      await page.waitForSelector('.anim-override-slider-row input[type="range"]', {
+        timeout: 5000,
+      });
+      const animRangeCount = await page
+        .locator('.anim-override-slider-row input[type="range"]')
+        .count();
+      const animNumberCount = await page
+        .locator('.anim-override-slider-row input[type="number"]')
+        .count();
+      assert.equal(
+        animRangeCount,
+        4,
+        "expected 4 timing range sliders in expanded Animation Overrides drawer"
+      );
+      assert.equal(
+        animNumberCount,
+        4,
+        "expected 4 paired timing number inputs in expanded Animation Overrides drawer"
+      );
+
+      const animResults = await runAxeAudit(page, ["label"]);
+      assert.deepEqual(
+        animResults.violations.map((v) => ({
+          id: v.id,
+          nodes: v.nodes.map((n) => n.html),
+        })),
+        [],
+        `Settings tab "animOverrides" had axe-core label violations: ${JSON.stringify(animResults.violations, null, 2)}`
+      );
+
+      await page.close();
+    } finally {
+      await context.close();
+    }
+  });
+
   it("passes axe-core heading-order across all five onboarding steps and preserves keyboard focus", async (t) => {
     if (!browser) return t.skip("No Chromium/Chrome executable found");
     const context = await browser.newContext({

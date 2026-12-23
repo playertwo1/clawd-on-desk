@@ -119,6 +119,7 @@
         "src/session-hud-tagged-fallback.js",
         "src/quota-balance.js",
         "src/status-indicator.js",
+        "src/bootstrap-shell.js",
         "src/roam-fence-picker-geometry.js"
       ],
       "javascript": {
@@ -178,6 +179,9 @@
       },
       "linter": {
         "rules": {
+          "correctness": {
+            "noInnerDeclarations": "off"
+          },
           "suspicious": {
             "noVar": "off"
           }

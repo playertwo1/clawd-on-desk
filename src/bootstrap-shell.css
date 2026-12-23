@@ -1,0 +1,336 @@
+/* Shared bootstrap loading skeleton and error-recovery card for desktop windows
+ * (Sessions Dashboard and First-Run Onboarding). Reuses each window's theme
+ * tokens (--bg, --surface, --surface-alt, --text, --muted, --border, --accent)
+ * and focus tokens from focus-tokens.css. */
+
+:root {
+  --bootstrap-danger: var(--danger, #b4341d);
+  --bootstrap-danger-bg: var(--danger-bg, rgba(180, 52, 29, 0.12));
+  --bootstrap-shimmer-base: color-mix(in srgb, var(--surface-alt) 85%, var(--border));
+  --bootstrap-shimmer-highlight: color-mix(in srgb, var(--surface) 70%, var(--surface-alt));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bootstrap-danger: var(--danger, #f87171);
+    --bootstrap-danger-bg: var(--danger-bg, rgba(248, 113, 113, 0.16));
+    --bootstrap-shimmer-base: color-mix(in srgb, var(--surface-alt) 78%, rgba(255, 255, 255, 0.06));
+    --bootstrap-shimmer-highlight: color-mix(in srgb, var(--surface) 75%, rgba(255, 255, 255, 0.12));
+  }
+}
+
+@keyframes bootstrap-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* ── Loading skeleton ── */
+
+.bootstrap-skeleton {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bootstrap-skeleton-dashboard {
+  padding-top: 2px;
+}
+
+.bootstrap-skeleton-tutorial {
+  min-height: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px 16px;
+}
+
+.bootstrap-skeleton-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.bootstrap-skeleton-lines {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bootstrap-skeleton-circle,
+.bootstrap-skeleton-bar {
+  background-color: var(--bootstrap-shimmer-base);
+  background-image: linear-gradient(
+    90deg,
+    var(--bootstrap-shimmer-base) 25%,
+    var(--bootstrap-shimmer-highlight) 50%,
+    var(--bootstrap-shimmer-base) 75%
+  );
+  background-size: 200% 100%;
+  animation: bootstrap-shimmer 1.6s ease-in-out infinite;
+}
+
+.bootstrap-skeleton-circle {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+}
+
+.bootstrap-skeleton-hero {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+}
+
+.bootstrap-skeleton-bar {
+  height: 11px;
+  border-radius: 6px;
+}
+
+.bootstrap-skeleton-bar-title {
+  width: 58%;
+  height: 13px;
+}
+
+.bootstrap-skeleton-bar-sub {
+  width: 36%;
+  height: 10px;
+}
+
+.bootstrap-skeleton-bar-pill {
+  flex: 0 0 auto;
+  width: 64px;
+  height: 22px;
+  border-radius: 999px;
+}
+
+.bootstrap-skeleton-bar-heading {
+  width: 210px;
+  max-width: 70%;
+  height: 18px;
+}
+
+.bootstrap-skeleton-bar-body {
+  width: 300px;
+  max-width: 85%;
+  height: 12px;
+}
+
+.bootstrap-skeleton-bar-body-short {
+  width: 220px;
+  max-width: 65%;
+  height: 12px;
+}
+
+.bootstrap-skeleton-bar-control {
+  width: 240px;
+  max-width: 75%;
+  height: 38px;
+  border-radius: 9px;
+  margin-top: 6px;
+}
+
+/* ── Error recovery card ── */
+
+.bootstrap-error-shell {
+  min-height: 100%;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 8px;
+}
+
+.bootstrap-error-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.06);
+}
+
+@media (prefers-color-scheme: dark) {
+  .bootstrap-error-card {
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+  }
+}
+
+.bootstrap-error-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--bootstrap-danger-bg);
+  color: var(--bootstrap-danger);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.bootstrap-error-badge svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+.bootstrap-error-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.015em;
+}
+
+.bootstrap-error-body {
+  margin: 0 0 22px;
+  max-width: 300px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.bootstrap-retry-btn {
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  margin-bottom: 16px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.bootstrap-retry-btn:hover:not(:disabled) {
+  background: var(--accent-hover, var(--accent));
+  border-color: var(--accent-hover, var(--accent));
+}
+
+.bootstrap-retry-btn:disabled {
+  opacity: 0.72;
+  cursor: default;
+}
+
+.bootstrap-retry-btn:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--accent));
+  outline-offset: var(--focus-ring-offset, 2px);
+  box-shadow: 0 0 0 var(--focus-ring-offset, 2px) var(--focus-ring-inner, var(--surface));
+}
+
+.bootstrap-details-section {
+  width: 100%;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.bootstrap-details-toggle {
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 2px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.bootstrap-details-toggle:hover {
+  color: var(--text);
+}
+
+.bootstrap-details-toggle:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--accent));
+  outline-offset: var(--focus-ring-offset, 2px);
+  box-shadow: 0 0 0 var(--focus-ring-offset, 2px) var(--focus-ring-inner, var(--surface));
+}
+
+.bootstrap-details-chevron {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease;
+}
+
+.bootstrap-details-toggle[aria-expanded="true"] .bootstrap-details-chevron {
+  transform: rotate(90deg);
+}
+
+.bootstrap-details-panel {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  text-align: left;
+  user-select: text;
+}
+
+.bootstrap-details-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Explicit reduced-motion halts (reinforcing a11y-base.css) */
+@media (prefers-reduced-motion: reduce) {
+  .bootstrap-skeleton-circle,
+  .bootstrap-skeleton-bar {
+    animation: none !important;
+    background-image: none;
+  }
+  .bootstrap-details-chevron,
+  .bootstrap-retry-btn,
+  .bootstrap-details-toggle {
+    transition: none !important;
+  }
+}
+
+:root[data-reduced-motion="true"] .bootstrap-skeleton-circle,
+:root[data-reduced-motion="true"] .bootstrap-skeleton-bar {
+  animation: none !important;
+  background-image: none;
+}
+
+:root[data-reduced-motion="true"] .bootstrap-details-chevron,
+:root[data-reduced-motion="true"] .bootstrap-retry-btn,
+:root[data-reduced-motion="true"] .bootstrap-details-toggle {
+  transition: none !important;
+}

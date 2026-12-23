@@ -2,7 +2,6 @@
 // Clawd — Codex official lifecycle and permission hook.
 // Registered in ~/.codex/hooks.json by hooks/codex-install.js
 
-const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
@@ -26,18 +25,22 @@ const {
   readStdinJson,
   getPlatformConfig,
   applyOrcaPaneKey,
+  applyLocalProcessFields: applySharedLocalProcessFields,
   herdrPaneFromEnv,
   processAlive,
 } = require("./shared-process");
+const {
+  normalizeToolUseId,
+  normalizeToolMatchValue,
+  buildToolInputFingerprint,
+} = require("./tool-match");
 const {
   ROLE_UNKNOWN,
   ROLE_SUBAGENT,
   classifyHookPayload,
   classifySessionMeta,
 } = require("./codex-subagent-fields");
-const {
-  extractLastAssistantTextFromTranscript,
-} = require("./codex-assistant-output");
+const { extractLastAssistantTextFromTranscript } = require("./codex-assistant-output");
 const { readCodexThreadName } = require("./codex-session-index");
 const {
   CODEX_INTERNAL_THREAD_AMBIENT_SUGGESTIONS,
@@ -68,7 +71,9 @@ function decodeStableSidecarValue(value) {
 }
 
 function normalizeWindowsStablePath(value) {
-  return String(value || "").replace(/\\/g, "/").toLowerCase();
+  return String(value || "")
+    .replace(/\\/g, "/")
+    .toLowerCase();
 }
 
 // Windows local stable entries used to run through an inline PowerShell
@@ -135,14 +140,15 @@ function applyWindowsStableSidecarEnv(options = {}) {
 if (require.main === module) {
   // Must run before the Windows stable sidecar import: the sidecar is skipped
   // entirely once CLAWD_REMOTE is set.
-  applySshRemoteFlag({ argv: process.argv, env: process.env, scriptDir: __dirname, homedir: os.homedir() });
+  applySshRemoteFlag({
+    argv: process.argv,
+    env: process.env,
+    scriptDir: __dirname,
+    homedir: os.homedir(),
+  });
   applyWindowsStableSidecarEnv();
 }
 
-const TOOL_MATCH_STRING_MAX = 240;
-const TOOL_MATCH_ARRAY_MAX = 16;
-const TOOL_MATCH_OBJECT_KEYS_MAX = 32;
-const TOOL_MATCH_DEPTH_MAX = 6;
 const CODEX_PERMISSION_TIMEOUT_MS = 590000;
 const CODEX_AUTO_START_TIMEOUT_MS = 10000;
 const SESSION_META_READ_CHUNK_BYTES = 8192;
@@ -175,54 +181,16 @@ function extractCodexSessionIdFromTranscriptPath(transcriptPath) {
   if (typeof transcriptPath !== "string" || !transcriptPath.trim()) return null;
   const fileName = path.basename(transcriptPath.replace(/\\/g, "/"));
   const uuid = "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})";
-  const match = fileName.match(
-    new RegExp(`^rollout-.+-${uuid}(?:_${uuid})?\\.jsonl$`, "i")
-  );
+  const match = fileName.match(new RegExp(`^rollout-.+-${uuid}(?:_${uuid})?\\.jsonl$`, "i"));
   return match ? match[1] : null;
 }
 
 function normalizeCodexSessionId(value, transcriptPath = "") {
   const transcriptSessionId = extractCodexSessionIdFromTranscriptPath(transcriptPath);
-  const raw = transcriptSessionId
-    || (typeof value === "string" && value.trim() ? value.trim() : CODEX_DEFAULT_SESSION_ID);
+  const raw =
+    transcriptSessionId ||
+    (typeof value === "string" && value.trim() ? value.trim() : CODEX_DEFAULT_SESSION_ID);
   return raw.startsWith("codex:") ? raw : `codex:${raw}`;
-}
-
-function normalizeToolUseId(value) {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed || null;
-}
-
-function normalizeToolMatchValue(value, depth = 0) {
-  if (depth > TOOL_MATCH_DEPTH_MAX) return null;
-  if (Array.isArray(value)) {
-    return value
-      .slice(0, TOOL_MATCH_ARRAY_MAX)
-      .map((entry) => normalizeToolMatchValue(entry, depth + 1));
-  }
-  if (value && typeof value === "object") {
-    const out = {};
-    for (const key of Object.keys(value).sort().slice(0, TOOL_MATCH_OBJECT_KEYS_MAX)) {
-      out[key] = normalizeToolMatchValue(value[key], depth + 1);
-    }
-    return out;
-  }
-  if (typeof value === "string") {
-    return value.length > TOOL_MATCH_STRING_MAX
-      ? `${value.slice(0, TOOL_MATCH_STRING_MAX - 1)}…`
-      : value;
-  }
-  return value;
-}
-
-function buildToolInputFingerprint(toolInput) {
-  if (!toolInput || typeof toolInput !== "object") return null;
-  const normalized = normalizeToolMatchValue(toolInput);
-  return crypto
-    .createHash("sha1")
-    .update(JSON.stringify(normalized))
-    .digest("hex");
 }
 
 function parseSessionMetaLine(line) {
@@ -233,7 +201,12 @@ function parseSessionMetaLine(line) {
   } catch {
     return null;
   }
-  if (parsed && parsed.type === "session_meta" && parsed.payload && typeof parsed.payload === "object") {
+  if (
+    parsed &&
+    parsed.type === "session_meta" &&
+    parsed.payload &&
+    typeof parsed.payload === "object"
+  ) {
     return parsed.payload;
   }
   return null;
@@ -275,7 +248,9 @@ function readFirstSessionMeta(transcriptPath) {
     return null;
   } finally {
     if (fd !== undefined) {
-      try { fs.closeSync(fd); } catch {}
+      try {
+        fs.closeSync(fd);
+      } catch {}
     }
   }
   return null;
@@ -284,12 +259,18 @@ function readFirstSessionMeta(transcriptPath) {
 function applyCodexUpstreamFields(body, payload, sessionMeta) {
   const source = payload && typeof payload === "object" ? payload : {};
   const meta = sessionMeta && typeof sessionMeta === "object" ? sessionMeta : {};
-  const upstreamAgentId = typeof source.agent_id === "string" && source.agent_id
-    ? source.agent_id
-    : (typeof meta.agent_id === "string" && meta.agent_id ? meta.agent_id : null);
-  const upstreamAgentType = typeof source.agent_type === "string" && source.agent_type
-    ? source.agent_type
-    : (typeof meta.agent_type === "string" && meta.agent_type ? meta.agent_type : null);
+  const upstreamAgentId =
+    typeof source.agent_id === "string" && source.agent_id
+      ? source.agent_id
+      : typeof meta.agent_id === "string" && meta.agent_id
+        ? meta.agent_id
+        : null;
+  const upstreamAgentType =
+    typeof source.agent_type === "string" && source.agent_type
+      ? source.agent_type
+      : typeof meta.agent_type === "string" && meta.agent_type
+        ? meta.agent_type
+        : null;
 
   if (upstreamAgentId) body.codex_subagent_id = upstreamAgentId;
   if (upstreamAgentType) body.codex_agent_type = upstreamAgentType;
@@ -305,8 +286,10 @@ function firstString(...values) {
 function isCodexSessionStartLifecycleSource(payload) {
   // Official SessionStart.source describes the lifecycle cause, not the
   // session_meta source (CLI, exec, internal, or structured child provenance).
-  return payload.hook_event_name === "SessionStart"
-    && ["startup", "resume", "clear", "compact", "fork"].includes(payload.source);
+  return (
+    payload.hook_event_name === "SessionStart" &&
+    ["startup", "resume", "clear", "compact", "fork"].includes(payload.source)
+  );
 }
 
 function resolveCodexOriginator(payload, sessionMeta, options = {}) {
@@ -322,19 +305,26 @@ function resolveCodexOriginator(payload, sessionMeta, options = {}) {
   // Missing/blank string fields permit inheritance; a present malformed or
   // structured value is declared provenance and must not become Desktop.
   const hasDeclaredProvenance = [meta, source].some((record, index) =>
-    ["originator", "source"].some((key) => Object.prototype.hasOwnProperty.call(record, key)
-      && !(index === 1 && key === "source" && isCodexSessionStartLifecycleSource(source))
-      && (typeof record[key] !== "string" || record[key].trim() !== "")));
-  return (options.platform || process.platform) === "win32"
-    && options.allowDesktopEnvOriginator !== false
-    && !env.CLAWD_REMOTE && !env.CLAWD_WSL_DISTRO
-    && source.headless !== true && meta.headless !== true
-    && !hasDeclaredProvenance
-    && classifyHookPayload(source) !== ROLE_SUBAGENT
-    && classifySessionMeta(meta) !== ROLE_SUBAGENT
-    && isCodexClientEphemeralPayload(source, { env })
-    && isCodexDesktopOriginator(inherited)
-    ? inherited : "";
+    ["originator", "source"].some(
+      (key) =>
+        Object.prototype.hasOwnProperty.call(record, key) &&
+        !(index === 1 && key === "source" && isCodexSessionStartLifecycleSource(source)) &&
+        (typeof record[key] !== "string" || record[key].trim() !== "")
+    )
+  );
+  return (options.platform || process.platform) === "win32" &&
+    options.allowDesktopEnvOriginator !== false &&
+    !env.CLAWD_REMOTE &&
+    !env.CLAWD_WSL_DISTRO &&
+    source.headless !== true &&
+    meta.headless !== true &&
+    !hasDeclaredProvenance &&
+    classifyHookPayload(source) !== ROLE_SUBAGENT &&
+    classifySessionMeta(meta) !== ROLE_SUBAGENT &&
+    isCodexClientEphemeralPayload(source, { env }) &&
+    isCodexDesktopOriginator(inherited)
+    ? inherited
+    : "";
 }
 
 function applyCodexSessionMetaFields(body, payload, sessionMeta, options = {}) {
@@ -342,20 +332,23 @@ function applyCodexSessionMetaFields(body, payload, sessionMeta, options = {}) {
   const meta = sessionMeta && typeof sessionMeta === "object" ? sessionMeta : {};
   const originator = resolveCodexOriginator(payload, sessionMeta, options);
   // Keep the event's lifecycle cause separate from outgoing session provenance.
-  let codexSource = firstString(meta.source,
-    isCodexSessionStartLifecycleSource(source) ? "" : source.source);
-  const metaSubagent = meta.source && typeof meta.source === "object"
-    ? meta.source.subagent
-    : null;
-  const hookSubagent = source.source && typeof source.source === "object"
-    ? source.source.subagent
-    : null;
-  const subagent = metaSubagent && typeof metaSubagent === "object"
-    ? metaSubagent
-    : (hookSubagent && typeof hookSubagent === "object" ? hookSubagent : null);
-  const spawn = subagent && subagent.thread_spawn && typeof subagent.thread_spawn === "object"
-    ? subagent.thread_spawn
-    : {};
+  let codexSource = firstString(
+    meta.source,
+    isCodexSessionStartLifecycleSource(source) ? "" : source.source
+  );
+  const metaSubagent = meta.source && typeof meta.source === "object" ? meta.source.subagent : null;
+  const hookSubagent =
+    source.source && typeof source.source === "object" ? source.source.subagent : null;
+  const subagent =
+    metaSubagent && typeof metaSubagent === "object"
+      ? metaSubagent
+      : hookSubagent && typeof hookSubagent === "object"
+        ? hookSubagent
+        : null;
+  const threadSpawn =
+    subagent && subagent.thread_spawn && typeof subagent.thread_spawn === "object"
+      ? subagent.thread_spawn
+      : {};
 
   // A subagent session_meta replaces the root's string source ("cli") with
   // a structured `source.subagent` object. `originator:"codex-tui"` is the
@@ -368,17 +361,13 @@ function applyCodexSessionMetaFields(body, payload, sessionMeta, options = {}) {
   const agentNickname = firstString(
     meta.agent_nickname,
     source.agent_nickname,
-    spawn.agent_nickname,
+    threadSpawn.agent_nickname
   );
-  const agentRole = firstString(
-    meta.agent_role,
-    source.agent_role,
-    spawn.agent_role,
-  );
+  const agentRole = firstString(meta.agent_role, source.agent_role, threadSpawn.agent_role);
   const parentThreadId = firstString(
     meta.parent_thread_id,
     source.parent_thread_id,
-    spawn.parent_thread_id,
+    threadSpawn.parent_thread_id
   );
   if (agentNickname) body.codex_agent_nickname = agentNickname.slice(0, 100);
   if (agentRole) body.codex_agent_role = agentRole.slice(0, 100);
@@ -390,27 +379,35 @@ function isCodexDesktopSession(payload, sessionMeta, options = {}) {
 }
 
 function shouldPreferCodexAgentPid(payload, sessionMeta, options) {
-  return options.allowDesktopPidPreference !== false
-    && payload.headless !== true
-    && !["exec", "internal"].includes(firstString(sessionMeta && sessionMeta.source, payload.source))
-    && isCodexDesktopSession(payload, sessionMeta, options);
+  return (
+    options.allowDesktopPidPreference !== false &&
+    payload.headless !== true &&
+    !["exec", "internal"].includes(
+      firstString(sessionMeta && sessionMeta.source, payload.source)
+    ) &&
+    isCodexDesktopSession(payload, sessionMeta, options)
+  );
 }
 
 function shouldReportForegroundWtHwnd(event) {
   return event === "SessionStart" || event === "UserPromptSubmit";
 }
 
-function applyLocalProcessFields(body, resolve, options = {}) {
+function applyCodexLocalProcessFields(body, resolve, options = {}) {
   // #634: cross-process pid cache via the shared resolver. Lifecycle keys off
   // the state event (permission bodies carry no event → "event"); SessionEnd is
   // "end" so a Windows pid cache entry is cleared with the session, while Stop
   // is deliberately NOT "end" (turn completion, not teardown). The cacheable
   // guard compares against the exact normalizeCodexSessionId fallback, so an
   // id-less payload (raw "default", cf. #583) never keys a shared cache entry.
-  const lifecycle = options.event === "SessionStart" ? "start"
-    : options.event === "UserPromptSubmit" ? "prompt"
-    : options.event === "SessionEnd" ? "end"
-    : "event";
+  const lifecycle =
+    options.event === "SessionStart"
+      ? "start"
+      : options.event === "UserPromptSubmit"
+        ? "prompt"
+        : options.event === "SessionEnd"
+          ? "end"
+          : "event";
   const metadata = resolve({
     namespace: "codex",
     sessionId: body.session_id,
@@ -419,7 +416,8 @@ function applyLocalProcessFields(body, resolve, options = {}) {
     cacheable: body.session_id !== "codex:default" && !!body.cwd,
     ...(options.preferAgentPid ? { preferAgentPid: true } : {}),
   });
-  const { stablePid, agentPid, detectedEditor, pidChain, foregroundWtHwnd, tmuxSocket, tmuxClient, headless } = metadata;
+  const { stablePid, agentPid, foregroundWtHwnd, headless } = metadata;
+  applySharedLocalProcessFields(body, metadata);
   // Desktop's app-server hosts its threads, so its sessions point at the agent.
   // Inside a herdr pane (#1139) the same originator only means the codex
   // inherited CODEX_INTERNAL_ORIGINATOR_OVERRIDE from a Codex Desktop shell that
@@ -428,13 +426,7 @@ function applyLocalProcessFields(body, resolve, options = {}) {
   const preferAgentPid = options.preferAgentPid === true && !herdrPaneFromEnv();
   const sourcePid = preferAgentPid && agentPid ? agentPid : stablePid;
   body.source_pid = sourcePid;
-  if (detectedEditor) body.editor = detectedEditor;
-  if (agentPid) body.agent_pid = agentPid;
   if (agentPid && headless === true) body.headless = true;
-  if (Array.isArray(pidChain) && pidChain.length) body.pid_chain = pidChain;
-  if (tmuxSocket) body.tmux_socket = tmuxSocket;
-  if (tmuxClient) body.tmux_client = tmuxClient;
-  applyOrcaPaneKey(body);
   if (shouldReportForegroundWtHwnd(options.event, foregroundWtHwnd) && foregroundWtHwnd) {
     body.wt_hwnd = String(foregroundWtHwnd);
   }
@@ -449,8 +441,8 @@ function resolveCodexSessionRole(payload, sessionMeta) {
 
 function sanitizeCodexPermissionDecision(decision) {
   if (!decision || typeof decision !== "object") return null;
-  const behavior = decision.behavior === "deny" ? "deny"
-    : (decision.behavior === "allow" ? "allow" : null);
+  const behavior =
+    decision.behavior === "deny" ? "deny" : decision.behavior === "allow" ? "allow" : null;
   if (!behavior) return null;
 
   const out = { behavior };
@@ -483,26 +475,26 @@ function sanitizeCodexPermissionOutput(rawBody) {
   } catch {
     return buildCodexNoDecisionOutput();
   }
-  const decision = parsed
-    && parsed.hookSpecificOutput
-    && parsed.hookSpecificOutput.hookEventName === "PermissionRequest"
-    ? parsed.hookSpecificOutput.decision
-    : null;
+  const decision =
+    parsed &&
+    parsed.hookSpecificOutput &&
+    parsed.hookSpecificOutput.hookEventName === "PermissionRequest"
+      ? parsed.hookSpecificOutput.decision
+      : null;
   return buildCodexPermissionOutput(decision);
 }
 
 function buildPermissionBody(payload, resolve, options = {}) {
-  const event = payload && typeof payload.hook_event_name === "string"
-    ? payload.hook_event_name
-    : "";
+  const event =
+    payload && typeof payload.hook_event_name === "string" ? payload.hook_event_name : "";
   if (event !== "PermissionRequest") return null;
 
-  const rawToolInput = payload.tool_input && typeof payload.tool_input === "object"
-    ? payload.tool_input
-    : {};
-  const description = typeof rawToolInput.description === "string" && rawToolInput.description.trim()
-    ? rawToolInput.description.trim().slice(0, 500)
-    : null;
+  const rawToolInput =
+    payload.tool_input && typeof payload.tool_input === "object" ? payload.tool_input : {};
+  const description =
+    typeof rawToolInput.description === "string" && rawToolInput.description.trim()
+      ? rawToolInput.description.trim().slice(0, 500)
+      : null;
   const toolName = typeof payload.tool_name === "string" ? payload.tool_name.trim() : "";
   if (!toolName || /^unknown$/i.test(toolName)) return null;
   const sessionMeta = readFirstSessionMeta(payload.transcript_path);
@@ -536,7 +528,9 @@ function buildPermissionBody(payload, resolve, options = {}) {
   if (codexRole !== ROLE_UNKNOWN) body.codex_session_role = codexRole;
   applyCodexSessionMetaFields(body, payload, sessionMeta, options);
 
-  const toolUseId = normalizeToolUseId(payload.tool_use_id ?? payload.toolUseId ?? payload.toolUseID);
+  const toolUseId = normalizeToolUseId(
+    payload.tool_use_id ?? payload.toolUseId ?? payload.toolUseID
+  );
   const toolInputFingerprint = buildToolInputFingerprint(rawToolInput);
   if (toolUseId) body.tool_use_id = toolUseId;
   if (toolInputFingerprint) body.tool_input_fingerprint = toolInputFingerprint;
@@ -550,7 +544,7 @@ function buildPermissionBody(payload, resolve, options = {}) {
     if (options.authoritativeProcessChain === true) {
       applyOrcaPaneKey(body);
     } else {
-      const metadata = applyLocalProcessFields(body, resolve, {
+      const metadata = applyCodexLocalProcessFields(body, resolve, {
         preferAgentPid: shouldPreferCodexAgentPid(payload, sessionMeta, options),
         event,
       });
@@ -562,9 +556,8 @@ function buildPermissionBody(payload, resolve, options = {}) {
 }
 
 function buildStateBody(payload, resolve, options = {}) {
-  const event = payload && typeof payload.hook_event_name === "string"
-    ? payload.hook_event_name
-    : "";
+  const event =
+    payload && typeof payload.hook_event_name === "string" ? payload.hook_event_name : "";
   const state = EVENT_TO_STATE[event];
   if (!state) return null;
   if (event === "Stop" && payload.stop_hook_active === true) return null;
@@ -610,9 +603,13 @@ function buildStateBody(payload, resolve, options = {}) {
   applyCodexSessionMetaFields(body, payload, sessionMeta, options);
   applyCodexUpstreamFields(body, payload, sessionMeta);
 
-  const toolName = typeof payload.tool_name === "string" && payload.tool_name ? payload.tool_name : null;
-  const toolUseId = normalizeToolUseId(payload.tool_use_id ?? payload.toolUseId ?? payload.toolUseID);
-  const toolInput = payload.tool_input && typeof payload.tool_input === "object" ? payload.tool_input : null;
+  const toolName =
+    typeof payload.tool_name === "string" && payload.tool_name ? payload.tool_name : null;
+  const toolUseId = normalizeToolUseId(
+    payload.tool_use_id ?? payload.toolUseId ?? payload.toolUseID
+  );
+  const toolInput =
+    payload.tool_input && typeof payload.tool_input === "object" ? payload.tool_input : null;
   const toolInputFingerprint = buildToolInputFingerprint(toolInput);
   if (toolName) body.tool_name = toolName;
   // Code Mode does not record nested function calls in JSONL. The completed
@@ -634,7 +631,7 @@ function buildStateBody(payload, resolve, options = {}) {
     if (options.authoritativeProcessChain === true) {
       applyOrcaPaneKey(body);
     } else {
-      const metadata = applyLocalProcessFields(body, resolve, {
+      const metadata = applyCodexLocalProcessFields(body, resolve, {
         preferAgentPid: shouldPreferCodexAgentPid(payload, sessionMeta, options),
         event,
       });
@@ -656,13 +653,13 @@ function requestCodexPermission(body, callback, options = {}) {
     requestOptions.runtimePort = options.preferredPort;
   }
   if (options.windowsProcessChain) requestOptions.windowsProcessChain = options.windowsProcessChain;
-  postPermission(
-    JSON.stringify(body),
-    requestOptions,
-    (ok, port, responseBody) => {
-      callback(ok ? sanitizeCodexPermissionOutput(responseBody) : buildCodexNoDecisionOutput(), ok, port);
-    }
-  );
+  postPermission(JSON.stringify(body), requestOptions, (ok, port, responseBody) => {
+    callback(
+      ok ? sanitizeCodexPermissionOutput(responseBody) : buildCodexNoDecisionOutput(),
+      ok,
+      port
+    );
+  });
 }
 
 function startClawdAndWait(options = {}) {
@@ -694,16 +691,17 @@ function startClawdAndWait(options = {}) {
     };
     const onTimeout = () => {
       if (child && typeof child.kill === "function") {
-        try { child.kill(); } catch {}
+        try {
+          child.kill();
+        } catch {}
       }
       done();
     };
     try {
-      child = spawnProcess(
-        process.execPath,
-        [path.join(__dirname, "auto-start.js")],
-        { stdio: "ignore", windowsHide: true }
-      );
+      child = spawnProcess(process.execPath, [path.join(__dirname, "auto-start.js")], {
+        stdio: "ignore",
+        windowsHide: true,
+      });
       if (!child || typeof child.once !== "function") {
         done();
         return;
@@ -730,13 +728,11 @@ async function runCodexHook(payload, options = {}) {
     const resolveHookWslDistro = options.resolveWslDistro || resolveWslDistro;
     wslDistro = resolveHookWslDistro();
   } catch {}
-  const mayUseLocalProcess = !env.CLAWD_REMOTE
-    && !env.CLAWD_WSL_DISTRO
-    && !wslInterop
-    && !wslDistro;
+  const mayUseLocalProcess =
+    !env.CLAWD_REMOTE && !env.CLAWD_WSL_DISTRO && !wslInterop && !wslDistro;
   const mayUseWindowsProcessChain = platform === "win32" && mayUseLocalProcess;
-  const readHookContext = options.readWindowsProcessChainHookContext
-    || readWindowsProcessChainHookContext;
+  const readHookContext =
+    options.readWindowsProcessChainHookContext || readWindowsProcessChainHookContext;
   const isAlive = options.processAlive || processAlive;
   const observeAttempt = () => {
     if (!mayUseWindowsProcessChain) {
@@ -746,12 +742,19 @@ async function runCodexHook(payload, options = {}) {
     try {
       context = readHookContext("codex", { readRuntimeIdentity: readIdentity });
     } catch {
-      context = { identity: { ok: false, reason: "runtime-read-failed", port: null, ownerPid: null }, observation: null };
+      context = {
+        identity: { ok: false, reason: "runtime-read-failed", port: null, ownerPid: null },
+        observation: null,
+      };
     }
-    const observation = context && context.observation || null;
+    const observation = (context && context.observation) || null;
     let ownerAlive = false;
     if (observation) {
-      try { ownerAlive = isAlive(observation.ownerPid) === true; } catch { ownerAlive = false; }
+      try {
+        ownerAlive = isAlive(observation.ownerPid) === true;
+      } catch {
+        ownerAlive = false;
+      }
     }
     const enabled = !!(observation && observation.agentMode !== "legacy" && ownerAlive);
     return {
@@ -762,13 +765,22 @@ async function runCodexHook(payload, options = {}) {
     };
   };
   const createAttemptResolver = (initialPreferredPort = null, processChainAttempt = null) => {
-    let preferredPort = initialPreferredPort
-      || (processChainAttempt && processChainAttempt.observation && processChainAttempt.observation.port)
-      || (processChainAttempt && processChainAttempt.context
-        && processChainAttempt.context.identity && processChainAttempt.context.identity.port)
-      || null;
+    let preferredPort =
+      initialPreferredPort ||
+      (processChainAttempt &&
+        processChainAttempt.observation &&
+        processChainAttempt.observation.port) ||
+      (processChainAttempt &&
+        processChainAttempt.context &&
+        processChainAttempt.context.identity &&
+        processChainAttempt.context.identity.port) ||
+      null;
     const resolverOptions = {
-      agentNames: { win: new Set(["codex.exe"]), mac: new Set(["codex"]), linux: new Set(["codex"]) },
+      agentNames: {
+        win: new Set(["codex.exe"]),
+        mac: new Set(["codex"]),
+        linux: new Set(["codex"]),
+      },
       platformConfig: config,
       // Interrupt's upstream outer timeout remains three seconds.
       windowsSnapshotTimeoutMs: payload && payload.hook_event_name === "Interrupt" ? 3000 : 5000,
@@ -782,9 +794,11 @@ async function runCodexHook(payload, options = {}) {
         return identity;
       },
     };
-    const resolve = options.resolvePid || (options.createPidResolver
-      ? options.createPidResolver(resolverOptions)
-      : createPidResolver(resolverOptions));
+    const resolve =
+      options.resolvePid ||
+      (options.createPidResolver
+        ? options.createPidResolver(resolverOptions)
+        : createPidResolver(resolverOptions));
     return {
       resolve,
       getPreferredPort: () => preferredPort,
@@ -793,7 +807,10 @@ async function runCodexHook(payload, options = {}) {
 
   if (payload && payload.hook_event_name === "PermissionRequest") {
     const processChainAttempt = observeAttempt();
-    const permissionAttempt = createAttemptResolver(options.preferredPort || null, processChainAttempt);
+    const permissionAttempt = createAttemptResolver(
+      options.preferredPort || null,
+      processChainAttempt
+    );
     let legacyCacheSource = "none";
     const permissionBody = buildPermissionBody(payload, permissionAttempt.resolve, {
       env,
@@ -801,23 +818,31 @@ async function runCodexHook(payload, options = {}) {
       allowDesktopEnvOriginator: mayUseWindowsProcessChain,
       allowDesktopPidPreference: mayUseLocalProcess,
       authoritativeProcessChain: processChainAttempt.authoritative,
-      onProcessMetadata: (metadata) => { legacyCacheSource = metadata && metadata.cacheSource || "none"; },
+      onProcessMetadata: (metadata) => {
+        legacyCacheSource = (metadata && metadata.cacheSource) || "none";
+      },
     });
     if (!permissionBody) return { body: null, posted: false, stdout: "" };
-    const windowsProcessChain = processChainAttempt.enabled ? {
-      agentId: "codex",
-      hookPid: options.hookPid || process.pid,
-      runtimeObservation: processChainAttempt.observation,
-      legacyCacheSource,
-    } : null;
+    const windowsProcessChain = processChainAttempt.enabled
+      ? {
+          agentId: "codex",
+          hookPid: options.hookPid || process.pid,
+          runtimeObservation: processChainAttempt.observation,
+          legacyCacheSource,
+        }
+      : null;
     return new Promise((resolveRun) => {
-      requestCodexPermission(permissionBody, (stdout, posted, port) => {
-        resolveRun({ body: permissionBody, posted: !!posted, port: port || null, stdout });
-      }, {
-        ...options,
-        preferredPort: permissionAttempt.getPreferredPort(),
-        windowsProcessChain,
-      });
+      requestCodexPermission(
+        permissionBody,
+        (stdout, posted, port) => {
+          resolveRun({ body: permissionBody, posted: !!posted, port: port || null, stdout });
+        },
+        {
+          ...options,
+          preferredPort: permissionAttempt.getPreferredPort(),
+          windowsProcessChain,
+        }
+      );
     });
   }
 
@@ -846,8 +871,9 @@ async function runCodexHook(payload, options = {}) {
   // If upstream rewrites the prompts, recognition stops and the hidden thread
   // merely lingers briefly before SessionEnd retires it — never hides a chat.
   const clientEphemeral = isCodexClientEphemeralPayload(payload, { env });
-  const isClientEphemeralSessionStart = !!(clientEphemeral
-    && payload.hook_event_name === "SessionStart");
+  const isClientEphemeralSessionStart = !!(
+    clientEphemeral && payload.hook_event_name === "SessionStart"
+  );
   let codexInternalThread = null;
   if (clientEphemeral && payload.hook_event_name === "UserPromptSubmit") {
     if (isCodexAmbientSuggestionPrompt(payload.prompt)) {
@@ -868,7 +894,9 @@ async function runCodexHook(payload, options = {}) {
       allowDesktopPidPreference: mayUseLocalProcess,
       authoritativeProcessChain: processChainAttempt.authoritative,
       codexInternalThread,
-      onProcessMetadata: (metadata) => { legacyCacheSource = metadata && metadata.cacheSource || "none"; },
+      onProcessMetadata: (metadata) => {
+        legacyCacheSource = (metadata && metadata.cacheSource) || "none";
+      },
     });
     if (!body) return null;
     // Byte-fit before POST so a long CJK assistant_last_output can't trip the
@@ -878,12 +906,14 @@ async function runCodexHook(payload, options = {}) {
     return {
       body: fitted.body,
       preferredPort: attempt.getPreferredPort(),
-      windowsProcessChain: processChainAttempt.enabled ? {
-        agentId: "codex",
-        hookPid: options.hookPid || process.pid,
-        runtimeObservation: processChainAttempt.observation,
-        legacyCacheSource,
-      } : null,
+      windowsProcessChain: processChainAttempt.enabled
+        ? {
+            agentId: "codex",
+            hookPid: options.hookPid || process.pid,
+            runtimeObservation: processChainAttempt.observation,
+            legacyCacheSource,
+          }
+        : null,
     };
   };
 
@@ -897,36 +927,37 @@ async function runCodexHook(payload, options = {}) {
     buildStateAttempt(options.preferredPort || null);
     return { body: null, posted: false, stdout: "" };
   }
-  const postAttempt = (attempt) => new Promise((resolveRun) => {
-    const requestOptions = { timeoutMs: 100 };
-    if (attempt.preferredPort) {
-      requestOptions.preferredPort = attempt.preferredPort;
-      requestOptions.runtimePort = attempt.preferredPort;
-    }
-    if (attempt.windowsProcessChain) requestOptions.windowsProcessChain = attempt.windowsProcessChain;
-    postState(
-      JSON.stringify(attempt.body),
-      requestOptions,
-      (posted, port) => resolveRun({
-        body: attempt.body,
-        posted: !!posted,
-        port: port || null,
-        stdout: "",
-      })
-    );
-  });
+  const postAttempt = (attempt) =>
+    new Promise((resolveRun) => {
+      const requestOptions = { timeoutMs: 100 };
+      if (attempt.preferredPort) {
+        requestOptions.preferredPort = attempt.preferredPort;
+        requestOptions.runtimePort = attempt.preferredPort;
+      }
+      if (attempt.windowsProcessChain)
+        requestOptions.windowsProcessChain = attempt.windowsProcessChain;
+      postState(JSON.stringify(attempt.body), requestOptions, (posted, port) =>
+        resolveRun({
+          body: attempt.body,
+          posted: !!posted,
+          port: port || null,
+          stdout: "",
+        })
+      );
+    });
 
   const firstAttempt = buildStateAttempt(options.preferredPort || null);
   if (!firstAttempt) return { body: null, posted: false, stdout: "" };
   const result = await postAttempt(firstAttempt);
   if (
-    result.posted
-    || payload.hook_event_name !== "SessionStart"
-    || env.CLAWD_REMOTE
-    || env.CLAWD_WSL_DISTRO
-    || wslInterop
-    || wslDistro
-  ) return result;
+    result.posted ||
+    payload.hook_event_name !== "SessionStart" ||
+    env.CLAWD_REMOTE ||
+    env.CLAWD_WSL_DISTRO ||
+    wslInterop ||
+    wslDistro
+  )
+    return result;
 
   const readAutoStartGate = options.readCodexAutoStartGate || readCodexAutoStartGate;
   let autoStartEnabled = false;
@@ -952,7 +983,10 @@ async function main() {
 }
 
 if (require.main === module) {
-  main().then(() => process.exit(0), () => process.exit(0));
+  main().then(
+    () => process.exit(0),
+    () => process.exit(0)
+  );
 }
 
 module.exports = {
@@ -960,7 +994,7 @@ module.exports = {
   EVENT_TO_STATE,
   applyCodexSessionMetaFields,
   applyWindowsStableSidecarEnv,
-  applyLocalProcessFields,
+  applyLocalProcessFields: applyCodexLocalProcessFields,
   buildCodexNoDecisionOutput,
   buildCodexPermissionOutput,
   buildPermissionBody,

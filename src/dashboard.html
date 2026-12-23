@@ -6,7 +6,9 @@
 <title>Sessions</title>
 <link rel="stylesheet" href="a11y-base.css">
 <link rel="stylesheet" href="focus-tokens.css">
+<link rel="stylesheet" href="theme-tokens.css">
 <link rel="stylesheet" href="language-picker.css">
+<link rel="stylesheet" href="bootstrap-shell.css">
 <style>
 * { box-sizing: border-box; }
 
@@ -15,16 +17,14 @@
   --surface: #ffffff;
   --surface-alt: #ececef;
   --text: #18181b;
-  --muted: #6b6b70;
-  --subtle: #9b9ba0;
+  --muted: var(--text-secondary, #52525b);
+  --subtle: var(--text-tertiary, #63636b);
   --border: rgba(0, 0, 0, 0.08);
   --row-border: rgba(0, 0, 0, 0.06);
-  --accent: #d97757;
-  --accent-hover: #c4684a;
-  --running: #16803c;
-  --done: #2563eb;
-  --interrupted: #b45309;
-  --idle: #71717a;
+  --running: #146c32;
+  --done: #1d4ed8;
+  --interrupted: #92400e;
+  --idle: #52525b;
   --scroll-thumb: rgba(0, 0, 0, 0.15);
   --scroll-thumb-hover: rgba(0, 0, 0, 0.25);
 }
@@ -35,8 +35,8 @@
     --surface: #232327;
     --surface-alt: #18181b;
     --text: #f4f4f5;
-    --muted: #a1a1aa;
-    --subtle: #71717a;
+    --muted: var(--text-secondary, #a1a1aa);
+    --subtle: var(--text-tertiary, #94949e);
     --border: rgba(255, 255, 255, 0.08);
     --row-border: rgba(255, 255, 255, 0.06);
     --running: #22c55e;
@@ -832,7 +832,7 @@ h1 {
   padding: 1px 6px;
   border-radius: 8px;
   background: var(--surface-alt);
-  color: var(--text-secondary);
+  color: var(--muted);
   white-space: nowrap;
 }
 
@@ -841,7 +841,7 @@ h1 {
   padding: 1px 6px;
   border-radius: 8px;
   background: rgba(222, 136, 109, 0.18);
-  color: #c4684c;
+  color: #9a3412;
   white-space: nowrap;
   max-width: 12em;
   overflow: hidden;
@@ -859,11 +859,17 @@ h1 {
 }
 .source-badge.source-wsl {
   background: rgba(76, 166, 79, 0.15);
-  color: #4ca64f;
+  color: #146c32;
 }
 .source-badge.source-ssh {
   background: rgba(66, 133, 244, 0.15);
-  color: #4285f4;
+  color: #1d4ed8;
+}
+
+@media (prefers-color-scheme: dark) {
+  .profile-badge { background: rgba(222, 136, 109, 0.24); color: #f0a58c; }
+  .source-badge.source-wsl { background: rgba(76, 166, 79, 0.20); color: #4ade80; }
+  .source-badge.source-ssh { background: rgba(66, 133, 244, 0.20); color: #60a5fa; }
 }
 
 .actions {
@@ -906,8 +912,41 @@ h1 {
 
 .mark-read-button:hover:not(:disabled) {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   border-color: transparent;
+}
+
+.session-title-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.session-title-row .session-title {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.rename-session-button {
+  flex: 0 0 auto;
+  min-width: var(--a11y-target-min, 24px);
+  min-height: var(--a11y-target-min, 24px);
+  width: var(--a11y-target-min, 24px);
+  height: var(--a11y-target-min, 24px);
+  padding: 0;
+  border-color: transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rename-session-button:hover:not(:disabled) {
+  background: var(--surface-alt);
+  color: var(--text);
 }
 
 button {
@@ -916,12 +955,21 @@ button {
   border: 1px solid transparent;
   border-radius: 7px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   font: inherit;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   padding: 0 10px;
+}
+
+button:focus-visible,
+.hide-session-button:focus-visible,
+.rename-session-button:focus-visible,
+.quota-refresh-button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner);
 }
 
 button:hover:not(:disabled) { background: var(--accent-hover); }
@@ -1019,12 +1067,42 @@ button:disabled {
       <div id="quickBanner" class="quick-banner" role="status" aria-live="polite" hidden></div>
       <div id="quotaSummary" class="quota-summary" hidden></div>
     </header>
-    <main id="content" class="content" aria-live="polite" data-language-picker-boundary></main>
+    <main id="content" class="content" data-language-picker-boundary aria-busy="true">
+      <div class="bootstrap-skeleton bootstrap-skeleton-dashboard" role="status" aria-live="polite">
+        <span class="sr-only">Loading sessions…</span>
+        <div class="bootstrap-skeleton-card" aria-hidden="true">
+          <div class="bootstrap-skeleton-circle"></div>
+          <div class="bootstrap-skeleton-lines">
+            <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-title"></div>
+            <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-sub"></div>
+          </div>
+          <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-pill"></div>
+        </div>
+        <div class="bootstrap-skeleton-card" aria-hidden="true">
+          <div class="bootstrap-skeleton-circle"></div>
+          <div class="bootstrap-skeleton-lines">
+            <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-title"></div>
+            <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-sub"></div>
+          </div>
+          <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-pill"></div>
+        </div>
+        <div class="bootstrap-skeleton-card" aria-hidden="true">
+          <div class="bootstrap-skeleton-circle"></div>
+          <div class="bootstrap-skeleton-lines">
+            <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-title"></div>
+            <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-sub"></div>
+          </div>
+          <div class="bootstrap-skeleton-bar bootstrap-skeleton-bar-pill"></div>
+        </div>
+      </div>
+    </main>
   </div>
+  <script src="./live-announcer.js"></script>
   <script src="./session-focus-unavailable.js"></script>
   <script src="./language-picker.js"></script>
   <script src="./quota-balance.js"></script>
   <script src="./status-indicator.js"></script>
+  <script src="./bootstrap-shell.js"></script>
   <script src="./dashboard-renderer.js"></script>
 </body>
 </html>
