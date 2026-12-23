@@ -210,7 +210,13 @@ function createRuntime(options = {}) {
 
 test("Settings renderer crash invokes the reset callback", () => {
   let resets = 0;
-  const { runtime } = createRuntime({ runtime: { onRendererReset: () => { resets += 1; } } });
+  const { runtime } = createRuntime({
+    runtime: {
+      onRendererReset: () => {
+        resets += 1;
+      },
+    },
+  });
   runtime.open();
   const win = FakeBrowserWindow.instances[0];
 
@@ -221,7 +227,13 @@ test("Settings renderer crash invokes the reset callback", () => {
 
 test("only a main-frame document navigation resets the Settings preview", () => {
   let resets = 0;
-  const { runtime } = createRuntime({ runtime: { onRendererReset: () => { resets += 1; } } });
+  const { runtime } = createRuntime({
+    runtime: {
+      onRendererReset: () => {
+        resets += 1;
+      },
+    },
+  });
   runtime.open();
   const win = FakeBrowserWindow.instances[0];
 
@@ -234,7 +246,13 @@ test("only a main-frame document navigation resets the Settings preview", () => 
 
 test("events from a closed or superseded Settings window cannot reset the current page", () => {
   let resets = 0;
-  const { runtime } = createRuntime({ runtime: { onRendererReset: () => { resets += 1; } } });
+  const { runtime } = createRuntime({
+    runtime: {
+      onRendererReset: () => {
+        resets += 1;
+      },
+    },
+  });
   runtime.open();
   const oldWindow = FakeBrowserWindow.instances[0];
   oldWindow.emit("closed");
@@ -256,8 +274,9 @@ test("Settings renderer reset events are optional when no callback is wired", ()
   runtime.open();
   const win = FakeBrowserWindow.instances[0];
   assert.doesNotThrow(() => win.emitWebContents("render-process-gone"));
-  assert.doesNotThrow(() => win.emitWebContents(
-    "did-start-navigation", {}, "file:///settings.html", false, true));
+  assert.doesNotThrow(() =>
+    win.emitWebContents("did-start-navigation", {}, "file:///settings.html", false, true)
+  );
 });
 
 test("Settings window accepts a webContents stub without on", () => {
@@ -280,7 +299,8 @@ test("settings window runtime creates the Settings BrowserWindow with taskbar id
     runtime: {
       onBeforeCreate: () => events.push("before-create"),
       onBeforeClosed: () => events.push("before-closed"),
-      onAfterClosed: () => events.push(runtime.getWindow() === null ? "after-closed-null" : "after-closed-live"),
+      onAfterClosed: () =>
+        events.push(runtime.getWindow() === null ? "after-closed-null" : "after-closed-live"),
     },
   }));
 
@@ -297,8 +317,11 @@ test("settings window runtime creates the Settings BrowserWindow with taskbar id
   assert.strictEqual(win.options.backgroundColor, "#1c1c1f");
   assert.strictEqual(win.options.webPreferences.preload, "C:\\app\\src\\preload-settings.js");
   assert.strictEqual(win.options.webPreferences.nodeIntegration, false);
-  assert.strictEqual(win.options.acceptFirstMouse, undefined,
-    "non-macOS windows never set acceptFirstMouse");
+  assert.strictEqual(
+    win.options.acceptFirstMouse,
+    undefined,
+    "non-macOS windows never set acceptFirstMouse"
+  );
   assert.strictEqual(win.options.webPreferences.contextIsolation, true);
   assert.deepStrictEqual(win.options.webPreferences.additionalArguments, [
     "--discord-default-app-id-present=0",
@@ -336,8 +359,11 @@ test("macOS settings window passes acceptFirstMouse so the first click reaches t
   runtime.open();
   assert.strictEqual(FakeBrowserWindow.instances.length, 1);
   const win = FakeBrowserWindow.instances[0];
-  assert.strictEqual(win.options.acceptFirstMouse, true,
-    "the pet app lives in the background; the first click must not be eaten by window activation");
+  assert.strictEqual(
+    win.options.acceptFirstMouse,
+    true,
+    "the pet app lives in the background; the first click must not be eaten by window activation"
+  );
 });
 
 test("settings window uses and refreshes the localized title", () => {
@@ -372,7 +398,7 @@ test("did-finish-load reapplies the localized title after the HTML <title> loads
   assert.deepStrictEqual(
     win.calls.at(-1),
     ["setTitle", "Clawd 設定"],
-    "localized title reapplied after did-finish-load",
+    "localized title reapplied after did-finish-load"
   );
 });
 
@@ -384,14 +410,14 @@ test("settings window injects the Discord default-App-ID flag into the sandboxed
   present.runtime.open();
   assert.deepStrictEqual(
     FakeBrowserWindow.instances[0].options.webPreferences.additionalArguments,
-    ["--discord-default-app-id-present=1"],
+    ["--discord-default-app-id-present=1"]
   );
 
   const absent = createRuntime({ runtime: { discordDefaultAppIdPresent: false } });
   absent.runtime.open();
   assert.deepStrictEqual(
     FakeBrowserWindow.instances[0].options.webPreferences.additionalArguments,
-    ["--discord-default-app-id-present=0"],
+    ["--discord-default-app-id-present=0"]
   );
 });
 
@@ -420,28 +446,32 @@ test("settings window holds a requested recap tab until the new renderer is read
   const { runtime } = createRuntime();
   runtime.open({ tab: "recap" });
   const win = FakeBrowserWindow.instances[0];
-  assert.equal(win.calls.some((call) => Array.isArray(call) && call[0] === "send"), false);
+  assert.equal(
+    win.calls.some((call) => Array.isArray(call) && call[0] === "send"),
+    false
+  );
 
   win.emitWebContents("did-finish-load");
-  assert.deepStrictEqual(win.calls.find((call) => Array.isArray(call) && call[0] === "send"), [
-    "send",
-    "settings:select-tab",
-    "recap",
-  ]);
+  assert.deepStrictEqual(
+    win.calls.find((call) => Array.isArray(call) && call[0] === "send"),
+    ["send", "settings:select-tab", "recap"]
+  );
 });
 
 test("settings window accepts a requested sessions tab through the whitelist", () => {
   const { runtime } = createRuntime();
   runtime.open({ tab: "sessions" });
   const win = FakeBrowserWindow.instances[0];
-  assert.equal(win.calls.some((call) => Array.isArray(call) && call[0] === "send"), false);
+  assert.equal(
+    win.calls.some((call) => Array.isArray(call) && call[0] === "send"),
+    false
+  );
 
   win.emitWebContents("did-finish-load");
-  assert.deepStrictEqual(win.calls.find((call) => Array.isArray(call) && call[0] === "send"), [
-    "send",
-    "settings:select-tab",
-    "sessions",
-  ]);
+  assert.deepStrictEqual(
+    win.calls.find((call) => Array.isArray(call) && call[0] === "send"),
+    ["send", "settings:select-tab", "sessions"]
+  );
 });
 
 test("settings window coalesces live recap changes after the renderer is ready", () => {
@@ -449,7 +479,10 @@ test("settings window coalesces live recap changes after the renderer is ready",
   runtime.open();
   const win = FakeBrowserWindow.instances[0];
   assert.equal(runtime.notifyRecapChanged(), false);
-  assert.equal(timers.some((timer) => timer.delay === 500 && !timer.cleared), false);
+  assert.equal(
+    timers.some((timer) => timer.delay === 500 && !timer.cleared),
+    false
+  );
   win.emitWebContents("did-finish-load");
   win.calls = [];
 
@@ -468,13 +501,15 @@ test("settings window deep-link survives a reopen before load and reaches a mini
   runtime.open();
   const win = FakeBrowserWindow.instances[0];
   runtime.open({ tab: "recap" });
-  assert.equal(win.calls.some((call) => Array.isArray(call) && call[0] === "send"), false);
+  assert.equal(
+    win.calls.some((call) => Array.isArray(call) && call[0] === "send"),
+    false
+  );
   win.emitWebContents("did-finish-load");
-  assert.deepStrictEqual(win.calls.find((call) => Array.isArray(call) && call[0] === "send"), [
-    "send",
-    "settings:select-tab",
-    "recap",
-  ]);
+  assert.deepStrictEqual(
+    win.calls.find((call) => Array.isArray(call) && call[0] === "send"),
+    ["send", "settings:select-tab", "recap"]
+  );
 
   win.emit("ready-to-show");
   const lift = findPendingTimer(timers, 200);
@@ -498,7 +533,10 @@ test("ordinary or invalid Settings opens never send a forced tab", () => {
   const win = FakeBrowserWindow.instances[0];
   win.emitWebContents("did-finish-load");
   runtime.open();
-  assert.equal(win.calls.some((call) => Array.isArray(call) && call[0] === "send"), false);
+  assert.equal(
+    win.calls.some((call) => Array.isArray(call) && call[0] === "send"),
+    false
+  );
 });
 
 test("settings window runtime defers opening until Electron is ready", () => {
@@ -566,7 +604,7 @@ test("settings window runtime restores saved bounds on the saved display", () =>
   assert.strictEqual(petBoundsReads, 0);
   assert.deepStrictEqual(
     { x: win.options.x, y: win.options.y, width: win.options.width, height: win.options.height },
-    saved,
+    saved
   );
   assert.deepStrictEqual(scaleBounds, [saved, saved]);
 });
@@ -587,7 +625,7 @@ test("saved outer bounds override native constructor frame drift", () => {
   assert.deepStrictEqual(win.getBounds(), saved);
   assert.deepStrictEqual(
     win.calls.find((call) => Array.isArray(call) && call[0] === "setBounds"),
-    ["setBounds", saved],
+    ["setBounds", saved]
   );
 });
 
@@ -631,7 +669,7 @@ test("saved Settings bounds are clamped to a live work area and current scaled m
 
   assert.deepStrictEqual(
     { x: win.options.x, y: win.options.y, width: win.options.width, height: win.options.height },
-    { x: 400, y: 100, width: 800, height: 600 },
+    { x: 400, y: 100, width: 800, height: 600 }
   );
   assert.strictEqual(win.options.minWidth, 800);
   assert.strictEqual(win.options.minHeight, 600);
@@ -650,7 +688,7 @@ test("saved Settings bounds clamp correctly on a negative-origin display", () =>
   const win = FakeBrowserWindow.instances[0];
   assert.deepStrictEqual(
     { x: win.options.x, y: win.options.y, width: win.options.width, height: win.options.height },
-    { x: -1920, y: 0, width: 900, height: 650 },
+    { x: -1920, y: 0, width: 900, height: 650 }
   );
 });
 
@@ -667,7 +705,7 @@ test("a tiny work area caps both restored bounds and BrowserWindow minimums", ()
   const win = FakeBrowserWindow.instances[0];
   assert.deepStrictEqual(
     { x: win.options.x, y: win.options.y, width: win.options.width, height: win.options.height },
-    { x: 50, y: 60, width: 500, height: 400 },
+    { x: 50, y: 60, width: 500, height: 400 }
   );
   assert.strictEqual(win.options.minWidth, 500);
   assert.strictEqual(win.options.minHeight, 400);
@@ -686,7 +724,7 @@ test("invalid saved Settings bounds fall back to pet-display centering", () => {
   const win = FakeBrowserWindow.instances[0];
   assert.deepStrictEqual(
     { x: win.options.x, y: win.options.y, width: win.options.width, height: win.options.height },
-    { x: 1680, y: 160, width: 800, height: 660 },
+    { x: 1680, y: 160, width: 800, height: 660 }
   );
 });
 
@@ -744,7 +782,10 @@ test("settings window runtime skips temporary front lift outside Windows", () =>
   win.emit("ready-to-show");
 
   assert.deepStrictEqual(win.calls.slice(-3), ["show", "moveTop", "focus"]);
-  assert.strictEqual(win.calls.some((call) => Array.isArray(call) && call[0] === "setAlwaysOnTop"), false);
+  assert.strictEqual(
+    win.calls.some((call) => Array.isArray(call) && call[0] === "setAlwaysOnTop"),
+    false
+  );
 });
 
 test("settings window move re-applies text scale and pokes the slider context (debounced)", () => {
@@ -796,13 +837,14 @@ test("settings window move and resize persist normal bounds with a shared deboun
   assert.deepStrictEqual(saved, []);
 
   saveTimers[1].callback();
-  assert.deepStrictEqual(saved, [
-    { x: 310, y: 220, width: 880, height: 620 },
-  ]);
+  assert.deepStrictEqual(saved, [{ x: 310, y: 220, width: 880, height: 620 }]);
 
   // A duplicate native event after the same geometry must not rewrite prefs.
   win.emit("resize");
-  timers.filter((timer) => timer.delay === 500).at(-1).callback();
+  timers
+    .filter((timer) => timer.delay === 500)
+    .at(-1)
+    .callback();
   assert.strictEqual(saved.length, 1);
 });
 
@@ -828,8 +870,13 @@ test("persisted Settings bounds are used when the window is recreated", () => {
   runtime.open();
   const reopened = FakeBrowserWindow.instances[1];
   assert.deepStrictEqual(
-    { x: reopened.options.x, y: reopened.options.y, width: reopened.options.width, height: reopened.options.height },
-    persisted,
+    {
+      x: reopened.options.x,
+      y: reopened.options.y,
+      width: reopened.options.width,
+      height: reopened.options.height,
+    },
+    persisted
   );
 });
 
@@ -854,9 +901,7 @@ test("settings window close flushes pending geometry and saves normal, not maxim
 
   win.emit("close");
   assert.strictEqual(pendingSave.cleared, true);
-  assert.deepStrictEqual(saved, [
-    { x: 260, y: 180, width: 920, height: 680 },
-  ]);
+  assert.deepStrictEqual(saved, [{ x: 260, y: 180, width: 920, height: 680 }]);
 
   win.emit("closed");
   assert.strictEqual(runtime.getWindow(), null);
@@ -868,9 +913,7 @@ test("a synchronous persistence error remains retryable", () => {
     runtime: {
       onSaveBounds: (bounds) => {
         attempts.push(bounds);
-        return attempts.length === 1
-          ? { status: "error", message: "read only" }
-          : { status: "ok" };
+        return attempts.length === 1 ? { status: "error", message: "read only" } : { status: "ok" };
       },
     },
   });
@@ -879,9 +922,15 @@ test("a synchronous persistence error remains retryable", () => {
   const win = FakeBrowserWindow.instances[0];
   win.normalBounds = { x: 310, y: 220, width: 880, height: 620 };
   win.emit("resize");
-  timers.filter((timer) => timer.delay === 500).at(-1).callback();
+  timers
+    .filter((timer) => timer.delay === 500)
+    .at(-1)
+    .callback();
   win.emit("resize");
-  timers.filter((timer) => timer.delay === 500).at(-1).callback();
+  timers
+    .filter((timer) => timer.delay === 500)
+    .at(-1)
+    .callback();
 
   assert.strictEqual(attempts.length, 2);
 });
@@ -892,9 +941,9 @@ test("an asynchronous persistence error remains retryable", async () => {
     runtime: {
       onSaveBounds: (bounds) => {
         attempts.push(bounds);
-        return Promise.resolve(attempts.length === 1
-          ? { status: "error", message: "disk full" }
-          : { status: "ok" });
+        return Promise.resolve(
+          attempts.length === 1 ? { status: "error", message: "disk full" } : { status: "ok" }
+        );
       },
     },
   });
@@ -903,11 +952,17 @@ test("an asynchronous persistence error remains retryable", async () => {
   const win = FakeBrowserWindow.instances[0];
   win.normalBounds = { x: 310, y: 220, width: 880, height: 620 };
   win.emit("resize");
-  timers.filter((timer) => timer.delay === 500).at(-1).callback();
+  timers
+    .filter((timer) => timer.delay === 500)
+    .at(-1)
+    .callback();
   await Promise.resolve();
   await Promise.resolve();
   win.emit("resize");
-  timers.filter((timer) => timer.delay === 500).at(-1).callback();
+  timers
+    .filter((timer) => timer.delay === 500)
+    .at(-1)
+    .callback();
 
   assert.strictEqual(attempts.length, 2);
 });
@@ -950,7 +1005,9 @@ test("normal-bounds lookup falls back to current bounds when unavailable", () =>
   runtime.open();
   const win = FakeBrowserWindow.instances[0];
   win.bounds = { x: 330, y: 240, width: 860, height: 610 };
-  win.getNormalBounds = () => { throw new Error("unsupported"); };
+  win.getNormalBounds = () => {
+    throw new Error("unsupported");
+  };
   win.emit("close");
 
   assert.deepStrictEqual(writes, [{ x: 330, y: 240, width: 860, height: 610 }]);
@@ -968,6 +1025,43 @@ test("applyTextScaleToWindow pokes the slider context even when zoom injection i
 
   runtime.applyTextScaleToWindow();
   assert.deepStrictEqual(sends, ["settings:text-scale-context-changed"]);
+});
+
+test("applyTextScaleToWindow clamps minimum size and bounds inside the active work area at 200%", () => {
+  let scale = 1;
+  const workArea = { x: 0, y: 0, width: 1280, height: 800 };
+  const { runtime } = createRuntime({
+    runtime: {
+      getTextScale: () => scale,
+      getNearestWorkArea: () => workArea,
+    },
+  });
+
+  runtime.open();
+  const win = FakeBrowserWindow.instances[0];
+  const minSizeCalls = [];
+  const setBoundsCalls = [];
+  win.setMinimumSize = (w, h) => minSizeCalls.push([w, h]);
+  win.setBounds = (next) => {
+    setBoundsCalls.push(next);
+    win.bounds = { ...next };
+  };
+  win.bounds = { x: 400, y: 200, width: 800, height: 660 };
+
+  scale = 2.0;
+  runtime.applyTextScaleToWindow();
+
+  assert.deepStrictEqual(minSizeCalls.at(-1), [1280, 800]);
+  const finalBounds = setBoundsCalls.at(-1);
+  assert.ok(finalBounds, "setBounds should be called when growing to the clamped minimum");
+  assert.ok(
+    finalBounds.x >= workArea.x && finalBounds.x + finalBounds.width <= workArea.x + workArea.width
+  );
+  assert.ok(
+    finalBounds.y >= workArea.y &&
+      finalBounds.y + finalBounds.height <= workArea.y + workArea.height
+  );
+  assert.deepStrictEqual(finalBounds, { x: 0, y: 0, width: 1280, height: 800 });
 });
 
 test("notifySizeContextChanged sends only to a live Settings webContents", () => {

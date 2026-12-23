@@ -16,12 +16,13 @@ function checkFeishuApproval(options = {}) {
       level: null,
       reason: "disabled",
       detail: "Feishu/Lark remote approval is disabled.",
+      detailKey: "doctorDetailFeishuDisabled",
     };
   }
 
   const ready = (options.readiness || feishuApprovalSettings.readiness)(
     config,
-    options.secrets || {},
+    options.secrets || {}
   );
   if (ready && ready.ready === true) {
     return {
@@ -30,11 +31,13 @@ function checkFeishuApproval(options = {}) {
       level: null,
       reason: "ready",
       detail: "Feishu/Lark remote approval is configured.",
+      detailKey: "doctorDetailFeishuReady",
     };
   }
 
   const reason = ready && ready.reason ? ready.reason : "invalid-config";
   const legacy = LEGACY_PROVENANCE_REASONS.has(reason);
+  const reasonText = String((ready && ready.message) || reason);
   return {
     id: "feishu-approval",
     status: "warning",
@@ -42,7 +45,15 @@ function checkFeishuApproval(options = {}) {
     reason,
     detail: legacy
       ? "Saved Feishu/Lark credentials predate platform binding. Open Settings -> Permissions & approval -> IM channels, choose Feishu or Lark, save App ID/App Secret again, then save the approver again."
-      : `Feishu/Lark remote approval is enabled but unavailable: ${(ready && ready.message) || reason}.`,
+      : `Feishu/Lark remote approval is enabled but unavailable: ${reasonText}.`,
+    detailKey: legacy ? "doctorDetailFeishuLegacyProvenance" : "doctorDetailFeishuUnavailable",
+    ...(legacy
+      ? {
+          textHint:
+            "Open Settings -> Permissions & approval -> IM channels, choose Feishu or Lark, save App ID/App Secret again, then save the approver again.",
+          hintKey: "doctorHintFeishuLegacyProvenance",
+        }
+      : { detailParams: { reason: reasonText } }),
   };
 }
 

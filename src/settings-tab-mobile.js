@@ -4,7 +4,6 @@
   const MOBILE_INFO_RETRY_MS = 200;
   const MOBILE_INFO_MAX_RETRIES = 10;
 
-  let runtime = null;
   let helpers = null;
   let state = null;
   let infoContainer = null;
@@ -33,19 +32,21 @@
 
   function isReadyMobileInfo(info) {
     return !!(
-      info
-      && info.status === "ok"
-      && Number.isInteger(info.port)
-      && info.port > 0
-      && typeof info.lanIp === "string"
-      && info.lanIp
+      info &&
+      info.status === "ok" &&
+      Number.isInteger(info.port) &&
+      info.port > 0 &&
+      typeof info.lanIp === "string" &&
+      info.lanIp
     );
   }
 
   function buildStatusLine(enabled) {
-    return helpers.buildStatusLine(enabled
-      ? { tone: "ok", text: t("mobileStatusRunning") }
-      : { tone: "off", text: t("mobileStatusOff") });
+    return helpers.buildStatusLine(
+      enabled
+        ? { tone: "ok", text: t("mobileStatusRunning") }
+        : { tone: "off", text: t("mobileStatusOff") }
+    );
   }
 
   // Card header for the LAN card: name + Beta tag + status sentence on the
@@ -122,11 +123,13 @@
   }
 
   function showPairingError(result, titleKey) {
-    const message = result && result.partialReset
-      ? t("mobilePartialResetFailure")
-      : (result && result.message) || t("mobileError");
+    const message =
+      result && result.partialReset
+        ? t("mobilePartialResetFailure")
+        : (result && result.message) || t("mobileError");
     return helpers.showSettingsDialog({
-      title: t(titleKey), detail: message,
+      title: t(titleKey),
+      detail: message,
       actions: [{ id: "ok", label: t("mobileDismiss"), defaultFocus: true }],
     });
   }
@@ -143,15 +146,17 @@
       [1, "second"],
     ];
     const [seconds, unit] = units.find(([size]) => elapsed >= size) || units[units.length - 1];
-    const time = new Intl.RelativeTimeFormat(state.snapshot.lang || "en", { numeric: "auto" })
-      .format(-Math.floor(elapsed / seconds), unit);
+    const time = new Intl.RelativeTimeFormat(state.snapshot.lang || "en", {
+      numeric: "auto",
+    }).format(-Math.floor(elapsed / seconds), unit);
     return t("mobileDeviceLastSeen").replace("{time}", time);
   }
 
   function showDeviceError(result, titleKey) {
-    const detail = result && result.partialRevoke
-      ? t("mobilePartialRevokeFailure")
-      : (result && result.message) || t("mobileDevicesError");
+    const detail =
+      result && result.partialRevoke
+        ? t("mobilePartialRevokeFailure")
+        : (result && result.message) || t("mobileDevicesError");
     return helpers.showSettingsDialog({
       title: t(titleKey),
       detail,
@@ -232,8 +237,10 @@
       status.textContent = deviceStatus(device);
       const paired = document.createElement("div");
       paired.className = "row-desc";
-      paired.textContent = t("mobileDevicePairedAt")
-        .replace("{time}", new Date(device.createdAt).toLocaleString(state.snapshot.lang || "en"));
+      paired.textContent = t("mobileDevicePairedAt").replace(
+        "{time}",
+        new Date(device.createdAt).toLocaleString(state.snapshot.lang || "en")
+      );
       text.appendChild(status);
       text.appendChild(paired);
       if (device.origin === "legacy") {
@@ -256,7 +263,9 @@
       size: "compact",
       className: "danger mobile-device-revoke",
     });
-    revoke.addEventListener("click", () => device ? revokeDevice(device, revoke) : revokeLegacy(revoke));
+    revoke.addEventListener("click", () =>
+      device ? revokeDevice(device, revoke) : revokeLegacy(revoke)
+    );
     control.appendChild(revoke);
     row.appendChild(text);
     row.appendChild(control);
@@ -272,12 +281,15 @@
     } catch (err) {
       result = { status: "error", message: err.message };
     }
-    if (container !== devicesContainer || !container.isConnected || revision !== devicesRevision) return null;
+    if (container !== devicesContainer || !container.isConnected || revision !== devicesRevision)
+      return null;
     const signature = JSON.stringify(result);
     if (signature === lastDevices) {
       if (result && result.status === "ok") {
         const statuses = container.querySelectorAll(".mobile-device-status");
-        result.devices.forEach((device, index) => { statuses[index].textContent = deviceStatus(device); });
+        result.devices.forEach((device, index) => {
+          statuses[index].textContent = deviceStatus(device);
+        });
       }
       return result;
     }
@@ -310,22 +322,35 @@
     const foot = document.createElement("div");
     foot.className = "channel-foot";
     const refresh = helpers.buildButton({
-      labelKey: "mobileRefreshPairCode", tone: "quiet", size: "compact",
+      labelKey: "mobileRefreshPairCode",
+      tone: "quiet",
+      size: "compact",
       className: "channel-foot-link mobile-refresh-pair-code",
     });
     refresh.addEventListener("click", () => {
-      if (!window.settingsAPI || typeof window.settingsAPI.refreshMobilePairCode !== "function") return;
+      if (!window.settingsAPI || typeof window.settingsAPI.refreshMobilePairCode !== "function")
+        return;
       window.settingsAPI.refreshMobilePairCode().then((result) => {
         if (result && result.status === "ok") refreshMobileData();
         else showPairingError(result, "mobileRefreshPairCode");
       });
     });
     const reset = helpers.buildButton({
-      labelKey: "mobileReset", tone: "quiet", size: "compact",
+      labelKey: "mobileReset",
+      tone: "quiet",
+      size: "compact",
       className: "channel-foot-link danger mobile-reset",
     });
-    reset.addEventListener("click", () => {
-      if (!window.confirm(t("mobileResetConfirm"))) return;
+    reset.addEventListener("click", async () => {
+      const actionId = await helpers.showSettingsConfirmModal({
+        title: t("mobileResetConfirmTitle"),
+        detail: t("mobileResetConfirm"),
+        actions: [
+          { id: "cancel", label: t("mobileResetCancel"), tone: "neutral", defaultFocus: true },
+          { id: "reset", label: t("mobileResetConfirmAction"), tone: "danger" },
+        ],
+      });
+      if (actionId !== "reset") return;
       if (!window.settingsAPI || typeof window.settingsAPI.resetMobileAccess !== "function") return;
       window.settingsAPI.resetMobileAccess().then((result) => {
         if (result && result.status === "ok") refreshMobileData();
@@ -340,9 +365,15 @@
   function schedulePairInfoRefresh(container) {
     clearTimeout(pairInfoTimer);
     pairInfoTimer = setTimeout(() => {
-      if (container !== infoContainer || !container.isConnected || state.snapshot.mobilePreviewEnabled !== true) return;
-      const visible = document.visibilityState !== "hidden"
-        && (typeof container.getClientRects !== "function" || container.getClientRects().length > 0);
+      if (
+        container !== infoContainer ||
+        !container.isConnected ||
+        state.snapshot.mobilePreviewEnabled !== true
+      )
+        return;
+      const visible =
+        document.visibilityState !== "hidden" &&
+        (typeof container.getClientRects !== "function" || container.getClientRects().length > 0);
       if (visible) refreshMobileData();
       schedulePairInfoRefresh(container);
     }, 5000);
@@ -368,7 +399,10 @@
 
   function renderConnectionInfo(container, attempt = 0, refresh = false) {
     const revision = ++infoRevision;
-    if (!refresh) { container.innerHTML = ""; lastInfo = null; }
+    if (!refresh) {
+      container.innerHTML = "";
+      lastInfo = null;
+    }
     const snapshot = (state && state.snapshot) || {};
     const enabled = snapshot.mobilePreviewEnabled === true;
     if (!enabled) return;
@@ -382,12 +416,13 @@
       if (!container.parentNode || container !== infoContainer || revision !== infoRevision) return;
       if (!isReadyMobileInfo(info)) {
         if (
-          attempt < MOBILE_INFO_MAX_RETRIES
-          && info
-          && (info.status === "starting" || info.status === "ok")
+          attempt < MOBILE_INFO_MAX_RETRIES &&
+          info &&
+          (info.status === "starting" || info.status === "ok")
         ) {
           setTimeout(() => {
-            if (container === infoContainer && container.isConnected) renderConnectionInfo(container, attempt + 1);
+            if (container === infoContainer && container.isConnected)
+              renderConnectionInfo(container, attempt + 1);
           }, MOBILE_INFO_RETRY_MS);
           return;
         }
@@ -413,9 +448,14 @@
         container.appendChild(buildConnectionRow("mobileConnPairCode", code, "mobile-pair-code"));
       }
       if (Number.isFinite(info.pairExpiresAt)) {
-        container.appendChild(buildConnectionRow(
-          "mobileConnPairExpires", new Date(info.pairExpiresAt).toLocaleTimeString(), "", { copyable: false }
-        ));
+        container.appendChild(
+          buildConnectionRow(
+            "mobileConnPairExpires",
+            new Date(info.pairExpiresAt).toLocaleTimeString(),
+            "",
+            { copyable: false }
+          )
+        );
       }
       if (info.pairUrl) {
         container.appendChild(buildConnectionRow("mobileConnUrl", info.pairUrl, "mobile-pair-url"));
@@ -423,7 +463,7 @@
     });
   }
 
-  // Body of the LAN approval card inside the Permissions tab's LAN approval
+  // Body of the LAN preview card inside the Permissions tab's LAN preview
   // sub-page (the card frame — header, status sentence, collapse — is built by
   // settings-tab-telegram-approval.js next to the other channels).
   function renderChannelBody(container) {
@@ -438,7 +478,7 @@
       labelKey: "mobilePermissionToggle",
       descKey: "mobilePermissionToggleDesc",
       disabled: !parentEnabled,
-      onToggle: function({ nextRaw }) {
+      onToggle: function ({ nextRaw }) {
         if (!window.settingsAPI || typeof window.settingsAPI.command !== "function") {
           return Promise.resolve({ status: "error", message: "Settings command API unavailable" });
         }
@@ -449,46 +489,66 @@
             resetAccess: false,
           });
         }
-        return helpers.showSettingsDialog({
-          title: t("mobilePermissionConsentTitle"),
-          detail: t("mobilePermissionConsentDetail"),
-          iconText: "!",
-          dismissOnBackdrop: false,
-          actions: [
-            { id: "reset", label: t("mobilePermissionConsentReset"), tone: "accent", defaultFocus: true },
-            { id: "keep", label: t("mobilePermissionConsentKeep"), tone: "neutral" },
-            { id: "cancel", label: t("permissionAutomationCancel"), tone: "neutral" },
-          ],
-        }).then(function(choice) {
-          if (choice !== "reset" && choice !== "keep") {
-            return { status: "ok", noop: true };
-          }
-          return window.settingsAPI.command("setMobilePermissionPreviewEnabled", {
-            enabled: true,
-            confirmed: true,
-            resetAccess: choice === "reset",
-          }).then(function(result) {
-            // Token reset is an irreversible pre-commit phase. Even if the
-            // later preference write fails, replace the stale pairing display.
-            if (result && result.tokenReset === true && infoContainer) {
-              refreshMobileData();
+        return helpers
+          .showSettingsDialog({
+            title: t("mobilePermissionConsentTitle"),
+            detail: t("mobilePermissionConsentDetail"),
+            iconText: "!",
+            dismissOnBackdrop: false,
+            actions: [
+              {
+                id: "reset",
+                label: t("mobilePermissionConsentReset"),
+                tone: "accent",
+                defaultFocus: true,
+              },
+              { id: "keep", label: t("mobilePermissionConsentKeep"), tone: "neutral" },
+              { id: "cancel", label: t("permissionAutomationCancel"), tone: "neutral" },
+            ],
+          })
+          .then(function (choice) {
+            if (choice !== "reset" && choice !== "keep") {
+              return { status: "ok", noop: true };
             }
-            if (result && result.status !== "ok" && result.partialReset) {
-              return Object.assign({}, result, { message: t("mobilePermissionPartialResetFailure") });
-            }
-            if (result && result.status !== "ok" && result.tokenReset && result.rePairRequired) {
-              return Object.assign({}, result, {
-                message: (t("mobilePermissionTokenResetFailure") || "The token was reset, but enabling failed. Re-pair devices. ")
-                  + ((result && result.message) ? ` ${result.message}` : ""),
+            return window.settingsAPI
+              .command("setMobilePermissionPreviewEnabled", {
+                enabled: true,
+                confirmed: true,
+                resetAccess: choice === "reset",
+              })
+              .then(function (result) {
+                // Token reset is an irreversible pre-commit phase. Even if the
+                // later preference write fails, replace the stale pairing display.
+                if (result && result.tokenReset === true && infoContainer) {
+                  refreshMobileData();
+                }
+                if (result && result.status !== "ok" && result.partialReset) {
+                  return Object.assign({}, result, {
+                    message: t("mobilePermissionPartialResetFailure"),
+                  });
+                }
+                if (
+                  result &&
+                  result.status !== "ok" &&
+                  result.tokenReset &&
+                  result.rePairRequired
+                ) {
+                  return Object.assign({}, result, {
+                    message:
+                      (t("mobilePermissionTokenResetFailure") ||
+                        "The token was reset, but enabling failed. Re-pair devices. ") +
+                      (result && result.message ? ` ${result.message}` : ""),
+                  });
+                }
+                return result;
               });
-            }
-            return result;
           });
-        });
       },
     });
     helpers.attachDescriptionDisclosure(permissionPreviewRow);
-    container.appendChild(helpers.buildDetailGroup(t("mobileGroupPhoneShows"), [permissionPreviewRow]));
+    container.appendChild(
+      helpers.buildDetailGroup(t("mobileGroupPhoneShows"), [permissionPreviewRow])
+    );
 
     if (parentEnabled) {
       infoContainer = document.createElement("div");
@@ -513,10 +573,18 @@
     }
 
     // Re-render connection info when toggle changes
-    if (!changeListenerRegistered && window.settingsAPI && typeof window.settingsAPI.onChanged === "function") {
+    if (
+      !changeListenerRegistered &&
+      window.settingsAPI &&
+      typeof window.settingsAPI.onChanged === "function"
+    ) {
       changeListenerRegistered = true;
       window.settingsAPI.onChanged((evt) => {
-        if (evt && evt.changes && Object.prototype.hasOwnProperty.call(evt.changes, "mobilePreviewEnabled")) {
+        if (
+          evt &&
+          evt.changes &&
+          Object.prototype.hasOwnProperty.call(evt.changes, "mobilePreviewEnabled")
+        ) {
           refreshMobileData();
           const parentOn = !!(evt.snapshot && evt.snapshot.mobilePreviewEnabled === true);
           const sw = permissionPreviewRow && permissionPreviewRow.querySelector(".switch");
@@ -531,11 +599,10 @@
   }
 
   function init(core) {
-    runtime = core.runtime;
     helpers = core.helpers;
     state = core.state;
     // No standalone tab registration: mobile renders as a channel card body
-    // inside the Permissions tab's LAN approval sub-page.
+    // inside the Permissions tab's LAN preview sub-page.
   }
 
   root.ClawdSettingsTabMobile = { init, renderChannelBody, buildChannelHeaderRow };

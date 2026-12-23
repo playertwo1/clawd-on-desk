@@ -1,7 +1,8 @@
-const CACHE_NAME = "clawd-mobile-v9";
+const CACHE_NAME = "clawd-mobile-v10";
 const STATIC_ASSETS = [
   "/mobile/",
   "/mobile/index.html",
+  "/mobile/a11y-base.css",
   "/mobile/style.css",
   "/mobile/live-announcer.js",
   "/mobile/icons.js",
