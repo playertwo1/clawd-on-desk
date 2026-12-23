@@ -15,6 +15,19 @@ const SETTINGS_TAB_GENERAL = path.join(SRC_DIR, "settings-tab-general.js");
 const SETTINGS_TAB_DISCORD_PRESENCE = path.join(SRC_DIR, "settings-tab-discord-presence.js");
 const SETTINGS_RENDERER = path.join(SRC_DIR, "settings-renderer.js");
 const SETTINGS_UI_CORE = path.join(SRC_DIR, "settings-ui-core.js");
+const {
+  SETTINGS_UI_CORE_SCRIPTS,
+  getSettingsUiCoreScriptPaths,
+} = require("./helpers/settings-ui-core-scripts");
+const SETTINGS_UI_CORE_PATHS = getSettingsUiCoreScriptPaths(SRC_DIR);
+function runSettingsUiCore(context) {
+  for (const scriptPath of SETTINGS_UI_CORE_PATHS) {
+    vm.runInContext(fs.readFileSync(scriptPath, "utf8"), context);
+  }
+}
+function readAllSettingsUiCoreSource() {
+  return SETTINGS_UI_CORE_PATHS.map((p) => fs.readFileSync(p, "utf8")).join("\n");
+}
 const SETTINGS_ANIM_OVERRIDES_MERGE = path.join(SRC_DIR, "settings-anim-overrides-merge.js");
 const SETTINGS_I18N = path.join(SRC_DIR, "settings-i18n.js");
 const FEISHU_APPROVAL_RECIPIENT = path.join(SRC_DIR, "feishu-approval-recipient.js");
@@ -151,7 +164,7 @@ function loadSettingsCoreForTest(
   context.globalThis = context;
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(SETTINGS_ANIM_OVERRIDES_MERGE, "utf8"), context);
-  vm.runInContext(fs.readFileSync(SETTINGS_UI_CORE, "utf8"), context);
+  runSettingsUiCore(context);
   return context.ClawdSettingsCore;
 }
 
@@ -1177,7 +1190,7 @@ function loadGeneralLanguageRowForTest({
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(LANGUAGE_PICKER_JS, "utf8"), context);
   vm.runInContext(fs.readFileSync(SETTINGS_ANIM_OVERRIDES_MERGE, "utf8"), context);
-  vm.runInContext(fs.readFileSync(SETTINGS_UI_CORE, "utf8"), context);
+  runSettingsUiCore(context);
   const generalSource = fs
     .readFileSync(path.join(SRC_DIR, "settings-tab-general.js"), "utf8")
     .replace(
@@ -1311,7 +1324,7 @@ function loadGeneralTabForTest({
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(LANGUAGE_PICKER_JS, "utf8"), context);
   vm.runInContext(fs.readFileSync(SETTINGS_ANIM_OVERRIDES_MERGE, "utf8"), context);
-  vm.runInContext(fs.readFileSync(SETTINGS_UI_CORE, "utf8"), context);
+  runSettingsUiCore(context);
   for (const file of [
     "settings-tab-general.js",
     "settings-tab-pet.js",
@@ -1501,7 +1514,7 @@ function loadRemoteSshTabForTest({
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(LANGUAGE_PICKER_JS, "utf8"), context);
   vm.runInContext(fs.readFileSync(SETTINGS_ANIM_OVERRIDES_MERGE, "utf8"), context);
-  vm.runInContext(fs.readFileSync(SETTINGS_UI_CORE, "utf8"), context);
+  runSettingsUiCore(context);
   vm.runInContext(
     fs.readFileSync(path.join(SRC_DIR, "settings-tab-remote-ssh.js"), "utf8"),
     context
@@ -1691,7 +1704,7 @@ function loadThemeTabForTest({
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(LANGUAGE_PICKER_JS, "utf8"), context);
   vm.runInContext(fs.readFileSync(SETTINGS_ANIM_OVERRIDES_MERGE, "utf8"), context);
-  vm.runInContext(fs.readFileSync(SETTINGS_UI_CORE, "utf8"), context);
+  runSettingsUiCore(context);
   vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-theme.js"), "utf8"), context);
 
   const core = context.ClawdSettingsCore;
@@ -2003,7 +2016,7 @@ function loadAgentsTabForTest({
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(LANGUAGE_PICKER_JS, "utf8"), context);
   vm.runInContext(fs.readFileSync(SETTINGS_ANIM_OVERRIDES_MERGE, "utf8"), context);
-  vm.runInContext(fs.readFileSync(SETTINGS_UI_CORE, "utf8"), context);
+  runSettingsUiCore(context);
   vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-agent-order.js"), "utf8"), context);
   vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8"), context);
   vm.runInContext(
@@ -2137,7 +2150,7 @@ function loadAnimMapTabForTest({ snapshot, settingsAPI = {} } = {}) {
   context.globalThis = context;
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(SETTINGS_ANIM_OVERRIDES_MERGE, "utf8"), context);
-  vm.runInContext(fs.readFileSync(SETTINGS_UI_CORE, "utf8"), context);
+  runSettingsUiCore(context);
   vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-anim-map.js"), "utf8"), context);
   vm.runInContext(
     fs.readFileSync(path.join(SRC_DIR, "settings-tab-anim-overrides.js"), "utf8"),
@@ -4623,7 +4636,7 @@ describe("settings renderer browser environment", () => {
       "settings-i18n.js",
       "feishu-approval-recipient.js",
       "settings-anim-overrides-merge.js",
-      "settings-ui-core.js",
+      ...SETTINGS_UI_CORE_SCRIPTS,
       "settings-agent-order.js",
       "settings-tab-general.js",
       "settings-tab-pet.js",
@@ -4667,7 +4680,7 @@ describe("settings renderer browser environment", () => {
 
   it("uses browser globals instead of CommonJS in settings renderer modules", () => {
     const rendererSource = fs.readFileSync(SETTINGS_RENDERER, "utf8");
-    const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const coreSource = readAllSettingsUiCoreSource();
     const i18nSource = fs.readFileSync(SETTINGS_I18N, "utf8");
     const doctorModalSource = fs.readFileSync(SETTINGS_DOCTOR_MODAL, "utf8");
     const agentOrderSource = fs.readFileSync(path.join(SRC_DIR, "settings-agent-order.js"), "utf8");
@@ -5247,7 +5260,7 @@ describe("settings renderer browser environment", () => {
 
   it("keeps About contributors visible and includes verified GitHub contributors", () => {
     const aboutSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-about.js"), "utf8");
-    const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const coreSource = readAllSettingsUiCoreSource();
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     const i18nBundle = loadSettingsI18nBundleForTest();
 
@@ -12251,10 +12264,12 @@ describe("settings renderer browser environment", () => {
       )
     );
     assert.ok(
-      /\.doctor-close:focus-visible\s*\{[\s\S]*outline:\s*2px solid var\(--accent\);/.test(css)
+      /\.doctor-close:focus-visible\s*\{[\s\S]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);/.test(
+        css
+      )
     );
     assert.ok(
-      /\.doctor-agent-toggle:focus-visible\s*\{[\s\S]*outline:\s*2px solid var\(--accent\);/.test(
+      /\.doctor-agent-toggle:focus-visible\s*\{[\s\S]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);/.test(
         css
       )
     );
@@ -12797,7 +12812,7 @@ describe("settings renderer browser environment", () => {
 
   it("keeps the text-scale slider in sync across display moves without fighting a live drag", () => {
     const tabSource = fs.readFileSync(SETTINGS_TAB_GENERAL, "utf8");
-    const uiCoreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const uiCoreSource = readAllSettingsUiCoreSource();
     // The committed percent is per-display and lives main-side; a window move
     // never produces a settings-changed broadcast, so the row must subscribe
     // to the context-changed poke from the settings-window runtime…
@@ -12981,7 +12996,7 @@ describe("settings renderer browser environment", () => {
 
   it("renders the Settings language picker as a dropdown over all supported langs", () => {
     const generalSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-general.js"), "utf8");
-    const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const coreSource = readAllSettingsUiCoreSource();
     const pickerSource = fs.readFileSync(LANGUAGE_PICKER_JS, "utf8");
     const pickerCss = fs.readFileSync(LANGUAGE_PICKER_CSS, "utf8");
     const settingsHtml = fs.readFileSync(SETTINGS_HTML, "utf8");
@@ -14054,7 +14069,7 @@ describe("settings renderer browser environment", () => {
         `${file} should not create raw inputs`
       );
     }
-    const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const coreSource = readAllSettingsUiCoreSource();
     assert.ok(coreSource.includes("function buildFormField(config = {})"));
     assert.ok(coreSource.includes("function buildSettingRow(config = {})"));
     assert.ok(
@@ -14098,7 +14113,7 @@ describe("settings renderer browser environment", () => {
   });
 
   it("keeps interactive Settings switch DOM and semantics owned by the shared primitive", () => {
-    const allowedOwner = "settings-ui-core.js";
+    const allowedOwner = "settings-ui-primitives.js";
     const sourceFiles = fs
       .readdirSync(SRC_DIR)
       .filter((name) => name.endsWith(".js") && name.startsWith("settings"));
@@ -14119,8 +14134,8 @@ describe("settings renderer browser environment", () => {
     }
     assert.deepStrictEqual(offenders, []);
 
-    const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
-    assert.equal((coreSource.match(/setAttribute\("role", "switch"\)/g) || []).length, 1);
+    const primitivesSource = fs.readFileSync(path.join(SRC_DIR, "settings-ui-primitives.js"), "utf8");
+    assert.equal((primitivesSource.match(/setAttribute\("role", "switch"\)/g) || []).length, 1);
   });
   it("uses the shared Settings dialog shell with ARIA links and focus restoration", async () => {
     const body = new FakeElement("body");
@@ -15542,7 +15557,7 @@ describe("settings renderer browser environment", () => {
   it("registers the Session cleanup group with four number rows, atomic reset, and i18n keys", () => {
     const generalSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-sessions.js"), "utf8");
     const i18nSource = fs.readFileSync(SETTINGS_I18N, "utf8");
-    const uiCoreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const uiCoreSource = readAllSettingsUiCoreSource();
     const actionsSource = fs.readFileSync(path.join(SRC_DIR, "settings-actions.js"), "utf8");
 
     // Group is mounted in the Sessions tab's Advanced section (not nested under HUD).
@@ -15684,7 +15699,7 @@ describe("settings renderer browser environment", () => {
     );
     const i18nSource = fs.readFileSync(SETTINGS_I18N, "utf8");
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
-    const uiCoreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const uiCoreSource = readAllSettingsUiCoreSource();
     assert.ok(uiCoreSource.includes("settings-confirm-modal"));
     assert.ok(generalSource.includes("updateBubbleDisableConfirmAction"));
     assert.ok(css.includes(".settings-confirm-modal"));
@@ -15716,7 +15731,7 @@ describe("settings renderer browser environment", () => {
     const i18nSource = fs.readFileSync(SETTINGS_I18N, "utf8");
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     const agentsSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
-    const uiCoreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const uiCoreSource = readAllSettingsUiCoreSource();
     assert.ok(agentsSource.includes("confirmDisableClaudeHookManagement"));
     assert.ok(agentsSource.includes("showClaudeHooksDisableConfirmModal"));
     assert.ok(agentsSource.includes("showSettingsConfirmModal({"));
@@ -15745,7 +15760,7 @@ describe("settings renderer browser environment", () => {
       path.join(SRC_DIR, "settings-tab-permissions.js"),
       "utf8"
     );
-    const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const coreSource = readAllSettingsUiCoreSource();
     const i18nSource = fs.readFileSync(SETTINGS_I18N, "utf8");
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     assert.ok(generalSource.includes("PERMISSION_AUTOMATION_OPTIONS"));
@@ -15842,7 +15857,7 @@ describe("settings renderer browser environment", () => {
   });
 
   it("clears successful switch transient state so rerenders do not keep wait cursors", () => {
-    const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const coreSource = readAllSettingsUiCoreSource();
     assert.ok(
       /clearTransientState\(seq\);\s*control\.setState\(\{\s*checked:\s*nextVisual,\s*pending:\s*false\s*\}\);/.test(
         coreSource
@@ -15856,7 +15871,7 @@ describe("settings renderer browser environment", () => {
   });
 
   it("clears settings-broadcast transient state before patching or rerendering", () => {
-    const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const coreSource = readAllSettingsUiCoreSource();
     assert.ok(coreSource.includes("function clearTransientStateForChanges(changes)"));
     assert.ok(coreSource.includes("state.transientUiState.generalSwitches.delete(key);"));
     assert.ok(coreSource.includes('Object.hasOwn(changes, "agents")'));
@@ -18345,7 +18360,7 @@ describe("settings renderer browser environment", () => {
   });
 
   it("uses a roomier grid layout for Settings confirmation buttons", () => {
-    const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const coreSource = readAllSettingsUiCoreSource();
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     assert.ok(/\.settings-confirm-modal\s*\{[\s\S]*width:\s*min\(480px,\s*100%\);/.test(css));
     assert.ok(
@@ -18389,7 +18404,7 @@ describe("settings renderer browser environment", () => {
   });
 
   it("provides a persisted collapsible Settings group helper with smart default collapse", () => {
-    const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const coreSource = readAllSettingsUiCoreSource();
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     const i18nSource = fs.readFileSync(SETTINGS_I18N, "utf8");
     assert.ok(coreSource.includes("COLLAPSED_GROUPS_STORAGE_KEY"));
@@ -18703,7 +18718,7 @@ describe("settings renderer browser environment", () => {
   });
 
   it("routes every Settings disclosure implementation through the shared controller", () => {
-    const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const coreSource = readAllSettingsUiCoreSource();
     const doctorSource = fs.readFileSync(SETTINGS_DOCTOR_MODAL, "utf8");
     const animSource = fs.readFileSync(
       path.join(SRC_DIR, "settings-tab-anim-overrides.js"),
@@ -18741,7 +18756,7 @@ describe("settings renderer browser environment", () => {
     const generalSource = fs.readFileSync(SETTINGS_TAB_GENERAL, "utf8");
     const preloadSource = fs.readFileSync(PRELOAD_SETTINGS, "utf8");
     const settingsIpcSource = fs.readFileSync(SETTINGS_IPC, "utf8");
-    const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const coreSource = readAllSettingsUiCoreSource();
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     const i18nSource = fs.readFileSync(SETTINGS_I18N, "utf8");
 
@@ -19619,6 +19634,58 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(harness.content.querySelectorAll(".theme-card").length, 1);
   });
 
+  it("renders accessible loading status, error alert on initial listThemes failure, and recovers on Retry", async () => {
+    let calls = 0;
+    let resolveFirst;
+    let rejectFirst;
+    const firstPending = new Promise((resolve, reject) => {
+      resolveFirst = resolve;
+      rejectFirst = reject;
+    });
+    const themesAfterRetry = [{ id: "clawd", name: "Clawd", builtin: true, active: true }];
+    const harness = loadThemeTabForTest({
+      themes: [],
+      settingsAPI: {
+        listThemes: () => {
+          calls += 1;
+          if (calls === 1) return firstPending;
+          return Promise.resolve(themesAfterRetry);
+        },
+        listOfficialThemes: () => Promise.resolve({ status: "ok", themes: [] }),
+      },
+    });
+    harness.core.runtime.themeList = null;
+    harness.core.runtime.themeListError = false;
+
+    harness.renderContent();
+    const statusCard = harness.content.querySelector(".settings-state-loading");
+    assert.ok(statusCard, "loading state should render .settings-state-loading");
+    assert.strictEqual(statusCard.getAttribute("role"), "status");
+    assert.strictEqual(statusCard.getAttribute("aria-live"), "polite");
+    assert.ok(collectText(statusCard).trim().length > 0, "loading state should show visible text");
+    assert.strictEqual(calls, 1);
+
+    rejectFirst(new Error("ipc failed"));
+    await firstPending.catch(() => {});
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(harness.core.runtime.themeList, null);
+    assert.strictEqual(harness.core.runtime.themeListError, true);
+
+    const alertCard = harness.content.querySelector(".settings-state-error");
+    assert.ok(alertCard, "initial load failure should render an error card");
+    assert.strictEqual(alertCard.getAttribute("role"), "alert");
+    const retryBtn = alertCard.querySelector("button");
+    assert.ok(retryBtn, "error card should render a Retry button");
+
+    retryBtn.click();
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(calls, 2);
+    assert.strictEqual(harness.core.runtime.themeListError, false);
+    assert.strictEqual(harness.content.querySelectorAll(".theme-card").length, 1);
+    void resolveFirst;
+  });
+
   it("does not let a pending official catalog block the local theme first paint", async () => {
     let resolveOfficial;
     const officialPending = new Promise((resolve) => {
@@ -19983,7 +20050,7 @@ describe("settings renderer browser environment", () => {
   });
 
   it("animates collapsible Settings groups with natural-height grid rows", () => {
-    const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const coreSource = readAllSettingsUiCoreSource();
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     assert.ok(coreSource.includes('bodyInner.className = "collapsible-group-body-inner"'));
     assert.ok(coreSource.includes("body.appendChild(bodyInner)"));
@@ -22862,7 +22929,7 @@ describe("settings renderer browser environment", () => {
       path.join(SRC_DIR, "settings-tab-anim-overrides.js"),
       "utf8"
     );
-    const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const coreSource = readAllSettingsUiCoreSource();
     assert.ok(animMapSource.includes("state.transientUiState.animMapSwitches"));
     assert.ok(animMapSource.includes("state.mountedControls.animMapSwitches"));
     assert.ok(animMapSource.includes("helpers.attachOptimisticSwitch(switchControl, {"));
@@ -23602,7 +23669,7 @@ describe("settings renderer browser environment", () => {
   });
 
   it("counts sound overrides in the theme-overrides reset gate", () => {
-    const coreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const coreSource = readAllSettingsUiCoreSource();
     assert.ok(
       coreSource.includes("function hasAnyThemeOverride(themeId)"),
       "settings-ui-core.js should expose a helper for any stored theme override"
@@ -23854,7 +23921,7 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(documentListenerCount("keydown"), 0);
 
     // settings-ui-core owns calling dispose between renders — pin that wiring.
-    const uiCoreSource = fs.readFileSync(SETTINGS_UI_CORE, "utf8");
+    const uiCoreSource = readAllSettingsUiCoreSource();
     assert.ok(uiCoreSource.includes("state.mountedControls.idleVisualPicker.dispose()"));
     assert.ok(uiCoreSource.includes("state.mountedControls.idleVisualPicker = null;"));
     assert.ok(uiCoreSource.includes("idleVisualPicker: null,"));
@@ -23886,9 +23953,10 @@ describe("settings renderer browser environment", () => {
     );
   });
 
-  it("renders visible loading text for the initial Animation Overrides fetch", () => {
+  it("renders visible loading text with role=status for the initial Animation Overrides fetch", () => {
     const runtime = {
       animationOverridesData: null,
+      animationOverridesError: false,
       animOverridesSubtab: "animations",
       expandedOverrideRowIds: new Set(),
       assetPicker: {
@@ -23902,9 +23970,71 @@ describe("settings renderer browser environment", () => {
 
     core.tabs.animOverrides.render(parent, core);
 
+    const status = parent.querySelector(".settings-state-loading");
+    assert.ok(status, "Animation Overrides loading state should render .settings-state-loading");
+    assert.strictEqual(status.getAttribute("role"), "status");
+    assert.strictEqual(status.getAttribute("aria-live"), "polite");
     const placeholders = parent.querySelectorAll(".placeholder-desc");
     assert.ok(placeholders.length > 0);
     assert.strictEqual(placeholders[0].textContent, "animOverridesLoading");
+  });
+
+  it("renders a role=alert error card with Retry for failed Animation Overrides load and recovers", async () => {
+    let calls = 0;
+    const runtime = {
+      animationOverridesData: null,
+      animationOverridesError: false,
+      animationOverridesFetchSeq: 0,
+      animationPreviewPosterCache: new Map(),
+      animOverridesSubtab: "animations",
+      expandedOverrideRowIds: new Set(),
+      assetPicker: {
+        state: null,
+        pollTimer: null,
+      },
+    };
+    const modalRoot = new FakeElement("div");
+    const { core } = loadAnimOverridesTabForTest({
+      runtime,
+      modalRoot,
+      opsOverrides: {
+        fetchAnimationOverridesData: () => {
+          calls += 1;
+          if (calls === 1) {
+            runtime.animationOverridesData = null;
+            runtime.animationOverridesError = true;
+            return Promise.resolve(null);
+          }
+          runtime.animationOverridesError = false;
+          runtime.animationOverridesData = {
+            theme: { id: "clawd", name: "Clawd" },
+            assets: [],
+            sections: [],
+            cards: [],
+            sounds: [],
+          };
+          return Promise.resolve(runtime.animationOverridesData);
+        },
+      },
+    });
+    const parent = new FakeElement("main");
+
+    core.tabs.animOverrides.render(parent, core);
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(calls, 1);
+
+    const alertCard = parent.querySelector(".settings-state-error");
+    assert.ok(alertCard, "failed Animation Overrides load should render an error card");
+    assert.strictEqual(alertCard.getAttribute("role"), "alert");
+    assert.ok(collectText(alertCard).includes("animOverridesLoadFailed"));
+    const retryBtn = alertCard.querySelector("button");
+    assert.ok(retryBtn, "error card should render a Retry button");
+
+    retryBtn.click();
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(calls, 2);
+    assert.strictEqual(runtime.animationOverridesError, false);
+    assert.strictEqual(parent.querySelector(".settings-state-error"), null);
   });
 
   it("renders Animation Overrides theme actions in two intentional rows", () => {

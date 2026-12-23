@@ -839,6 +839,7 @@
       // map subtab never reads it, so it stays a pure in-place patch.
       if (handled) {
         runtime.animationOverridesData = null;
+        runtime.animationOverridesError = false;
         // Theme overrides can change the reachable visual set and therefore
         // the runtime-derived accessory capability. Keep the Theme tab cache
         // coherent even though the mounted Animation Map stays in place.
@@ -1249,15 +1250,60 @@
       return;
     }
 
+    if (runtime.animationOverridesData === null && runtime.animationOverridesError) {
+      const errorCard = document.createElement("div");
+      errorCard.className = "settings-state-card settings-state-error";
+      errorCard.setAttribute("role", "alert");
+      const icon = document.createElement("span");
+      icon.className = "settings-state-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = "!";
+      const message = document.createElement("div");
+      message.className = "settings-state-message";
+      message.textContent = t("animOverridesLoadFailed");
+      const onRetryClick = () => {
+        runtime.animationOverridesError = false;
+        if (state.activeTab !== "animOverrides" || mountedSubtabBody !== body) return;
+        mountedHost.render(body, renderSubtabBody, {
+          scrollTop: getSubtabScrollPositions()[subtab] || 0,
+        });
+      };
+      const retryBtn =
+        typeof helpers.buildButton === "function"
+          ? helpers.buildButton({
+              label: t("animOverridesRetry"),
+              tone: "accent",
+              focusKey: `anim-overrides:retry:${subtab}`,
+              onClick: onRetryClick,
+            })
+          : (() => {
+              const btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "settings-btn settings-btn--accent";
+              btn.textContent = t("animOverridesRetry");
+              btn.setAttribute("data-settings-focus-key", `anim-overrides:retry:${subtab}`);
+              btn.addEventListener("click", onRetryClick);
+              return btn;
+            })();
+      errorCard.append(icon, message, retryBtn);
+      body.appendChild(errorCard);
+      return;
+    }
+
     if (runtime.animationOverridesData === null) {
       const loading = document.createElement("div");
-      loading.className = "placeholder-desc";
-      loading.textContent = t("animOverridesLoading");
+      loading.className = "settings-state-card settings-state-loading";
+      loading.setAttribute("role", "status");
+      loading.setAttribute("aria-live", "polite");
+      const message = document.createElement("div");
+      message.className = "settings-state-message placeholder-desc";
+      message.textContent = t("animOverridesLoading");
+      loading.appendChild(message);
       body.appendChild(loading);
       ops.fetchAnimationOverridesData().then(() => {
         if (state.activeTab !== "animOverrides" || mountedSubtabBody !== body) return;
         if (normalizeSubtab() !== subtab) return;
-        if (runtime.animationOverridesData === null) return;
+        if (runtime.animationOverridesData === null && !runtime.animationOverridesError) return;
         mountedHost.render(body, renderSubtabBody, {
           scrollTop: getSubtabScrollPositions()[subtab] || 0,
         });

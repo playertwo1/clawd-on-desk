@@ -1030,7 +1030,7 @@
       {
         key: "shortcutLabelOpenDashboard",
         fallback: "Open session dashboard",
-        keys: isMac() ? "⌘ + Click pet" : "Ctrl + Click pet",
+        keys: `${isMac() ? "⌘" : "Ctrl"} + ${i18n("tutorialShortcutClickPet", "Click pet")}`,
       },
     ];
   }

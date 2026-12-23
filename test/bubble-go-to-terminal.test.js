@@ -23,13 +23,26 @@ function interaction(intent, capabilities = {}) {
 }
 
 class ClassList {
-  constructor() { this.values = new Set(); }
-  add(...names) { names.forEach((name) => this.values.add(name)); }
-  remove(...names) { names.forEach((name) => this.values.delete(name)); }
-  contains(name) { return this.values.has(name); }
+  constructor() {
+    this.values = new Set();
+  }
+  add(...names) {
+    names.forEach((name) => {
+      this.values.add(name);
+    });
+  }
+  remove(...names) {
+    names.forEach((name) => {
+      this.values.delete(name);
+    });
+  }
+  contains(name) {
+    return this.values.has(name);
+  }
   toggle(name, force) {
     const enabled = force === undefined ? !this.contains(name) : !!force;
-    if (enabled) this.add(name); else this.remove(name);
+    if (enabled) this.add(name);
+    else this.remove(name);
     return enabled;
   }
 }
@@ -40,7 +53,14 @@ class FakeElement {
     this.children = [];
     this.listeners = new Map();
     this.classList = new ClassList();
-    this.style = { removeProperty(name) { delete this[name]; }, setProperty(name, value) { this[name] = value; } };
+    this.style = {
+      removeProperty(name) {
+        delete this[name];
+      },
+      setProperty(name, value) {
+        this[name] = value;
+      },
+    };
     this.attributes = new Map();
     this.textContent = "";
     this.disabled = false;
@@ -50,9 +70,18 @@ class FakeElement {
     this.scrollWidth = 0;
     this.clientWidth = 0;
   }
-  set innerHTML(value) { this.children = []; this.textContent = String(value); }
-  get innerHTML() { return this.textContent; }
-  appendChild(child) { this.children.push(child); child.parentElement = this; return child; }
+  set innerHTML(value) {
+    this.children = [];
+    this.textContent = String(value);
+  }
+  get innerHTML() {
+    return this.textContent;
+  }
+  appendChild(child) {
+    this.children.push(child);
+    child.parentElement = this;
+    return child;
+  }
   addEventListener(type, listener) {
     const listeners = this.listeners.get(type) || [];
     listeners.push(listener);
@@ -60,28 +89,59 @@ class FakeElement {
   }
   click() {
     if (this.disabled) return;
-    for (const listener of this.listeners.get("click") || []) listener({ target: this, preventDefault() {} });
+    for (const listener of this.listeners.get("click") || [])
+      listener({ target: this, preventDefault() {} });
   }
   dispatch(type, event = {}) {
     for (const listener of this.listeners.get(type) || []) listener({ target: this, ...event });
   }
-  focus() { this.focusCount = (this.focusCount || 0) + 1; }
-  setAttribute(name, value) { this.attributes.set(name, String(value)); }
-  getAttribute(name) { return this.attributes.get(name) || null; }
-  removeAttribute(name) { this.attributes.delete(name); }
-  querySelector() { return null; }
-  querySelectorAll() { return []; }
+  focus() {
+    this.focusCount = (this.focusCount || 0) + 1;
+  }
+  setAttribute(name, value) {
+    this.attributes.set(name, String(value));
+  }
+  getAttribute(name) {
+    return this.attributes.get(name) || null;
+  }
+  removeAttribute(name) {
+    this.attributes.delete(name);
+  }
+  querySelector() {
+    return null;
+  }
+  querySelectorAll() {
+    return [];
+  }
 }
 
 function createHarness(options = {}) {
   const elements = new Map();
   for (const id of [
-    "card", "toolPill", "toolPillText", "commandBlock", "irreversibleBadge",
-    "elicitationForm", "elicitationProgress", "planFeedbackForm", "planFeedbackTextarea",
-    "planFeedbackBack", "planFeedbackSubmit", "btnAllow", "btnDeny", "suggestions", "sessionTag",
-    "compactBlock", "detailScroll", "detailTruncation", "btnExpand", "btnCollapse", "actions",
+    "card",
+    "toolPill",
+    "toolPillText",
+    "commandBlock",
+    "irreversibleBadge",
+    "elicitationForm",
+    "elicitationProgress",
+    "planFeedbackForm",
+    "planFeedbackTextarea",
+    "planFeedbackBack",
+    "planFeedbackSubmit",
+    "btnAllow",
+    "btnDeny",
+    "suggestions",
+    "sessionTag",
+    "compactBlock",
+    "detailScroll",
+    "detailTruncation",
+    "btnExpand",
+    "btnCollapse",
+    "actions",
     "footerSecondary",
-  ]) elements.set(id, new FakeElement(id.includes("Textarea") ? "textarea" : "div"));
+  ])
+    elements.set(id, new FakeElement(id.includes("Textarea") ? "textarea" : "div"));
   elements.set("btnAllow", new FakeElement("button"));
   elements.set("btnDeny", new FakeElement("button"));
   elements.set("planFeedbackBack", new FakeElement("button"));
@@ -101,7 +161,7 @@ function createHarness(options = {}) {
     activeElement: null,
     visibilityState: options.visibilityState || "visible",
     getElementById: (id) => elements.get(id),
-    querySelector: (selector) => selector === ".header-title" ? headerTitle : null,
+    querySelector: (selector) => (selector === ".header-title" ? headerTitle : null),
     createElement: (tagName) => new FakeElement(tagName),
     addEventListener(type, callback) {
       const listeners = documentListeners.get(type) || [];
@@ -112,10 +172,16 @@ function createHarness(options = {}) {
   const bubbleAPI = {
     decide: (decision) => decisions.push(decision),
     reportHeight: (report) => heightReports.push(report),
-    onPermissionShow: (callback) => { showPermission = callback; },
+    onPermissionShow: (callback) => {
+      showPermission = callback;
+    },
     onPermissionHide() {},
-    onPresentation: (callback) => { showPresentation = callback; },
-    onRestoreActiveControl: (callback) => { restoreActiveControl = callback; },
+    onPresentation: (callback) => {
+      showPresentation = callback;
+    },
+    onRestoreActiveControl: (callback) => {
+      restoreActiveControl = callback;
+    },
     setExpanded: (expanded) => expandedRequests.push(expanded),
   };
   const context = {
@@ -151,12 +217,18 @@ function createHarness(options = {}) {
   vm.runInNewContext(SOURCE, context);
 
   return {
-    show(data) { showPermission({ lang: "en", toolInput: {}, suggestions: [], ...data }); },
+    show(data) {
+      showPermission({ lang: "en", toolInput: {}, suggestions: [], ...data });
+    },
     decisions,
     headerTitle,
     expandedRequests,
-    present(data) { showPresentation(data); },
-    restoreActiveControl() { restoreActiveControl(); },
+    present(data) {
+      showPresentation(data);
+    },
+    restoreActiveControl() {
+      restoreActiveControl();
+    },
     setVisibility(state) {
       document.visibilityState = state;
       for (const callback of documentListeners.get("visibilitychange") || []) callback();
@@ -169,31 +241,52 @@ function createHarness(options = {}) {
       context.window.innerWidth = width;
       for (const callback of windowListeners.get("resize") || []) callback();
     },
-    element(id) { return elements.get(id); },
+    element(id) {
+      return elements.get(id);
+    },
     terminalButtons() {
       return [
         ...elements.get("suggestions").children,
         ...elements.get("footerSecondary").children,
       ].filter((button) => button.textContent === "Go to Terminal");
     },
-    actionTexts() { return elements.get("suggestions").children.map((button) => button.textContent); },
+    actionTexts() {
+      return elements.get("suggestions").children.map((button) => button.textContent);
+    },
   };
 }
 
 describe("native family question renderer", () => {
   it("refreshes a pending answer into an unconfirmed fallback without enabling submission", () => {
     const h = createHarness();
-    const original = { isFamilyQuestion: true, familyAgentId: "opencode", isElicitation: true,
+    const original = {
+      isFamilyQuestion: true,
+      familyAgentId: "opencode",
+      isElicitation: true,
       interaction: interaction("human-question", { answerQuestions: true, nativeFallback: true }),
-      presentation: { expanded: true, measurementEpoch: 1 }, toolInput: { questions: [
-        { id: "0", header: "Pick", question: "Choose", allowOther: false,
-          options: [{ label: "A", description: "Only choice" }] },
-      ] } };
+      presentation: { expanded: true, measurementEpoch: 1 },
+      toolInput: {
+        questions: [
+          {
+            id: "0",
+            header: "Pick",
+            question: "Choose",
+            allowOther: false,
+            options: [{ label: "A", description: "Only choice" }],
+          },
+        ],
+      },
+    };
     h.show(original);
     h.show({ ...original, questionAwaitingDelivery: true });
     assert.strictEqual(h.element("btnAllow").disabled, true);
-    h.show({ ...original, isElicitation: false, questionAwaitingDelivery: false, questionDeliveryUnconfirmed: true,
-      interaction: interaction("human-question", { nativeFallback: true }) });
+    h.show({
+      ...original,
+      isElicitation: false,
+      questionAwaitingDelivery: false,
+      questionDeliveryUnconfirmed: true,
+      interaction: interaction("human-question", { nativeFallback: true }),
+    });
     assert.match(h.element("commandBlock").textContent, /not confirmed/);
     assert.strictEqual(h.element("btnAllow").style.display, "none");
     assert.strictEqual(h.terminalButtons().length, 1);
@@ -201,8 +294,12 @@ describe("native family question renderer", () => {
 
   it("shows an unconfirmed native fallback without approval or resubmit actions", () => {
     const h = createHarness();
-    h.show({ isFamilyQuestion: true, familyAgentId: "mimocode", questionDeliveryUnconfirmed: true,
-      interaction: interaction("human-question", { nativeFallback: true }) });
+    h.show({
+      isFamilyQuestion: true,
+      familyAgentId: "mimocode",
+      questionDeliveryUnconfirmed: true,
+      interaction: interaction("human-question", { nativeFallback: true }),
+    });
     assert.match(h.element("commandBlock").textContent, /not confirmed/);
     assert.strictEqual(h.element("btnAllow").style.display, "none");
     assert.strictEqual(h.element("btnDeny").style.display, "none");
@@ -213,19 +310,37 @@ describe("native family question renderer", () => {
 
   it("uses the shared question UI and preserves multi-select arrays and custom=false", () => {
     const h = createHarness();
-    h.show({ isFamilyQuestion: true, familyAgentId: "opencode", isElicitation: true,
+    h.show({
+      isFamilyQuestion: true,
+      familyAgentId: "opencode",
+      isElicitation: true,
       interaction: interaction("human-question", { answerQuestions: true, nativeFallback: true }),
-      presentation: { expanded: true, measurementEpoch: 1 }, toolInput: { questions: [
-        { id: "0", header: "Pick", question: "Pick labels", multiSelect: true, allowOther: false,
-          options: [{ label: "A, B", description: "First" }, { label: "C", description: "Second" }] },
-      ] } });
+      presentation: { expanded: true, measurementEpoch: 1 },
+      toolInput: {
+        questions: [
+          {
+            id: "0",
+            header: "Pick",
+            question: "Pick labels",
+            multiSelect: true,
+            allowOther: false,
+            options: [
+              { label: "A, B", description: "First" },
+              { label: "C", description: "Second" },
+            ],
+          },
+        ],
+      },
+    });
     const form = h.element("elicitationForm");
     const card = form.children[0];
-    const optionList = card.children.find(child => child.className === "option-list");
+    const optionList = card.children.find((child) => child.className === "option-list");
     assert.ok(optionList, "family provenance must not divert question into approval renderer");
     assert.equal(optionList.children.length, 2, "custom=false must not create Other");
     for (const label of optionList.children) {
-      const input = label.children[0]; input.checked = true; input.dispatch("change");
+      const input = label.children[0];
+      input.checked = true;
+      input.dispatch("change");
     }
     h.element("btnAllow").click();
     assert.deepStrictEqual(JSON.parse(JSON.stringify(h.decisions)), [
@@ -238,15 +353,21 @@ describe("permission bubble terminal fallback (issue #689)", () => {
   // Every actionable payload carries route-owned interaction semantics.
   // Provenance flags remain wire-format adapters, not renderer policy.
   for (const [name, data] of [
-    ["default cards (Claude Code / CC-protocol forks)", {
-      toolName: "Bash",
-      interaction: interaction("tool-approval", { allowDeny: true, nativeFallback: true }),
-    }],
-    ["Codex interactive", {
-      toolName: "Bash",
-      isCodex: true,
-      interaction: interaction("tool-approval", { allowDeny: true, nativeFallback: true }),
-    }],
+    [
+      "default cards (Claude Code / CC-protocol forks)",
+      {
+        toolName: "Bash",
+        interaction: interaction("tool-approval", { allowDeny: true, nativeFallback: true }),
+      },
+    ],
+    [
+      "Codex interactive",
+      {
+        toolName: "Bash",
+        isCodex: true,
+        interaction: interaction("tool-approval", { allowDeny: true, nativeFallback: true }),
+      },
+    ],
   ]) {
     it(`shows exactly one fallback for ${name} and emits only deny-and-focus`, () => {
       const harness = createHarness();
@@ -362,7 +483,7 @@ describe("permission bubble compact/detail presentation", () => {
       });
       const label = Object.keys(flags).length ? "Got it" : "Go to Codex";
       assert.strictEqual(harness.element("btnAllow").textContent, label);
-      assert.strictEqual(harness.element("card").getAttribute("aria-label"), label);
+      assert.strictEqual(harness.element("card").getAttribute("aria-label"), null);
     }
   });
 
@@ -372,59 +493,49 @@ describe("permission bubble compact/detail presentation", () => {
       toolName: "CodexUserInput",
       isCodexUserInputNotify: true,
       toolInput: {
-        questions: [{
-          id: "q1",
-          header: "Progress",
-          question: "How should daily progress be displayed?",
-          options: [
-            { label: "Count", description: "Show completed versus total." },
-            { label: "Percentage", description: "Show a percentage." },
-          ],
-        }],
+        questions: [
+          {
+            id: "q1",
+            header: "Progress",
+            question: "How should daily progress be displayed?",
+            options: [
+              { label: "Count", description: "Show completed versus total." },
+              { label: "Percentage", description: "Show a percentage." },
+            ],
+          },
+        ],
       },
       interaction: interaction("notification", { nativeFallback: true }),
       presentation: { expanded: true, measurementEpoch: 4 },
     });
 
     const card = harness.element("card");
-    assert.strictEqual(card.classList.contains("expanded"), false,
-      "a stale expanded presentation must still render as a compact focus cue");
+    assert.strictEqual(
+      card.classList.contains("expanded"),
+      false,
+      "a stale expanded presentation must still render as a compact focus cue"
+    );
     assert.strictEqual(card.classList.contains("codex-user-input-focus-card"), true);
-    assert.strictEqual(card.getAttribute("role"), "button");
-    assert.strictEqual(card.getAttribute("tabindex"), "0");
-    assert.strictEqual(harness.element("btnExpand").classList.contains("visible"), false,
-      "read-only Codex options must never advertise expansion");
-    assert.strictEqual(harness.element("elicitationForm").classList.contains("visible"), false,
-      "the unanswerable option list must not be rendered as an interaction form");
+    assert.strictEqual(card.getAttribute("role"), null);
+    assert.strictEqual(card.getAttribute("tabindex"), null);
+    assert.strictEqual(card.getAttribute("aria-label"), null);
+    assert.strictEqual(
+      harness.element("btnExpand").classList.contains("visible"),
+      false,
+      "read-only Codex options must never advertise expansion"
+    );
+    assert.strictEqual(
+      harness.element("elicitationForm").classList.contains("visible"),
+      false,
+      "the unanswerable option list must not be rendered as an interaction form"
+    );
 
     card.click();
     card.click();
     assert.deepStrictEqual(harness.decisions, ["codex-user-input-focus"]);
   });
 
-  for (const key of ["Enter", " "]) {
-    it(`lets ${key === " " ? "Space" : key} activate the compact Codex question card`, () => {
-      const harness = createHarness();
-      harness.show({
-        toolName: "CodexUserInput",
-        isCodexUserInputNotify: true,
-        toolInput: { questions: [{ id: "q1", question: "Choose one", options: [] }] },
-        interaction: interaction("notification", { nativeFallback: true }),
-        presentation: { expanded: false, measurementEpoch: 0 },
-      });
-      let prevented = false;
-
-      harness.element("card").dispatch("keydown", {
-        key,
-        preventDefault() { prevented = true; },
-      });
-
-      assert.strictEqual(prevented, true);
-      assert.deepStrictEqual(harness.decisions, ["codex-user-input-focus"]);
-    });
-  }
-
-  it("keeps the explicit Codex focus button as the same single action", () => {
+  it("keeps the explicit Codex focus button as the single keyboard-focusable action", () => {
     const harness = createHarness();
     harness.show({
       toolName: "CodexUserInput",
@@ -434,6 +545,9 @@ describe("permission bubble compact/detail presentation", () => {
       presentation: { expanded: false, measurementEpoch: 0 },
     });
 
+    assert.strictEqual(harness.element("btnAllow").textContent, "Go to Codex");
+    assert.strictEqual(harness.element("card").getAttribute("role"), null);
+    assert.strictEqual(harness.element("card").getAttribute("tabindex"), null);
     harness.element("btnAllow").click();
     assert.deepStrictEqual(harness.decisions, ["codex-user-input-focus"]);
   });
@@ -485,11 +599,13 @@ describe("permission bubble compact/detail presentation", () => {
     harness.show({
       toolName: "AskUserQuestion",
       toolInput: {
-        questions: [{
-          id: "0",
-          question: "Choose one",
-          options: [{ label: "One", description: "First option" }],
-        }],
+        questions: [
+          {
+            id: "0",
+            question: "Choose one",
+            options: [{ label: "One", description: "First option" }],
+          },
+        ],
       },
       interaction: interaction("human-question", { answerQuestions: true }),
       presentation: { expanded: true, measurementEpoch: 0 },
@@ -510,28 +626,38 @@ describe("permission bubble compact/detail presentation", () => {
     harness.resizeViewport(326);
 
     const afterResize = harness.heightReports.slice(wideCount);
-    assert.ok(afterResize.length > 0,
-      "a real width change must schedule a fresh measurement, or the card stays clipped");
+    assert.ok(
+      afterResize.length > 0,
+      "a real width change must schedule a fresh measurement, or the card stays clipped"
+    );
     const narrow = afterResize[afterResize.length - 1];
     assert.strictEqual(narrow.state, "compact");
-    assert.strictEqual(narrow.measurementEpoch, 1,
-      "the correction keeps the epoch main asked for so it is not fenced out");
-    assert.ok(narrow.height > wide.height,
-      "the narrower window reports the taller wrapped height");
+    assert.strictEqual(
+      narrow.measurementEpoch,
+      1,
+      "the correction keeps the epoch main asked for so it is not fenced out"
+    );
+    assert.ok(narrow.height > wide.height, "the narrower window reports the taller wrapped height");
 
     // Main answers a new height by resizing again. That must not loop.
     const settled = harness.heightReports.length;
     harness.resizeViewport(326);
-    assert.strictEqual(harness.heightReports.length, settled,
-      "an unchanged width must not schedule another report");
+    assert.strictEqual(
+      harness.heightReports.length,
+      settled,
+      "an unchanged width must not schedule another report"
+    );
   });
 
   it("does not acknowledge a resize before permission content arrives", () => {
     const harness = createHarness({ innerWidth: 340 });
 
     harness.resizeViewport(500);
-    assert.strictEqual(harness.heightReports.length, 0,
-      "an empty renderer must not let a resize masquerade as the first rendered-content ACK");
+    assert.strictEqual(
+      harness.heightReports.length,
+      0,
+      "an empty renderer must not let a resize masquerade as the first rendered-content ACK"
+    );
 
     harness.show({
       toolName: "Bash",
@@ -539,8 +665,10 @@ describe("permission bubble compact/detail presentation", () => {
       interaction: interaction("tool-approval"),
       presentation: { expanded: false, measurementEpoch: 0 },
     });
-    assert.ok(harness.heightReports.length > 0,
-      "the real permission payload still produces its normal initial height report");
+    assert.ok(
+      harness.heightReports.length > 0,
+      "the real permission payload still produces its normal initial height report"
+    );
   });
 
   it("drops a deferred explicit focus request if the bubble is hidden before its frame", () => {
@@ -550,11 +678,13 @@ describe("permission bubble compact/detail presentation", () => {
     harness.show({
       toolName: "AskUserQuestion",
       toolInput: {
-        questions: [{
-          id: "0",
-          question: "Choose one",
-          options: [{ label: "One", description: "First option" }],
-        }],
+        questions: [
+          {
+            id: "0",
+            question: "Choose one",
+            options: [{ label: "One", description: "First option" }],
+          },
+        ],
       },
       interaction: interaction("human-question", { answerQuestions: true }),
       presentation: { expanded: true, measurementEpoch: 0 },
@@ -564,19 +694,28 @@ describe("permission bubble compact/detail presentation", () => {
     harness.setVisibility("hidden");
     harness.setVisibility("visible");
     harness.flushAnimationFrames();
-    assert.strictEqual(focusTarget.focusCount || 0, 0,
-      "a hidden document must not replay an old focus intent when it reappears");
+    assert.strictEqual(
+      focusTarget.focusCount || 0,
+      0,
+      "a hidden document must not replay an old focus intent when it reappears"
+    );
 
     harness.restoreActiveControl();
     harness.flushAnimationFrames();
-    assert.strictEqual(focusTarget.focusCount, 1,
-      "a fresh visible explicit restore still focuses the active answer");
+    assert.strictEqual(
+      focusTarget.focusCount,
+      1,
+      "a fresh visible explicit restore still focuses the active answer"
+    );
 
     harness.restoreActiveControl();
     harness.present({ expanded: true, measurementEpoch: 1 });
     harness.flushAnimationFrames();
-    assert.strictEqual(focusTarget.focusCount, 1,
-      "a restore request from an older presentation epoch must not focus controls");
+    assert.strictEqual(
+      focusTarget.focusCount,
+      1,
+      "a restore request from an older presentation epoch must not focus controls"
+    );
   });
 
   it("restores focus when queue selection sends the IPC before the hidden document becomes visible", () => {
@@ -586,11 +725,13 @@ describe("permission bubble compact/detail presentation", () => {
     harness.show({
       toolName: "AskUserQuestion",
       toolInput: {
-        questions: [{
-          id: "0",
-          question: "Choose one",
-          options: [{ label: "One", description: "First option" }],
-        }],
+        questions: [
+          {
+            id: "0",
+            question: "Choose one",
+            options: [{ label: "One", description: "First option" }],
+          },
+        ],
       },
       interaction: interaction("human-question", { answerQuestions: true }),
       presentation: { expanded: true, measurementEpoch: 0 },
@@ -600,8 +741,11 @@ describe("permission bubble compact/detail presentation", () => {
     harness.setVisibility("visible");
     harness.flushAnimationFrames();
 
-    assert.strictEqual(focusTarget.focusCount, 1,
-      "the queued rAF must survive main/show vs renderer/visibility ordering");
+    assert.strictEqual(
+      focusTarget.focusCount,
+      1,
+      "the queued rAF must survive main/show vs renderer/visibility ordering"
+    );
   });
 
   it("keeps every ordinary quick action on the compact card and reveals only the full detail after expansion", () => {
@@ -719,7 +863,6 @@ describe("kiro-desktop: read-only reminder rendering", () => {
     assert.deepStrictEqual(harness.decisions, ["kiro-desktop-dismiss"]);
   });
 });
-
 
 it("kiro-desktop: long compact questions and read-only instructions stay visible without expansion", () => {
   const harness = createHarness({ formatter: require("../src/bubble-format"), deferFrames: true });

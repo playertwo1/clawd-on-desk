@@ -224,9 +224,12 @@ function loadSettingsCoreWithFakeDom() {
   };
   context.window = context;
   context.globalThis = context;
-  vm.runInNewContext(fs.readFileSync(path.join(SRC_DIR, "settings-ui-core.js"), "utf8"), context, {
-    filename: "settings-ui-core.js",
-  });
+  const { SETTINGS_UI_CORE_SCRIPTS } = require("./helpers/settings-ui-core-scripts");
+  for (const file of SETTINGS_UI_CORE_SCRIPTS) {
+    vm.runInNewContext(fs.readFileSync(path.join(SRC_DIR, file), "utf8"), context, {
+      filename: file,
+    });
+  }
 
   return {
     core: context.ClawdSettingsCore,

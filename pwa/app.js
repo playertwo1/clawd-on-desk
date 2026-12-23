@@ -499,6 +499,7 @@
       this.onDisconnected = null;
       this.onAccessReset = null;
       this.onShowPairing = null;
+      this.onHidePairing = null;
       this._hiddenAt = 0;
       this.latestSwitches = 0;
       this.prevTried = false;
@@ -897,7 +898,10 @@
       }
       var form = document.getElementById("pair-form");
       if (form) form.classList.add("hidden");
+      var list = document.getElementById("session-list");
+      if (list && list.classList) list.classList.remove("hidden");
       this._setPairSubmitDisabled(false);
+      if (this.onHidePairing) this.onHidePairing();
     }
 
     _authFailed(used, event) {
@@ -957,7 +961,9 @@
     _showPairing(message) {
       var form = document.getElementById("pair-form");
       var hint = document.getElementById("pair-hint");
+      var list = document.getElementById("session-list");
       if (form) form.classList.remove("hidden");
+      if (list && list.classList) list.classList.add("hidden");
       if (hint) hint.textContent = message;
       this._setPairSubmitDisabled(false);
       if (this.onShowPairing) this.onShowPairing(message);
@@ -1239,19 +1245,42 @@
   // === SessionRenderer ===
 
   class SessionRenderer {
-    constructor(container, relativeTimeTicker) {
+    constructor(container, relativeTimeTicker, actions) {
       this.container = container;
       this.sessions = new Map();
       this.staleTimer = null;
       this.expandedSet = new Set();
       this.loading = true;
       this.disconnected = false;
+      this.pairing = false;
+      this.viewMode = "loading";
+      this._renderedMode = null;
+      this._listHeaderEl = null;
+      this._cardNodes = new Map();
+      this._actions = actions || {};
       this._refocusSid = null;
       var self = this;
       this.unregisterTicker = relativeTimeTicker.register(function () {
         self._updateRelativeTimes();
       });
       this.render();
+    }
+
+    setActions(actions) {
+      this._actions = actions || {};
+    }
+
+    setPairing(pairing) {
+      this.pairing = pairing === true;
+      this.render();
+    }
+
+    getViewMode() {
+      if (this.pairing) return "pairing";
+      if (this.sessions.size > 0) return "sessions_list";
+      if (this.loading) return "loading";
+      if (this.disconnected) return "offline_empty";
+      return "connected_empty";
     }
 
     setLoading(loading) {
@@ -1267,6 +1296,7 @@
     updateFromSnapshot(sessions) {
       this.loading = false;
       this.disconnected = false;
+      this.pairing = false;
       this.sessions.clear();
       for (var sid in sessions) {
         if (Object.hasOwn(sessions, sid)) this.sessions.set(sid, sessions[sid]);
@@ -1277,6 +1307,7 @@
     updateState(sessionId, data) {
       this.loading = false;
       this.disconnected = false;
+      this.pairing = false;
       var existing = this.sessions.get(sessionId) || {};
       var merged = {};
       for (var k in existing) {
@@ -1290,9 +1321,55 @@
     }
 
     removeSession(sessionId) {
+      var removedNode = this._cardNodes.get(sessionId);
+      var removedHadFocus = false;
+      var focusHelper = window.ClawdOverlayFocus;
+      if (removedNode && removedNode.card) {
+        if (focusHelper && typeof focusHelper.containsActiveElement === "function") {
+          removedHadFocus = focusHelper.containsActiveElement(removedNode.card, document);
+        } else if (document.activeElement && typeof removedNode.card.contains === "function") {
+          removedHadFocus = removedNode.card.contains(document.activeElement);
+        }
+      }
+      var fallbackSid = null;
+      if (removedHadFocus) {
+        var currentOrder = this._getSortedEntries();
+        var removedIndex = -1;
+        for (var idx = 0; idx < currentOrder.length; idx++) {
+          if (currentOrder[idx][0] === sessionId) {
+            removedIndex = idx;
+            break;
+          }
+        }
+        if (removedIndex !== -1) {
+          if (removedIndex + 1 < currentOrder.length) {
+            fallbackSid = currentOrder[removedIndex + 1][0];
+          } else if (removedIndex - 1 >= 0) {
+            fallbackSid = currentOrder[removedIndex - 1][0];
+          }
+        }
+      }
       this.sessions.delete(sessionId);
       this.expandedSet.delete(sessionId);
       this.render();
+      if (removedHadFocus) {
+        var nextNode = fallbackSid ? this._cardNodes.get(fallbackSid) : null;
+        var candidates = [];
+        if (nextNode && nextNode.footerBtn) candidates.push(nextNode.footerBtn);
+        candidates.push("#session-list", "#tab-sessions");
+        if (focusHelper && typeof focusHelper.focusFirstTarget === "function") {
+          focusHelper.focusFirstTarget(candidates, document);
+        } else if (
+          nextNode &&
+          nextNode.footerBtn &&
+          typeof nextNode.footerBtn.focus === "function"
+        ) {
+          nextNode.footerBtn.focus();
+        } else {
+          var tab = document.getElementById("tab-sessions");
+          if (tab && typeof tab.focus === "function") tab.focus();
+        }
+      }
     }
     toggleExpand(sid) {
       var wasExpanded = this.expandedSet.has(sid);
@@ -1303,8 +1380,7 @@
       this.render();
     }
 
-    render() {
-      var self = this;
+    _getSortedEntries() {
       var entries = [];
       this.sessions.forEach(function (v, k) {
         entries.push([k, v]);
@@ -1314,34 +1390,123 @@
         var pb = (STATE_CONFIG[b[1].state] || STATE_CONFIG.idle).priority;
         return pa - pb;
       });
+      return entries;
+    }
 
-      if (entries.length === 0) {
-        if (this.loading) {
-          this.container.innerHTML =
-            '<div class="empty-state loading-state" role="status"><div class="empty-icon">' +
-            icon("paw") +
-            "</div>" +
-            '<div class="empty-text">' +
-            t("sessionsLoadingTitle") +
-            "</div>" +
-            '<div class="empty-hint">' +
-            t("sessionsLoadingHint") +
-            "</div></div>";
-          return;
-        }
+    _supportsDomReconcile() {
+      return (
+        this.container &&
+        typeof this.container.insertBefore === "function" &&
+        typeof this.container.removeChild === "function" &&
+        typeof document !== "undefined" &&
+        typeof document.createElement === "function"
+      );
+    }
+
+    _resetDomCache() {
+      this._cardNodes.clear();
+      this._listHeaderEl = null;
+    }
+
+    render() {
+      var self = this;
+      var mode = this.getViewMode();
+      this.viewMode = mode;
+
+      if (this.container && this.container.classList) {
+        this.container.classList.toggle("hidden", mode === "pairing");
+      }
+
+      if (mode === "pairing") {
+        this._renderedMode = mode;
+        return;
+      }
+
+      if (mode === "loading") {
+        this._resetDomCache();
+        this._renderedMode = mode;
         this.container.innerHTML =
-          '<div class="empty-state"><div class="empty-icon">' +
+          '<div class="empty-state loading-state" role="status"><div class="empty-icon">' +
           icon("paw") +
           "</div>" +
           '<div class="empty-text">' +
-          t("sessionsEmptyTitle") +
+          t("sessionsLoadingTitle") +
           "</div>" +
           '<div class="empty-hint">' +
-          t("sessionsEmptyHint") +
+          t("sessionsLoadingHint") +
           "</div></div>";
         return;
       }
 
+      if (mode === "offline_empty") {
+        this._resetDomCache();
+        this._renderedMode = mode;
+        this.container.innerHTML =
+          '<div class="empty-state offline-empty-state" role="status"><div class="empty-icon">' +
+          icon("paw") +
+          "</div>" +
+          '<div class="empty-text">' +
+          t("sessionsOfflineEmptyTitle") +
+          "</div>" +
+          '<div class="empty-hint">' +
+          t("sessionsOfflineEmptyHint") +
+          "</div>" +
+          '<div class="empty-state-actions">' +
+          '<button type="button" class="primary-btn" id="btn-empty-reconnect">' +
+          t("settingsReconnect") +
+          "</button>" +
+          '<button type="button" class="secondary-btn" id="btn-empty-settings">' +
+          t("sessionsOpenSettingsBtn") +
+          "</button>" +
+          "</div></div>";
+        var reconnectBtn =
+          (this.container.querySelector && this.container.querySelector("#btn-empty-reconnect")) ||
+          document.getElementById("btn-empty-reconnect");
+        if (reconnectBtn) {
+          reconnectBtn.addEventListener("click", function () {
+            if (self._actions && typeof self._actions.onReconnect === "function") {
+              self._actions.onReconnect();
+            }
+          });
+        }
+        var settingsBtn =
+          (this.container.querySelector && this.container.querySelector("#btn-empty-settings")) ||
+          document.getElementById("btn-empty-settings");
+        if (settingsBtn) {
+          settingsBtn.addEventListener("click", function () {
+            if (self._actions && typeof self._actions.onOpenSettings === "function") {
+              self._actions.onOpenSettings();
+            }
+          });
+        }
+        return;
+      }
+
+      if (mode === "connected_empty") {
+        this._resetDomCache();
+        this._renderedMode = mode;
+        this.container.innerHTML =
+          '<div class="empty-state connected-empty-state"><div class="empty-icon">' +
+          icon("paw") +
+          "</div>" +
+          '<div class="empty-text">' +
+          t("sessionsConnectedEmptyTitle") +
+          "</div>" +
+          '<div class="empty-hint">' +
+          t("sessionsConnectedEmptyHint") +
+          "</div></div>";
+        return;
+      }
+
+      var entries = this._getSortedEntries();
+      if (this._supportsDomReconcile()) {
+        this._reconcileSessionList(entries);
+        this._renderedMode = mode;
+        return;
+      }
+
+      this._resetDomCache();
+      this._renderedMode = mode;
       var html = "";
       if (this.disconnected) {
         html +=
@@ -1392,6 +1557,247 @@
           });
         }
       }
+    }
+
+    _renderListHeaderHtml(count) {
+      if (this.disconnected) {
+        return (
+          '<div class="session-stale-banner" role="status">' +
+          t("sessionsStaleBanner") +
+          "</div>" +
+          '<div class="section-header"><div class="section-label">' +
+          t("sessionsActiveCount", { n: count }) +
+          "</div>" +
+          '<span class="stale-pill">' +
+          t("sessionsStaleBadge") +
+          "</span></div>"
+        );
+      }
+      return '<div class="section-label">' + t("sessionsActiveCount", { n: count }) + "</div>";
+    }
+
+    _createCardRecord(sid) {
+      var self = this;
+      var card = document.createElement("div");
+      card.className = "session-card";
+      card.setAttribute("data-sid", sid);
+
+      var body = document.createElement("div");
+      body.className = "card-body";
+      card.appendChild(body);
+
+      var footerBtn = document.createElement("button");
+      footerBtn.type = "button";
+      footerBtn.className = "card-footer";
+      footerBtn.setAttribute("data-sid", sid);
+      footerBtn.addEventListener("click", function () {
+        self.toggleExpand(sid);
+      });
+
+      var staticFooter = document.createElement("div");
+      staticFooter.className = "card-footer card-footer-static";
+      staticFooter.innerHTML =
+        '<span class="footer-events">' +
+        icon("activity") +
+        "<span>" +
+        t("noRecentEvents") +
+        "</span></span>";
+
+      var eventsHost = document.createElement("div");
+      eventsHost.className = "event-history";
+
+      return {
+        sid: sid,
+        card: card,
+        body: body,
+        footerBtn: footerBtn,
+        staticFooter: staticFooter,
+        eventsHost: eventsHost,
+        hasEvents: null,
+        lastBodyHtml: null,
+        lastEventsHtml: null,
+      };
+    }
+
+    _updateCardRecord(record, s) {
+      var sid = record.sid;
+      var config = STATE_CONFIG[s.state] || STATE_CONFIG.idle;
+      var isExpanded = this.expandedSet.has(sid);
+      var events = s.recentEvents || [];
+      var stateKey = s.state || "idle";
+      var agentLabel = resolveAgentLabel(s.agentName, s.agentId, "agent").toUpperCase();
+      var sessionTitle = s.title || "";
+
+      record.card.classList.toggle("stale", this.disconnected);
+
+      var bodyHtml =
+        '<div class="card-header"><div class="card-agent"><div class="agent-dot"></div>' +
+        '<span class="agent-name">' +
+        esc(agentLabel) +
+        "</span></div>" +
+        '<span class="state-badge ' +
+        stateKey +
+        '">' +
+        t(config.labelKey) +
+        "</span></div>";
+      if (sessionTitle) bodyHtml += '<div class="card-title">' + esc(sessionTitle) + "</div>";
+      bodyHtml += '<div class="card-meta">';
+      if (s.basename) {
+        bodyHtml +=
+          '<span class="meta-item mono">' +
+          icon("folder") +
+          "<span>" +
+          esc(s.basename) +
+          "</span></span>";
+      }
+      if (s.updatedAt) {
+        bodyHtml +=
+          '<span class="meta-sep">&middot;</span><span class="meta-item meta-time" data-ts="' +
+          s.updatedAt +
+          '">' +
+          formatAgo(s.updatedAt) +
+          "</span>";
+      }
+      bodyHtml += "</div>";
+      bodyHtml += '<div class="card-divider"></div>';
+      if (record.lastBodyHtml !== bodyHtml) {
+        record.body.innerHTML = bodyHtml;
+        record.lastBodyHtml = bodyHtml;
+      }
+
+      if (events.length) {
+        var panelId = "events-" + encodeURIComponent(String(sid)).replace(/[^A-Za-z0-9_-]/g, "_");
+        record.footerBtn.setAttribute("aria-expanded", isExpanded ? "true" : "false");
+        record.footerBtn.setAttribute("aria-controls", panelId);
+        var footerHtml =
+          '<span class="footer-events">' +
+          icon("activity") +
+          "<span>" +
+          t("recentEvents") +
+          "</span>" +
+          '<span class="event-count">' +
+          events.length +
+          "</span></span>" +
+          '<span class="footer-chevron" aria-hidden="true">' +
+          (isExpanded ? icon("collapse") : icon("expand")) +
+          "</span>";
+        if (record.footerBtn.innerHTML !== footerHtml) {
+          record.footerBtn.innerHTML = footerHtml;
+        }
+        record.eventsHost.setAttribute("id", panelId);
+        var animate = this._animatingSid === sid;
+        var shouldShowImmediately = isExpanded && !animate;
+        record.eventsHost.classList.toggle("show", shouldShowImmediately);
+        var timelineHtml = this._renderEventTimelineHtml(events);
+        if (record.lastEventsHtml !== timelineHtml) {
+          record.eventsHost.innerHTML = timelineHtml;
+          record.lastEventsHtml = timelineHtml;
+        }
+        if (record.hasEvents !== true) {
+          if (record.staticFooter.parentNode === record.card) {
+            record.card.removeChild(record.staticFooter);
+          }
+          if (record.footerBtn.parentNode !== record.card) {
+            record.card.appendChild(record.footerBtn);
+          }
+          if (record.eventsHost.parentNode !== record.card) {
+            record.card.appendChild(record.eventsHost);
+          }
+          record.hasEvents = true;
+        }
+        if (animate && isExpanded) {
+          var eh = record.eventsHost;
+          requestAnimationFrame(function () {
+            eh.classList.add("show");
+          });
+        }
+      } else if (record.hasEvents !== false) {
+        if (record.footerBtn.parentNode === record.card) {
+          record.card.removeChild(record.footerBtn);
+        }
+        if (record.eventsHost.parentNode === record.card) {
+          record.card.removeChild(record.eventsHost);
+        }
+        if (record.staticFooter.parentNode !== record.card) {
+          record.card.appendChild(record.staticFooter);
+        }
+        record.hasEvents = false;
+      }
+    }
+
+    _reconcileSessionList(entries) {
+      if (this._renderedMode !== "sessions_list" || !this._listHeaderEl) {
+        this.container.innerHTML = "";
+        this._resetDomCache();
+        this._listHeaderEl = document.createElement("div");
+        this._listHeaderEl.className = "session-list-header";
+        this.container.appendChild(this._listHeaderEl);
+      }
+
+      var headerHtml = this._renderListHeaderHtml(entries.length);
+      if (this._listHeaderEl.innerHTML !== headerHtml) {
+        this._listHeaderEl.innerHTML = headerHtml;
+      }
+
+      var activeIds = new Set();
+      for (var i = 0; i < entries.length; i++) activeIds.add(entries[i][0]);
+
+      this._cardNodes.forEach((existingRecord, existingSid) => {
+        if (!activeIds.has(existingSid)) {
+          if (existingRecord.card.parentNode === this.container) {
+            this.container.removeChild(existingRecord.card);
+          }
+          this._cardNodes.delete(existingSid);
+        }
+      });
+
+      var cursor = this._listHeaderEl.nextSibling || null;
+      for (var j = 0; j < entries.length; j++) {
+        var sid = entries[j][0];
+        var s = entries[j][1];
+        var record = this._cardNodes.get(sid);
+        if (!record) {
+          record = this._createCardRecord(sid);
+          this._cardNodes.set(sid, record);
+        }
+        this._updateCardRecord(record, s);
+        if (record.card !== cursor) {
+          this.container.insertBefore(record.card, cursor);
+        } else {
+          cursor = cursor.nextSibling || null;
+        }
+      }
+
+      if (this._refocusSid) {
+        var refocusRecord = this._cardNodes.get(this._refocusSid);
+        this._refocusSid = null;
+        if (
+          refocusRecord &&
+          refocusRecord.footerBtn &&
+          document.activeElement !== refocusRecord.footerBtn &&
+          typeof refocusRecord.footerBtn.focus === "function"
+        ) {
+          refocusRecord.footerBtn.focus();
+        }
+      }
+      this._animatingSid = null;
+    }
+
+    _renderEventTimelineHtml(events) {
+      var html = '<div class="event-timeline">';
+      for (var i = 0; i < events.length; i++) {
+        var ev = events[i];
+        var c = STATE_CONFIG[ev.state] || STATE_CONFIG.idle;
+        html +=
+          '<div class="event-row"><div class="event-dot" style="background:' + c.color + '"></div>';
+        html += '<div class="event-line" style="background:' + c.color + '"></div>';
+        html += '<span class="event-icon">' + eventIcon(ev.event) + "</span>";
+        html += '<span class="event-label">' + esc(eventLabel(ev.event)) + "</span>";
+        html +=
+          '<span class="event-time" data-ts="' + ev.at + '">' + formatAgo(ev.at) + "</span></div>";
+      }
+      html += "</div>";
+      return html;
     }
 
     _renderCard(sid, s) {
@@ -1532,7 +1938,14 @@
             ? Notification.permission
             : "unsupported";
       var statusEl = document.getElementById("settings-notif-status");
-      if (statusEl) statusEl.textContent = this._notificationStatusLabel(state);
+      var nextLabel = this._notificationStatusLabel(state);
+      if (statusEl) {
+        var prevLabel = statusEl.textContent;
+        statusEl.textContent = nextLabel;
+        if (prevLabel !== nextLabel) {
+          announceStatus(nextLabel);
+        }
+      }
       var enableBtn = document.getElementById("btn-settings-enable-alerts");
       if (enableBtn && enableBtn.classList) {
         enableBtn.classList.toggle("hidden", state !== "default");
@@ -1616,7 +2029,7 @@
       html += '<div class="settings-section-title">' + t("settingsNotifications") + "</div>";
       html += '<div class="settings-notif-row">';
       html +=
-        '<span class="settings-notif-status" id="settings-notif-status">' +
+        '<span class="settings-notif-status" id="settings-notif-status" role="status" aria-live="polite">' +
         esc(this._notificationStatusLabel(notifState)) +
         "</span>";
       html +=
@@ -1731,9 +2144,18 @@
       this.connection = new ConnectionManager();
       this.notifier = new NotificationManager();
       this.relativeTimeTicker = new RelativeTimeTicker();
+      var selfApp = this;
       this.renderer = new SessionRenderer(
         document.getElementById("session-list"),
-        this.relativeTimeTicker
+        this.relativeTimeTicker,
+        {
+          onReconnect: function () {
+            selfApp.connection.reconnectNow();
+          },
+          onOpenSettings: function () {
+            selfApp._switchTab("settings");
+          },
+        }
       );
       this.permissionBanner = new PermissionBanner(
         document.getElementById("permission-banner-container"),
@@ -1848,6 +2270,35 @@
       var shouldShow =
         this.connection.state === "connected" && notifState === "default" && !readAlertsDismissed();
       if (!shouldShow) {
+        var focusHelper = window.ClawdOverlayFocus;
+        var fallbacks = ["#permission-banner-container", "#session-list", "#tab-sessions"];
+        if (focusHelper && typeof focusHelper.restoreFocusBeforeHide === "function") {
+          focusHelper.restoreFocusBeforeHide(container, fallbacks, document);
+        } else if (
+          document.activeElement &&
+          typeof container.contains === "function" &&
+          container.contains(document.activeElement)
+        ) {
+          for (var fi = 0; fi < fallbacks.length; fi++) {
+            var candidate = document.querySelector(fallbacks[fi]);
+            if (!candidate || (candidate.classList && candidate.classList.contains("hidden"))) {
+              continue;
+            }
+            var focusTarget =
+              typeof candidate.querySelector === "function"
+                ? candidate.querySelector("button:not([disabled]), [tabindex]:not([tabindex='-1'])")
+                : null;
+            var target = focusTarget || candidate;
+            if (target && typeof target.focus === "function") {
+              try {
+                target.focus({ preventScroll: true });
+              } catch {
+                target.focus();
+              }
+              break;
+            }
+          }
+        }
         container.classList.add("hidden");
         container.innerHTML = "";
         return;
@@ -1902,7 +2353,7 @@
           if (self.renderer && typeof self.renderer.setDisconnected === "function")
             self.renderer.setDisconnected(true);
           if (
-            (state === "auth_failed" || state === "disconnected") &&
+            (state === "auth_failed" || state === "disconnected" || state === "reconnecting") &&
             self.renderer &&
             typeof self.renderer.setLoading === "function"
           ) {
@@ -1927,10 +2378,16 @@
           self.renderer.setDisconnected(true);
       };
       this.connection.onShowPairing = function () {
+        if (self.renderer && typeof self.renderer.setPairing === "function")
+          self.renderer.setPairing(true);
         if (self.renderer && typeof self.renderer.setLoading === "function")
           self.renderer.setLoading(false);
         if (self.activeTab !== "sessions" && typeof self._switchTab === "function")
           self._switchTab("sessions");
+      };
+      this.connection.onHidePairing = function () {
+        if (self.renderer && typeof self.renderer.setPairing === "function")
+          self.renderer.setPairing(false);
       };
       this.connection.onMessage = function (msg) {
         if (msg.type === "snapshot") {
@@ -1956,7 +2413,6 @@
               output: (msg.data.output || "").substring(0, 200),
               at: msg.timestamp || Date.now(),
             };
-            self.renderer.render();
           }
         } else if (msg.type === "permission_snapshot") {
           self.permissionBanner.replace(msg.feature, msg.permissions, msg.timestamp);

@@ -419,15 +419,15 @@ test("settings.css contrast tokens meet WCAG 2.1 AA (>= 4.5:1) in light and dark
   assert.doesNotMatch(css, /\.theme-detail-back:focus-visible\s*\{[^}]*outline:\s*none;/);
   assert.match(
     css,
-    /\.anim-override-thumb:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\);/
+    /\.anim-override-thumb:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);/
   );
   assert.match(
     css,
-    /\.anim-override-drawer-preview:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\);/
+    /\.anim-override-drawer-preview:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);/
   );
   assert.match(
     css,
-    /\.remote-ssh-card-select:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\);/
+    /\.remote-ssh-card-select:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);/
   );
 });
 
@@ -510,7 +510,7 @@ test("asset picker modal reuses showSettingsDialog ARIA, traps Tab, closes on Es
     "settings-size-slider.js",
     "settings-i18n.js",
     "settings-anim-overrides-merge.js",
-    "settings-ui-core.js",
+    ...require("./helpers/settings-ui-core-scripts").SETTINGS_UI_CORE_SCRIPTS,
     "settings-tab-anim-overrides.js",
   ]) {
     vm.runInContext(fs.readFileSync(path.join(SRC_DIR, file), "utf8"), context);

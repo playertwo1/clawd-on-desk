@@ -581,8 +581,11 @@ describe("surface 2: settings live-region announcements", () => {
     assert.equal(polite.textContent, "");
     assert.equal(assertive.textContent, "");
 
-    const coreSource = fs.readFileSync(path.join(ROOT, "src", "settings-ui-core.js"), "utf8");
-    vm.runInContext(coreSource, context, { filename: "src/settings-ui-core.js" });
+    const { SETTINGS_UI_CORE_SCRIPTS } = require("./helpers/settings-ui-core-scripts");
+    for (const file of SETTINGS_UI_CORE_SCRIPTS) {
+      const source = fs.readFileSync(path.join(ROOT, "src", file), "utf8");
+      vm.runInContext(source, context, { filename: `src/${file}` });
+    }
 
     const { showToast } = sandbox.ClawdSettingsCore.ops;
     showToast("Shortcut saved");

@@ -10,8 +10,10 @@ const SRC = path.resolve(__dirname, "../../src");
 const css = ["settings.css", "language-picker.css"]
   .map((file) => fs.readFileSync(path.join(SRC, file), "utf8"))
   .join("\n");
-const scripts = ["settings-size-slider.js", "settings-i18n.js", "settings-ui-core.js"]
-  .map((file) => fs.readFileSync(path.join(SRC, file), "utf8"));
+const { SETTINGS_UI_CORE_SCRIPTS } = require("../helpers/settings-ui-core-scripts");
+const scripts = ["settings-size-slider.js", "settings-i18n.js", ...SETTINGS_UI_CORE_SCRIPTS].map(
+  (file) => fs.readFileSync(path.join(SRC, file), "utf8")
+);
 
 // The audit lives in a hidden offscreen window so it can use real CSS layout and
 // real rasterisation instead of a DOM shim: glyph centring, text wrapping and
@@ -417,7 +419,7 @@ async function installPageApi(win) {
 // layout, so an empty scan is retried after letting a frame paint.
 async function waitForPaint(win) {
   await win.webContents.executeJavaScript(
-    "new Promise((resolve) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(resolve)), 30))",
+    "new Promise((resolve) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(resolve)), 30))"
   );
 }
 
@@ -434,7 +436,9 @@ async function captureCropWithRetry(win, rect) {
       await waitForPaint(win);
       return await win.webContents.capturePage(safeRect);
     } catch (err) {
-      lastError = new Error(`capturePage(${JSON.stringify(safeRect)}) failed: ${err && err.message || err}`);
+      lastError = new Error(
+        `capturePage(${JSON.stringify(safeRect)}) failed: ${(err && err.message) || err}`
+      );
     }
   }
   throw lastError;
@@ -484,9 +488,8 @@ function analyseInk(image, box, cropX, cropY, cropWidth, ringInset, baseWidth = 
   for (let y = 0; y < size.height; y += 1) {
     for (let x = 0; x < size.width; x += 1) {
       const index = (y * size.width + x) * 4;
-      const luminance = 0.2126 * bitmap[index + 2]
-        + 0.7152 * bitmap[index + 1]
-        + 0.0722 * bitmap[index];
+      const luminance =
+        0.2126 * bitmap[index + 2] + 0.7152 * bitmap[index + 1] + 0.0722 * bitmap[index];
       if (luminance >= INK_LUMINANCE_THRESHOLD) continue;
       if (Math.hypot(x + 0.5 - centreDeviceX, y + 0.5 - centreDeviceY) > radiusDevice) continue;
       ink += 1;
@@ -543,9 +546,8 @@ async function measureRasterBox(win, selector) {
     for (let y = 0; y < size.height; y += 1) {
       for (let x = 0; x < size.width; x += 1) {
         const index = (y * size.width + x) * 4;
-        const luminance = 0.2126 * bitmap[index + 2]
-          + 0.7152 * bitmap[index + 1]
-          + 0.0722 * bitmap[index];
+        const luminance =
+          0.2126 * bitmap[index + 2] + 0.7152 * bitmap[index + 1] + 0.0722 * bitmap[index];
         if (luminance >= 210) continue;
         ink += 1;
         if (x < minX) minX = x;
@@ -570,7 +572,7 @@ async function measureRasterBox(win, selector) {
 // text ink centre so the icon cannot merely be centred in an empty box.
 // The dialog's warning circle carries a white glyph on a coloured disc, so its
 // ink is found by brightness instead of darkness.
-async function measureConfirmIconInk(win) {
+async function _measureConfirmIconInk(win) {
   const box = await win.webContents.executeJavaScript(`(() => {
     const el = document.querySelector(".settings-confirm-icon");
     const r = el.getBoundingClientRect();
@@ -601,9 +603,8 @@ async function measureConfirmIconInk(win) {
     for (let y = 0; y < size.height; y += 1) {
       for (let x = 0; x < size.width; x += 1) {
         const index = (y * size.width + x) * 4;
-        const luminance = 0.2126 * bitmap[index + 2]
-          + 0.7152 * bitmap[index + 1]
-          + 0.0722 * bitmap[index];
+        const luminance =
+          0.2126 * bitmap[index + 2] + 0.7152 * bitmap[index + 1] + 0.0722 * bitmap[index];
         if (luminance < 240) continue;
         if (Math.hypot(x + 0.5 - centreX, y + 0.5 - centreY) > radius) continue;
         ink += 1;
@@ -618,8 +619,20 @@ async function measureConfirmIconInk(win) {
       return {
         ink,
         delta: {
-          x: Number((((minX + (maxX - minX) / 2 + 0.5) / scale + cropX) - (box.pageX + box.width / 2)).toFixed(3)),
-          y: Number((((minY + (maxY - minY) / 2 + 0.5) / scale + cropY) - (box.pageY + box.height / 2)).toFixed(3)),
+          x: Number(
+            (
+              (minX + (maxX - minX) / 2 + 0.5) / scale +
+              cropX -
+              (box.pageX + box.width / 2)
+            ).toFixed(3)
+          ),
+          y: Number(
+            (
+              (minY + (maxY - minY) / 2 + 0.5) / scale +
+              cropY -
+              (box.pageY + box.height / 2)
+            ).toFixed(3)
+          ),
         },
       };
     }
@@ -633,19 +646,29 @@ function assertLabelAlignment(rows, context, tolerance = 2) {
   for (const row of rows) {
     const detail = `${context} ${JSON.stringify(row)}`;
     assert.equal(row.display, "flex", `the row label is a centred flex line; ${detail}`);
-    assert.ok(Math.abs(row.delta) <= tolerance, `the (i) shares the label's vertical centre; ${detail}`);
+    assert.ok(
+      Math.abs(row.delta) <= tolerance,
+      `the (i) shares the label's vertical centre; ${detail}`
+    );
     assert.ok(row.toggleInside, `the (i) stays inside the label box; ${detail}`);
   }
   const wrapped = rows.find((row) => row.key === "wrapped");
   assert.ok(wrapped, "the wrapping row is mounted");
   assert.ok(wrapped.labelHeight > 20, `a long label still wraps; ${JSON.stringify(wrapped)}`);
-  assert.ok(wrapped.overflow <= 1, `the wrapped label does not overflow; ${JSON.stringify(wrapped)}`);
+  assert.ok(
+    wrapped.overflow <= 1,
+    `the wrapped label does not overflow; ${JSON.stringify(wrapped)}`
+  );
   const extra = rows.find((row) => row.key === "extra-child");
   assert.ok(extra && extra.masked, "the masked-token row keeps its inline child");
-  assert.ok(Math.abs(extra.masked.centreDelta) <= 1,
-    `the masked token stays on the label's line; ${JSON.stringify(extra)}`);
-  assert.ok(extra.labelHeight <= 30,
-    `the masked token chip keeps the label on one line; ${JSON.stringify(extra)}`);
+  assert.ok(
+    Math.abs(extra.masked.centreDelta) <= 1,
+    `the masked token stays on the label's line; ${JSON.stringify(extra)}`
+  );
+  assert.ok(
+    extra.labelHeight <= 30,
+    `the masked token chip keeps the label on one line; ${JSON.stringify(extra)}`
+  );
 }
 
 async function measureLabelInkAlignment(win, rowKey) {
@@ -679,8 +702,12 @@ async function measureLabelInkAlignment(win, rowKey) {
     const probe = image.toBitmap();
     let anyInk = false;
     for (let index = 0; index < probe.length; index += 4) {
-      const luminance = 0.2126 * probe[index + 2] + 0.7152 * probe[index + 1] + 0.0722 * probe[index];
-      if (luminance < INK_LUMINANCE_THRESHOLD) { anyInk = true; break; }
+      const luminance =
+        0.2126 * probe[index + 2] + 0.7152 * probe[index + 1] + 0.0722 * probe[index];
+      if (luminance < INK_LUMINANCE_THRESHOLD) {
+        anyInk = true;
+        break;
+      }
     }
     if (anyInk || attempt === 2) break;
     await waitForPaint(win);
@@ -693,9 +720,8 @@ async function measureLabelInkAlignment(win, rowKey) {
   for (let y = 0; y < size.height; y += 1) {
     for (let x = 0; x < size.width; x += 1) {
       const index = (y * size.width + x) * 4;
-      const luminance = 0.2126 * bitmap[index + 2]
-        + 0.7152 * bitmap[index + 1]
-        + 0.0722 * bitmap[index];
+      const luminance =
+        0.2126 * bitmap[index + 2] + 0.7152 * bitmap[index + 1] + 0.0722 * bitmap[index];
       if (luminance >= INK_LUMINANCE_THRESHOLD) continue;
       if (x / scale + cropX >= box.iconLeft - 1) continue;
       if (y < minY) minY = y;
@@ -729,10 +755,14 @@ function assertIconSizesUniform(toggles, badges, context) {
   };
   const toggleSpread = spread(toggles);
   const badgeSpread = spread(badges);
-  assert.ok(toggleSpread.width <= 1.6 && toggleSpread.height <= 1.6,
-    `every (i) circle rasterises to a uniform size (${JSON.stringify(toggles)}); ${context}`);
-  assert.ok(badgeSpread.width <= 1.6 && badgeSpread.height <= 1.6,
-    `every step-number circle rasterises to a uniform size (${JSON.stringify(badges)}); ${context}`);
+  assert.ok(
+    toggleSpread.width <= 1.6 && toggleSpread.height <= 1.6,
+    `every (i) circle rasterises to a uniform size (${JSON.stringify(toggles)}); ${context}`
+  );
+  assert.ok(
+    badgeSpread.width <= 1.6 && badgeSpread.height <= 1.6,
+    `every step-number circle rasterises to a uniform size (${JSON.stringify(badges)}); ${context}`
+  );
 }
 
 // "A standard circle with its icon centred": square box, 50% radius, and the
@@ -744,11 +774,19 @@ function assertCircleInventory(items, context) {
     const detail = `${context} ${JSON.stringify(item)}`;
     assert.equal(item.borderRadius, "50%", `circle uses a 50% radius; ${detail}`);
     assert.ok(Math.abs(item.width - item.height) <= 0.5, `circle is square; ${detail}`);
-    assert.ok(Math.abs(item.width - sizes[item.key]) <= 0.5,
-      `${item.key} circle keeps its original ${sizes[item.key]}px size; ${detail}`);
+    assert.ok(
+      Math.abs(item.width - sizes[item.key]) <= 0.5,
+      `${item.key} circle keeps its original ${sizes[item.key]}px size; ${detail}`
+    );
     if (item.contentCentreDelta) {
-      assert.ok(Math.abs(item.contentCentreDelta.x) <= 1.5, `content is horizontally centred; ${detail}`);
-      assert.ok(Math.abs(item.contentCentreDelta.y) <= 1.5, `content is vertically centred; ${detail}`);
+      assert.ok(
+        Math.abs(item.contentCentreDelta.x) <= 1.5,
+        `content is horizontally centred; ${detail}`
+      );
+      assert.ok(
+        Math.abs(item.contentCentreDelta.y) <= 1.5,
+        `content is vertically centred; ${detail}`
+      );
     }
   }
 }
@@ -757,15 +795,20 @@ function assertStepNumberAligned(measure) {
   const detail = JSON.stringify(measure);
   assert.equal(measure.borderRadius, "50%", `the step number is a circle; ${detail}`);
   const width = Number(String(measure.numSize).split("x")[0]);
-  assert.ok(Math.abs(width - 18) <= 0.5, `the step number circle keeps its original 18px size; ${detail}`);
-  assert.ok(Math.abs(measure.delta) <= 1.5,
-    `the step number centres on its row label; ${detail}`);
+  assert.ok(
+    Math.abs(width - 18) <= 0.5,
+    `the step number circle keeps its original 18px size; ${detail}`
+  );
+  assert.ok(Math.abs(measure.delta) <= 1.5, `the step number centres on its row label; ${detail}`);
 }
 
 function assertBadgeCentred(measure, context, tolerance = 1.25) {
   const detail = `${context}: ${JSON.stringify(measure)}`;
   assert.ok(measure.ink >= 4, `the step digit is painted; ${detail}`);
-  assert.ok(Math.abs(measure.delta.x) <= tolerance, `step digit is horizontally centred; ${detail}`);
+  assert.ok(
+    Math.abs(measure.delta.x) <= tolerance,
+    `step digit is horizontally centred; ${detail}`
+  );
   assert.ok(Math.abs(measure.delta.y) <= tolerance, `step digit is vertically centred; ${detail}`);
 }
 
@@ -786,20 +829,37 @@ function assertDialogLabels(wrap) {
   const [reset, keep, cancel] = wrap.buttons;
   const detail = JSON.stringify(wrap);
   assert.equal(reset.text, "重置令牌并启用（推荐）", `label text preserved; ${detail}`);
-  assert.equal(reset.whiteSpace, "nowrap", `three-action confirm buttons do not wrap internally; ${detail}`);
+  assert.equal(
+    reset.whiteSpace,
+    "nowrap",
+    `three-action confirm buttons do not wrap internally; ${detail}`
+  );
   assert.ok(reset.labelRect.height <= 22, `reset button stays on a single line; ${detail}`);
-  assert.ok(reset.labelRect.right <= reset.buttonRect.right + 0.5, `reset label fits inside its button; ${detail}`);
-  assert.ok(reset.labelRect.left >= reset.buttonRect.left - 0.5, `reset label fits inside its button; ${detail}`);
+  assert.ok(
+    reset.labelRect.right <= reset.buttonRect.right + 0.5,
+    `reset label fits inside its button; ${detail}`
+  );
+  assert.ok(
+    reset.labelRect.left >= reset.buttonRect.left - 0.5,
+    `reset label fits inside its button; ${detail}`
+  );
   assert.equal(keep.text, "保留令牌并启用", `kept label text; ${detail}`);
   assert.ok(keep.labelRect.height <= 22, `keep button stays on a single line; ${detail}`);
   assert.equal(cancel.text, "取消", `cancel label text; ${detail}`);
   assert.ok(cancel.labelRect.height <= 22, `cancel button stays on a single line; ${detail}`);
-  assert.ok(Math.abs(reset.buttonRect.top - keep.buttonRect.top) <= 1
-    && Math.abs(keep.buttonRect.top - cancel.buttonRect.top) <= 1,
-    `all three buttons sit on the same row; ${detail}`);
-  assert.ok(wrap.dialog.left >= -0.5 && wrap.dialog.right <= wrap.viewport.width + 0.5, `dialog fits; ${detail}`);
-  assert.ok(Math.abs((wrap.dialog.left + wrap.dialog.right) / 2 - wrap.viewport.width / 2) <= 1,
-    `dialog stays horizontally centred; ${detail}`);
+  assert.ok(
+    Math.abs(reset.buttonRect.top - keep.buttonRect.top) <= 1 &&
+      Math.abs(keep.buttonRect.top - cancel.buttonRect.top) <= 1,
+    `all three buttons sit on the same row; ${detail}`
+  );
+  assert.ok(
+    wrap.dialog.left >= -0.5 && wrap.dialog.right <= wrap.viewport.width + 0.5,
+    `dialog fits; ${detail}`
+  );
+  assert.ok(
+    Math.abs((wrap.dialog.left + wrap.dialog.right) / 2 - wrap.viewport.width / 2) <= 1,
+    `dialog stays horizontally centred; ${detail}`
+  );
 }
 
 function assertTooltip(measure, { expectAbove }, context) {
@@ -812,8 +872,14 @@ function assertTooltip(measure, { expectAbove }, context) {
   assert.equal(measure.opacity, "1", `hint is fully opaque; ${detail}`);
   assert.equal(measure.pointerEvents, "none", `hint must not swallow pointer events; ${detail}`);
   const { rect, viewport, anchorRect } = measure;
-  assert.ok(rect.left >= 7 && rect.right <= viewport.width - 7, `hint stays inside the viewport; ${detail}`);
-  assert.ok(rect.top >= 7 && rect.bottom <= viewport.height - 7, `hint stays inside the viewport; ${detail}`);
+  assert.ok(
+    rect.left >= 7 && rect.right <= viewport.width - 7,
+    `hint stays inside the viewport; ${detail}`
+  );
+  assert.ok(
+    rect.top >= 7 && rect.bottom <= viewport.height - 7,
+    `hint stays inside the viewport; ${detail}`
+  );
   if (expectAbove) {
     assert.ok(rect.bottom <= anchorRect.top + 0.5, `hint sits above its anchor; ${detail}`);
   }
@@ -826,27 +892,46 @@ function assertTooltipUnderZoom(measure, zoom, context) {
   assert.ok(measure, `hint is mounted at ${context}`);
   const { rect, anchorRect, viewport } = measure;
   const gap = anchorRect.top - rect.bottom;
-  assert.ok(gap >= 6 * zoom && gap <= 12 * zoom,
-    `hint keeps its gap above the icon instead of drifting by the zoom factor; ${detail}`);
+  assert.ok(
+    gap >= 6 * zoom && gap <= 12 * zoom,
+    `hint keeps its gap above the icon instead of drifting by the zoom factor; ${detail}`
+  );
   const width = rect.right - rect.left;
   const anchorCentre = (anchorRect.left + anchorRect.right) / 2;
   const edge = 8 * zoom;
-  const expectedLeft = Math.max(edge, Math.min(anchorCentre - width / 2, viewport.width - width - edge));
+  const expectedLeft = Math.max(
+    edge,
+    Math.min(anchorCentre - width / 2, viewport.width - width - edge)
+  );
   const leftDelta = Math.abs(rect.left - expectedLeft);
-  assert.ok(leftDelta <= 1.5, `hint stays centred on its icon (or clamped to viewport edge); ${detail}`);
-  assert.ok(rect.left >= 7 * zoom && rect.right <= viewport.width - 7 * zoom,
-    `hint stays inside the visual viewport; ${detail}`);
-  assert.ok(rect.top >= 7 * zoom && rect.bottom <= viewport.height - 7 * zoom,
-    `hint stays inside the vertical visual viewport; ${detail}`);
+  assert.ok(
+    leftDelta <= 1.5,
+    `hint stays centred on its icon (or clamped to viewport edge); ${detail}`
+  );
+  assert.ok(
+    rect.left >= 7 * zoom && rect.right <= viewport.width - 7 * zoom,
+    `hint stays inside the visual viewport; ${detail}`
+  );
+  assert.ok(
+    rect.top >= 7 * zoom && rect.bottom <= viewport.height - 7 * zoom,
+    `hint stays inside the vertical visual viewport; ${detail}`
+  );
 }
 
 function assertToggleContract(description) {
   const detail = JSON.stringify(description);
   assert.equal(description.textContent, "i", `the "i" text stays in the DOM; ${detail}`);
   assert.equal(description.hasSvg, true, `the (i) icon uses vector SVG; ${detail}`);
-  assert.equal(description.svgViewBox, "0 0 14 14", `the SVG uses a 14x14 coordinate box; ${detail}`);
+  assert.equal(
+    description.svgViewBox,
+    "0 0 14 14",
+    `the SVG uses a 14x14 coordinate box; ${detail}`
+  );
   assert.ok(description.title == null, `native OS tooltip must not be used; ${detail}`);
-  assert.ok(description.ariaDescribedBy, `description stays programmatically associated; ${detail}`);
+  assert.ok(
+    description.ariaDescribedBy,
+    `description stays programmatically associated; ${detail}`
+  );
   assert.equal(description.fontSize, "0px", `raw text node does not take layout space; ${detail}`);
 }
 
@@ -877,26 +962,32 @@ async function main() {
       assertGlyphCentred(measure, `toggle ${index}`);
       toggleInk.push(measure.ink);
       assertToggleContract(
-        await win.webContents.executeJavaScript(`__polish.describeToggle(${index})`),
+        await win.webContents.executeJavaScript(`__polish.describeToggle(${index})`)
       );
     }
     // Same glyph, same weight: sub-pixel positions must not change the stroke
     // coverage the way the old 2px geometric bars did.
     const inkRatio = Math.max(...toggleInk) / Math.min(...toggleInk);
-    assert.ok(inkRatio <= 1.5,
-      `the restored glyph renders at a consistent weight (ink ${toggleInk.join("/")})`);
+    assert.ok(
+      inkRatio <= 1.5,
+      `the restored glyph renders at a consistent weight (ink ${toggleInk.join("/")})`
+    );
 
     // 1a2. Every icon rasterises to the same size (4n px boxes at fractional
     //      positions).
     {
       const toggleBoxes = [];
       for (const index of [0, 1, 2]) {
-        const selector = await win.webContents.executeJavaScript(`__polish.toggleSelector(${index})`);
+        const selector = await win.webContents.executeJavaScript(
+          `__polish.toggleSelector(${index})`
+        );
         toggleBoxes.push(await measureRasterBox(win, selector));
       }
       const badgeBoxes = [];
       for (const digit of ["1", "2", "3"]) {
-        const selector = await win.webContents.executeJavaScript(`__polish.badgeSelector(${JSON.stringify(digit)})`);
+        const selector = await win.webContents.executeJavaScript(
+          `__polish.badgeSelector(${JSON.stringify(digit)})`
+        );
         badgeBoxes.push(await measureRasterBox(win, selector));
       }
       assertIconSizesUniform(toggleBoxes, badgeBoxes, "default zoom");
@@ -907,28 +998,34 @@ async function main() {
     //     Chinese label.
     assertLabelAlignment(
       await win.webContents.executeJavaScript("__polish.measureLabelAlignment()"),
-      "default zoom",
+      "default zoom"
     );
     assertStepNumberAligned(
-      await win.webContents.executeJavaScript("__polish.measureStepAlignment()"),
+      await win.webContents.executeJavaScript("__polish.measureStepAlignment()")
     );
     const chineseInk = await measureLabelInkAlignment(win, "plain-3");
     assert.ok(!chineseInk.empty, "the Chinese label has rasterised ink");
-    assert.ok(Math.abs(chineseInk.delta) <= 2,
-      `the (i) sits on the Chinese text's optical centre; ${JSON.stringify(chineseInk)}`);
+    assert.ok(
+      Math.abs(chineseInk.delta) <= 2,
+      `the (i) sits on the Chinese text's optical centre; ${JSON.stringify(chineseInk)}`
+    );
 
     // 2. Step-number badges: every digit is centred in its circle.
     for (const digit of BADGE_DIGITS) {
-      const selector = await win.webContents.executeJavaScript(`__polish.badgeSelector(${JSON.stringify(digit)})`);
+      const selector = await win.webContents.executeJavaScript(
+        `__polish.badgeSelector(${JSON.stringify(digit)})`
+      );
       assertBadgeCentred(await measureInk(win, selector, 4), `step ${digit}`);
     }
-    await win.webContents.executeJavaScript("document.getElementById('content').scrollTop = 0; __polish.waitFrames()");
+    await win.webContents.executeJavaScript(
+      "document.getElementById('content').scrollTop = 0; __polish.waitFrames()"
+    );
 
     // 2b. Every circular icon in the surface is a square box with a 50% radius,
     //     at its intended size, and carries its content on the centre.
     assertCircleInventory(
       await win.webContents.executeJavaScript("__polish.measureCircleInventory()"),
-      "default zoom",
+      "default zoom"
     );
 
     // 3. Approver id-type slider: the monospace segment labels are centred.
@@ -949,7 +1046,7 @@ async function main() {
     assertTooltip(
       await win.webContents.executeJavaScript("__polish.measureTooltip(0)"),
       { expectAbove: true },
-      "first toggle",
+      "first toggle"
     );
     const rightEdge = await win.webContents.executeJavaScript(`
       (() => {
@@ -973,14 +1070,14 @@ async function main() {
       assertTooltipUnderZoom(
         await win.webContents.executeJavaScript("__polish.measureTooltip(0)"),
         zoom,
-        `zoom ${zoom}`,
+        `zoom ${zoom}`
       );
       const selector = await win.webContents.executeJavaScript("__polish.toggleSelector(0)");
       assertGlyphCentred(await measureInk(win, selector, 3.5), `zoom ${zoom} glyph`, 1.0, 3);
       assertLabelAlignment(
         await win.webContents.executeJavaScript("__polish.measureLabelAlignment()"),
         `zoom ${zoom} labels`,
-        2 * Math.max(1, zoom),
+        2 * Math.max(1, zoom)
       );
     }
     applyZoomToWindow(win, 1);
@@ -1006,14 +1103,18 @@ async function main() {
     `);
     assert.equal(afterRepaint, "true", "a repaint cannot leave a stale hint on screen");
 
-    console.log("PASS: disclosure glyph centring and weight, step-number centring, "
-      + "id-type slider centring, dialog label wrap, tooltip placement at 80/100/125/150% zoom");
+    console.log(
+      "PASS: disclosure glyph centring and weight, step-number centring, " +
+        "id-type slider centring, dialog label wrap, tooltip placement at 80/100/125/150% zoom"
+    );
   } finally {
     if (!win.isDestroyed()) win.destroy();
   }
 }
 
-main().then(() => app.quit()).catch((error) => {
-  console.error(error && error.stack || error);
-  app.exit(1);
-});
+main()
+  .then(() => app.quit())
+  .catch((error) => {
+    console.error((error && error.stack) || error);
+    app.exit(1);
+  });

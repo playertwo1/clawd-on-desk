@@ -100,8 +100,9 @@ function fakeElement(tag = "div") {
       String(value || "")
         .split(/\s+/)
         .filter(Boolean)
-        // biome-ignore lint/suspicious/useIterableCallbackReturn: pre-existing
-        .forEach((name) => classes.add(name));
+        .forEach((name) => {
+          classes.add(name);
+        });
     },
   });
   return el;
@@ -664,11 +665,11 @@ describe("PWA static and protocol contracts", () => {
     );
   });
 
-  it("contains reduced-motion permission styling and cache v10", () => {
+  it("contains reduced-motion permission styling and cache v11", () => {
     assert.match(CSS_SOURCE, /prefers-reduced-motion:\s*reduce/);
     assert.match(CSS_SOURCE, /\.permission-card\s*\{\s*animation:\s*none/);
-    assert.match(SW_SOURCE, /clawd-mobile-v10/);
-    assert.ok(!SW_SOURCE.includes("clawd-mobile-v9"));
+    assert.match(SW_SOURCE, /clawd-mobile-v11/);
+    assert.ok(!SW_SOURCE.includes("clawd-mobile-v10"));
   });
 
   it("documents the read-only additive protocol and its security limits", () => {

@@ -160,8 +160,9 @@ function fakeElement(tag = "div") {
       String(value || "")
         .split(/\s+/)
         .filter(Boolean)
-        // biome-ignore lint/suspicious/useIterableCallbackReturn: pre-existing
-        .forEach((name) => classes.add(name));
+        .forEach((name) => {
+          classes.add(name);
+        });
     },
   });
   return el;
@@ -331,7 +332,10 @@ describe("PWA ARIA markup and WCAG AA styles", () => {
   });
 
   it("defines :focus-visible rings, removes bare outline: none on inputs, sizes toast-close >= 24px, and pauses all motion", () => {
-    assert.match(CSS_SOURCE, /:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\)/);
+    assert.match(
+      CSS_SOURCE,
+      /:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);[^}]*box-shadow:\s*0 0 0 var\(--focus-ring-offset\) var\(--focus-ring-inner\);/
+    );
     assert.doesNotMatch(CSS_SOURCE, /\.input-group input\s*\{[^}]*outline:\s*none/);
     assert.match(CSS_SOURCE, /\.toast-close\s*\{[^}]*min-width:\s*24px;[^}]*min-height:\s*24px;/);
     assert.match(CSS_SOURCE, /\.pair-input-row\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/);
@@ -520,5 +524,219 @@ describe("PWA interactive semantics and connection states", () => {
     h.FakeWebSocket.instances.at(-1).end(4004);
     assert.equal(submitBtn.disabled, false);
     assert.equal(submitBtn.getAttribute("aria-busy"), null);
+  });
+
+  it("renders connected_empty without Settings prompt, transitions reconnecting to offline_empty with actions, and hides #session-list during pairing", () => {
+    const h = loadPwa();
+    const container = h.document.getElementById("session-list");
+    const ticker = {
+      register() {
+        return () => {};
+      },
+    };
+    let reconnected = 0;
+    let openedSettings = 0;
+    const renderer = new h.classes.SessionRenderer(container, ticker, {
+      onReconnect() {
+        reconnected++;
+      },
+      onOpenSettings() {
+        openedSettings++;
+      },
+    });
+
+    assert.equal(renderer.getViewMode(), "loading");
+
+    // Connected with zero sessions shows connected_empty, never "Set up the connection in Settings"
+    renderer.updateFromSnapshot({});
+    assert.equal(renderer.getViewMode(), "connected_empty");
+    assert.match(container.innerHTML, /connected-empty-state/);
+    assert.match(container.innerHTML, /No active sessions/);
+    assert.doesNotMatch(container.innerHTML, /Connect to the desktop/);
+
+    // Entering reconnecting clears loading and renders offline_empty with working Reconnect & Open Settings buttons
+    const reconnectBtn = fakeElement("button");
+    const settingsBtn = fakeElement("button");
+    container.queryMap["#btn-empty-reconnect"] = [reconnectBtn];
+    container.queryMap["#btn-empty-settings"] = [settingsBtn];
+
+    renderer.setLoading(true);
+    renderer.setDisconnected(true);
+    renderer.setLoading(false);
+    assert.equal(renderer.getViewMode(), "offline_empty");
+    assert.match(container.innerHTML, /offline-empty-state/);
+    assert.match(container.innerHTML, /id="btn-empty-reconnect"/);
+    assert.match(container.innerHTML, /id="btn-empty-settings"/);
+
+    reconnectBtn.dispatch("click");
+    settingsBtn.dispatch("click");
+    assert.equal(reconnected, 1);
+    assert.equal(openedSettings, 1);
+
+    // Pairing hides #session-list and restores it when pairing closes
+    renderer.setPairing(true);
+    assert.equal(renderer.getViewMode(), "pairing");
+    assert.equal(container.classList.contains("hidden"), true);
+    renderer.setPairing(false);
+    assert.equal(container.classList.contains("hidden"), false);
+  });
+
+  it("clears startup loading on reconnecting state and skips unconditional render on tool_output", () => {
+    const h = loadPwa();
+    const conn = new h.classes.ConnectionManager();
+    let loadingCalls = [];
+    let renderCalls = 0;
+    const sessions = new Map([["s1", { state: "working" }]]);
+    const app = Object.assign(Object.create(h.classes.App.prototype), {
+      connection: conn,
+      notifier: { getState: () => "unsupported", onStateChange() {} },
+      renderer: {
+        sessions,
+        setDisconnected() {},
+        setLoading(v) {
+          loadingCalls.push(v);
+        },
+        setPairing() {},
+        render() {
+          renderCalls++;
+        },
+      },
+      permissionBanner: { setDisconnected() {}, clearForAccessReset() {} },
+      activeTab: "sessions",
+    });
+    app._bindConnection();
+
+    conn._setState("reconnecting");
+    assert.deepEqual(loadingCalls, [false]);
+
+    conn.onMessage({
+      type: "tool_output",
+      sessionId: "s1",
+      data: { toolName: "Bash", output: "ok" },
+      timestamp: Date.now(),
+    });
+    assert.equal(renderCalls, 0);
+    assert.equal(sessions.get("s1").lastOutput.toolName, "Bash");
+  });
+
+  it("reconciles session cards in place preserving button.card-footer identity and focus across state updates and removes cleanly", () => {
+    const h = loadPwa();
+    const doc = h.document;
+
+    function domNode(tag = "div") {
+      const node = fakeElement(tag);
+      node.parentNode = null;
+      Object.defineProperty(node, "nextSibling", {
+        get() {
+          if (!node.parentNode) return null;
+          const idx = node.parentNode.children.indexOf(node);
+          return idx >= 0 && idx + 1 < node.parentNode.children.length
+            ? node.parentNode.children[idx + 1]
+            : null;
+        },
+      });
+      node.appendChild = function (child) {
+        if (child.parentNode && child.parentNode.removeChild) {
+          child.parentNode.removeChild(child);
+        }
+        child.parentNode = node;
+        node.children.push(child);
+        return child;
+      };
+      node.insertBefore = function (child, ref) {
+        if (child.parentNode && child.parentNode.removeChild) {
+          child.parentNode.removeChild(child);
+        }
+        child.parentNode = node;
+        if (!ref) {
+          node.children.push(child);
+          return child;
+        }
+        const idx = node.children.indexOf(ref);
+        if (idx === -1) node.children.push(child);
+        else node.children.splice(idx, 0, child);
+        return child;
+      };
+      node.removeChild = function (child) {
+        const idx = node.children.indexOf(child);
+        if (idx !== -1) node.children.splice(idx, 1);
+        child.parentNode = null;
+        return child;
+      };
+      node.contains = function (target) {
+        if (target === node) return true;
+        return node.children.some((c) => c.contains && c.contains(target));
+      };
+      node.focus = function () {
+        doc.activeElement = node;
+      };
+      return node;
+    }
+
+    doc.createElement = (tag) => domNode(tag);
+    const container = domNode("div");
+    const ticker = {
+      register() {
+        return () => {};
+      },
+    };
+    const renderer = new h.classes.SessionRenderer(container, ticker);
+
+    renderer.updateFromSnapshot({
+      s1: {
+        agentId: "claude",
+        state: "working",
+        title: "First",
+        updatedAt: Date.now() - 1000,
+        recentEvents: [{ event: "PreToolUse", state: "working", at: Date.now() - 500 }],
+      },
+      s2: {
+        agentId: "codex",
+        state: "idle",
+        title: "Second",
+        updatedAt: Date.now() - 2000,
+        recentEvents: [{ event: "Stop", state: "idle", at: Date.now() - 1000 }],
+      },
+    });
+
+    const footer1 = renderer._cardNodes.get("s1").footerBtn;
+    const footer2 = renderer._cardNodes.get("s2").footerBtn;
+    footer1.focus();
+    assert.equal(doc.activeElement, footer1);
+
+    // Live state update must reuse the exact same card and footer button node without dropping focus
+    renderer.updateState("s1", {
+      title: "First updated",
+      recentEvents: [
+        { event: "PreToolUse", state: "working", at: Date.now() - 500 },
+        { event: "PostToolUse", state: "working", at: Date.now() - 100 },
+      ],
+    });
+    assert.equal(renderer._cardNodes.get("s1").footerBtn, footer1);
+    assert.equal(doc.activeElement, footer1);
+
+    // Removing the focused session restores focus to the next remaining card footer
+    renderer.removeSession("s1");
+    assert.equal(renderer._cardNodes.has("s1"), false);
+    assert.equal(doc.activeElement, footer2);
+  });
+
+  it("renders #settings-notif-status with live region attributes and announces notification status changes", () => {
+    const h = loadPwa();
+    const container = fakeElement("div");
+    const settings = new h.classes.SettingsRenderer(container);
+    let permState = "default";
+    const notifier = { getState: () => permState };
+    settings.render({ state: "connected", config: null }, notifier, {});
+    assert.match(
+      container.innerHTML,
+      /id="settings-notif-status" role="status" aria-live="polite"/
+    );
+
+    const statusEl = h.document.getElementById("settings-notif-status");
+    statusEl.textContent = "Off";
+    permState = "granted";
+    settings.updateNotifications(notifier);
+    assert.equal(statusEl.textContent, "Enabled");
   });
 });

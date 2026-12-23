@@ -382,12 +382,13 @@ function remoteSshTabHarness(profile, deployResult, listStatusesResult, extra = 
     }
   }
   const document = { createElement: (tag) => new Element(tag) };
-  const strings = settingsStrings().en,
+  const strings = settingsStrings()[extra.lang || "en"],
     toasts = [];
   const clipboardWrites = [];
   const selectors = [],
     commands = [],
-    confirmCalls = [];
+    confirmCalls = [],
+    renderCalls = [];
   let statusListener;
   let progressListener;
   const deployFn = typeof deployResult === "function" ? deployResult : async () => deployResult;
@@ -442,8 +443,14 @@ function remoteSshTabHarness(profile, deployResult, listStatusesResult, extra = 
       buildTextInput: (options) => Object.assign(new Element("input"), options),
       buildSwitch: () => ({ setState() {} }),
       buildSettingsSelect: (options) => {
-        selectors.push(options);
-        return { element: new Element("select") };
+        const entry = { ...options, disabled: options.disabled === true };
+        selectors.push(entry);
+        return {
+          element: new Element("select"),
+          setDisabled(next) {
+            entry.disabled = next === true;
+          },
+        };
       },
       showSettingsConfirmModal: async (options) => {
         confirmCalls.push(options);
@@ -453,7 +460,12 @@ function remoteSshTabHarness(profile, deployResult, listStatusesResult, extra = 
         return danger ? danger.id : null;
       },
     },
-    ops: { requestRender() {}, showToast: (message) => toasts.push(message) },
+    ops: {
+      requestRender(opts) {
+        renderCalls.push(opts || {});
+      },
+      showToast: (message) => toasts.push(message),
+    },
   };
   context.ClawdSettingsTabRemoteSsh.init(core);
   const render = () => {
@@ -473,6 +485,7 @@ function remoteSshTabHarness(profile, deployResult, listStatusesResult, extra = 
     selectors,
     commands,
     confirmCalls,
+    renderCalls,
     pushStatus: (status) => statusListener(status),
     pushProgress: (event) => progressListener(event),
   };
@@ -1042,4 +1055,110 @@ test("Remote SSH delete, cleanup-failure delete, isolation toggle, and legacy mi
     null,
     { legacyMigrationConfirmed: true },
   ]);
+});
+
+test("Remote SSH edit form isolates from background status/progress rerenders and syncs transport lock in place", () => {
+  const profile = { id: "p1", label: "Prod", host: "user@prod.example.com" };
+  const h = remoteSshTabHarness(profile);
+  const editBtn = h.find(h.render(), (el) => el.labelKey === "remoteSshEdit");
+  assert.ok(editBtn);
+  editBtn.click();
+
+  const editTree = h.render();
+  const renderCountBefore = h.renderCalls.length;
+
+  // Verify label htmlFor/id association and data-settings-focus-key on edit controls.
+  const allNodes = [];
+  const walk = (node) => {
+    allNodes.push(node);
+    for (const c of node.children) walk(c);
+  };
+  walk(editTree);
+  const labels = allNodes.filter((n) => n.tagName === "label");
+  assert.ok(labels.length >= 6, "edit form should render labels for all fields");
+  for (const lbl of labels) {
+    assert.ok(lbl.htmlFor, `label "${lbl.textContent}" must set htmlFor`);
+    const linked = allNodes.find((n) => n.id === lbl.htmlFor);
+    assert.ok(linked, `label htmlFor="${lbl.htmlFor}" must match a control id`);
+    assert.ok(
+      linked["data-settings-focus-key"],
+      `control id="${lbl.htmlFor}" must set data-settings-focus-key`
+    );
+  }
+
+  // Transport picker starts enabled while idle.
+  const transportEntry = h.selectors[0];
+  assert.equal(transportEntry.disabled, false);
+
+  // Background status + progress events while editing must NOT trigger ops.requestRender.
+  h.pushStatus({ profileId: "p1", status: "connected" });
+  h.pushProgress({ profileId: "p1", step: "check-node", status: "done" });
+  assert.equal(
+    h.renderCalls.length,
+    renderCountBefore,
+    "background events must not rebuild the panel while view.editing is open"
+  );
+  // In-place sync must disable transport picker and update the edit header status badge.
+  assert.equal(transportEntry.disabled, true);
+  const headerBadge = allNodes.find(
+    (n) => n.tagName === "span" && n.className.includes("remote-ssh-status-badge")
+  );
+  assert.ok(headerBadge, "edit form header should render a status badge");
+  assert.ok(headerBadge.className.includes("remote-ssh-status-connected"));
+
+  // Disconnecting unlocks the transport picker in place.
+  h.pushStatus({ profileId: "p1", status: "idle" });
+  assert.equal(h.renderCalls.length, renderCountBefore);
+  assert.equal(transportEntry.disabled, false);
+
+  // Closing edit form resumes background preserveScroll rerenders.
+  const cancelBtn = allNodes.find((n) => n.labelKey === "remoteSshCancel");
+  cancelBtn.click();
+  h.render();
+  const afterCloseCount = h.renderCalls.length;
+  h.pushStatus({ profileId: "p1", status: "connecting" });
+  assert.equal(h.renderCalls.length, afterCloseCount + 1);
+  assert.equal(h.renderCalls[h.renderCalls.length - 1].preserveScroll, true);
+});
+
+test("Remote SSH localized error fallbacks and label placeholder exist across all 7 locales", async () => {
+  const allStrings = settingsStrings();
+  const keys = [
+    "remoteSshErrSettingsApiUnavailable",
+    "remoteSshErrUnknown",
+    "remoteSshErrRuntimeModeSwitchFailed",
+    "remoteSshErrCopyFailed",
+    "remoteSshErrIdentityRevokeFailed",
+    "remoteSshErrAuthenticateFailed",
+    "remoteSshErrOpenTerminalFailed",
+    "remoteSshErrDeployFailed",
+    "remoteSshErrClipboardUnavailable",
+    "remoteSshStorageBackendUnknown",
+    "remoteSshFieldLabelPlaceholder",
+  ];
+  for (const lang of SUPPORTED_LANGS) {
+    for (const key of keys) {
+      assert.equal(typeof allStrings[lang][key], "string", `${lang}.${key} must be a string`);
+      assert.ok(allStrings[lang][key].trim().length > 0, `${lang}.${key} must be non-empty`);
+      if (lang !== "en") {
+        assert.notEqual(
+          allStrings[lang][key],
+          allStrings.en[key],
+          `${lang}.${key} must be translated`
+        );
+      }
+    }
+  }
+
+  // Runtime check in Japanese: failed authenticate with no message uses localized fallback.
+  const profile = { id: "p1", label: "Prod", host: "prod" };
+  const jaHarness = remoteSshTabHarness(profile, undefined, undefined, {
+    lang: "ja",
+    remoteSsh: {
+      authenticate: async () => ({ status: "error" }),
+    },
+  });
+  jaHarness.find(jaHarness.render(), (el) => el.labelKey === "remoteSshAuthenticate").click();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(jaHarness.toasts[0], allStrings.ja.remoteSshErrAuthenticateFailed);
 });

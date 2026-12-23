@@ -61,12 +61,13 @@
     mountedCustomizationControls = null;
     mountedThemeList = null;
     const detailTheme = Array.isArray(runtime.themeList)
-      ? runtime.themeList.find((theme) => (
-        theme
-        && theme.id === customizingThemeId
-        && theme.active
-        && supportsThemeCustomization(theme)
-      ))
+      ? runtime.themeList.find(
+          (theme) =>
+            theme &&
+            theme.id === customizingThemeId &&
+            theme.active &&
+            supportsThemeCustomization(theme)
+        )
       : null;
     if (detailTheme) {
       renderThemeDetail(parent, detailTheme);
@@ -89,9 +90,43 @@
     parent.appendChild(buildThemeActions());
     maybeScheduleCatalogAutoRetry();
 
+    if (runtime.themeList === null && runtime.themeListError) {
+      const errorCard = document.createElement("div");
+      errorCard.className = "settings-state-card settings-state-error";
+      errorCard.setAttribute("role", "alert");
+      const icon = document.createElement("span");
+      icon.className = "settings-state-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = "!";
+      const message = document.createElement("div");
+      message.className = "settings-state-message";
+      message.textContent = t("themeLoadFailed");
+      const retryBtn = helpers.buildButton({
+        label: t("themeRetry"),
+        tone: "accent",
+        focusKey: "theme:retry",
+        onClick: () => {
+          runtime.themeListError = false;
+          ops.requestRender({ content: true });
+          ops.fetchThemes().then(() => {
+            if (state.activeTab === "theme") ops.requestRender({ content: true });
+          });
+        },
+      });
+      errorCard.append(icon, message, retryBtn);
+      parent.appendChild(errorCard);
+      return;
+    }
+
     if (runtime.themeList === null) {
       const loading = document.createElement("div");
-      loading.className = "placeholder-desc";
+      loading.className = "settings-state-card settings-state-loading";
+      loading.setAttribute("role", "status");
+      loading.setAttribute("aria-live", "polite");
+      const message = document.createElement("div");
+      message.className = "settings-state-message placeholder-desc";
+      message.textContent = t("themeLoading");
+      loading.appendChild(message);
       parent.appendChild(loading);
       ops.fetchThemes().then(() => {
         if (state.activeTab === "theme") ops.requestRender({ content: true });
@@ -146,8 +181,8 @@
         .filter((theme) => theme && theme.id)
         .map((theme) => [theme.id, theme])
     );
-    return (Array.isArray(runtime.officialThemeList) ? runtime.officialThemeList : [])
-      .map((theme) => {
+    return (Array.isArray(runtime.officialThemeList) ? runtime.officialThemeList : []).map(
+      (theme) => {
         const localTheme = theme && localById.get(theme.id);
         if (!localTheme) return theme;
         return {
@@ -155,7 +190,8 @@
           active: !!localTheme.active,
           capabilities: localTheme.capabilities || theme.capabilities,
         };
-      });
+      }
+    );
   }
 
   // A local entry can still carry `officialTheme` fields from an earlier
@@ -194,15 +230,23 @@
     };
     for (const theme of themes || []) {
       if (!theme) continue;
-      if (theme.builtin) { groups.builtin.push(theme); continue; }
-      if (theme.managedCodexPet) { groups.importedCodexPets.push(theme); continue; }
+      if (theme.builtin) {
+        groups.builtin.push(theme);
+        continue;
+      }
+      if (theme.managedCodexPet) {
+        groups.importedCodexPets.push(theme);
+        continue;
+      }
       // The official section owns a local entry only when it actually has a
       // matching card (installed or in the catalog), or when the official
       // manager owns it via a marker. A stale `officialTheme` flag left over
       // from a catalog that no longer lists this id must not hide the theme:
       // it returns to the user section as an ordinary user theme.
       if (officialIds.has(theme.id) || theme.managedOfficialTheme === true) continue;
-      groups.user.push(theme.officialTheme === true ? withoutStaleOfficialDecoration(theme) : theme);
+      groups.user.push(
+        theme.officialTheme === true ? withoutStaleOfficialDecoration(theme) : theme
+      );
     }
     // A failed catalog must still surface the official section so the offline
     // banner and its Retry button are reachable even when no card is known.
@@ -211,16 +255,23 @@
       { id: "builtin", title: t("themeGroupBuiltIn"), themes: groups.builtin },
       { id: "official", title: t("themeGroupOfficialThemes"), themes: groups.official },
       { id: "community", title: t("themeGroupCommunityThemes"), themes: groups.community },
-      { id: "imported-codex-pets", title: t("themeGroupImportedCodexPets"), themes: groups.importedCodexPets },
+      {
+        id: "imported-codex-pets",
+        title: t("themeGroupImportedCodexPets"),
+        themes: groups.importedCodexPets,
+      },
       { id: "user", title: t("themeGroupUserThemes"), themes: groups.user },
-    ].filter((section) => section.themes.length > 0
-      || (section.id === "official" && showOfficialSection));
+    ].filter(
+      (section) => section.themes.length > 0 || (section.id === "official" && showOfficialSection)
+    );
   }
 
   function catalogIsOffline() {
-    return !!runtime.officialThemeListFetched
-      && (runtime.officialThemeCatalogStatus === "offline"
-        || runtime.officialThemeCatalogStatus === "invalid");
+    return (
+      !!runtime.officialThemeListFetched &&
+      (runtime.officialThemeCatalogStatus === "offline" ||
+        runtime.officialThemeCatalogStatus === "invalid")
+    );
   }
 
   function catalogRetrying() {
@@ -243,9 +294,11 @@
     banner.setAttribute("role", "status");
     const message = document.createElement("span");
     message.className = "theme-official-offline-message";
-    message.textContent = t(getMergedOfficialThemes().length > 0
-      ? "themeOfficialOfflineWithList"
-      : "themeOfficialOfflineNoList");
+    message.textContent = t(
+      getMergedOfficialThemes().length > 0
+        ? "themeOfficialOfflineWithList"
+        : "themeOfficialOfflineNoList"
+    );
     banner.appendChild(message);
     const retry = document.createElement("button");
     retry.type = "button";
@@ -278,10 +331,10 @@
     }
     if (catalogAutoRetryAttempts >= CATALOG_AUTO_RETRY_MAX) return;
     if (catalogAutoRetryTimer !== null) return;
-    const delay = CATALOG_AUTO_RETRY_DELAYS_MS[Math.min(
-      catalogAutoRetryAttempts,
-      CATALOG_AUTO_RETRY_DELAYS_MS.length - 1,
-    )];
+    const delay =
+      CATALOG_AUTO_RETRY_DELAYS_MS[
+        Math.min(catalogAutoRetryAttempts, CATALOG_AUTO_RETRY_DELAYS_MS.length - 1)
+      ];
     catalogAutoRetryTimer = root.setTimeout(() => {
       catalogAutoRetryTimer = null;
       if (state.activeTab !== "theme") return;
@@ -345,10 +398,12 @@
   }
 
   function getCodexPetPreviewAtlasUrl(theme) {
-    return theme
-      && theme.codexPet
-      && typeof theme.codexPet.previewAtlasUrl === "string"
-      && theme.codexPet.previewAtlasUrl;
+    return (
+      theme &&
+      theme.codexPet &&
+      typeof theme.codexPet.previewAtlasUrl === "string" &&
+      theme.codexPet.previewAtlasUrl
+    );
   }
 
   function buildCodexPetAtlasPreview(theme) {
@@ -361,16 +416,18 @@
     img.src = getCodexPetPreviewAtlasUrl(theme);
     img.alt = "";
     img.draggable = false;
-    const columns = Number.isInteger(theme.codexPet.atlasColumns)
-      && theme.codexPet.atlasColumns >= 1
-      && theme.codexPet.atlasColumns <= 64
-      ? theme.codexPet.atlasColumns
-      : 8;
-    const rows = Number.isInteger(theme.codexPet.atlasRows)
-      && theme.codexPet.atlasRows >= 1
-      && theme.codexPet.atlasRows <= 64
-      ? theme.codexPet.atlasRows
-      : 9;
+    const columns =
+      Number.isInteger(theme.codexPet.atlasColumns) &&
+      theme.codexPet.atlasColumns >= 1 &&
+      theme.codexPet.atlasColumns <= 64
+        ? theme.codexPet.atlasColumns
+        : 8;
+    const rows =
+      Number.isInteger(theme.codexPet.atlasRows) &&
+      theme.codexPet.atlasRows >= 1 &&
+      theme.codexPet.atlasRows <= 64
+        ? theme.codexPet.atlasRows
+        : 9;
     img.style.width = `${columns * 100}%`;
     img.style.height = `${rows * 100}%`;
     frame.appendChild(img);
@@ -406,34 +463,34 @@
 
   function supportsThemeCustomization(theme) {
     const caps = theme && theme.capabilities;
-    return !!(caps && (
-      caps.petTint === true
-      || caps.accessories === true
-      || caps.mouthAccessories === true
-      || caps.darkAppearance === true
-    ));
+    return !!(
+      caps &&
+      (caps.petTint === true ||
+        caps.accessories === true ||
+        caps.mouthAccessories === true ||
+        caps.darkAppearance === true)
+    );
   }
 
   function mirrorThemeSelectionResult(themeId, result) {
-    const runtimeCapabilities = (
-      result
-      && result.customizationCapabilities
-      && typeof result.customizationCapabilities === "object"
-      && !Array.isArray(result.customizationCapabilities)
-    )
-      ? result.customizationCapabilities
-      : null;
-    const mirrorEntry = (entry) => (
+    const runtimeCapabilities =
+      result &&
+      result.customizationCapabilities &&
+      typeof result.customizationCapabilities === "object" &&
+      !Array.isArray(result.customizationCapabilities)
+        ? result.customizationCapabilities
+        : null;
+    const mirrorEntry = (entry) =>
       entry
         ? {
             ...entry,
             active: entry.id === themeId,
-            capabilities: entry.id === themeId && runtimeCapabilities
-              ? { ...(entry.capabilities || {}), ...runtimeCapabilities }
-              : entry.capabilities,
+            capabilities:
+              entry.id === themeId && runtimeCapabilities
+                ? { ...(entry.capabilities || {}), ...runtimeCapabilities }
+                : entry.capabilities,
           }
-        : entry
-    );
+        : entry;
     // The selected theme may be an official card (which lives in the official
     // list) or a local list entry; mirror into both so the active marker updates.
     if (Array.isArray(runtime.themeList)) runtime.themeList = runtime.themeList.map(mirrorEntry);
@@ -557,61 +614,69 @@
 
   function getTintOptions() {
     return Array.isArray(runtime.petTintOptions)
-      ? runtime.petTintOptions.filter((entry) => (
-        entry
-        && typeof entry.id === "string"
-        && /^[a-z][a-z0-9-]{0,31}$/.test(entry.id)
-        && typeof entry.labelKey === "string"
-        && /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(entry.labelKey)
-      ))
+      ? runtime.petTintOptions.filter(
+          (entry) =>
+            entry &&
+            typeof entry.id === "string" &&
+            /^[a-z][a-z0-9-]{0,31}$/.test(entry.id) &&
+            typeof entry.labelKey === "string" &&
+            /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(entry.labelKey)
+        )
       : [];
   }
 
   function getThemeTintId(themeId, options) {
     const selections = state.snapshot && state.snapshot.petTint;
-    const value = typeof selections === "string"
-      ? selections
-      : (selections && typeof selections === "object" ? selections[themeId] : null);
+    const value =
+      typeof selections === "string"
+        ? selections
+        : selections && typeof selections === "object"
+          ? selections[themeId]
+          : null;
     return options.some((entry) => entry.id === value) ? value : "none";
   }
 
   function getAccessoryOptions() {
     return Array.isArray(runtime.petAccessoryOptions)
-      ? runtime.petAccessoryOptions.filter((entry) => (
-        entry
-        && typeof entry.id === "string"
-        && /^[a-z][a-z0-9-]{0,31}$/.test(entry.id)
-        && typeof entry.labelKey === "string"
-        && /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(entry.labelKey)
-      ))
+      ? runtime.petAccessoryOptions.filter(
+          (entry) =>
+            entry &&
+            typeof entry.id === "string" &&
+            /^[a-z][a-z0-9-]{0,31}$/.test(entry.id) &&
+            typeof entry.labelKey === "string" &&
+            /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(entry.labelKey)
+        )
       : [];
   }
 
   function getThemeAccessoryId(themeId, options) {
     const selections = state.snapshot && state.snapshot.petAccessory;
-    const value = selections && typeof selections === "object" && !Array.isArray(selections)
-      ? selections[themeId]
-      : null;
+    const value =
+      selections && typeof selections === "object" && !Array.isArray(selections)
+        ? selections[themeId]
+        : null;
     return options.some((entry) => entry.id === value) ? value : "none";
   }
 
   function getMouthAccessoryOptions() {
     return Array.isArray(runtime.petMouthAccessoryOptions)
-      ? runtime.petMouthAccessoryOptions.filter((entry) => (
-        entry
-        && typeof entry.id === "string"
-        && /^[a-z][a-z0-9-]{0,31}$/.test(entry.id)
-        && typeof entry.labelKey === "string"
-        && /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(entry.labelKey)
-      ))
+      ? runtime.petMouthAccessoryOptions.filter(
+          (entry) =>
+            entry &&
+            typeof entry.id === "string" &&
+            /^[a-z][a-z0-9-]{0,31}$/.test(entry.id) &&
+            typeof entry.labelKey === "string" &&
+            /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(entry.labelKey)
+        )
       : [];
   }
 
   function getThemeMouthAccessoryId(themeId, options) {
     const selections = state.snapshot && state.snapshot.petMouthAccessory;
-    const value = selections && typeof selections === "object" && !Array.isArray(selections)
-      ? selections[themeId]
-      : null;
+    const value =
+      selections && typeof selections === "object" && !Array.isArray(selections)
+        ? selections[themeId]
+        : null;
     return options.some((entry) => entry.id === value) ? value : "none";
   }
 
@@ -620,9 +685,10 @@
   // literal "system" value in the map.
   function getThemeAppearanceValue(themeId) {
     const selections = state.snapshot && state.snapshot.themeAppearance;
-    const value = selections && typeof selections === "object" && !Array.isArray(selections)
-      ? selections[themeId]
-      : null;
+    const value =
+      selections && typeof selections === "object" && !Array.isArray(selections)
+        ? selections[themeId]
+        : null;
     return value === "light" || value === "dark" ? value : "system";
   }
 
@@ -657,9 +723,8 @@
         const committed = getThemeAppearanceValue(theme.id);
         if (next === committed) return true;
         const current = state.snapshot && state.snapshot.themeAppearance;
-        const nextMap = current && typeof current === "object" && !Array.isArray(current)
-          ? { ...current }
-          : {};
+        const nextMap =
+          current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
         if (next === "system") delete nextMap[theme.id];
         else nextMap[theme.id] = next;
         return Promise.resolve(window.settingsAPI.update("themeAppearance", nextMap))
@@ -711,9 +776,10 @@
     const control = document.createElement("div");
     control.className = "row-control";
     const options = getTintOptions();
-    const pickerOptions = options.length > 0
-      ? options.map((entry) => ({ value: entry.id, label: t(entry.labelKey) }))
-      : [{ value: "none", label: t("tintNone") }];
+    const pickerOptions =
+      options.length > 0
+        ? options.map((entry) => ({ value: entry.id, label: t(entry.labelKey) }))
+        : [{ value: "none", label: t("tintNone") }];
     const picker = helpers.buildSettingsSelect({
       value: getThemeTintId(theme.id, options),
       options: pickerOptions,
@@ -725,9 +791,8 @@
         const committed = getThemeTintId(theme.id, options);
         if (next === committed) return true;
         const current = state.snapshot && state.snapshot.petTint;
-        const nextMap = current && typeof current === "object" && !Array.isArray(current)
-          ? { ...current }
-          : {};
+        const nextMap =
+          current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
         if (next === "none") delete nextMap[theme.id];
         else nextMap[theme.id] = next;
         return Promise.resolve(window.settingsAPI.update("petTint", nextMap))
@@ -780,9 +845,10 @@
     const control = document.createElement("div");
     control.className = "row-control";
     const options = getAccessoryOptions();
-    const pickerOptions = options.length > 0
-      ? options.map((entry) => ({ value: entry.id, label: t(entry.labelKey) }))
-      : [{ value: "none", label: t("accessoryNone") }];
+    const pickerOptions =
+      options.length > 0
+        ? options.map((entry) => ({ value: entry.id, label: t(entry.labelKey) }))
+        : [{ value: "none", label: t("accessoryNone") }];
     const picker = helpers.buildSettingsSelect({
       value: getThemeAccessoryId(theme.id, options),
       options: pickerOptions,
@@ -794,9 +860,8 @@
         const committed = getThemeAccessoryId(theme.id, options);
         if (next === committed) return true;
         const current = state.snapshot && state.snapshot.petAccessory;
-        const nextMap = current && typeof current === "object" && !Array.isArray(current)
-          ? { ...current }
-          : {};
+        const nextMap =
+          current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
         if (next === "none") delete nextMap[theme.id];
         else nextMap[theme.id] = next;
         return Promise.resolve(window.settingsAPI.update("petAccessory", nextMap))
@@ -849,9 +914,10 @@
     const control = document.createElement("div");
     control.className = "row-control";
     const options = getMouthAccessoryOptions();
-    const pickerOptions = options.length > 0
-      ? options.map((entry) => ({ value: entry.id, label: t(entry.labelKey) }))
-      : [{ value: "none", label: t("accessoryNone") }];
+    const pickerOptions =
+      options.length > 0
+        ? options.map((entry) => ({ value: entry.id, label: t(entry.labelKey) }))
+        : [{ value: "none", label: t("accessoryNone") }];
     const picker = helpers.buildSettingsSelect({
       value: getThemeMouthAccessoryId(theme.id, options),
       options: pickerOptions,
@@ -862,9 +928,8 @@
         const committed = getThemeMouthAccessoryId(theme.id, options);
         if (next === committed) return true;
         const current = state.snapshot && state.snapshot.petMouthAccessory;
-        const nextMap = current && typeof current === "object" && !Array.isArray(current)
-          ? { ...current }
-          : {};
+        const nextMap =
+          current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
         if (next === "none") delete nextMap[theme.id];
         else nextMap[theme.id] = next;
         return Promise.resolve(window.settingsAPI.update("petMouthAccessory", nextMap))
@@ -902,10 +967,10 @@
   function getHolidayAccessoryEnabled(themeId) {
     const selections = state.snapshot && state.snapshot.holidayAccessoryEnabled;
     return !!(
-      selections
-      && typeof selections === "object"
-      && !Array.isArray(selections)
-      && selections[themeId] === true
+      selections &&
+      typeof selections === "object" &&
+      !Array.isArray(selections) &&
+      selections[themeId] === true
     );
   }
 
@@ -954,9 +1019,8 @@
     function run() {
       const nextEnabled = !visualEnabled;
       const current = state.snapshot && state.snapshot.holidayAccessoryEnabled;
-      const nextMap = current && typeof current === "object" && !Array.isArray(current)
-        ? { ...current }
-        : {};
+      const nextMap =
+        current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
       if (nextEnabled) nextMap[theme.id] = true;
       else delete nextMap[theme.id];
       setVisual(nextEnabled, { pending: true });
@@ -1015,9 +1079,10 @@
     const importBtn = helpers.buildButton({
       labelKey: "themeImportPetZip",
       size: "compact",
-      disabled: !!runtime.codexPetZipImportPending
-        || !window.settingsAPI
-        || typeof window.settingsAPI.importCodexPetZip !== "function",
+      disabled:
+        !!runtime.codexPetZipImportPending ||
+        !window.settingsAPI ||
+        typeof window.settingsAPI.importCodexPetZip !== "function",
       pending: !!runtime.codexPetZipImportPending,
     });
     importBtn.addEventListener("click", handleImportCodexPetZip);
@@ -1026,9 +1091,10 @@
     const refreshBtn = helpers.buildButton({
       labelKey: "themeRefreshImportedPets",
       size: "compact",
-      disabled: !!runtime.codexPetsRefreshPending
-        || !window.settingsAPI
-        || typeof window.settingsAPI.refreshCodexPets !== "function",
+      disabled:
+        !!runtime.codexPetsRefreshPending ||
+        !window.settingsAPI ||
+        typeof window.settingsAPI.refreshCodexPets !== "function",
       pending: !!runtime.codexPetsRefreshPending,
     });
     refreshBtn.addEventListener("click", handleRefreshCodexPets);
@@ -1040,9 +1106,10 @@
       labelKey: "themeImportUserThemeZip",
       size: "compact",
       title: t("themeImportUserThemeZipHint"),
-      disabled: !!runtime.userThemeZipImportPending
-        || !window.settingsAPI
-        || typeof window.settingsAPI.importUserThemeZip !== "function",
+      disabled:
+        !!runtime.userThemeZipImportPending ||
+        !window.settingsAPI ||
+        typeof window.settingsAPI.importUserThemeZip !== "function",
       pending: !!runtime.userThemeZipImportPending,
     });
     importThemeBtn.addEventListener("click", handleImportUserThemeZip);
@@ -1051,8 +1118,7 @@
     const userThemeFolderBtn = helpers.buildButton({
       labelKey: "themeOpenUserThemesFolder",
       size: "compact",
-      disabled: !window.settingsAPI
-        || typeof window.settingsAPI.openUserThemesDir !== "function",
+      disabled: !window.settingsAPI || typeof window.settingsAPI.openUserThemesDir !== "function",
     });
     userThemeFolderBtn.addEventListener("click", handleOpenUserThemesFolder);
     userThemeGroup.buttons.appendChild(userThemeFolderBtn);
@@ -1060,8 +1126,7 @@
     const refreshThemesBtn = helpers.buildButton({
       labelKey: "themeRefreshThemes",
       size: "compact",
-      disabled: !window.settingsAPI
-        || typeof window.settingsAPI.listThemes !== "function",
+      disabled: !window.settingsAPI || typeof window.settingsAPI.listThemes !== "function",
     });
     refreshThemesBtn.addEventListener("click", handleRefreshThemes);
     userThemeGroup.buttons.appendChild(refreshThemesBtn);
@@ -1111,7 +1176,10 @@
     if (result && result.code === CATALOG_UNAVAILABLE_ERROR_CODE) {
       return t("toastOfficialThemeCatalogUnavailable");
     }
-    return formatOfficialMessage("toastOfficialThemeInstallFailed", (result && result.message) || "unknown error");
+    return formatOfficialMessage(
+      "toastOfficialThemeInstallFailed",
+      (result && result.message) || "unknown error"
+    );
   }
 
   // True while any official install is in flight. `officialThemePendingThemeId`
@@ -1123,22 +1191,26 @@
   function officialOperationBusy() {
     if (runtime.officialThemePendingThemeId) return true;
     const operation = runtime.officialThemeOperation;
-    if (operation
-      && (operation.phase === "downloading"
-        || operation.phase === "extracting"
-        || operation.phase === "installing")) {
+    if (
+      operation &&
+      (operation.phase === "downloading" ||
+        operation.phase === "extracting" ||
+        operation.phase === "installing")
+    ) {
       return true;
     }
     if (runtime.officialThemeEndRefresh) return true;
     if (ops.officialProgressSnapshotsTrusted()) {
-      const officialThemes = Array.isArray(runtime.officialThemeList) ? runtime.officialThemeList : [];
+      const officialThemes = Array.isArray(runtime.officialThemeList)
+        ? runtime.officialThemeList
+        : [];
       return officialThemes.some((theme) => {
         const snapshot = theme && theme.officialThemeProgress;
         return !!(
-          snapshot
-          && (snapshot.phase === "downloading"
-            || snapshot.phase === "extracting"
-            || snapshot.phase === "installing")
+          snapshot &&
+          (snapshot.phase === "downloading" ||
+            snapshot.phase === "extracting" ||
+            snapshot.phase === "installing")
         );
       });
     }
@@ -1147,10 +1219,13 @@
 
   function buildOfficialThemeControls(theme) {
     const nodes = [];
-    const state = theme.officialThemeState || "available";
+    const officialState = theme.officialThemeState || "available";
     const progress = getOfficialProgress(theme);
-    const busy = progress
-      && (progress.phase === "downloading" || progress.phase === "extracting" || progress.phase === "installing");
+    const busy =
+      progress &&
+      (progress.phase === "downloading" ||
+        progress.phase === "extracting" ||
+        progress.phase === "installing");
     const mib = Number.isFinite(theme.officialThemeBytes)
       ? Math.max(1, Math.round(theme.officialThemeBytes / (1024 * 1024)))
       : "?";
@@ -1188,9 +1263,10 @@
     }
 
     if (busy) {
-      const pct = progress.totalBytes > 0
-        ? Math.min(100, Math.floor((progress.receivedBytes / progress.totalBytes) * 100))
-        : 0;
+      const pct =
+        progress.totalBytes > 0
+          ? Math.min(100, Math.floor((progress.receivedBytes / progress.totalBytes) * 100))
+          : 0;
       const bar = document.createElement("div");
       bar.className = "theme-official-progress";
       bar.setAttribute("role", "progressbar");
@@ -1202,7 +1278,8 @@
       inner.style.width = `${pct}%`;
       bar.appendChild(inner);
       nodes.push(bar);
-      if (progress.phase === "downloading") pushText(formatOfficialMessage("themeOfficialDownloading", pct));
+      if (progress.phase === "downloading")
+        pushText(formatOfficialMessage("themeOfficialDownloading", pct));
       else if (progress.phase === "extracting") pushText(t("themeOfficialVerifying"));
       else pushText(t("themeOfficialInstalling"));
       if (progress.phase !== "installing") {
@@ -1210,13 +1287,13 @@
           t("themeOfficialCancel"),
           "theme-official-cancel-btn",
           () => handleCancelOfficialThemeInstall(),
-          { focusKey: `official-cancel:${theme.id}` },
+          { focusKey: `official-cancel:${theme.id}` }
         );
       }
       return nodes;
     }
 
-    if (state === "available") {
+    if (officialState === "available") {
       pushButton(
         formatOfficialMessage("themeOfficialDownloadLabel", mib),
         "theme-official-download-btn",
@@ -1226,10 +1303,10 @@
       return nodes;
     }
 
-    if (state === "installed" || state === "update-available") {
+    if (officialState === "installed" || officialState === "update-available") {
       const version = theme.officialThemeInstalledVersion || theme.officialThemeVersion;
       pushText(formatOfficialMessage("themeOfficialInstalledVersion", version));
-      if (state === "update-available") {
+      if (officialState === "update-available") {
         pushText(formatOfficialMessage("themeOfficialUpdateAvailable", theme.officialThemeVersion));
       }
       if (theme.officialThemeCanUninstall) {
@@ -1237,27 +1314,32 @@
           t("themeOfficialUninstall"),
           "theme-uninstall-btn",
           () => handleUninstallOfficialTheme(theme),
-          { focusKey: `official-uninstall:${theme.id}` },
+          { focusKey: `official-uninstall:${theme.id}` }
         );
       }
       return nodes;
     }
 
-    if (state === "repair-required") {
+    if (officialState === "repair-required") {
       pushText(t("themeOfficialRepairRequired"));
       if (theme.officialThemeCanUninstall) {
         pushButton(
           t("themeOfficialUninstall"),
           "theme-uninstall-btn",
           () => handleUninstallOfficialTheme(theme),
-          { focusKey: `official-uninstall:${theme.id}` },
+          { focusKey: `official-uninstall:${theme.id}` }
         );
       }
       return nodes;
     }
 
-    if (state === "update-app") {
-      pushText(formatOfficialMessage("themeOfficialUpdateApp", theme.officialThemeMinAppVersion || theme.officialThemeVersion));
+    if (officialState === "update-app") {
+      pushText(
+        formatOfficialMessage(
+          "themeOfficialUpdateApp",
+          theme.officialThemeMinAppVersion || theme.officialThemeVersion
+        )
+      );
       return nodes;
     }
 
@@ -1274,10 +1356,15 @@
         pushText(formatOfficialMessage("themeOfficialError", theme.officialThemeError.message));
       }
     }
-    pushButton(t("themeOfficialRetry"), "theme-official-retry-btn", () => handleInstallOfficialTheme(theme), {
-      disabled: officialOperationBusy(),
-      focusKey: `official-retry:${theme.id}`,
-    });
+    pushButton(
+      t("themeOfficialRetry"),
+      "theme-official-retry-btn",
+      () => handleInstallOfficialTheme(theme),
+      {
+        disabled: officialOperationBusy(),
+        focusKey: `official-retry:${theme.id}`,
+      }
+    );
     return nodes;
   }
 
@@ -1288,10 +1375,7 @@
   // status — is covered by officialListDataKey() below, so data changes force a
   // full render instead of a row patch.
   function officialControlsSignature(theme, progress) {
-    return JSON.stringify([
-      progress ? progress.phase : null,
-      officialOperationBusy() ? 1 : 0,
-    ]);
+    return JSON.stringify([progress ? progress.phase : null, officialOperationBusy() ? 1 : 0]);
   }
 
   // Fingerprint of everything the theme list render depends on EXCEPT the
@@ -1330,11 +1414,13 @@
       // left alone.
       const active = document.activeElement;
       let focusKey = "";
-      if (active
-        && active !== document.body
-        && typeof entry.container.contains === "function"
-        && entry.container.contains(active)
-        && typeof active.getAttribute === "function") {
+      if (
+        active &&
+        active !== document.body &&
+        typeof entry.container.contains === "function" &&
+        entry.container.contains(active) &&
+        typeof active.getAttribute === "function"
+      ) {
         focusKey = String(active.getAttribute("data-settings-focus-key") || "").trim();
       }
       entry.container.textContent = "";
@@ -1344,23 +1430,28 @@
       return;
     }
     if (!progress) return;
-    const bar = typeof entry.container.querySelector === "function"
-      ? entry.container.querySelector(".theme-official-progress")
-      : null;
+    const bar =
+      typeof entry.container.querySelector === "function"
+        ? entry.container.querySelector(".theme-official-progress")
+        : null;
     if (!bar) return;
-    const pct = progress.totalBytes > 0
-      ? Math.min(100, Math.floor((progress.receivedBytes / progress.totalBytes) * 100))
-      : 0;
+    const pct =
+      progress.totalBytes > 0
+        ? Math.min(100, Math.floor((progress.receivedBytes / progress.totalBytes) * 100))
+        : 0;
     bar.setAttribute("aria-valuenow", String(pct));
-    const inner = typeof bar.querySelector === "function"
-      ? bar.querySelector(".theme-official-progress-bar")
-      : null;
+    const inner =
+      typeof bar.querySelector === "function"
+        ? bar.querySelector(".theme-official-progress-bar")
+        : null;
     if (inner) inner.style.width = `${pct}%`;
-    const note = typeof entry.container.querySelector === "function"
-      ? entry.container.querySelector(".theme-official-note")
-      : null;
+    const note =
+      typeof entry.container.querySelector === "function"
+        ? entry.container.querySelector(".theme-official-note")
+        : null;
     if (note) {
-      if (progress.phase === "downloading") note.textContent = formatOfficialMessage("themeOfficialDownloading", pct);
+      if (progress.phase === "downloading")
+        note.textContent = formatOfficialMessage("themeOfficialDownloading", pct);
       else if (progress.phase === "extracting") note.textContent = t("themeOfficialVerifying");
       else note.textContent = t("themeOfficialInstalling");
     }
@@ -1379,9 +1470,21 @@
       // can never drift from its visual state after a pending round trip.
       helpers.setButtonState(btn, { disabled: !available, pending: !!pending });
     };
-    apply(importBtn, typeof api.importCodexPetZip === "function", !!runtime.codexPetZipImportPending);
-    apply(refreshBtn, typeof api.refreshCodexPets === "function", !!runtime.codexPetsRefreshPending);
-    apply(importThemeBtn, typeof api.importUserThemeZip === "function", !!runtime.userThemeZipImportPending);
+    apply(
+      importBtn,
+      typeof api.importCodexPetZip === "function",
+      !!runtime.codexPetZipImportPending
+    );
+    apply(
+      refreshBtn,
+      typeof api.refreshCodexPets === "function",
+      !!runtime.codexPetsRefreshPending
+    );
+    apply(
+      importThemeBtn,
+      typeof api.importUserThemeZip === "function",
+      !!runtime.userThemeZipImportPending
+    );
     return true;
   }
 
@@ -1409,7 +1512,8 @@
   }
 
   function handleInstallOfficialTheme(theme) {
-    if (!window.settingsAPI || typeof window.settingsAPI.installOfficialTheme !== "function") return;
+    if (!window.settingsAPI || typeof window.settingsAPI.installOfficialTheme !== "function")
+      return;
     if (runtime.officialThemePendingThemeId) return;
     runtime.officialThemePendingThemeId = theme.id;
     runtime.officialThemeOperation = {
@@ -1424,18 +1528,27 @@
     if (state.activeTab === "theme" && !patchOfficialThemeProgress()) {
       ops.requestRender({ content: true, preserveScroll: true });
     }
-    window.settingsAPI.installOfficialTheme(theme.id)
+    window.settingsAPI
+      .installOfficialTheme(theme.id)
       .then((result) => {
         if (!result || result.status !== "ok") {
           ops.showToast(formatOfficialInstallFailure(result), { error: true });
           return null;
         }
-        ops.showToast(formatOfficialMessage("toastOfficialThemeInstallOk", localizeField(theme.name) || theme.id));
+        ops.showToast(
+          formatOfficialMessage(
+            "toastOfficialThemeInstallOk",
+            localizeField(theme.name) || theme.id
+          )
+        );
         return null;
       })
       .catch((err) => {
         ops.showToast(
-          formatOfficialMessage("toastOfficialThemeInstallFailed", (err && err.message) || "unknown error"),
+          formatOfficialMessage(
+            "toastOfficialThemeInstallFailed",
+            (err && err.message) || "unknown error"
+          ),
           { error: true }
         );
       })
@@ -1449,8 +1562,10 @@
   }
 
   function handleCancelOfficialThemeInstall() {
-    if (!window.settingsAPI || typeof window.settingsAPI.cancelOfficialThemeInstall !== "function") return;
-    window.settingsAPI.cancelOfficialThemeInstall()
+    if (!window.settingsAPI || typeof window.settingsAPI.cancelOfficialThemeInstall !== "function")
+      return;
+    window.settingsAPI
+      .cancelOfficialThemeInstall()
       .then((result) => {
         if (result && result.cancelled === true) {
           ops.showToast(t("toastOfficialThemeCancelled"));
@@ -1460,7 +1575,8 @@
   }
 
   function handleUninstallOfficialTheme(theme) {
-    if (!window.settingsAPI || typeof window.settingsAPI.uninstallOfficialTheme !== "function") return;
+    if (!window.settingsAPI || typeof window.settingsAPI.uninstallOfficialTheme !== "function")
+      return;
     const name = localizeField(theme.name) || theme.id;
     Promise.resolve(
       typeof window.settingsAPI.confirmUninstallOfficialTheme === "function"
@@ -1475,13 +1591,18 @@
         if (result == null) return;
         if (result.status !== "ok") {
           ops.showToast(
-            formatOfficialMessage("toastOfficialThemeUninstallFailed", (result && result.message) || "unknown error"),
+            formatOfficialMessage(
+              "toastOfficialThemeUninstallFailed",
+              (result && result.message) || "unknown error"
+            ),
             { error: true }
           );
           return;
         }
         if (result.uninstallStatus === "retry-required") {
-          ops.showToast(formatOfficialMessage("toastOfficialThemeUninstallRetry", name), { error: true });
+          ops.showToast(formatOfficialMessage("toastOfficialThemeUninstallRetry", name), {
+            error: true,
+          });
         } else {
           ops.showToast(formatOfficialMessage("toastOfficialThemeUninstallOk", name));
         }
@@ -1491,7 +1612,10 @@
       })
       .catch((err) => {
         ops.showToast(
-          formatOfficialMessage("toastOfficialThemeUninstallFailed", (err && err.message) || "unknown error"),
+          formatOfficialMessage(
+            "toastOfficialThemeUninstallFailed",
+            (err && err.message) || "unknown error"
+          ),
           { error: true }
         );
       });
@@ -1538,7 +1662,9 @@
     if (theme.officialTheme) {
       const badge = document.createElement("span");
       badge.className = "theme-card-badge accent";
-      badge.textContent = t(theme.officialThemeCategory === "community" ? "themeBadgeCommunity" : "themeBadgeOfficial");
+      badge.textContent = t(
+        theme.officialThemeCategory === "community" ? "themeBadgeCommunity" : "themeBadgeOfficial"
+      );
       name.appendChild(badge);
     }
     card.appendChild(name);
@@ -1575,8 +1701,8 @@
 
     const isOfficial = !!theme.officialTheme;
     const officialState = theme.officialThemeState || null;
-    const officialInstalled = isOfficial
-      && (officialState === "installed" || officialState === "update-available");
+    const officialInstalled =
+      isOfficial && (officialState === "installed" || officialState === "update-available");
     const canDelete = !isOfficial && !theme.builtin && !theme.active && !theme.managedCodexPet;
     const canRemoveCodexPet = !!theme.managedCodexPet;
     const footer = document.createElement("div");
@@ -1594,7 +1720,10 @@
       btn.type = "button";
       btn.textContent = `${t("themeCustomize")} \u203a`;
       btn.setAttribute("data-settings-focus-key", `theme-customize:${theme.id}`);
-      btn.setAttribute("aria-label", `${t("themeCustomize")}: ${localizeField(theme.name) || theme.id}`);
+      btn.setAttribute(
+        "aria-label",
+        `${t("themeCustomize")}: ${localizeField(theme.name) || theme.id}`
+      );
       btn.disabled = !!customizationSelectionPendingThemeId;
       if (customizationSelectionPendingThemeId === theme.id) btn.classList.add("pending");
       btn.addEventListener("click", (ev) => {
@@ -1652,16 +1781,17 @@
     card.appendChild(footer);
 
     if (!theme.active && (!isOfficial || officialInstalled)) {
-      helpers.attachActivation(card, () => (
-        Promise.resolve(window.settingsAPI.command("setThemeSelection", { themeId: theme.id }))
-          .then((result) => {
-            if (result && result.status === "ok") {
-              mirrorThemeSelectionResult(theme.id, result);
-              if (state.activeTab === "theme") ops.requestRender({ content: true });
-            }
-            return result;
-          })
-      ));
+      helpers.attachActivation(card, () =>
+        Promise.resolve(
+          window.settingsAPI.command("setThemeSelection", { themeId: theme.id })
+        ).then((result) => {
+          if (result && result.status === "ok") {
+            mirrorThemeSelectionResult(theme.id, result);
+            if (state.activeTab === "theme") ops.requestRender({ content: true });
+          }
+          return result;
+        })
+      );
     }
     return card;
   }
@@ -1694,7 +1824,8 @@
     if (state.activeTab === "theme" && !syncThemePendingStates()) {
       ops.requestRender({ content: true });
     }
-    window.settingsAPI.refreshCodexPets()
+    window.settingsAPI
+      .refreshCodexPets()
       .then((result) => {
         if (!result || result.status !== "ok") {
           ops.showToast(formatCodexPetsRefreshFailed(result && result.message), { error: true });
@@ -1718,10 +1849,14 @@
 
   function handleOpenUserThemesFolder() {
     if (!window.settingsAPI || typeof window.settingsAPI.openUserThemesDir !== "function") return;
-    window.settingsAPI.openUserThemesDir()
+    window.settingsAPI
+      .openUserThemesDir()
       .then((result) => {
         if (!result || result.status !== "ok") {
-          ops.showToast(t("toastUserThemesFolderFailed") + ((result && result.message) || "unknown error"), { error: true });
+          ops.showToast(
+            t("toastUserThemesFolderFailed") + ((result && result.message) || "unknown error"),
+            { error: true }
+          );
         }
       })
       .catch((err) => {
@@ -1754,7 +1889,8 @@
     if (state.activeTab === "theme" && !syncThemePendingStates()) {
       ops.requestRender({ content: true });
     }
-    window.settingsAPI.importUserThemeZip()
+    window.settingsAPI
+      .importUserThemeZip()
       .then((result) => {
         if (!result || result.status === "cancel") return null;
         if (result.status !== "ok") {
@@ -1797,7 +1933,8 @@
     if (state.activeTab === "theme" && !syncThemePendingStates()) {
       ops.requestRender({ content: true });
     }
-    window.settingsAPI.importCodexPetZip()
+    window.settingsAPI
+      .importCodexPetZip()
       .then((result) => {
         if (!result || result.status === "cancel") return null;
         if (result.status !== "ok") {
@@ -1824,7 +1961,8 @@
     const removed = result && result.removed;
     const name = removed && (removed.displayName || removed.id);
     const formatter = t("toastCodexPetRemoveOk");
-    if (typeof formatter === "function") return formatter(name || "Codex Pet", !!(result && result.switchedToFallback));
+    if (typeof formatter === "function")
+      return formatter(name || "Codex Pet", !!(result && result.switchedToFallback));
     return String(formatter);
   }
 
@@ -1838,7 +1976,8 @@
     if (!window.settingsAPI || typeof window.settingsAPI.removeCodexPet !== "function") return;
     runtime.codexPetRemovalPendingThemeId = theme.id;
     if (state.activeTab === "theme") ops.requestRender({ content: true });
-    window.settingsAPI.removeCodexPet(theme.id)
+    window.settingsAPI
+      .removeCodexPet(theme.id)
       .then((result) => {
         if (!result || result.status === "cancel") return null;
         if (result.status !== "ok") {
