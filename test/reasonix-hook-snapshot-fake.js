@@ -78,7 +78,7 @@ childProcess.execFileSync = function (file, args, options) {
       delaySnapshot();
       return (
         Array.from(POSIX_PROCESSES.entries())
-          .map(([pid, info]) => `${pid} ${info.ppid} ${info.comm}`)
+          .map(([entryPid, info]) => `${entryPid} ${info.ppid} ${info.comm}`)
           .join("\n") + "\n"
       );
     }
