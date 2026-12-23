@@ -74,13 +74,56 @@ git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-Pushing a `v*` tag runs the same build workflow again and creates a draft GitHub
-Release with the generated installers and release notes. Draft releases are not
-visible to normal users and are not consumed by the updater.
+Pushing a `v*` tag runs the same build workflow again, generates and verifies a
+sorted `SHA256SUMS.txt` checksum manifest, attaches GitHub build provenance
+attestations (SLSA Build Level 2) for all assembled release artifacts and
+`SHA256SUMS.txt`, and creates a draft GitHub Release with the generated
+installers, `SHA256SUMS.txt`, and release notes. Draft releases are not visible
+to normal users and are not consumed by the updater.
 
 Download and smoke-test the draft release assets before publishing the draft.
 If the draft is wrong, fix the issue before publishing; do not publish a known
 bad draft release.
+
+### Verifying Release Checksums and Build Provenance
+
+Every tagged release publishes `SHA256SUMS.txt` (standard GNU `sha256sum`
+format with bare filenames covering all Windows, macOS, and Linux release
+assets) alongside GitHub build provenance attestations. Updater YAML files
+(`latest.yml`, `latest-mac.yml`, `latest-linux.yml`) continue to serve base64
+SHA-512 metadata for `electron-updater`.
+
+1. **Verify SHA-256 checksums** after downloading the release assets and
+   `SHA256SUMS.txt` into the same directory:
+
+```bash
+# Linux / WSL / Git Bash (verify all downloaded release assets)
+sha256sum -c SHA256SUMS.txt
+
+# Linux / WSL / Git Bash (verify a single downloaded installer)
+sha256sum -c --ignore-missing SHA256SUMS.txt
+
+# macOS
+shasum -a 256 -c --ignore-missing SHA256SUMS.txt
+```
+
+On Windows PowerShell, compare the installer's SHA-256 digest against the
+matching line in `SHA256SUMS.txt`:
+
+```powershell
+Get-FileHash .\Clawd-on-Desk-Setup-<version>-x64.exe -Algorithm SHA256
+```
+
+2. **Verify GitHub build provenance attestations** using the
+   [GitHub CLI (`gh`)](https://cli.github.com/):
+
+```bash
+# Verify an installer (works for .exe, .dmg, .zip, .AppImage, or .deb)
+gh attestation verify Clawd-on-Desk-Setup-<version>-x64.exe --repo playertwo1/clawd-on-desk
+
+# Verify the checksum manifest itself
+gh attestation verify SHA256SUMS.txt --repo playertwo1/clawd-on-desk
+```
 
 ### v1.8.0 Draft Smoke Checklist
 
