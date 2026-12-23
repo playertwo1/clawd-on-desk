@@ -14,37 +14,78 @@ function normalizePosixProcessName(comm) {
 // ── Base platform constants ──────────────────────────────────────────────────
 
 const BASE_TERMINAL_NAMES_WIN = [
-  "windowsterminal.exe", "cmd.exe", "powershell.exe", "pwsh.exe",
-  "conhost.exe", "openconsole.exe",
-  "code.exe", "alacritty.exe", "wezterm-gui.exe", "mintty.exe",
-  "conemu64.exe", "conemu.exe", "hyper.exe", "tabby.exe",
-  "antigravity.exe", "warp.exe", "iterm.exe", "ghostty.exe",
+  "windowsterminal.exe",
+  "cmd.exe",
+  "powershell.exe",
+  "pwsh.exe",
+  "conhost.exe",
+  "openconsole.exe",
+  "code.exe",
+  "alacritty.exe",
+  "wezterm-gui.exe",
+  "mintty.exe",
+  "conemu64.exe",
+  "conemu.exe",
+  "hyper.exe",
+  "tabby.exe",
+  "antigravity.exe",
+  "warp.exe",
+  "iterm.exe",
+  "ghostty.exe",
 ];
 const BASE_TERMINAL_NAMES_MAC = [
-  "terminal", "iterm2", "alacritty", "wezterm-gui", "kitty",
-  "hyper", "tabby", "warp", "ghostty",
+  "terminal",
+  "iterm2",
+  "alacritty",
+  "wezterm-gui",
+  "kitty",
+  "hyper",
+  "tabby",
+  "warp",
+  "ghostty",
 ];
 const BASE_TERMINAL_NAMES_LINUX = [
-  "gnome-terminal", "kgx", "konsole", "xfce4-terminal", "tilix",
-  "alacritty", "wezterm", "wezterm-gui", "kitty", "ghostty",
-  "xterm", "lxterminal", "terminator", "tabby", "hyper", "warp",
+  "gnome-terminal",
+  "kgx",
+  "konsole",
+  "xfce4-terminal",
+  "tilix",
+  "alacritty",
+  "wezterm",
+  "wezterm-gui",
+  "kitty",
+  "ghostty",
+  "xterm",
+  "lxterminal",
+  "terminator",
+  "tabby",
+  "hyper",
+  "warp",
   "t3code",
 ];
 
-const SYSTEM_BOUNDARY_WIN = new Set(["explorer.exe", "services.exe", "winlogon.exe", "svchost.exe"]);
+const SYSTEM_BOUNDARY_WIN = new Set([
+  "explorer.exe",
+  "services.exe",
+  "winlogon.exe",
+  "svchost.exe",
+]);
 const SYSTEM_BOUNDARY_MAC = new Set(["launchd", "init", "systemd"]);
 const SYSTEM_BOUNDARY_LINUX = new Set(["systemd", "init"]);
 
 const BASE_EDITOR_MAP_WIN = { "code.exe": "code", "cursor.exe": "cursor" };
-const BASE_EDITOR_MAP_MAC = { "code": "code", "cursor": "cursor" };
-const BASE_EDITOR_MAP_LINUX = { "code": "code", "cursor": "cursor", "code-insiders": "code" };
+const BASE_EDITOR_MAP_MAC = { code: "code", cursor: "cursor" };
+const BASE_EDITOR_MAP_LINUX = { code: "code", cursor: "cursor", "code-insiders": "code" };
 
 const DEFAULT_EDITOR_PATH_CHECKS = [
   ["visual studio code", "code"],
   ["cursor.app", "cursor"],
 ];
 const WINDOWS_TERMINAL_WINDOW_CLASS = "CASCADIA_HOSTING_WINDOW_CLASS";
-const WINDOWS_TERMINAL_PROCESS_NAMES = new Set(["windowsterminal.exe", "windowsterminalpreview.exe"]);
+const WINDOWS_TERMINAL_PROCESS_NAMES = new Set([
+  "windowsterminal.exe",
+  "windowsterminalpreview.exe",
+]);
 
 // Namespaces whose adapter may opt into the persistent agent process as the
 // stable/cache anchor. This set only says who may ever use `preferAgentPid`;
@@ -111,16 +152,16 @@ function normalizeOrcaPaneKey(value) {
 // Known residual: a bare conhost / pwsh window sets no marker of its own, so an
 // agent started that way from an Orca pane still looks like the pane itself.
 const NESTED_TERMINAL_ENV = [
-  "WT_SESSION",            // Windows Terminal
-  "ALACRITTY_WINDOW_ID",   // Alacritty
-  "WEZTERM_PANE",          // WezTerm
-  "KITTY_WINDOW_ID",       // kitty
-  "KONSOLE_VERSION",       // Konsole
+  "WT_SESSION", // Windows Terminal
+  "ALACRITTY_WINDOW_ID", // Alacritty
+  "WEZTERM_PANE", // WezTerm
+  "KITTY_WINDOW_ID", // kitty
+  "KONSOLE_VERSION", // Konsole
   "GNOME_TERMINAL_SCREEN", // gnome-terminal
-  "ConEmuPID",             // ConEmu / Cmder
-  "TMUX",                  // tmux — server env outlives the pane
-  "STY",                   // GNU screen — same, and sets no TERM_PROGRAM
-  "ZELLIJ",                // zellij — same
+  "ConEmuPID", // ConEmu / Cmder
+  "TMUX", // tmux — server env outlives the pane
+  "STY", // GNU screen — same, and sets no TERM_PROGRAM
+  "ZELLIJ", // zellij — same
 ];
 
 function orcaPaneKeyFromEnv(env = process.env) {
@@ -168,6 +209,26 @@ function applyOrcaPaneKey(body, env = process.env) {
   return body;
 }
 
+function applyLocalProcessFields(body, pidMeta, options = {}) {
+  if (options.includeOrcaPaneKey !== false) {
+    applyOrcaPaneKey(body, options.env);
+  }
+  if (!pidMeta || typeof pidMeta !== "object") return body;
+  if (Number.isFinite(pidMeta.stablePid) && pidMeta.stablePid > 0) {
+    body.source_pid = Math.floor(pidMeta.stablePid);
+  }
+  if (pidMeta.detectedEditor) body.editor = pidMeta.detectedEditor;
+  if (Number.isFinite(pidMeta.agentPid) && pidMeta.agentPid > 0) {
+    body.agent_pid = Math.floor(pidMeta.agentPid);
+  }
+  if (Array.isArray(pidMeta.pidChain) && pidMeta.pidChain.length) {
+    body.pid_chain = pidMeta.pidChain;
+  }
+  if (pidMeta.tmuxSocket) body.tmux_socket = pidMeta.tmuxSocket;
+  if (pidMeta.tmuxClient) body.tmux_client = pidMeta.tmuxClient;
+  return body;
+}
+
 // Liveness probe with ZERO subprocess spawn: process.kill(pid, 0) is a syscall,
 // not a spawn (so it never risks the WindowsTerminal console flash this whole
 // change exists to avoid). ESRCH => process gone; EPERM => alive but not ours.
@@ -198,13 +259,18 @@ function getPlatformConfig(options) {
   const isWin = platform === "win32";
   const isLinux = platform === "linux";
 
-  const pick = (win, linux, mac) => isWin ? win : (isLinux ? linux : mac);
+  const pick = (win, linux, mac) => (isWin ? win : isLinux ? linux : mac);
 
   // Terminal names
-  const baseTerminals = pick(BASE_TERMINAL_NAMES_WIN, BASE_TERMINAL_NAMES_LINUX, BASE_TERMINAL_NAMES_MAC);
+  const baseTerminals = pick(
+    BASE_TERMINAL_NAMES_WIN,
+    BASE_TERMINAL_NAMES_LINUX,
+    BASE_TERMINAL_NAMES_MAC
+  );
   const et = opts.extraTerminals;
   const extraT = et && pick(et.win, et.linux, et.mac);
-  const terminalNames = extraT && extraT.length ? new Set([...baseTerminals, ...extraT]) : new Set(baseTerminals);
+  const terminalNames =
+    extraT && extraT.length ? new Set([...baseTerminals, ...extraT]) : new Set(baseTerminals);
 
   // System boundary (no extras)
   const systemBoundary = pick(SYSTEM_BOUNDARY_WIN, SYSTEM_BOUNDARY_LINUX, SYSTEM_BOUNDARY_MAC);
@@ -247,7 +313,12 @@ function getPlatformConfig(options) {
 //                      (nodejs/node#61307; 15 characters, so never truncated)
 // Lowercase, because the walk compares lowercased basenames. An adapter that
 // passes its own agentCmdlineNames to add names must spread these back in.
-const DEFAULT_AGENT_CMDLINE_NAMES = Object.freeze(["node", "node.exe", "mainthread", "node-mainthread"]);
+const DEFAULT_AGENT_CMDLINE_NAMES = Object.freeze([
+  "node",
+  "node.exe",
+  "mainthread",
+  "node-mainthread",
+]);
 
 function normalizeHwndString(value) {
   if (value === null || value === undefined) return null;
@@ -634,9 +705,11 @@ $walk = [ClawdWin32]::Walk(${safeStartPid}, ${safeMaxDepth})
 // enumerating every process on the machine via WMI Win32_Process (#1432).
 // Returns an empty process map on failure.
 function getWindowsProcessSnapshot(execFileSync, timeoutMs = 3000, walkOptions = {}) {
-  const hasExplicitStartPid = walkOptions
-    && Object.prototype.hasOwnProperty.call(walkOptions, "startPid");
-  const startPid = normalizeWindowsWalkPid(hasExplicitStartPid ? walkOptions.startPid : process.ppid);
+  const hasExplicitStartPid =
+    walkOptions && Object.prototype.hasOwnProperty.call(walkOptions, "startPid");
+  const startPid = normalizeWindowsWalkPid(
+    hasExplicitStartPid ? walkOptions.startPid : process.ppid
+  );
   const maxDepth = normalizeWindowsWalkDepth(walkOptions && walkOptions.maxDepth);
   if (startPid <= 0) {
     return { processes: new Map(), foregroundWtHwnd: null, selfNotFound: false };
@@ -649,7 +722,11 @@ function getWindowsProcessSnapshot(execFileSync, timeoutMs = 3000, walkOptions =
         // when Windows Terminal is the OS default terminal app, its console
         // delegation does not always honor CREATE_NO_WINDOW (#627), and the
         // in-process flag shortens any window that still leaks through.
-        "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command",
+        "-NoProfile",
+        "-NonInteractive",
+        "-WindowStyle",
+        "Hidden",
+        "-Command",
         buildWindowsProcessSnapshotScript(startPid, maxDepth),
       ],
       { encoding: "utf8", timeout: timeoutMs, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }
@@ -658,16 +735,15 @@ function getWindowsProcessSnapshot(execFileSync, timeoutMs = 3000, walkOptions =
     if (!trimmed) return { processes: new Map(), foregroundWtHwnd: null, selfNotFound: false };
     const parsed = JSON.parse(trimmed);
     const selfNotFound = !!(
-      parsed && !Array.isArray(parsed)
-      && (parsed.selfNotFound ?? parsed.SelfNotFound) === true
+      parsed &&
+      !Array.isArray(parsed) &&
+      (parsed.selfNotFound ?? parsed.SelfNotFound) === true
     );
-    const foreground = parsed && !Array.isArray(parsed)
-      ? (parsed.foreground || parsed.Foreground || null)
-      : null;
-    const rawList = parsed && !Array.isArray(parsed)
-      ? (parsed.processes || parsed.Processes)
-      : parsed;
-    const list = Array.isArray(rawList) ? rawList : (rawList ? [rawList] : []);
+    const foreground =
+      parsed && !Array.isArray(parsed) ? parsed.foreground || parsed.Foreground || null : null;
+    const rawList =
+      parsed && !Array.isArray(parsed) ? parsed.processes || parsed.Processes : parsed;
+    const list = Array.isArray(rawList) ? rawList : rawList ? [rawList] : [];
     const map = new Map();
     for (const proc of list) {
       const pid = Number(proc && proc.ProcessId);
@@ -676,27 +752,31 @@ function getWindowsProcessSnapshot(execFileSync, timeoutMs = 3000, walkOptions =
         name: typeof proc.Name === "string" ? proc.Name.toLowerCase() : "",
         ppid: Number(proc.ParentProcessId) || 0,
         commandLine: typeof proc.CommandLine === "string" ? proc.CommandLine : "",
-        startIdentity: typeof proc.StartIdentity === "string" && proc.StartIdentity
-          ? `win32:${proc.StartIdentity}`
-          : null,
+        startIdentity:
+          typeof proc.StartIdentity === "string" && proc.StartIdentity
+            ? `win32:${proc.StartIdentity}`
+            : null,
       });
     }
     const foregroundPid = Number(foreground && (foreground.pid ?? foreground.Pid));
     const foregroundClass = String(
       (foreground && (foreground.className ?? foreground.ClassName)) || ""
     );
-    const foregroundProcessNameRaw = foreground && (foreground.processName ?? foreground.ProcessName);
-    const foregroundProcessName = typeof foregroundProcessNameRaw === "string" && foregroundProcessNameRaw
-      ? foregroundProcessNameRaw.toLowerCase()
-      : "";
-    const foregroundProc = !foregroundProcessName && Number.isFinite(foregroundPid)
-      ? map.get(foregroundPid)
-      : null;
-    const resolvedForegroundName = foregroundProcessName || (foregroundProc ? foregroundProc.name : "");
+    const foregroundProcessNameRaw =
+      foreground && (foreground.processName ?? foreground.ProcessName);
+    const foregroundProcessName =
+      typeof foregroundProcessNameRaw === "string" && foregroundProcessNameRaw
+        ? foregroundProcessNameRaw.toLowerCase()
+        : "";
+    const foregroundProc =
+      !foregroundProcessName && Number.isFinite(foregroundPid) ? map.get(foregroundPid) : null;
+    const resolvedForegroundName =
+      foregroundProcessName || (foregroundProc ? foregroundProc.name : "");
     const foregroundHwnd = normalizeHwndString(foreground && (foreground.hwnd ?? foreground.Hwnd));
-    const foregroundWtHwnd = foregroundHwnd
-      && foregroundClass.toLowerCase() === WINDOWS_TERMINAL_WINDOW_CLASS.toLowerCase()
-      && WINDOWS_TERMINAL_PROCESS_NAMES.has(resolvedForegroundName)
+    const foregroundWtHwnd =
+      foregroundHwnd &&
+      foregroundClass.toLowerCase() === WINDOWS_TERMINAL_WINDOW_CLASS.toLowerCase() &&
+      WINDOWS_TERMINAL_PROCESS_NAMES.has(resolvedForegroundName)
         ? foregroundHwnd
         : null;
     return { processes: map, foregroundWtHwnd, selfNotFound };
@@ -784,22 +864,37 @@ function unavailableMetadata(skipReason, attempted) {
 // as interactive.
 function emptyMetadata() {
   return {
-    stablePid: null, terminalPid: null, snapshotOk: false, agentPid: null,
-    agentCommandLine: "", headless: false, detectedEditor: null, pidChain: [],
-    foregroundWtHwnd: null, tmuxSocket: null, tmuxClient: null, cacheSource: "none",
+    stablePid: null,
+    terminalPid: null,
+    snapshotOk: false,
+    agentPid: null,
+    agentCommandLine: "",
+    headless: false,
+    detectedEditor: null,
+    pidChain: [],
+    foregroundWtHwnd: null,
+    tmuxSocket: null,
+    tmuxClient: null,
+    cacheSource: "none",
   };
 }
 
 function cacheHitMetadata(cached, source) {
   return {
-    stablePid: cached.stablePid, terminalPid: null, snapshotOk: true,
+    stablePid: cached.stablePid,
+    terminalPid: null,
+    snapshotOk: true,
     agentPid: cached.agentPid,
     // Deliberately empty: the raw command line is not cached (#681), and
     // reconstructing something plausible here would be worse than nothing.
     agentCommandLine: "",
     headless: cached.headless === true,
-    detectedEditor: cached.detectedEditor || null, pidChain: [], foregroundWtHwnd: null,
-    tmuxSocket: tmuxSocketFromEnv(), tmuxClient: null, cacheSource: source,
+    detectedEditor: cached.detectedEditor || null,
+    pidChain: [],
+    foregroundWtHwnd: null,
+    tmuxSocket: tmuxSocketFromEnv(),
+    tmuxClient: null,
+    cacheSource: source,
   };
 }
 
@@ -933,7 +1028,10 @@ function claudePromote(pidCache, namespace, sessionId, cacheCwd, deriveHeadless)
 function findHerdrHostTerminal(execFileSync, serverPid, terminalNames) {
   let table;
   try {
-    table = execFileSync("ps", ["-A", "-o", "pid=,ppid=,comm="], { encoding: "utf8", timeout: 1000 });
+    table = execFileSync("ps", ["-A", "-o", "pid=,ppid=,comm="], {
+      encoding: "utf8",
+      timeout: 1000,
+    });
   } catch {
     return null;
   }
@@ -972,34 +1070,36 @@ function createPidResolver(options) {
   const { terminalNames, systemBoundary, editorMap, editorPathChecks } = platformConfig;
   const startPid = options.startPid || process.ppid;
   const maxDepth = options.maxDepth || 8;
-  const windowsSnapshotTimeoutMs = Number.isInteger(options.windowsSnapshotTimeoutMs)
-    && options.windowsSnapshotTimeoutMs > 0
-    ? Math.min(options.windowsSnapshotTimeoutMs, 5000)
-    : 3000;
+  const windowsSnapshotTimeoutMs =
+    Number.isInteger(options.windowsSnapshotTimeoutMs) && options.windowsSnapshotTimeoutMs > 0
+      ? Math.min(options.windowsSnapshotTimeoutMs, 5000)
+      : 3000;
 
   const isWin = process.platform === "win32";
   const isLinux = process.platform === "linux";
-  const pick = (win, linux, mac) => isWin ? win : (isLinux ? linux : mac);
+  const pick = (win, linux, mac) => (isWin ? win : isLinux ? linux : mac);
 
   const an = options.agentNames;
-  const agentNameSet = an ? (pick(an.win, an.linux || an.mac, an.mac) || null) : null;
+  const agentNameSet = an ? pick(an.win, an.linux || an.mac, an.mac) || null : null;
   const agentCmdlineCheck = options.agentCmdlineCheck || null;
-  const agentCmdlineNames = options.agentCmdlineNames instanceof Set
-    ? options.agentCmdlineNames
-    : new Set(DEFAULT_AGENT_CMDLINE_NAMES);
+  const agentCmdlineNames =
+    options.agentCmdlineNames instanceof Set
+      ? options.agentCmdlineNames
+      : new Set(DEFAULT_AGENT_CMDLINE_NAMES);
 
   // #681 seams. Injected so tests never read the real ~/.clawd/runtime.json and
   // never depend on whether the developer's Clawd happens to be running.
   const readRuntimeIdentityFn = options.readRuntimeIdentity || readRuntimeIdentity;
   const gateEnv = options.env || process.env;
-  const getWindowsProcessSnapshotFn = typeof options.getWindowsProcessSnapshot === "function"
-    ? options.getWindowsProcessSnapshot
-    : getWindowsProcessSnapshot;
+  const getWindowsProcessSnapshotFn =
+    typeof options.getWindowsProcessSnapshot === "function"
+      ? options.getWindowsProcessSnapshot
+      : getWindowsProcessSnapshot;
   const nowMs = typeof options.nowMs === "function" ? options.nowMs : Date.now;
-  const snapshotBackoffTtlMs = Number.isInteger(options.snapshotBackoffTtlMs)
-    && options.snapshotBackoffTtlMs > 0
-    ? options.snapshotBackoffTtlMs
-    : undefined;
+  const snapshotBackoffTtlMs =
+    Number.isInteger(options.snapshotBackoffTtlMs) && options.snapshotBackoffTtlMs > 0
+      ? options.snapshotBackoffTtlMs
+      : undefined;
 
   // #681: the ONE thing anything derived from the agent's command line. Owned by
   // the resolver now (rather than the adapter) because the resolver is what
@@ -1007,7 +1107,8 @@ function createPidResolver(options) {
   // Adapters that pass no headlessCheck simply never report headless — same as
   // today, since only Claude ever did.
   const headlessCheck = typeof options.headlessCheck === "function" ? options.headlessCheck : null;
-  const deriveHeadless = (cmdline) => (headlessCheck ? headlessCheck(cmdline || "") === true : false);
+  const deriveHeadless = (cmdline) =>
+    headlessCheck ? headlessCheck(cmdline || "") === true : false;
 
   let _cached = null;
   let _cachedCompletedAtMs = null;
@@ -1062,7 +1163,10 @@ function createPidResolver(options) {
     const { execFileSync } = require("child_process");
     let winSnapshotResult = null;
     if (isWin) {
-      winSnapshotResult = getWindowsProcessSnapshotFn(execFileSync, windowsSnapshotTimeoutMs, { startPid, maxDepth });
+      winSnapshotResult = getWindowsProcessSnapshotFn(execFileSync, windowsSnapshotTimeoutMs, {
+        startPid,
+        maxDepth,
+      });
       // The process-chain walk can delay when this outcome is recorded.
       _windowsSnapshotCompletedAtMs = nowMs();
     }
@@ -1083,7 +1187,10 @@ function createPidResolver(options) {
     for (let i = 0; i < maxDepth; i++) {
       if (visitedPids.has(pid)) break;
       visitedPids.add(pid);
-      let name, parentPid, commandLine = "", currentProcessStartIdentity = null;
+      let name,
+        parentPid,
+        commandLine = "",
+        currentProcessStartIdentity = null;
       try {
         if (isWin) {
           const info = winSnapshot.get(pid);
@@ -1093,18 +1200,29 @@ function createPidResolver(options) {
           commandLine = info.commandLine;
           currentProcessStartIdentity = info.startIdentity;
         } else {
-          const ppidOut = execFileSync("ps", ["-o", "ppid=", "-p", String(pid)], { encoding: "utf8", timeout: 1000 }).trim();
-          const commOut = execFileSync("ps", ["-o", "comm=", "-p", String(pid)], { encoding: "utf8", timeout: 1000 }).trim();
+          const ppidOut = execFileSync("ps", ["-o", "ppid=", "-p", String(pid)], {
+            encoding: "utf8",
+            timeout: 1000,
+          }).trim();
+          const commOut = execFileSync("ps", ["-o", "comm=", "-p", String(pid)], {
+            encoding: "utf8",
+            timeout: 1000,
+          }).trim();
           name = normalizePosixProcessName(commOut);
           if (!detectedEditor) {
             const fullLower = commOut.toLowerCase();
             for (const [pattern, editor] of editorPathChecks) {
-              if (fullLower.includes(pattern)) { detectedEditor = editor; break; }
+              if (fullLower.includes(pattern)) {
+                detectedEditor = editor;
+                break;
+              }
             }
           }
           parentPid = parseInt(ppidOut, 10);
         }
-      } catch { break; }
+      } catch {
+        break;
+      }
 
       pidChain.push(pid);
       if (!detectedEditor && editorMap[name]) detectedEditor = editorMap[name];
@@ -1117,14 +1235,20 @@ function createPidResolver(options) {
             agentCommandLine = commandLine;
           } else {
             try {
-              agentCommandLine = execFileSync("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8", timeout: 500 });
+              agentCommandLine = execFileSync("ps", ["-o", "command=", "-p", String(pid)], {
+                encoding: "utf8",
+                timeout: 500,
+              });
             } catch {}
           }
         } else if (agentCmdlineCheck && agentCmdlineNames.has(name)) {
           try {
             const cmdOut = isWin
               ? commandLine
-              : execFileSync("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8", timeout: 500 });
+              : execFileSync("ps", ["-o", "command=", "-p", String(pid)], {
+                  encoding: "utf8",
+                  timeout: 500,
+                });
             if (agentCmdlineCheck(cmdOut)) {
               agentPid = pid;
               agentProcessStartIdentity = currentProcessStartIdentity;
@@ -1150,32 +1274,42 @@ function createPidResolver(options) {
       if (walkReachedTmux) {
         try {
           const raw = execFileSync(
-            "tmux", ["list-clients", "-t", process.env.TMUX_PANE, "-F", "#{client_pid}\t#{client_tty}"],
+            "tmux",
+            ["list-clients", "-t", process.env.TMUX_PANE, "-F", "#{client_pid}\t#{client_tty}"],
             { encoding: "utf8", timeout: 500 }
           );
-          const clients = raw.split("\n")
+          const clients = raw
+            .split("\n")
             .map((line) => {
               const parts = line.split("\t");
-              const pid = parseInt((parts[0] || "").trim(), 10);
+              const clientPid = parseInt((parts[0] || "").trim(), 10);
               return {
-                pid,
+                pid: clientPid,
                 target: normalizeTmuxClientTarget(parts.slice(1).join("\t")),
               };
             })
-            .filter(c => Number.isFinite(c.pid) && c.pid > 1);
+            .filter((c) => Number.isFinite(c.pid) && c.pid > 1);
           outer: for (const client of clients) {
             let walkPid = client.pid;
             const localAdds = [];
             for (let t = 0; t < 4; t++) {
               let tName, tParent;
               try {
-                const tComm = execFileSync("ps", ["-o", "comm=", "-p", String(walkPid)],
-                  { encoding: "utf8", timeout: 500 }).trim();
+                const tComm = execFileSync("ps", ["-o", "comm=", "-p", String(walkPid)], {
+                  encoding: "utf8",
+                  timeout: 500,
+                }).trim();
                 tName = require("path").basename(tComm).toLowerCase();
                 tParent = parseInt(
-                  execFileSync("ps", ["-o", "ppid=", "-p", String(walkPid)],
-                    { encoding: "utf8", timeout: 500 }).trim(), 10);
-              } catch { break; }
+                  execFileSync("ps", ["-o", "ppid=", "-p", String(walkPid)], {
+                    encoding: "utf8",
+                    timeout: 500,
+                  }).trim(),
+                  10
+                );
+              } catch {
+                break;
+              }
               if (terminalNames.has(tName)) {
                 terminalPid = walkPid;
                 tmuxClient = client.target;
@@ -1213,7 +1347,8 @@ function createPidResolver(options) {
     // = the raw terminal match BEFORE the `|| lastGoodPid` fallback. Callers use
     // these to refuse caching a degraded walk instead of reverse-inferring from
     // stablePid. Non-Windows has no snapshot step, so snapshotOk is trivially true.
-    const snapshotSelfNotFound = isWin && !!(winSnapshotResult && winSnapshotResult.selfNotFound === true);
+    const snapshotSelfNotFound =
+      isWin && !!(winSnapshotResult && winSnapshotResult.selfNotFound === true);
     const snapshotOk = isWin ? !!(winSnapshot && winSnapshot.size > 0) : true;
 
     // #681 no-degraded. `terminalPid || lastGoodPid` falls back to the untouched
@@ -1240,13 +1375,26 @@ function createPidResolver(options) {
     // happens to have in front.
     if (snapshotSelfNotFound) return unavailableMetadata(SKIP_REASON_SELF_NOT_FOUND, true);
     if (isWin && !snapshotOk) return unavailableMetadata(SKIP_REASON_SNAPSHOT_FAILED, true);
-    if (isWin && pidChain.length === 0) return unavailableMetadata(SKIP_REASON_SELF_NOT_FOUND, true);
+    if (isWin && pidChain.length === 0)
+      return unavailableMetadata(SKIP_REASON_SELF_NOT_FOUND, true);
 
     const stablePid = terminalPid || lastGoodPid;
-    const sourceProcessStartIdentity = isWin && winSnapshot && winSnapshot.get(stablePid)
-      ? winSnapshot.get(stablePid).startIdentity
-      : null;
-    const result = { stablePid, terminalPid, snapshotOk, agentPid, agentCommandLine, detectedEditor, pidChain, foregroundWtHwnd, tmuxSocket, tmuxClient };
+    const sourceProcessStartIdentity =
+      isWin && winSnapshot && winSnapshot.get(stablePid)
+        ? winSnapshot.get(stablePid).startIdentity
+        : null;
+    const result = {
+      stablePid,
+      terminalPid,
+      snapshotOk,
+      agentPid,
+      agentCommandLine,
+      detectedEditor,
+      pidChain,
+      foregroundWtHwnd,
+      tmuxSocket,
+      tmuxClient,
+    };
     // Recovery-only metadata must not expand the resolver's stable public
     // object shape shared by every hook adapter.
     Object.defineProperties(result, {
@@ -1300,7 +1448,10 @@ function createPidResolver(options) {
     // keeping the public resolver shape and sanitized v2 cache unchanged.
     Object.defineProperties(result, {
       agentProcessStartIdentity: { value: meta.agentProcessStartIdentity, enumerable: false },
-      sourceProcessStartIdentity: { value: useAgentAnchor ? meta.agentProcessStartIdentity : meta.sourceProcessStartIdentity, enumerable: false },
+      sourceProcessStartIdentity: {
+        value: useAgentAnchor ? meta.agentProcessStartIdentity : meta.sourceProcessStartIdentity,
+        enumerable: false,
+      },
     });
     return result;
   }
@@ -1451,7 +1602,8 @@ function createPidResolver(options) {
     if (canDisk && meta.snapshotOk && meta.agentPid) {
       // v1 drop mirrors start: unconditional once a usable fresh walk is in
       // hand (privacy-first even when the v2 write fails — see startLifecycle).
-      const wrote = pidCache.writePidCacheV2(namespace, sessionId, cacheCwd, v2SubsetFrom(meta)) === true;
+      const wrote =
+        pidCache.writePidCacheV2(namespace, sessionId, cacheCwd, v2SubsetFrom(meta)) === true;
       claudeDropV1SameKey(pidCache, namespace, sessionId, cacheCwd);
       if (wrote) {
         // First successful population is a sweep entry point for no-start
@@ -1477,7 +1629,8 @@ function createPidResolver(options) {
       if (hit) meta = cacheHitMetadata(hit, "v2");
       // #681: sanitize on the way out — the final body gets the derived boolean,
       // never the legacy raw line, even on the very last event of the session.
-      else if (v1Entry) meta = cacheHitMetadata(sanitizeV1Subset(v1Entry.subset, deriveHeadless), "v1");
+      else if (v1Entry)
+        meta = cacheHitMetadata(sanitizeV1Subset(v1Entry.subset, deriveHeadless), "v1");
 
       pidCache.dropPidCacheV2(namespace, sessionId, cacheCwd);
       if (v1Entry) {
@@ -1522,14 +1675,19 @@ function createPidResolver(options) {
     // Windows `claude-desktop` entrypoint). Other namespaces retain
     // terminal-first anchors and the existing double-liveness requirement,
     // even with this flag set.
-    const preferAgentPid = PREFER_AGENT_PID_NAMESPACES.has(namespace) && ctx.preferAgentPid === true;
+    const preferAgentPid =
+      PREFER_AGENT_PID_NAMESPACES.has(namespace) && ctx.preferAgentPid === true;
 
     switch (lifecycle) {
-      case "start":  return startLifecycle(pidCache, namespace, sessionId, cacheCwd, canDisk, preferAgentPid);
-      case "prompt": return promptLifecycle(pidCache, namespace, sessionId, cacheCwd, canDisk);
-      case "end":    return endLifecycle(pidCache, namespace, sessionId, cacheCwd, canDisk);
+      case "start":
+        return startLifecycle(pidCache, namespace, sessionId, cacheCwd, canDisk, preferAgentPid);
+      case "prompt":
+        return promptLifecycle(pidCache, namespace, sessionId, cacheCwd, canDisk);
+      case "end":
+        return endLifecycle(pidCache, namespace, sessionId, cacheCwd, canDisk);
       case "event":
-      default:       return eventLifecycle(pidCache, namespace, sessionId, cacheCwd, canDisk, preferAgentPid);
+      default:
+        return eventLifecycle(pidCache, namespace, sessionId, cacheCwd, canDisk, preferAgentPid);
     }
   }
 
@@ -1559,9 +1717,10 @@ const DEFAULT_STDIN_READ_TIMEOUT_MS = 400;
 
 function readStdinJsonDetailed(options = {}) {
   const stream = options.stream || process.stdin;
-  const timeoutMs = Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
-    ? options.timeoutMs
-    : DEFAULT_STDIN_READ_TIMEOUT_MS;
+  const timeoutMs =
+    Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+      ? options.timeoutMs
+      : DEFAULT_STDIN_READ_TIMEOUT_MS;
   return new Promise((resolve) => {
     const startedAt = Date.now();
     const chunks = [];
@@ -1591,7 +1750,7 @@ function readStdinJsonDetailed(options = {}) {
         let text = raw.toString();
         // A PowerShell/.NET intermediary can prefix the payload with a UTF-8
         // BOM (#638); trim() below would hide it but JSON.parse rejects it.
-        if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+        if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
         if (text.trim()) payload = JSON.parse(text);
       } catch (err) {
         parseError = String((err && err.message) || "parse error").slice(0, 120);
@@ -1648,6 +1807,7 @@ module.exports = {
   tmuxSocketFromEnv,
   orcaPaneKeyFromEnv,
   applyOrcaPaneKey,
+  applyLocalProcessFields,
   herdrPaneFromEnv,
   NESTED_TERMINAL_ENV,
   processAlive,

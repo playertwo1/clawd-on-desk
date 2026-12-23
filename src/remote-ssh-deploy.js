@@ -82,6 +82,8 @@ const HOOK_FILES = [
   "hook-dependency-preflight.js",
   "json-utils.js",
   "shared-process.js",
+  "tool-match.js",
+  "prompt-title.js",
   "pid-cache.js",
   "context-usage.js",
   "antigravity-context-usage.js",
