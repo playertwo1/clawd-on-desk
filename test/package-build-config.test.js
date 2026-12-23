@@ -13,10 +13,7 @@ function matchedByAnyGlob(globs, target) {
 }
 
 function loadWorkflow(name) {
-  return yaml.load(fs.readFileSync(
-    path.join(ROOT, ".github", "workflows", name),
-    "utf8",
-  ));
+  return yaml.load(fs.readFileSync(path.join(ROOT, ".github", "workflows", name), "utf8"));
 }
 
 function sliceWorkflowBlock(workflow, startMarker, endMarker) {
@@ -52,8 +49,14 @@ describe("package build config", () => {
       ]);
       assert.deepStrictEqual(workflow.on.push.branches, ["main"]);
       assert.deepStrictEqual(workflow.permissions, { contents: "read" });
-      assert.strictEqual(workflow.concurrency["cancel-in-progress"], true);
-      assert.match(workflow.concurrency.group, /github\.ref/);
+      assert.strictEqual(
+        workflow.concurrency["cancel-in-progress"],
+        "${{ github.event_name == 'pull_request' }}"
+      );
+      assert.match(
+        workflow.concurrency.group,
+        /github\.event\.pull_request\.number \|\| github\.ref/
+      );
 
       const job = workflow.jobs.test;
       assert.ok(job, "Test workflow should contain the test job");
@@ -68,7 +71,7 @@ describe("package build config", () => {
       assert.deepStrictEqual(setupNode.with, { "node-version-file": ".nvmrc" });
       assert.deepStrictEqual(
         job.steps.filter((step) => step.run).map((step) => step.run),
-        ["npm ci", "npm test", "xvfb-run -a npm test"],
+        ["npm ci", "npm test", "xvfb-run -a npm test"]
       );
       const nonLinuxTest = job.steps.find((step) => step.run === "npm test");
       assert.ok(nonLinuxTest, "non-Linux full-suite step should exist");
@@ -76,6 +79,66 @@ describe("package build config", () => {
       const linuxTest = job.steps.find((step) => step.run === "xvfb-run -a npm test");
       assert.ok(linuxTest, "Linux xvfb full-suite step should exist");
       assert.strictEqual(linuxTest.if, "runner.os == 'Linux'");
+    });
+
+    it("enforces PR-scoped concurrency and job timeouts across all four PR workflows", () => {
+      const expectedWorkflows = [
+        { file: "test.yml", prefix: "test-", jobs: ["lint", "test"] },
+        {
+          file: "telegram-retirement-package-audit.yml",
+          prefix: "telegram-retirement-package-audit-",
+          jobs: ["unit", "package"],
+        },
+        {
+          file: "cursor-hook-compatibility.yml",
+          prefix: "cursor-hook-compatibility-",
+          jobs: ["compatibility"],
+        },
+        {
+          file: "repository-asset-audit.yml",
+          prefix: "repository-asset-audit-",
+          jobs: ["audit"],
+        },
+      ];
+      const seenGroups = new Set();
+
+      for (const { file, prefix, jobs } of expectedWorkflows) {
+        const workflow = loadWorkflow(file);
+        assert.ok(workflow.concurrency, `${file} should define a top-level concurrency block`);
+        assert.strictEqual(
+          typeof workflow.concurrency.group,
+          "string",
+          `${file} concurrency.group should be a string`
+        );
+        assert.ok(
+          workflow.concurrency.group.startsWith(prefix),
+          `${file} concurrency.group should use workflow-specific prefix "${prefix}"`
+        );
+        assert.match(
+          workflow.concurrency.group,
+          /\$\{\{\s*github\.event\.pull_request\.number \|\| github\.ref\s*\}\}/,
+          `${file} concurrency.group should fall back from PR number to github.ref`
+        );
+        assert.ok(
+          !seenGroups.has(workflow.concurrency.group),
+          `${file} concurrency.group must be distinct across workflows`
+        );
+        seenGroups.add(workflow.concurrency.group);
+        assert.strictEqual(
+          workflow.concurrency["cancel-in-progress"],
+          "${{ github.event_name == 'pull_request' }}",
+          `${file} should cancel superseded runs only on pull_request events`
+        );
+
+        for (const jobName of jobs) {
+          const job = workflow.jobs && workflow.jobs[jobName];
+          assert.ok(job, `${file} should define job "${jobName}"`);
+          assert.ok(
+            Number.isInteger(job["timeout-minutes"]) && job["timeout-minutes"] > 0,
+            `${file} jobs.${jobName} should set a positive integer timeout-minutes`
+          );
+        }
+      }
     });
 
     it("keeps tag release jobs on full tests and limits focused mode to manual dispatch", () => {
@@ -98,10 +161,7 @@ describe("package build config", () => {
 
   describe("repository asset audit", () => {
     it("exposes a Windows-compatible npm audit command", () => {
-      assert.strictEqual(
-        pkg.scripts["audit:assets"],
-        "node scripts/audit-repository-assets.js"
-      );
+      assert.strictEqual(pkg.scripts["audit:assets"], "node scripts/audit-repository-assets.js");
     });
 
     it("does not match retained source artwork with package globs", () => {
@@ -137,7 +197,7 @@ describe("package build config", () => {
       assert.match(
         workflow,
         /^permissions:\r?\n\s+contents: read$/m,
-        "repository asset audit should use a read-only GitHub token",
+        "repository asset audit should use a read-only GitHub token"
       );
     });
   });
@@ -157,10 +217,7 @@ describe("package build config", () => {
   });
 
   it("ships third-party notices in packaged builds", () => {
-    assert.ok(
-      pkg.build.files.includes("NOTICE.md"),
-      "build.files should include NOTICE.md"
-    );
+    assert.ok(pkg.build.files.includes("NOTICE.md"), "build.files should include NOTICE.md");
   });
 
   it("unpacks built-in theme assets so the folder can be opened from settings", () => {
@@ -187,26 +244,17 @@ describe("package build config", () => {
   });
 
   it("ships and unpacks runtime files required by external hook scripts", () => {
-    assert.ok(
-      pkg.build.files.includes("hooks/**/*"),
-      "build.files should include hooks/**/*"
-    );
+    assert.ok(pkg.build.files.includes("hooks/**/*"), "build.files should include hooks/**/*");
     assert.ok(
       pkg.build.files.includes("extensions/**/*"),
       "build.files should include extensions/**/*"
     );
-    assert.ok(
-      pkg.build.files.includes("agents/**/*"),
-      "build.files should include agents/**/*"
-    );
+    assert.ok(pkg.build.files.includes("agents/**/*"), "build.files should include agents/**/*");
     assert.ok(
       pkg.build.asarUnpack.includes("agents/**/*"),
       "asarUnpack should include agents/**/*"
     );
-    assert.ok(
-      pkg.build.asarUnpack.includes("hooks/**/*"),
-      "asarUnpack should include hooks/**/*"
-    );
+    assert.ok(pkg.build.asarUnpack.includes("hooks/**/*"), "asarUnpack should include hooks/**/*");
     assert.ok(
       pkg.build.asarUnpack.includes("extensions/**/*"),
       "asarUnpack should include extensions/**/*"
@@ -224,15 +272,21 @@ describe("package build config", () => {
     it("pins the reviewed Koffi line and prunes only through the afterPack hook", () => {
       assert.strictEqual(pkg.dependencies.koffi, "2.16.3");
       assert.strictEqual(pkg.build.afterPack, "scripts/after-pack-koffi.js");
-      assert.strictEqual(pkg.scripts["audit:native-package"], "node scripts/audit-packaged-native.js");
-      assert.strictEqual(pkg.scripts["verify:updater-metadata"], "node scripts/verify-updater-metadata.js");
+      assert.strictEqual(
+        pkg.scripts["audit:native-package"],
+        "node scripts/audit-packaged-native.js"
+      );
+      assert.strictEqual(
+        pkg.scripts["verify:updater-metadata"],
+        "node scripts/verify-updater-metadata.js"
+      );
     });
 
     it("uses reproducible installs in release and five-target package CI", () => {
       const release = fs.readFileSync(path.join(ROOT, ".github", "workflows", "build.yml"), "utf8");
       const packageAudit = fs.readFileSync(
         path.join(ROOT, ".github", "workflows", "telegram-retirement-package-audit.yml"),
-        "utf8",
+        "utf8"
       );
       assert.strictEqual((release.match(/      - run: npm ci/g) || []).length, 3);
       assert.strictEqual((packageAudit.match(/      - run: npm ci/g) || []).length, 2);
@@ -244,7 +298,9 @@ describe("package build config", () => {
   describe("Windows architecture targets", () => {
     function getWindowsNsisTarget() {
       const targets = pkg.build.win && pkg.build.win.target;
-      return Array.isArray(targets) ? targets.find((target) => target && target.target === "nsis") : null;
+      return Array.isArray(targets)
+        ? targets.find((target) => target && target.target === "nsis")
+        : null;
     }
 
     it("builds native Windows installers for x64 and arm64", () => {
@@ -274,7 +330,10 @@ describe("package build config", () => {
     it("exposes explicit Windows architecture build scripts", () => {
       assert.strictEqual(pkg.scripts["build:win:x64"], "electron-builder --win nsis:x64");
       assert.strictEqual(pkg.scripts["build:win:arm64"], "electron-builder --win nsis:arm64");
-      assert.strictEqual(pkg.scripts["build:win:all"], "electron-builder --win nsis:x64 nsis:arm64");
+      assert.strictEqual(
+        pkg.scripts["build:win:all"],
+        "electron-builder --win nsis:x64 nsis:arm64"
+      );
     });
 
     it("does not emit a redundant universal Windows installer", () => {
@@ -289,7 +348,9 @@ describe("package build config", () => {
   describe("macOS architecture targets", () => {
     function getMacTarget(name) {
       const targets = pkg.build.mac && pkg.build.mac.target;
-      return Array.isArray(targets) ? targets.find((target) => target && target.target === name) : null;
+      return Array.isArray(targets)
+        ? targets.find((target) => target && target.target === name)
+        : null;
     }
 
     it("builds native macOS DMGs for x64 and arm64", () => {
@@ -326,11 +387,14 @@ describe("package build config", () => {
     });
 
     it("gates both packaged apps on ad-hoc hardened signatures and required entitlements", () => {
-      const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "build.yml"), "utf8");
+      const workflow = fs.readFileSync(
+        path.join(ROOT, ".github", "workflows", "build.yml"),
+        "utf8"
+      );
       const adHocVerification = sliceWorkflowBlock(
         workflow,
         "      - name: Verify macOS ad-hoc hardened signatures",
-        "      - name: Assert retired Telegram sidecar is absent",
+        "      - name: Assert retired Telegram sidecar is absent"
       );
       assert.match(adHocVerification, /^\s+if: steps\.mac-signing\.outputs\.mode == 'adhoc'$/m);
       assert.match(adHocVerification, /dist\/mac\/Clawd on Desk\.app/);
@@ -351,21 +415,24 @@ describe("package build config", () => {
     });
 
     it("fails closed for tag releases unless all Developer ID secrets are present", () => {
-      const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "build.yml"), "utf8");
+      const workflow = fs.readFileSync(
+        path.join(ROOT, ".github", "workflows", "build.yml"),
+        "utf8"
+      );
       const prepareSigning = sliceWorkflowBlock(
         workflow,
         "      - name: Prepare macOS signing credentials",
-        "      - name: Build macOS (Developer ID signed and notarized)",
+        "      - name: Build macOS (Developer ID signed and notarized)"
       );
       const developerBuild = sliceWorkflowBlock(
         workflow,
         "      - name: Build macOS (Developer ID signed and notarized)",
-        "      - name: Build macOS (ad-hoc manual validation only)",
+        "      - name: Build macOS (ad-hoc manual validation only)"
       );
       assert.match(
         workflow,
         /^permissions:\r?\n  contents: read$/m,
-        "build jobs should not receive a write-capable token alongside signing secrets",
+        "build jobs should not receive a write-capable token alongside signing secrets"
       );
       for (const secret of [
         "CSC_LINK",
@@ -380,7 +447,7 @@ describe("package build config", () => {
       assert.match(
         prepareSigning,
         /if \[\[ "\$GITHUB_EVENT_NAME" == "push" && "\$GITHUB_REF" == refs\/tags\/v\* \]\]; then\s+echo "::error::A tag release requires all macOS signing and notarization secrets\.[^"]*"\s+exit 1\s+fi/,
-        "a pushed v* tag without signing secrets must terminate before the ad-hoc fallback",
+        "a pushed v* tag without signing secrets must terminate before the ad-hoc fallback"
       );
       assert.match(prepareSigning, /Incomplete macOS signing configuration/);
       assert.match(prepareSigning, /openssl pkey -in "\$api_key_path" -noout/);
@@ -389,57 +456,89 @@ describe("package build config", () => {
       assert.match(prepareSigning, /APPLE_API_ISSUER must not contain spaces or line breaks/);
       assert.match(prepareSigning, /EXPECTED_APPLE_TEAM_ID: \$\{\{ vars\.APPLE_TEAM_ID \}\}/);
       assert.match(prepareSigning, /EXPECTED_APPLE_TEAM_ID.*\^\[A-Z0-9\]\{10\}\$/);
-      const keyPathOutput = prepareSigning.indexOf('echo "api_key_path=$api_key_path" >> "$GITHUB_OUTPUT"');
+      const keyPathOutput = prepareSigning.indexOf(
+        'echo "api_key_path=$api_key_path" >> "$GITHUB_OUTPUT"'
+      );
       const keyDecode = prepareSigning.indexOf("base64 --decode");
-      assert.ok(keyPathOutput >= 0 && keyPathOutput < keyDecode, "cleanup path must be published before decoding can fail");
+      assert.ok(
+        keyPathOutput >= 0 && keyPathOutput < keyDecode,
+        "cleanup path must be published before decoding can fail"
+      );
       assert.match(developerBuild, /-c\.mac\.identity="Developer ID Application"/);
       assert.match(developerBuild, /-c\.forceCodeSigning=true/);
-      assert.match(developerBuild, /APPLE_API_KEY: \$\{\{ steps\.mac-signing\.outputs\.api_key_path \}\}/);
+      assert.match(
+        developerBuild,
+        /APPLE_API_KEY: \$\{\{ steps\.mac-signing\.outputs\.api_key_path \}\}/
+      );
     });
 
     it("always removes the decoded notarization key before artifact verification", () => {
-      const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "build.yml"), "utf8");
+      const workflow = fs.readFileSync(
+        path.join(ROOT, ".github", "workflows", "build.yml"),
+        "utf8"
+      );
       const keyCleanup = sliceWorkflowBlock(
         workflow,
         "      - name: Remove decoded notarization key",
-        "      - name: Verify macOS Developer ID artifacts",
+        "      - name: Verify macOS Developer ID artifacts"
       );
       assert.match(
         keyCleanup,
-        /^\s+if: \$\{\{ always\(\) && steps\.mac-signing\.outputs\.api_key_path != '' \}\}$/m,
+        /^\s+if: \$\{\{ always\(\) && steps\.mac-signing\.outputs\.api_key_path != '' \}\}$/m
       );
-      assert.match(keyCleanup, /APPLE_API_KEY_FILE: \$\{\{ steps\.mac-signing\.outputs\.api_key_path \}\}/);
+      assert.match(
+        keyCleanup,
+        /APPLE_API_KEY_FILE: \$\{\{ steps\.mac-signing\.outputs\.api_key_path \}\}/
+      );
       assert.match(keyCleanup, /run: rm -f -- "\$APPLE_API_KEY_FILE"/);
     });
 
     it("verifies the notarized app inside each final DMG without post-build DMG mutation", () => {
-      const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "build.yml"), "utf8");
+      const workflow = fs.readFileSync(
+        path.join(ROOT, ".github", "workflows", "build.yml"),
+        "utf8"
+      );
       const developerVerification = sliceWorkflowBlock(
         workflow,
         "      - name: Verify macOS Developer ID artifacts",
-        "      - name: Verify macOS ad-hoc hardened signatures",
+        "      - name: Verify macOS ad-hoc hardened signatures"
       );
-      assert.match(developerVerification, /^\s+if: steps\.mac-signing\.outputs\.mode == 'developer-id'$/m);
+      assert.match(
+        developerVerification,
+        /^\s+if: steps\.mac-signing\.outputs\.mode == 'developer-id'$/m
+      );
       assert.match(developerVerification, /Authority=Developer ID Application:/);
       assert.ok(
-        developerVerification.includes('^Authority=Developer ID Application: .+ \\($EXPECTED_APPLE_TEAM_ID\\)$'),
-        "Developer ID verification should lock the Authority suffix to the expected team",
+        developerVerification.includes(
+          "^Authority=Developer ID Application: .+ \\($EXPECTED_APPLE_TEAM_ID\\)$"
+        ),
+        "Developer ID verification should lock the Authority suffix to the expected team"
       );
       assert.match(developerVerification, /TeamIdentifier=\$EXPECTED_APPLE_TEAM_ID/);
       assert.match(developerVerification, /entitlement_key="\$\{entitlement\/\/\.\/\\\\\.\}"/);
-      assert.match(developerVerification, /\/usr\/bin\/plutil -extract "\$entitlement_key" raw -o -/);
+      assert.match(
+        developerVerification,
+        /\/usr\/bin\/plutil -extract "\$entitlement_key" raw -o -/
+      );
       assert.match(developerVerification, /!= "true"/);
       assert.match(developerVerification, /spctl --assess --type execute/);
       assert.match(developerVerification, /xcrun stapler validate "\$app"/);
       assert.strictEqual(
-        (developerVerification.match(/^\s+verify_signed_app "dist\/mac\/Clawd on Desk\.app"$/gm) || []).length,
+        (
+          developerVerification.match(/^\s+verify_signed_app "dist\/mac\/Clawd on Desk\.app"$/gm) ||
+          []
+        ).length,
         1,
-        "Developer ID verification must inspect the unpacked x64 app exactly once",
+        "Developer ID verification must inspect the unpacked x64 app exactly once"
       );
       assert.strictEqual(
-        (developerVerification.match(/^\s+verify_signed_app "dist\/mac-arm64\/Clawd on Desk\.app"$/gm) || []).length,
+        (
+          developerVerification.match(
+            /^\s+verify_signed_app "dist\/mac-arm64\/Clawd on Desk\.app"$/gm
+          ) || []
+        ).length,
         1,
-        "Developer ID verification must inspect the unpacked arm64 app exactly once",
+        "Developer ID verification must inspect the unpacked arm64 app exactly once"
       );
       assert.match(developerVerification, /for arch in x64 arm64/);
       assert.match(developerVerification, /hdiutil verify "\$dmg"/);
@@ -450,11 +549,14 @@ describe("package build config", () => {
     });
 
     it("verifies ZIP payloads and gates every required macOS release file twice", () => {
-      const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "build.yml"), "utf8");
+      const workflow = fs.readFileSync(
+        path.join(ROOT, ".github", "workflows", "build.yml"),
+        "utf8"
+      );
       const zipVerification = sliceWorkflowBlock(
         workflow,
         "      - name: Verify macOS ZIP payloads",
-        "      - name: Assert retired Telegram sidecar is absent",
+        "      - name: Assert retired Telegram sidecar is absent"
       );
       assert.match(zipVerification, /ditto -x -k/);
       assert.match(zipVerification, /ZIP must contain exactly Clawd on Desk\.app at its root/);
@@ -466,12 +568,12 @@ describe("package build config", () => {
       const buildGate = sliceWorkflowBlock(
         workflow,
         "      - name: Assert macOS updater release files",
-        "      - name: Verify macOS updater metadata",
+        "      - name: Verify macOS updater metadata"
       );
       const releaseGate = sliceWorkflowBlock(
         workflow,
         "      - name: Assert macOS release files before draft creation",
-        "      - uses: softprops/action-gh-release@v2",
+        "      - uses: softprops/action-gh-release@v2"
       );
       for (const filename of [
         "Clawd-on-Desk-$version-x64.dmg",
@@ -491,7 +593,7 @@ describe("package build config", () => {
       const installerUpload = sliceWorkflowBlock(
         workflow,
         "          name: mac-installer",
-        "      - uses: actions/upload-artifact@v4",
+        "      - uses: actions/upload-artifact@v4"
       );
       assert.match(installerUpload, /dist\/\*\.dmg/);
       assert.match(installerUpload, /dist\/\*\.zip$/m);
@@ -547,15 +649,19 @@ describe("package build config", () => {
   describe("Windows shell icon fallback chain", () => {
     it("has the source icon.ico on disk", () => {
       const src = path.join(ROOT, "assets", "icon.ico");
-      assert.ok(fs.existsSync(src), "assets/icon.ico must exist for build.win.icon + extraResources");
+      assert.ok(
+        fs.existsSync(src),
+        "assets/icon.ico must exist for build.win.icon + extraResources"
+      );
     });
 
     it("copies icon.ico into resourcesPath via extraResources", () => {
       const extra = pkg.build.extraResources || [];
-      const copied = extra.some(
-        (e) => e && e.from === "assets/icon.ico" && e.to === "icon.ico"
+      const copied = extra.some((e) => e && e.from === "assets/icon.ico" && e.to === "icon.ico");
+      assert.ok(
+        copied,
+        "build.extraResources must copy assets/icon.ico → icon.ico (shell fallback 1)"
       );
-      assert.ok(copied, "build.extraResources must copy assets/icon.ico → icon.ico (shell fallback 1)");
     });
 
     it("wires win.icon to the same source file", () => {
@@ -612,12 +718,21 @@ describe("package build config", () => {
     it("declares the asar inspector directly and keeps five target build commands", () => {
       assert.match(pkg.devDependencies["@electron/asar"], /^\^3\./);
       assert.strictEqual(pkg.scripts["build:mac:x64"], "electron-builder --mac dmg:x64 zip:x64");
-      assert.strictEqual(pkg.scripts["build:mac:arm64"], "electron-builder --mac dmg:arm64 zip:arm64");
-      assert.strictEqual(pkg.scripts["build:linux:x64"], "electron-builder --linux AppImage:x64 deb:x64");
+      assert.strictEqual(
+        pkg.scripts["build:mac:arm64"],
+        "electron-builder --mac dmg:arm64 zip:arm64"
+      );
+      assert.strictEqual(
+        pkg.scripts["build:linux:x64"],
+        "electron-builder --linux AppImage:x64 deb:x64"
+      );
     });
 
     it("release builds assert the retired sidecar is absent from every unpacked tree", () => {
-      const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "build.yml"), "utf8");
+      const workflow = fs.readFileSync(
+        path.join(ROOT, ".github", "workflows", "build.yml"),
+        "utf8"
+      );
       for (const root of [
         "dist/win-unpacked/resources",
         "dist/win-arm64-unpacked/resources",
@@ -651,25 +766,32 @@ describe("package build config", () => {
       ]) {
         const job = getJobBlock(jobName);
         assert.ok(
-          job.includes([
-            `      - run: ${fullCommand}`,
-            "        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.artifact_validation_only }}",
-          ].join("\n")),
+          job.includes(
+            [
+              `      - run: ${fullCommand}`,
+              "        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.artifact_validation_only }}",
+            ].join("\n")
+          ),
           `${label} must keep its full test command for tag pushes and normal manual runs`
         );
         assert.ok(
-          job.includes([
-            "      - name: Run package validation tests",
-            "        if: ${{ github.event_name == 'workflow_dispatch' && inputs.artifact_validation_only }}",
-            "        run: ",
-          ].join("\n")),
+          job.includes(
+            [
+              "      - name: Run package validation tests",
+              "        if: ${{ github.event_name == 'workflow_dispatch' && inputs.artifact_validation_only }}",
+              "        run: ",
+            ].join("\n")
+          ),
           `${label} must substitute focused tests only in evidence mode`
         );
         const focusedLine = job
           .split(/\r?\n/)
           .find((line) => line.includes("node --test test/assert-no-retired"));
         assert.ok(focusedLine, `${label} evidence mode should retain its focused test command`);
-        assert.ok(focusedLine.includes(focusedPrefix), `${label} should use the expected focused-test wrapper`);
+        assert.ok(
+          focusedLine.includes(focusedPrefix),
+          `${label} should use the expected focused-test wrapper`
+        );
         for (const testFile of [
           "after-pack-koffi.test.js",
           "audit-packaged-native.test.js",
@@ -684,7 +806,12 @@ describe("package build config", () => {
     });
 
     it("builds and uploads all five target artifacts in pull-request and release CI", () => {
-      const workflowPath = path.join(ROOT, ".github", "workflows", "telegram-retirement-package-audit.yml");
+      const workflowPath = path.join(
+        ROOT,
+        ".github",
+        "workflows",
+        "telegram-retirement-package-audit.yml"
+      );
       assert.ok(fs.existsSync(workflowPath), "five-target package audit workflow should exist");
       const workflow = fs.readFileSync(workflowPath, "utf8");
       assert.match(workflow, /workflow_call:/);
@@ -719,7 +846,10 @@ describe("package build config", () => {
       assert.match(workflow, /- "test\/recap\*\.test\.js"/);
       assert.match(workflow, /- "test\/fixtures\/recap-private-permissions-\*\.js"/);
       assert.match(workflow, /- "test\/settings-recap\.test\.js"/);
-      assert.match(workflow, /name: Run recap unit tests[\s\S]*?test\/recap\*\.test\.js[\s\S]*?test\/settings-recap\.test\.js/);
+      assert.match(
+        workflow,
+        /name: Run recap unit tests[\s\S]*?test\/recap\*\.test\.js[\s\S]*?test\/settings-recap\.test\.js/
+      );
       const packageJob = sliceWorkflowJob(workflow, "package");
       assert.match(packageJob, /runs-on: \$\{\{ matrix\.runner \}\}/);
       assert.match(packageJob, /name: Run Windows recap ACL tests\s+if: runner\.os == 'Windows'/);
@@ -737,13 +867,28 @@ describe("package build config", () => {
     });
 
     it("gates release artifacts on native payload, packaged calls, and updater metadata", () => {
-      const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "build.yml"), "utf8");
-      assert.match(workflow, /native-package-audit:\s+needs: validate-release\s+uses: \.\/\.github\/workflows\/telegram-retirement-package-audit\.yml/);
-      assert.match(workflow, /needs: \[build-windows, build-mac, build-linux, native-package-audit\]/);
+      const workflow = fs.readFileSync(
+        path.join(ROOT, ".github", "workflows", "build.yml"),
+        "utf8"
+      );
+      assert.match(
+        workflow,
+        /native-package-audit:\s+needs: validate-release\s+uses: \.\/\.github\/workflows\/telegram-retirement-package-audit\.yml/
+      );
+      assert.match(
+        workflow,
+        /needs: \[build-windows, build-mac, build-linux, native-package-audit\]/
+      );
       assert.strictEqual((workflow.match(/scripts\/audit-packaged-native\.js/g) || []).length, 6);
-      assert.strictEqual((workflow.match(/scripts\/run-packaged-koffi-smoke\.js/g) || []).length, 3);
+      assert.strictEqual(
+        (workflow.match(/scripts\/run-packaged-koffi-smoke\.js/g) || []).length,
+        3
+      );
       assert.strictEqual((workflow.match(/scripts\/verify-updater-metadata\.js/g) || []).length, 3);
-      assert.strictEqual((workflow.match(/name: Configure Linux Chromium sandbox/g) || []).length, 1);
+      assert.strictEqual(
+        (workflow.match(/name: Configure Linux Chromium sandbox/g) || []).length,
+        1
+      );
       assert.match(workflow, /sudo chown root:root dist\/linux-unpacked\/chrome-sandbox/);
       assert.match(workflow, /sudo chmod 4755 dist\/linux-unpacked\/chrome-sandbox/);
       for (const contract of ["windows", "mac", "linux"]) {
@@ -752,26 +897,41 @@ describe("package build config", () => {
     });
 
     it("publishes GitHub releases only for pushed version tags", () => {
-      const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "build.yml"), "utf8");
+      const workflow = fs.readFileSync(
+        path.join(ROOT, ".github", "workflows", "build.yml"),
+        "utf8"
+      );
       const releaseIndex = findWorkflowJobIndex(workflow, "release");
       assert.ok(releaseIndex >= 0, "workflow should define a release job");
       const releaseGateIndex = workflow.indexOf(
         "if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')",
-        releaseIndex,
+        releaseIndex
       );
-      const bodyPathIndex = workflow.indexOf("body_path: docs/releases/release-${{ github.ref_name }}.md", releaseIndex);
+      const bodyPathIndex = workflow.indexOf(
+        "body_path: docs/releases/release-${{ github.ref_name }}.md",
+        releaseIndex
+      );
       assert.ok(releaseGateIndex >= 0, "release job should be gated to pushed v* tags");
       assert.ok(bodyPathIndex >= 0, "release job should still use tag-specific release notes");
-      assert.ok(releaseGateIndex < bodyPathIndex, "release job gate should run before release publication");
+      assert.ok(
+        releaseGateIndex < bodyPathIndex,
+        "release job gate should run before release publication"
+      );
     });
 
     it("creates tag releases as drafts for final asset inspection", () => {
-      const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "build.yml"), "utf8");
+      const workflow = fs.readFileSync(
+        path.join(ROOT, ".github", "workflows", "build.yml"),
+        "utf8"
+      );
       const releaseIndex = findWorkflowJobIndex(workflow, "release");
       assert.ok(releaseIndex >= 0, "workflow should define a release job");
       const actionIndex = workflow.indexOf("softprops/action-gh-release@v2", releaseIndex);
       const draftIndex = workflow.indexOf("draft: true", actionIndex);
-      const prereleaseIndex = workflow.indexOf("prerelease: ${{ contains(github.ref_name, '-') }}", actionIndex);
+      const prereleaseIndex = workflow.indexOf(
+        "prerelease: ${{ contains(github.ref_name, '-') }}",
+        actionIndex
+      );
       assert.ok(actionIndex >= 0, "release job should use the GitHub release action");
       assert.ok(draftIndex > actionIndex, "tag releases should be created as drafts first");
       assert.ok(prereleaseIndex > actionIndex, "hyphenated tags should be marked prerelease");
