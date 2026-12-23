@@ -3,6 +3,7 @@ name: Cursor Hook Compatibility
 on:
   pull_request:
     paths:
+      - ".github/actions/setup-node-deps/**"
       - ".github/workflows/cursor-hook-compatibility.yml"
       - ".nvmrc"
       - "package.json"
@@ -34,15 +35,16 @@ jobs:
         runtime: [project, node-22-floor]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-node-deps
         if: matrix.runtime == 'project'
         with:
           node-version-file: .nvmrc
-      - uses: actions/setup-node@v4
+          skip-electron: true
+      - uses: ./.github/actions/setup-node-deps
         if: matrix.runtime == 'node-22-floor'
         with:
           node-version: '22.12.0'
-      - run: npm ci
+          skip-electron: true
       - name: Test Cursor hooks, title delivery, and dependency closure
         run: >-
           node --test

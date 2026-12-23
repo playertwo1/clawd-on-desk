@@ -85,6 +85,7 @@ on:
       - "test/settings-recap.test.js"
       - "test/telegram-legacy-retirement.test.js"
       - "test/telegram-migration-*.test.js"
+      - ".github/actions/setup-node-deps/**"
       - ".github/workflows/build.yml"
       - ".github/workflows/telegram-retirement-package-audit.yml"
   workflow_dispatch:
@@ -97,10 +98,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-node-deps
         with:
           node-version-file: .nvmrc
-      - run: npm ci
       - run: |
           node --test \
             test/assert-no-retired-telegram-sidecar.test.js \
@@ -216,10 +216,9 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-node-deps
         with:
           node-version-file: .nvmrc
-      - run: npm ci
       - name: Run Windows recap ACL tests
         if: runner.os == 'Windows'
         run: >-

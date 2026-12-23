@@ -23,6 +23,7 @@ on:
       - ci/install-wayland-deps.sh
       - ci/wayland-apt-packages.txt
       - ci/appimage-wrapper-shutdown.py
+      - .github/actions/setup-node-deps/**
       - .github/workflows/wayland-smoke.yml
       - package.json
       - package-lock.json
@@ -60,13 +61,12 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-node-deps
         with:
           node-version-file: .nvmrc
 
-      - name: Install dependencies and verify the Ozone resolver
+      - name: Verify the Ozone resolver and AppImage launcher
         run: |
-          npm ci
           node --test test/linux-ozone.test.js
           node --test test/appimage-apprun.test.js
           node --test test/appimage-launcher.test.js

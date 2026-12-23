@@ -40,10 +40,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-node-deps
         with:
           node-version-file: .nvmrc
-      - run: npm ci
       - run: npm test
         if: ${{ github.event_name != 'workflow_dispatch' || !inputs.artifact_validation_only }}
       - name: Run package validation tests
@@ -93,10 +92,9 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-node-deps
         with:
           node-version-file: .nvmrc
-      - run: npm ci
       - run: npm test
         if: ${{ github.event_name != 'workflow_dispatch' || !inputs.artifact_validation_only }}
       - name: Run package validation tests
@@ -454,10 +452,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-node-deps
         with:
           node-version-file: .nvmrc
-      - run: npm ci
       # Under xvfb so the Electron-backed suites actually run here instead of
       # skipping themselves for want of a display — a silent skip on the one
       # Linux job reads exactly like a pass.
