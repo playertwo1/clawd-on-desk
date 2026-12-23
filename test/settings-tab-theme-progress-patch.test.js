@@ -31,8 +31,12 @@ class FakeElement {
     this.listeners = new Map();
     const self = this;
     this.classList = {
-      add: (...names) => names.forEach((n) => self._classList.add(n)),
-      remove: (...names) => names.forEach((n) => self._classList.delete(n)),
+      add: (...names) => {
+        for (const n of names) self._classList.add(n);
+      },
+      remove: (...names) => {
+        for (const n of names) self._classList.delete(n);
+      },
       toggle: (name, force) => {
         const on = force === undefined ? !self._classList.has(name) : !!force;
         if (on) self._classList.add(name);
@@ -43,7 +47,9 @@ class FakeElement {
     };
   }
 
-  get className() { return [...this._classList].join(" "); }
+  get className() {
+    return [...this._classList].join(" ");
+  }
   set className(value) {
     this._classList = new Set(String(value).split(/\s+/).filter(Boolean));
   }
@@ -58,11 +64,21 @@ class FakeElement {
     this._text = String(value);
   }
 
-  setAttribute(name, value) { this.attributes[name] = String(value); }
-  getAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name] : null; }
-  removeAttribute(name) { delete this.attributes[name]; }
-  addEventListener(type, cb) { this.listeners.set(type, cb); }
-  removeEventListener(type) { this.listeners.delete(type); }
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+  }
+  getAttribute(name) {
+    return Object.hasOwn(this.attributes, name) ? this.attributes[name] : null;
+  }
+  removeAttribute(name) {
+    delete this.attributes[name];
+  }
+  addEventListener(type, cb) {
+    this.listeners.set(type, cb);
+  }
+  removeEventListener(type) {
+    this.listeners.delete(type);
+  }
   appendChild(child) {
     if (child.parentNode) child.parentNode.removeChild(child);
     child.parentNode = this;
@@ -75,15 +91,23 @@ class FakeElement {
     child.parentNode = null;
     return child;
   }
-  remove() { if (this.parentNode) this.parentNode.removeChild(this); }
-  get firstChild() { return this.children[0] || null; }
-  set innerHTML(value) { this.textContent = String(value).replace(/<[^>]*>/g, ""); this._html = value; }
-  get innerHTML() { return this._html || ""; }
+  remove() {
+    if (this.parentNode) this.parentNode.removeChild(this);
+  }
+  get firstChild() {
+    return this.children[0] || null;
+  }
+  set innerHTML(value) {
+    this.textContent = String(value).replace(/<[^>]*>/g, "");
+    this._html = value;
+  }
+  get innerHTML() {
+    return this._html || "";
+  }
 
   // Depth-first search honouring class selectors only (".foo").
   querySelector(selector) {
-    const match = (el) => selector.startsWith(".")
-      && el._classList.has(selector.slice(1));
+    const match = (el) => selector.startsWith(".") && el._classList.has(selector.slice(1));
     const visit = (el) => {
       for (const child of el.children) {
         if (match(child)) return child;
@@ -153,11 +177,17 @@ function createThemeTab({
         const select = {
           opts,
           element,
-          get value() { return value; },
-          setValue(next) { value = next; },
+          get value() {
+            return value;
+          },
+          setValue(next) {
+            value = next;
+          },
           setPending() {},
           setDisabled() {},
-          change(next) { return opts.onChange(next); },
+          change(next) {
+            return opts.onChange(next);
+          },
         };
         selects.push(select);
         return select;
@@ -257,12 +287,12 @@ describe("theme tab official-download progress patching", () => {
     assert.strictEqual(
       root.querySelector(".theme-official-progress-bar"),
       inner,
-      "the progress bar element must survive progress ticks (hover highlight stays)",
+      "the progress bar element must survive progress ticks (hover highlight stays)"
     );
     assert.strictEqual(
       root.querySelector(".theme-card"),
       card,
-      "the card element must survive progress ticks",
+      "the card element must survive progress ticks"
     );
     assert.strictEqual(inner.style.width, "90%");
     assert.strictEqual(progress.getAttribute("aria-valuenow"), "90");
@@ -297,12 +327,12 @@ describe("theme tab official-download progress patching", () => {
     assert.strictEqual(
       root.querySelector(".theme-official-controls"),
       container,
-      "the row container survives a phase flip",
+      "the row container survives a phase flip"
     );
     assert.notStrictEqual(
       root.querySelector(".theme-official-progress"),
       before,
-      "the progress bar itself is rebuilt for the new phase",
+      "the progress bar itself is rebuilt for the new phase"
     );
     assert.deepStrictEqual(h.renderCalls, []);
   });
@@ -311,7 +341,12 @@ describe("theme tab official-download progress patching", () => {
     const h = createThemeTab({
       themeList: [{ id: "clawd", name: "Clawd", active: true, builtin: true }],
       officialThemeList: [officialTheme()],
-      officialThemeOperation: { id: "official:demo", phase: "downloading", receivedBytes: 1, totalBytes: 10 },
+      officialThemeOperation: {
+        id: "official:demo",
+        phase: "downloading",
+        receivedBytes: 1,
+        totalBytes: 10,
+      },
     });
     h.render();
 
@@ -319,7 +354,7 @@ describe("theme tab official-download progress patching", () => {
     assert.strictEqual(
       h.tab.patchOfficialThemeProgress(),
       false,
-      "a list that no longer contains the row must force a full render",
+      "a list that no longer contains the row must force a full render"
     );
   });
 
@@ -329,13 +364,18 @@ describe("theme tab official-download progress patching", () => {
         { id: "clawd", name: "Clawd", active: true, builtin: true },
         { id: "user:custom", name: "Custom", active: false, builtin: false },
       ],
-      officialThemeOperation: { id: "official:demo", phase: "downloading", receivedBytes: 1, totalBytes: 10 },
+      officialThemeOperation: {
+        id: "official:demo",
+        phase: "downloading",
+        receivedBytes: 1,
+        totalBytes: 10,
+      },
     });
     h.render();
     assert.strictEqual(
       h.tab.patchOfficialThemeProgress(),
       false,
-      "no official rows mounted -> nothing to patch",
+      "no official rows mounted -> nothing to patch"
     );
   });
 
@@ -344,7 +384,12 @@ describe("theme tab official-download progress patching", () => {
     const h = createThemeTab({
       themeList: [{ id: "clawd", name: "Clawd", active: true, builtin: true }],
       officialThemeList: [officialTheme()],
-      officialThemeOperation: { id: "official:demo", phase: "downloading", receivedBytes: 0, totalBytes: 1000 },
+      officialThemeOperation: {
+        id: "official:demo",
+        phase: "downloading",
+        receivedBytes: 0,
+        totalBytes: 1000,
+      },
     });
     const root = h.render();
 
@@ -373,7 +418,7 @@ describe("theme tab official-download progress patching", () => {
       .flatMap((grid) => grid.children);
     assert.ok(
       cardsAfter.includes(hovered),
-      "the hovered card element must still be the same node after progress ticks",
+      "the hovered card element must still be the same node after progress ticks"
     );
   });
 });
@@ -391,7 +436,8 @@ function createUiCore() {
     requestAnimationFrame: (cb) => cb(),
   };
   sandbox.globalThis = sandbox;
-  for (const file of ["settings-i18n.js", "settings-size-slider.js", "settings-ui-core.js"]) {
+  const { SETTINGS_UI_CORE_SCRIPTS } = require("./helpers/settings-ui-core-scripts");
+  for (const file of ["settings-i18n.js", "settings-size-slider.js", ...SETTINGS_UI_CORE_SCRIPTS]) {
     vm.runInNewContext(fs.readFileSync(path.join(SRC_DIR, file), "utf8"), sandbox);
   }
   return sandbox;
@@ -466,7 +512,11 @@ describe("settings-ui-core official progress dispatch", () => {
     const renders = [];
     core.renderHooks.content = () => renders.push("content");
     core.state.activeTab = "general";
-    core.tabs.theme = { patchOfficialThemeProgress: () => { throw new Error("must not be called"); } };
+    core.tabs.theme = {
+      patchOfficialThemeProgress: () => {
+        throw new Error("must not be called");
+      },
+    };
 
     core.ops.applyOfficialThemeProgress({
       id: "official:demo",
@@ -502,7 +552,10 @@ describe("theme tab pending-state patching", () => {
     const root = h.render();
     const card = root.querySelector(".theme-card");
     let settleImport;
-    h.window.settingsAPI.importCodexPetZip = () => new Promise((resolve) => { settleImport = resolve; });
+    h.window.settingsAPI.importCodexPetZip = () =>
+      new Promise((resolve) => {
+        settleImport = resolve;
+      });
 
     const importBtn = findButtonByLabel(root, "themeImportPetZip");
     assert.ok(importBtn, "import button must render");
@@ -527,7 +580,10 @@ describe("theme tab pending-state patching", () => {
     const root = h.render();
     h.runtime.petsRefreshSettled = false;
     let settleRefresh;
-    h.window.settingsAPI.refreshCodexPets = () => new Promise((resolve) => { settleRefresh = resolve; });
+    h.window.settingsAPI.refreshCodexPets = () =>
+      new Promise((resolve) => {
+        settleRefresh = resolve;
+      });
 
     const refreshBtn = findButtonByLabel(root, "themeRefreshImportedPets");
     assert.ok(refreshBtn);
@@ -606,7 +662,13 @@ describe("issue #1323: theme appearance row", () => {
   });
 
   test("issue #1323: a theme with only dark appearance support can open its detail", () => {
-    const theme = { id: "night", name: "Night", active: true, builtin: false, capabilities: { darkAppearance: true } };
+    const theme = {
+      id: "night",
+      name: "Night",
+      active: true,
+      builtin: false,
+      capabilities: { darkAppearance: true },
+    };
     const harness = createThemeTab({ themeList: [theme] });
     const list = harness.render();
     assert.ok(list.querySelector(".theme-customize-btn"));

@@ -52,6 +52,10 @@ const PWA_ASSET_ALIASES = new Map([
   ],
   ["a11y-base.css", { root: SRC_DIR, file: path.join(SRC_DIR, "a11y-base.css") }],
   ["live-announcer.js", { root: SRC_DIR, file: path.join(SRC_DIR, "live-announcer.js") }],
+  [
+    "overlay-focus-helper.js",
+    { root: SRC_DIR, file: path.join(SRC_DIR, "overlay-focus-helper.js") },
+  ],
 ]);
 const TOKEN_PATH = path.join(os.homedir(), ".clawd", "mobile-token.json");
 

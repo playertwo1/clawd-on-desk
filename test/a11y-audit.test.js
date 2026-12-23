@@ -198,6 +198,22 @@ describe("accessibility static contracts", () => {
     assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
     assert.match(css, /:root\[data-reduced-motion="true"\]/);
   });
+
+  it("applies .a11y-target or --a11y-target-min to .queue-close, .hud-retry-btn, and .session-title-input", () => {
+    const queueHtml = fs.readFileSync(path.join(SRC_DIR, "permission-queue.html"), "utf8");
+    const hudRenderer = fs.readFileSync(path.join(SRC_DIR, "session-hud-renderer.js"), "utf8");
+    const dashHtml = fs.readFileSync(path.join(SRC_DIR, "dashboard.html"), "utf8");
+    const dashRenderer = fs.readFileSync(path.join(SRC_DIR, "dashboard-renderer.js"), "utf8");
+
+    assert.match(queueHtml, /class="queue-close a11y-target"/);
+    assert.match(hudRenderer, /hud-retry-btn a11y-target/);
+    assert.match(
+      dashHtml,
+      /\.session-title-input\s*\{[^}]*min-height:\s*var\(--a11y-target-min,\s*24px\)/
+    );
+    assert.doesNotMatch(dashHtml, /\.session-title-input\s*\{[^}]*height:\s*22px/);
+    assert.match(dashRenderer, /input\.classList\.add\("a11y-target"\)/);
+  });
 });
 
 describe("Playwright + axe-core accessibility audit", () => {
@@ -431,6 +447,88 @@ describe("Playwright + axe-core accessibility audit", () => {
         "#suppress must not overlap its label text"
       );
       await confPage.close();
+
+      // 4. Permission Queue drawer: #queueClose
+      const queuePage = await context.newPage();
+      await queuePage.goto(`${baseUrl}/src/permission-queue.html`, {
+        waitUntil: "domcontentloaded",
+      });
+      const queueMetrics = await queuePage.evaluate(() => {
+        const card = document.getElementById("queueCard");
+        card.classList.add("drawer");
+        document.getElementById("queueTitle").textContent = "All 3 · 2 collapsed";
+        document.getElementById("queueClose").textContent = "Collapse";
+        return {
+          close: document.getElementById("queueClose").getBoundingClientRect(),
+          title: document.getElementById("queueTitle").getBoundingClientRect(),
+        };
+      });
+      assert.ok(
+        queueMetrics.close.width >= 24 && queueMetrics.close.height >= 24,
+        `#queueClose too small: ${JSON.stringify(queueMetrics.close)}`
+      );
+      assert.equal(
+        rectsOverlap(queueMetrics.close, queueMetrics.title),
+        false,
+        "#queueClose must not overlap #queueTitle"
+      );
+      await queuePage.close();
+
+      // 5. Session HUD error state: .hud-retry-btn
+      const hudErrPage = await context.newPage();
+      await hudErrPage.goto(`${baseUrl}/src/session-hud.html`, { waitUntil: "domcontentloaded" });
+      const hudErrMetrics = await hudErrPage.evaluate(() => {
+        const hud = document.getElementById("hud");
+        hud.innerHTML = `
+          <div class="hud-error" role="alert">
+            <span class="hud-error-message">Failed to load sessions</span>
+            <button type="button" class="hud-retry-btn a11y-target">Retry</button>
+          </div>`;
+        return {
+          retry: hud.querySelector(".hud-retry-btn").getBoundingClientRect(),
+          msg: hud.querySelector(".hud-error-message").getBoundingClientRect(),
+        };
+      });
+      assert.ok(
+        hudErrMetrics.retry.width >= 24 && hudErrMetrics.retry.height >= 24,
+        `.hud-retry-btn too small: ${JSON.stringify(hudErrMetrics.retry)}`
+      );
+      assert.equal(
+        rectsOverlap(hudErrMetrics.retry, hudErrMetrics.msg),
+        false,
+        ".hud-retry-btn must not overlap .hud-error-message"
+      );
+      await hudErrPage.close();
+
+      // 6. Dashboard inline rename: .session-title-input
+      const dashRenamePage = await context.newPage();
+      await dashRenamePage.goto(`${baseUrl}/src/dashboard.html`, { waitUntil: "domcontentloaded" });
+      const renameMetrics = await dashRenamePage.evaluate(() => {
+        const content = document.getElementById("content");
+        content.innerHTML = `
+          <div class="card">
+            <div class="card-title-row">
+              <div class="session-title-edit">
+                <input class="session-title-input a11y-target" type="text" value="Demo session" />
+              </div>
+              <button type="button" class="hide-session-button" aria-label="Hide">×</button>
+            </div>
+          </div>`;
+        return {
+          input: content.querySelector(".session-title-input").getBoundingClientRect(),
+          hide: content.querySelector(".hide-session-button").getBoundingClientRect(),
+        };
+      });
+      assert.ok(
+        renameMetrics.input.width >= 24 && renameMetrics.input.height >= 24,
+        `.session-title-input too small: ${JSON.stringify(renameMetrics.input)}`
+      );
+      assert.equal(
+        rectsOverlap(renameMetrics.input, renameMetrics.hide),
+        false,
+        ".session-title-input must not overlap .hide-session-button"
+      );
+      await dashRenamePage.close();
     } finally {
       await context.close();
     }
@@ -917,7 +1015,7 @@ describe("Playwright + axe-core accessibility audit", () => {
     }
   });
 
-  it("gives every Settings Shortcuts button (including fixed-key rows) a unique action-scoped aria-label", async (t) => {
+  it("gives every Settings Shortcuts button a unique action-scoped aria-label and keeps fixed-key rows read-only", async (t) => {
     if (!browser) return t.skip("No Chromium/Chrome executable found");
     const context = await browser.newContext({
       bypassCSP: true,
@@ -960,8 +1058,8 @@ describe("Playwright + axe-core accessibility audit", () => {
       );
 
       assert.ok(
-        rowButtons.length >= 27,
-        `Expected editable + fixed-key shortcut buttons, got ${rowButtons.length}`
+        rowButtons.length >= 9,
+        `Expected editable shortcut buttons, got ${rowButtons.length}`
       );
       assert.equal(
         new Set(rowButtons.map((b) => b.ariaLabel)).size,
@@ -975,6 +1073,11 @@ describe("Playwright + axe-core accessibility audit", () => {
           `Expected "${btn.text}: ${btn.actionName}", got "${btn.ariaLabel}"`
         );
       }
+
+      const fixedButtons = await page.evaluate(
+        () => Array.from(document.querySelectorAll(".shortcut-row-fixed button")).length
+      );
+      assert.equal(fixedButtons, 0, "Fixed-key shortcut rows must not render disabled buttons");
 
       await page.close();
     } finally {

@@ -38,10 +38,27 @@
       });
   }
 
+  function isShortcutAtDefault(actionId) {
+    const meta = i18n.SHORTCUT_ACTIONS && i18n.SHORTCUT_ACTIONS[actionId];
+    const defaultAccelerator = meta ? (meta.defaultAccelerator ?? null) : null;
+    const current = readers.getShortcutValue(actionId);
+    if (defaultAccelerator === null) return current === null;
+    if (current === null) return false;
+    if (typeof i18n.acceleratorsConflict === "function") {
+      return i18n.acceleratorsConflict(current, defaultAccelerator, { isMac: i18n.IS_MAC });
+    }
+    return current === defaultAccelerator;
+  }
+
   function buildShortcutRow(actionId) {
     const row = document.createElement("div");
     row.className = "row shortcut-row";
     row.dataset.shortcutActionId = actionId;
+    const isRecording = state.shortcutRecordingActionId === actionId;
+    if (isRecording) {
+      row.tabIndex = -1;
+      row.setAttribute("data-settings-focus-key", `shortcut:recording:${actionId}`);
+    }
 
     const textWrap = document.createElement("div");
     textWrap.className = "row-text";
@@ -52,7 +69,6 @@
 
     const status = document.createElement("span");
     status.className = "row-desc";
-    const isRecording = state.shortcutRecordingActionId === actionId;
     const failure = runtime.shortcutFailures && runtime.shortcutFailures[actionId];
     if (isRecording) {
       if (state.shortcutRecordingError) {
@@ -103,10 +119,13 @@
     const changeLabel = t("shortcutRecordButton");
     const clearLabel = t("shortcutClearButton");
     const resetLabel = t("shortcutResetButton");
+    const changeFocusKey = `shortcut:${actionId}:change`;
+    const isDefault = isShortcutAtDefault(actionId);
     control.appendChild(
       helpers.buildShortcutButton(changeLabel, () => ops.enterShortcutRecording(actionId), {
         disabled: anyRecording,
         ariaLabel: i18n.formatShortcutButtonAriaLabel(changeLabel, actionLabel),
+        focusKey: changeFocusKey,
       })
     );
     control.appendChild(
@@ -116,6 +135,8 @@
         {
           disabled: anyRecording || readers.getShortcutValue(actionId) === null,
           ariaLabel: i18n.formatShortcutButtonAriaLabel(clearLabel, actionLabel),
+          focusKey: `shortcut:${actionId}:clear`,
+          focusFallbackKey: changeFocusKey,
         }
       )
     );
@@ -124,14 +145,34 @@
         resetLabel,
         () => runShortcutAction("resetShortcut", { actionId }),
         {
-          disabled: anyRecording,
+          disabled: anyRecording || isDefault,
           ariaLabel: i18n.formatShortcutButtonAriaLabel(resetLabel, actionLabel),
+          focusKey: `shortcut:${actionId}:reset`,
+          focusFallbackKey: changeFocusKey,
         }
       )
     );
 
     row.appendChild(control);
     return row;
+  }
+
+  function confirmResetAllShortcuts() {
+    if (typeof helpers.showSettingsConfirmModal !== "function") {
+      runShortcutAction("resetAllShortcuts", null);
+      return;
+    }
+    helpers
+      .showSettingsConfirmModal({
+        title: t("shortcutResetAllConfirmTitle"),
+        message: t("shortcutResetAllConfirmMessage"),
+        confirmLabel: t("shortcutResetAllButton"),
+        cancelLabel: t("shortcutResetAllCancel"),
+      })
+      .then((confirmed) => {
+        if (confirmed) runShortcutAction("resetAllShortcuts", null);
+      })
+      .catch(() => {});
   }
 
   function render(parent) {
@@ -144,41 +185,42 @@
     subtitle.textContent = t("shortcutsSubtitle");
     parent.appendChild(subtitle);
 
+    // Platform-gated actions (Dashboard quick select is macOS/Windows only)
+    // are absent from the list entirely — no disabled row, no placeholder.
+    const actionIds = i18n.SUPPORTED_SHORTCUT_ACTION_IDS || i18n.SHORTCUT_ACTION_IDS;
+    const allAtDefault = actionIds.every((actionId) => isShortcutAtDefault(actionId));
+
     const head = document.createElement("div");
     head.className = "shortcuts-head";
     head.appendChild(document.createElement("div"));
     head.appendChild(
-      helpers.buildShortcutButton(
-        t("shortcutResetAllButton"),
-        () => runShortcutAction("resetAllShortcuts", null),
-        { disabled: !!state.shortcutRecordingActionId, accent: true }
-      )
+      helpers.buildShortcutButton(t("shortcutResetAllButton"), confirmResetAllShortcuts, {
+        disabled: !!state.shortcutRecordingActionId || allAtDefault,
+        focusKey: "shortcut:reset-all",
+      })
     );
     parent.appendChild(head);
 
-    // Platform-gated actions (Dashboard quick select is macOS/Windows only)
-    // are absent from the list entirely — no disabled row, no placeholder.
-    const actionIds = i18n.SUPPORTED_SHORTCUT_ACTION_IDS || i18n.SHORTCUT_ACTION_IDS;
-    const rows = actionIds.map((actionId) => buildShortcutRow(actionId));
-    rows.push(buildFixedKeyRow("shortcutLabelBubbleNextOption", "Tab / ↓"));
-    rows.push(buildFixedKeyRow("shortcutLabelBubblePrevOption", "Shift+Tab / ↑"));
-    rows.push(buildFixedKeyRow("shortcutLabelBubbleToggleOption", "Space"));
-    rows.push(buildFixedKeyRow("shortcutLabelBubbleSubmit", "Enter"));
-    rows.push(buildFixedKeyRow("shortcutLabelPetReveal", "Click pet"));
-    rows.push(
-      buildFixedKeyRow(
-        "shortcutLabelOpenDashboard",
-        i18n.IS_MAC ? "⌘ + Click pet" : "Ctrl + Click pet"
-      )
-    );
-    parent.appendChild(helpers.buildSection("", rows));
+    const editableRows = actionIds.map((actionId) => buildShortcutRow(actionId));
+    parent.appendChild(helpers.buildSection(t("shortcutsEditableSectionTitle"), editableRows));
+
+    const clickPetLabel = t("shortcutClickPet");
+    const modifierClickLabel = `${i18n.IS_MAC ? "⌘" : "Ctrl"} + ${clickPetLabel}`;
+    const builtinRows = [
+      buildFixedKeyRow("shortcutLabelBubbleNextOption", "Tab / ↓"),
+      buildFixedKeyRow("shortcutLabelBubblePrevOption", "Shift+Tab / ↑"),
+      buildFixedKeyRow("shortcutLabelBubbleToggleOption", "Space"),
+      buildFixedKeyRow("shortcutLabelBubbleSubmit", "Enter"),
+      buildFixedKeyRow("shortcutLabelPetReveal", clickPetLabel),
+      buildFixedKeyRow("shortcutLabelOpenDashboard", modifierClickLabel),
+    ];
+    parent.appendChild(helpers.buildSection(t("shortcutsBuiltinSectionTitle"), builtinRows));
   }
 
-  // Grayed row for keys that aren't customizable, so users can see them in
-  // the same list as the customizable shortcuts.
+  // Read-only row for built-in keys and gestures that aren't customizable.
   function buildFixedKeyRow(labelKey, keysText) {
     const row = document.createElement("div");
-    row.className = "row shortcut-row";
+    row.className = "row shortcut-row shortcut-row-fixed";
 
     const textWrap = document.createElement("div");
     textWrap.className = "row-text";
@@ -195,33 +237,8 @@
     value.textContent = keysText;
     control.appendChild(value);
 
-    const tooltip = t("shortcutBuiltinKeyTooltip");
-    const noop = () => {};
-    const actionLabel = t(labelKey);
-    const changeLabel = t("shortcutRecordButton");
-    const clearLabel = t("shortcutClearButton");
-    const resetLabel = t("shortcutResetButton");
-    const changeBtn = helpers.buildShortcutButton(changeLabel, noop, {
-      disabled: true,
-      ariaLabel: i18n.formatShortcutButtonAriaLabel(changeLabel, actionLabel),
-    });
-    const clearBtn = helpers.buildShortcutButton(clearLabel, noop, {
-      disabled: true,
-      ariaLabel: i18n.formatShortcutButtonAriaLabel(clearLabel, actionLabel),
-    });
-    const resetBtn = helpers.buildShortcutButton(resetLabel, noop, {
-      disabled: true,
-      ariaLabel: i18n.formatShortcutButtonAriaLabel(resetLabel, actionLabel),
-    });
-    changeBtn.title = tooltip;
-    clearBtn.title = tooltip;
-    resetBtn.title = tooltip;
-    control.appendChild(changeBtn);
-    control.appendChild(clearBtn);
-    control.appendChild(resetBtn);
-
     row.appendChild(control);
-    row.title = tooltip;
+    row.title = t("shortcutBuiltinKeyTooltip");
     return row;
   }
 

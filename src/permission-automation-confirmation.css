@@ -105,11 +105,17 @@ body {
   background: #c42b1c;
 }
 
-.icon-button:focus-visible,
 .actions button:focus-visible,
 .checkbox-row:has(input:focus-visible) {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner);
+}
+
+.icon-button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: -3px;
+  box-shadow: inset 0 0 0 1px var(--focus-ring-inner);
 }
 
 .content {
@@ -226,7 +232,7 @@ input[type="checkbox"]::after {
   left: 50%;
   width: 17px;
   height: 17px;
-  border: 1.5px solid var(--border-strong);
+  border: 1.5px solid var(--control-border);
   border-radius: 5px;
   background: var(--surface);
   transform: translate(-50%, -50%);
@@ -269,7 +275,7 @@ input[type="checkbox"]:checked::before {
   min-width: 104px;
   min-height: 38px;
   padding: 8px 17px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--control-border);
   border-radius: 9px;
   color: var(--text-primary);
   background: var(--surface);

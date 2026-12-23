@@ -37,8 +37,12 @@ class FakeElement {
     this.scrollTop = 0;
     const self = this;
     this.classList = {
-      add: (...names) => names.forEach((n) => self._classList.add(n)),
-      remove: (...names) => names.forEach((n) => self._classList.delete(n)),
+      add: (...names) => {
+        for (const n of names) self._classList.add(n);
+      },
+      remove: (...names) => {
+        for (const n of names) self._classList.delete(n);
+      },
       toggle: (name, force) => {
         const on = force === undefined ? !self._classList.has(name) : !!force;
         if (on) self._classList.add(name);
@@ -49,7 +53,9 @@ class FakeElement {
     };
   }
 
-  get className() { return [...this._classList].join(" "); }
+  get className() {
+    return [...this._classList].join(" ");
+  }
   set className(value) {
     this._classList = new Set(String(value).split(/\s+/).filter(Boolean));
   }
@@ -67,13 +73,21 @@ class FakeElement {
     this._text = String(value);
   }
 
-  setAttribute(name, value) { this.attributes[name] = String(value); }
-  getAttribute(name) {
-    return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name] : null;
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
   }
-  removeAttribute(name) { delete this.attributes[name]; }
-  addEventListener(type, cb) { this.listeners.set(type, cb); }
-  removeEventListener(type) { this.listeners.delete(type); }
+  getAttribute(name) {
+    return Object.hasOwn(this.attributes, name) ? this.attributes[name] : null;
+  }
+  removeAttribute(name) {
+    delete this.attributes[name];
+  }
+  addEventListener(type, cb) {
+    this.listeners.set(type, cb);
+  }
+  removeEventListener(type) {
+    this.listeners.delete(type);
+  }
 
   appendChild(child) {
     if (child.parentNode) child.parentNode.removeChild(child);
@@ -90,10 +104,19 @@ class FakeElement {
     child.parentNode = null;
     return child;
   }
-  remove() { if (this.parentNode) this.parentNode.removeChild(this); }
-  get firstChild() { return this.children[0] || null; }
-  set innerHTML(value) { this.textContent = String(value).replace(/<[^>]*>/g, ""); this._html = value; }
-  get innerHTML() { return this._html || ""; }
+  remove() {
+    if (this.parentNode) this.parentNode.removeChild(this);
+  }
+  get firstChild() {
+    return this.children[0] || null;
+  }
+  set innerHTML(value) {
+    this.textContent = String(value).replace(/<[^>]*>/g, "");
+    this._html = value;
+  }
+  get innerHTML() {
+    return this._html || "";
+  }
 
   contains(node) {
     if (!node) return false;
@@ -210,13 +233,18 @@ function createHarness(options = {}) {
       timers.set(id, { fn, ms });
       return id;
     },
-    clearTimeout: (id) => { timers.delete(id); },
+    clearTimeout: (id) => {
+      timers.delete(id);
+    },
     requestAnimationFrame: (cb) => cb(),
   };
   sandbox.globalThis = sandbox;
 
-  for (const file of ["settings-i18n.js", "settings-size-slider.js", "settings-ui-core.js"]) {
-    vm.runInNewContext(fs.readFileSync(path.join(SRC_DIR, file), "utf8"), sandbox, { filename: file });
+  const { SETTINGS_UI_CORE_SCRIPTS } = require("./helpers/settings-ui-core-scripts");
+  for (const file of ["settings-i18n.js", "settings-size-slider.js", ...SETTINGS_UI_CORE_SCRIPTS]) {
+    vm.runInNewContext(fs.readFileSync(path.join(SRC_DIR, file), "utf8"), sandbox, {
+      filename: file,
+    });
   }
 
   const core = sandbox.ClawdSettingsCore;
@@ -233,7 +261,10 @@ function createHarness(options = {}) {
   core.state.snapshot = { lang: "en" };
 
   const themeList = options.localThemes || [builtin()];
-  const officialThemeList = options.officialThemes || [official("hash-sage"), official("whale-chan")];
+  const officialThemeList = options.officialThemes || [
+    official("hash-sage"),
+    official("whale-chan"),
+  ];
   Object.assign(core.runtime, {
     themeList,
     officialThemeList,
@@ -267,7 +298,11 @@ function createHarness(options = {}) {
     core.tabs.theme.render(content);
   };
 
-  vm.runInNewContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-theme.js"), "utf8"), sandbox, { filename: "settings-tab-theme.js" });
+  vm.runInNewContext(
+    fs.readFileSync(path.join(SRC_DIR, "settings-tab-theme.js"), "utf8"),
+    sandbox,
+    { filename: "settings-tab-theme.js" }
+  );
   sandbox.ClawdSettingsTabTheme.init(core);
 
   return {
@@ -277,22 +312,38 @@ function createHarness(options = {}) {
     renderLog,
     window: sandbox.window,
     t: (key) => core.helpers.t(key),
-    get listThemesCalls() { return listThemesCalls; },
-    get listOfficialThemesCalls() { return listOfficialThemesCalls; },
-    setListThemes(fn) { listThemesFn = fn; },
-    setListOfficialThemes(fn) { listOfficialThemesFn = fn; },
+    get listThemesCalls() {
+      return listThemesCalls;
+    },
+    get listOfficialThemesCalls() {
+      return listOfficialThemesCalls;
+    },
+    setListThemes(fn) {
+      listThemesFn = fn;
+    },
+    setListOfficialThemes(fn) {
+      listOfficialThemesFn = fn;
+    },
     mount() {
       content.textContent = "";
       core.tabs.theme.render(content);
     },
-    progress(p) { core.ops.applyOfficialThemeProgress(p); },
-    patch() { return core.tabs.theme.patchOfficialThemeProgress(); },
-    cards() { return collect(content, (el) => el.classList.contains("theme-card")); },
+    progress(p) {
+      core.ops.applyOfficialThemeProgress(p);
+    },
+    patch() {
+      return core.tabs.theme.patchOfficialThemeProgress();
+    },
+    cards() {
+      return collect(content, (el) => el.classList.contains("theme-card"));
+    },
     card(name) {
-      return this.cards().find((card) => {
-        const label = card.querySelector(".theme-card-name-text");
-        return label && label.textContent === name;
-      }) || null;
+      return (
+        this.cards().find((card) => {
+          const label = card.querySelector(".theme-card-name-text");
+          return label && label.textContent === name;
+        }) || null
+      );
     },
     click(el) {
       const handler = el && el.listeners.get("click");
@@ -331,25 +382,40 @@ describe("official row busy gating", () => {
       localThemes: [builtin()],
       officialThemes: [
         official("hash-sage"),
-        official("whale-chan", secondState, secondState === "error" ? { officialThemeError: { message: "failed" } } : {}),
+        official(
+          "whale-chan",
+          secondState,
+          secondState === "error" ? { officialThemeError: { message: "failed" } } : {}
+        ),
       ],
     });
     h.mount();
     h.renderLog.length = 0;
 
     let resolveInstall;
-    h.window.settingsAPI.installOfficialTheme = () => new Promise((resolve) => { resolveInstall = resolve; });
+    h.window.settingsAPI.installOfficialTheme = () =>
+      new Promise((resolve) => {
+        resolveInstall = resolve;
+      });
 
     h.click(cardButton(h, "hash-sage", ".theme-official-download-btn"));
 
-    assert.deepStrictEqual(h.renderLog, [], "starting the install must not fully re-render the list");
+    assert.deepStrictEqual(
+      h.renderLog,
+      [],
+      "starting the install must not fully re-render the list"
+    );
     assert.strictEqual(
       cardButton(h, "whale-chan", selector).disabled,
       true,
-      "the other card's action button must be disabled immediately",
+      "the other card's action button must be disabled immediately"
     );
 
-    for (const [phase, receivedBytes] of [["downloading", 25], ["extracting", 100], ["installing", 100]]) {
+    for (const [phase, receivedBytes] of [
+      ["downloading", 25],
+      ["extracting", 100],
+      ["installing", 100],
+    ]) {
       h.progress({ id: "hash-sage", phase, receivedBytes, totalBytes: 100 });
       assert.deepStrictEqual(h.renderLog, [], `progress ${phase} must patch in place`);
     }
@@ -359,7 +425,7 @@ describe("official row busy gating", () => {
     assert.strictEqual(
       cardButton(h, "whale-chan", selector).disabled,
       true,
-      "the other card stays disabled while the install promise is still pending",
+      "the other card stays disabled while the install promise is still pending"
     );
 
     resolveInstall({ status: "ok" });
@@ -367,7 +433,7 @@ describe("official row busy gating", () => {
     assert.strictEqual(
       cardButton(h, "whale-chan", selector).disabled,
       false,
-      "the other card recovers once the install finishes and the list refreshes",
+      "the other card recovers once the install finishes and the list refreshes"
     );
   }
 
@@ -418,10 +484,11 @@ describe("theme action button state", () => {
     h.window.settingsAPI.refreshCodexPets = () => new Promise(() => {});
     h.window.settingsAPI.importUserThemeZip = () => new Promise(() => {});
     const controller = {};
-    h.window.settingsAPI[api] = () => new Promise((resolve, reject) => {
-      controller.resolve = resolve;
-      controller.reject = reject;
-    });
+    h.window.settingsAPI[api] = () =>
+      new Promise((resolve, reject) => {
+        controller.resolve = resolve;
+        controller.reject = reject;
+      });
     h.mount();
     return { h, controller };
   }
@@ -445,11 +512,18 @@ describe("theme action button state", () => {
         await settle();
 
         const after = byLabel(h.content, label);
-        assert.strictEqual(after.getAttribute("aria-busy"), "false", "the round trip clears aria-busy");
+        assert.strictEqual(
+          after.getAttribute("aria-busy"),
+          "false",
+          "the round trip clears aria-busy"
+        );
         assert.strictEqual(after.disabled, false, "the button returns to idle");
         assert.strictEqual(after.classList.contains("pending"), false, "pending class removed");
         if (outcome === "ok") {
-          assert.ok(h.renderLog.length >= 1, "the success path re-renders the list before clearing pending");
+          assert.ok(
+            h.renderLog.length >= 1,
+            "the success path re-renders the list before clearing pending"
+          );
         }
       });
     }
@@ -468,7 +542,11 @@ describe("theme action button state", () => {
     // build time, so a button that loses its API goes disabled.
     delete h.window.settingsAPI.refreshCodexPets;
     h.click(byLabel(h.content, h.t("themeImportPetZip")));
-    assert.strictEqual(refreshBtn.disabled, true, "patching re-checks the other button's availability");
+    assert.strictEqual(
+      refreshBtn.disabled,
+      true,
+      "patching re-checks the other button's availability"
+    );
   });
 });
 
@@ -516,10 +594,13 @@ describe("official row focus restoration", () => {
 
     h.progress({ id: "hash-sage", phase: "installing", receivedBytes: 100, totalBytes: 100 });
 
-    assert.ok(h.document.activeElement === h.document.body, "the vanished Cancel button leaves focus on body");
+    assert.ok(
+      h.document.activeElement === h.document.body,
+      "the vanished Cancel button leaves focus on body"
+    );
     assert.ok(
       h.card("hash-sage").querySelector(".theme-official-cancel-btn") === null,
-      "install phase no longer renders Cancel",
+      "install phase no longer renders Cancel"
     );
   });
 });
@@ -542,7 +623,10 @@ describe("theme customization detail view", () => {
     h.progress({ id: "hash-sage", phase: "extracting", receivedBytes: 100, totalBytes: 100 });
 
     assert.deepStrictEqual(h.renderLog, [], "progress must not request a full content render");
-    assert.ok(h.content.querySelector(".theme-detail-hero") === hero, "detail DOM nodes are left in place");
+    assert.ok(
+      h.content.querySelector(".theme-detail-hero") === hero,
+      "detail DOM nodes are left in place"
+    );
   });
 });
 
@@ -564,7 +648,10 @@ describe("official progress end-of-operation refresh", () => {
       catalogStatus: "ok",
       themes: [installedOfficial, official("whale-chan")],
     }));
-    h.setListThemes(() => [builtin(), { id: "hash-sage", name: "hash-sage", active: false, builtin: false }]);
+    h.setListThemes(() => [
+      builtin(),
+      { id: "hash-sage", name: "hash-sage", active: false, builtin: false },
+    ]);
     const before = h.listThemesCalls;
 
     for (const phase of ["downloading", "extracting", "installing"]) {
@@ -573,15 +660,29 @@ describe("official progress end-of-operation refresh", () => {
     h.progress({ id: null, phase: "idle", receivedBytes: 0, totalBytes: 0 });
     await settle();
 
-    assert.strictEqual(h.listThemesCalls - before, 1, "the ended operation refreshes the list exactly once");
+    assert.strictEqual(
+      h.listThemesCalls - before,
+      1,
+      "the ended operation refreshes the list exactly once"
+    );
     const restored = h.card("hash-sage");
     assert.ok(restored, "the card is still mounted");
-    assert.ok(restored.querySelector(".theme-official-progress") === null, "the stale progress bar is gone");
-    assert.ok(restored.querySelector(".theme-uninstall-btn"), "the card now shows the installed state");
+    assert.ok(
+      restored.querySelector(".theme-official-progress") === null,
+      "the stale progress bar is gone"
+    );
+    assert.ok(
+      restored.querySelector(".theme-uninstall-btn"),
+      "the card now shows the installed state"
+    );
 
     h.progress({ id: null, phase: "idle", receivedBytes: 0, totalBytes: 0 });
     await settle();
-    assert.strictEqual(h.listThemesCalls - before, 1, "the duplicate idle must not trigger a second refresh");
+    assert.strictEqual(
+      h.listThemesCalls - before,
+      1,
+      "the duplicate idle must not trigger a second refresh"
+    );
   });
 
   test("PR #1088 follow-up: an in-page install does not get an extra ui-core refresh on idle", async () => {
@@ -598,16 +699,22 @@ describe("official progress end-of-operation refresh", () => {
     // Let any (wrongly) scheduled refresh actually issue its IPC before checking.
     await settle();
 
-    assert.strictEqual(h.listThemesCalls - before, 0, "the install handler owns the refresh for in-page installs");
+    assert.strictEqual(
+      h.listThemesCalls - before,
+      0,
+      "the install handler owns the refresh for in-page installs"
+    );
   });
 
   test("PR #1088 follow-up: an idle off the Theme tab still refreshes the data without redrawing", async () => {
     const h = createHarness({
       activeTab: "general",
       localThemes: [builtin()],
-      officialThemes: [official("hash-sage", "available", {
-        officialThemeProgress: { phase: "downloading", receivedBytes: 25, totalBytes: 100 },
-      })],
+      officialThemes: [
+        official("hash-sage", "available", {
+          officialThemeProgress: { phase: "downloading", receivedBytes: 25, totalBytes: 100 },
+        }),
+      ],
       operation: { id: "hash-sage", phase: "installing", receivedBytes: 100, totalBytes: 100 },
     });
     const before = h.listThemesCalls;
@@ -615,7 +722,11 @@ describe("official progress end-of-operation refresh", () => {
     h.progress({ id: null, phase: "idle", receivedBytes: 0, totalBytes: 0 });
     await settle();
 
-    assert.strictEqual(h.listThemesCalls - before, 1, "the data is refreshed even off the Theme tab");
+    assert.strictEqual(
+      h.listThemesCalls - before,
+      1,
+      "the data is refreshed even off the Theme tab"
+    );
     assert.deepStrictEqual(h.renderLog, [], "but the Theme tab is not redrawn while inactive");
   });
 });
@@ -623,11 +734,41 @@ describe("official progress end-of-operation refresh", () => {
 // ── 6. List-data fingerprint gate ─────────────────────────────────────────
 describe("official list data key", () => {
   const changes = [
-    ["officialThemeBytes", (h) => { h.core.runtime.officialThemeList[0].officialThemeBytes = 9 * 1024 * 1024; }],
-    ["a new official card", (h) => { h.core.runtime.officialThemeList.push(official("third")); }],
-    ["selection", (h) => { h.core.runtime.themeList.push({ id: "hash-sage", name: "hash-sage", active: true, builtin: false }); }],
-    ["offline catalog", (h) => { h.core.runtime.officialThemeCatalogStatus = "offline"; }],
-    ["available -> installed", (h) => { h.core.runtime.officialThemeList[0].officialThemeState = "installed"; }],
+    [
+      "officialThemeBytes",
+      (h) => {
+        h.core.runtime.officialThemeList[0].officialThemeBytes = 9 * 1024 * 1024;
+      },
+    ],
+    [
+      "a new official card",
+      (h) => {
+        h.core.runtime.officialThemeList.push(official("third"));
+      },
+    ],
+    [
+      "selection",
+      (h) => {
+        h.core.runtime.themeList.push({
+          id: "hash-sage",
+          name: "hash-sage",
+          active: true,
+          builtin: false,
+        });
+      },
+    ],
+    [
+      "offline catalog",
+      (h) => {
+        h.core.runtime.officialThemeCatalogStatus = "offline";
+      },
+    ],
+    [
+      "available -> installed",
+      (h) => {
+        h.core.runtime.officialThemeList[0].officialThemeState = "installed";
+      },
+    ],
   ];
 
   for (const [name, change] of changes) {
@@ -658,7 +799,10 @@ describe("official list data key", () => {
     });
     h.mount();
     const card = h.card("hash-sage");
-    assert.strictEqual(card.querySelector(".theme-official-note").textContent, "Downloading\u2026 10%");
+    assert.strictEqual(
+      card.querySelector(".theme-official-note").textContent,
+      "Downloading\u2026 10%"
+    );
 
     h.core.runtime.officialThemeOperation = {
       id: "hash-sage",
@@ -667,13 +811,19 @@ describe("official list data key", () => {
       totalBytes: 100,
     };
     assert.strictEqual(h.patch(), true);
-    assert.strictEqual(card.querySelector(".theme-official-note").textContent, "Downloading\u2026 50%");
+    assert.strictEqual(
+      card.querySelector(".theme-official-note").textContent,
+      "Downloading\u2026 50%"
+    );
   });
 
   test("PR #1088 follow-up: patch bails when a local theme is added", () => {
     const h = createHarness({ localThemes: [builtin()] });
     h.mount();
-    h.core.runtime.themeList = [builtin(), { id: "user", name: "user", builtin: false, active: false }];
+    h.core.runtime.themeList = [
+      builtin(),
+      { id: "user", name: "user", builtin: false, active: false },
+    ];
     assert.strictEqual(h.patch(), false, "a new local card needs a full render");
   });
 
@@ -706,7 +856,11 @@ describe("official terminal refresh freshness", () => {
       requests += 1;
       return requests === 1
         ? hanging.promise
-        : { status: "ok", catalogStatus: "ok", themes: [official("a", "installed"), official("b")] };
+        : {
+            status: "ok",
+            catalogStatus: "ok",
+            themes: [official("a", "installed"), official("b")],
+          };
     });
     h.mount();
 
@@ -719,9 +873,16 @@ describe("official terminal refresh freshness", () => {
     hanging.resolve({ status: "ok", catalogStatus: "ok", themes: [stale, official("b")] });
     await settle();
 
-    assert.strictEqual(h.listOfficialThemesCalls, 2, "a fresh read is issued after the stale one settles");
+    assert.strictEqual(
+      h.listOfficialThemesCalls,
+      2,
+      "a fresh read is issued after the stale one settles"
+    );
     const card = h.card("a");
-    assert.ok(card.querySelector(".theme-official-progress") === null, "the stale progress bar is gone");
+    assert.ok(
+      card.querySelector(".theme-official-progress") === null,
+      "the stale progress bar is gone"
+    );
     assert.ok(card.querySelector(".theme-uninstall-btn"), "card a shows the installed state");
   });
 
@@ -736,10 +897,17 @@ describe("official terminal refresh freshness", () => {
       requests += 1;
       return requests === 1
         ? hanging.promise
-        : { status: "ok", catalogStatus: "ok", themes: [official("a", "installed"), official("b")] };
+        : {
+            status: "ok",
+            catalogStatus: "ok",
+            themes: [official("a", "installed"), official("b")],
+          };
     });
     let resolveInstall;
-    h.window.settingsAPI.installOfficialTheme = () => new Promise((resolve) => { resolveInstall = resolve; });
+    h.window.settingsAPI.installOfficialTheme = () =>
+      new Promise((resolve) => {
+        resolveInstall = resolve;
+      });
     h.mount();
     h.click(cardButton(h, "a", ".theme-official-download-btn"));
     h.core.ops.fetchThemes();
@@ -748,21 +916,34 @@ describe("official terminal refresh freshness", () => {
 
     resolveInstall({ status: "ok" });
     await settle();
-    assert.strictEqual(h.listOfficialThemesCalls, 1, "the .finally refresh waits for the hanging read");
+    assert.strictEqual(
+      h.listOfficialThemesCalls,
+      1,
+      "the .finally refresh waits for the hanging read"
+    );
 
     hanging.resolve({
       status: "ok",
       catalogStatus: "ok",
       themes: [
         official("a", "available", {
-          officialThemeProgress: { id: "a", phase: "downloading", receivedBytes: 25, totalBytes: 100 },
+          officialThemeProgress: {
+            id: "a",
+            phase: "downloading",
+            receivedBytes: 25,
+            totalBytes: 100,
+          },
         }),
         official("b"),
       ],
     });
     await settle();
 
-    assert.strictEqual(h.listOfficialThemesCalls, 2, "a fresh terminal read follows the hanging one");
+    assert.strictEqual(
+      h.listOfficialThemesCalls,
+      2,
+      "a fresh terminal read follows the hanging one"
+    );
     const card = h.card("a");
     assert.ok(card.querySelector(".theme-official-progress") === null, "no stale progress bar");
     assert.ok(card.querySelector(".theme-uninstall-btn"), "card a shows the installed state");
@@ -774,7 +955,12 @@ describe("official terminal refresh freshness", () => {
         localThemes: [builtin()],
         officialThemes: [
           official("a", "available", {
-            officialThemeProgress: { id: "a", phase: "downloading", receivedBytes: 25, totalBytes: 100 },
+            officialThemeProgress: {
+              id: "a",
+              phase: "downloading",
+              receivedBytes: 25,
+              totalBytes: 100,
+            },
           }),
           official("b"),
         ],
@@ -792,22 +978,46 @@ describe("official terminal refresh freshness", () => {
     const two = build(2);
     await flush();
     assert.deepStrictEqual(
-      { local: one.h.listThemesCalls, official: one.h.listOfficialThemesCalls, renders: one.h.renderLog.length },
-      { local: two.h.listThemesCalls, official: two.h.listOfficialThemesCalls, renders: two.h.renderLog.length },
-      "the duplicate idle adds no IPC or render",
+      {
+        local: one.h.listThemesCalls,
+        official: one.h.listOfficialThemesCalls,
+        renders: one.h.renderLog.length,
+      },
+      {
+        local: two.h.listThemesCalls,
+        official: two.h.listOfficialThemesCalls,
+        renders: two.h.renderLog.length,
+      },
+      "the duplicate idle adds no IPC or render"
     );
 
     one.local.resolve([builtin()]);
     two.local.resolve([builtin()]);
     await flush();
-    one.remote.resolve({ status: "ok", catalogStatus: "ok", themes: [official("a", "installed"), official("b")] });
-    two.remote.resolve({ status: "ok", catalogStatus: "ok", themes: [official("a", "installed"), official("b")] });
+    one.remote.resolve({
+      status: "ok",
+      catalogStatus: "ok",
+      themes: [official("a", "installed"), official("b")],
+    });
+    two.remote.resolve({
+      status: "ok",
+      catalogStatus: "ok",
+      themes: [official("a", "installed"), official("b")],
+    });
     await settle();
 
     assert.deepStrictEqual(
-      { local: one.h.listThemesCalls, official: one.h.listOfficialThemesCalls, renders: one.h.renderLog.length },
-      { local: two.h.listThemesCalls, official: two.h.listOfficialThemesCalls, renders: two.h.renderLog.length },
-      "one and two idles settle identically",
+      {
+        local: one.h.listThemesCalls,
+        official: one.h.listOfficialThemesCalls,
+        renders: one.h.renderLog.length,
+      },
+      {
+        local: two.h.listThemesCalls,
+        official: two.h.listOfficialThemesCalls,
+        renders: two.h.renderLog.length,
+      },
+      "one and two idles settle identically"
     );
   });
 
@@ -824,7 +1034,10 @@ describe("official terminal refresh freshness", () => {
         ],
       });
       h.mount();
-      assert.ok(cardButton(h, "b", ".theme-official-download-btn").disabled, "b download is disabled");
+      assert.ok(
+        cardButton(h, "b", ".theme-official-download-btn").disabled,
+        "b download is disabled"
+      );
       assert.ok(cardButton(h, "c", ".theme-official-retry-btn").disabled, "c retry is disabled");
     });
   }
@@ -839,22 +1052,32 @@ describe("official terminal refresh freshness", () => {
     h.mount();
 
     h.progress(idle);
-    assert.ok(h.card("a").querySelector(".theme-official-progress") === null, "the old progress is hidden immediately");
+    assert.ok(
+      h.card("a").querySelector(".theme-official-progress") === null,
+      "the old progress is hidden immediately"
+    );
     assert.ok(
       cardButton(h, "b", ".theme-official-download-btn").disabled,
-      "the neighbor stays disabled while the refresh is in flight",
+      "the neighbor stays disabled while the refresh is in flight"
     );
 
-    remote.resolve({ status: "ok", catalogStatus: "ok", themes: [official("a", "installed"), official("b")] });
+    remote.resolve({
+      status: "ok",
+      catalogStatus: "ok",
+      themes: [official("a", "installed"), official("b")],
+    });
     await settle();
     assert.ok(
       cardButton(h, "b", ".theme-official-download-btn").disabled === false,
-      "the neighbor recovers once the fresh list lands",
+      "the neighbor recovers once the fresh list lands"
     );
   });
 
   test("PR #1088 follow-up: the terminal refresh is shared while it is in flight", async () => {
-    const h = createHarness({ localThemes: [builtin()], officialThemes: [official("a"), official("b")] });
+    const h = createHarness({
+      localThemes: [builtin()],
+      officialThemes: [official("a"), official("b")],
+    });
     const remote = deferred();
     h.setListOfficialThemes(() => remote.promise);
     h.mount();
@@ -874,7 +1097,10 @@ describe("official terminal refresh freshness", () => {
     const snapshot = { id: "a", phase: "installing", receivedBytes: 100, totalBytes: 100 };
     const h = createHarness({
       localThemes: [builtin()],
-      officialThemes: [official("a", "available", { officialThemeProgress: snapshot }), official("b")],
+      officialThemes: [
+        official("a", "available", { officialThemeProgress: snapshot }),
+        official("b"),
+      ],
       operation: { id: "a", phase: "installing", receivedBytes: 100, totalBytes: 100 },
     });
     h.mount();
@@ -886,7 +1112,7 @@ describe("official terminal refresh freshness", () => {
     // and keeps the neighbor disabled.
     assert.ok(
       cardButton(h, "b", ".theme-official-download-btn").disabled,
-      "a snapshot from a post-operation read is trusted again",
+      "a snapshot from a post-operation read is trusted again"
     );
   });
 
@@ -914,7 +1140,12 @@ describe("official terminal refresh freshness", () => {
       catalogStatus: "ok",
       themes: [
         official("a", "available", {
-          officialThemeProgress: { id: "a", phase: "installing", receivedBytes: 100, totalBytes: 100 },
+          officialThemeProgress: {
+            id: "a",
+            phase: "installing",
+            receivedBytes: 100,
+            totalBytes: 100,
+          },
         }),
         official("b"),
         official("c", "error", { officialThemeError: { message: "failed" } }),
@@ -923,32 +1154,43 @@ describe("official terminal refresh freshness", () => {
     await flush();
     await flush();
 
-    assert.strictEqual(h.listOfficialThemesCalls, 2, "a fresh read is issued after the stale bootstrap reply");
+    assert.strictEqual(
+      h.listOfficialThemesCalls,
+      2,
+      "a fresh read is issued after the stale bootstrap reply"
+    );
     assert.ok(
       h.card("a").querySelector(".theme-official-progress") === null,
-      "the stale snapshot is hidden before the fresh read lands",
+      "the stale snapshot is hidden before the fresh read lands"
     );
     assert.ok(
       cardButton(h, "b", ".theme-official-download-btn").disabled,
-      "neighbors stay disabled until the fresh read lands",
+      "neighbors stay disabled until the fresh read lands"
     );
 
     terminal.resolve({
       status: "ok",
       catalogStatus: "ok",
-      themes: [official("a", "installed"), official("b"), official("c", "error", { officialThemeError: { message: "failed" } })],
+      themes: [
+        official("a", "installed"),
+        official("b"),
+        official("c", "error", { officialThemeError: { message: "failed" } }),
+      ],
     });
     await settle();
 
     assert.ok(h.card("a").querySelector(".theme-uninstall-btn"), "a shows the installed state");
-    assert.ok(h.card("a").querySelector(".theme-official-progress") === null, "a has no progress bar");
+    assert.ok(
+      h.card("a").querySelector(".theme-official-progress") === null,
+      "a has no progress bar"
+    );
     assert.ok(
       cardButton(h, "b", ".theme-official-download-btn").disabled === false,
-      "b recovers after the fresh read lands",
+      "b recovers after the fresh read lands"
     );
     assert.ok(
       cardButton(h, "c", ".theme-official-retry-btn").disabled === false,
-      "c recovers after the fresh read lands",
+      "c recovers after the fresh read lands"
     );
   });
 
@@ -957,7 +1199,12 @@ describe("official terminal refresh freshness", () => {
       localThemes: [builtin()],
       officialThemes: [
         official("a", "available", {
-          officialThemeProgress: { id: "a", phase: "installing", receivedBytes: 100, totalBytes: 100 },
+          officialThemeProgress: {
+            id: "a",
+            phase: "installing",
+            receivedBytes: 100,
+            totalBytes: 100,
+          },
         }),
         official("b"),
       ],
@@ -973,12 +1220,24 @@ describe("official terminal refresh freshness", () => {
 
     // The second idle arrives only after the terminal read is already in flight.
     h.progress(idle);
-    terminal.resolve({ status: "ok", catalogStatus: "ok", themes: [official("a", "installed"), official("b")] });
+    terminal.resolve({
+      status: "ok",
+      catalogStatus: "ok",
+      themes: [official("a", "installed"), official("b")],
+    });
     await settle();
 
     assert.ok(h.core.ops.officialProgressSnapshotsTrusted(), "the fresh read is trusted");
-    assert.strictEqual(h.core.runtime.officialThemeEndCount, 1, "the late idle is not another observed end");
-    assert.strictEqual(h.core.runtime.officialThemeListEndCount, 1, "the terminal read records the end");
+    assert.strictEqual(
+      h.core.runtime.officialThemeEndCount,
+      1,
+      "the late idle is not another observed end"
+    );
+    assert.strictEqual(
+      h.core.runtime.officialThemeListEndCount,
+      1,
+      "the terminal read records the end"
+    );
   });
 
   test("PR #1088 follow-up: a kept old list after a terminal refresh does not re-trust its snapshot", async () => {
@@ -998,10 +1257,13 @@ describe("official terminal refresh freshness", () => {
     h.progress(idle);
     await settle();
 
-    assert.ok(h.card("a").querySelector(".theme-official-progress") === null, "the kept stale snapshot is not shown");
+    assert.ok(
+      h.card("a").querySelector(".theme-official-progress") === null,
+      "the kept stale snapshot is not shown"
+    );
     assert.ok(
       cardButton(h, "b", ".theme-official-download-btn").disabled === false,
-      "keeping the old list must not leave neighbors disabled",
+      "keeping the old list must not leave neighbors disabled"
     );
   });
 
@@ -1026,17 +1288,25 @@ describe("official terminal refresh freshness", () => {
     assert.ok(h.core.runtime.officialThemeEndRefresh, "the refresh is still in flight");
     assert.ok(
       cardButton(h, "b", ".theme-official-download-btn").disabled,
-      "neighbors stay disabled while the official read is pending",
+      "neighbors stay disabled while the official read is pending"
     );
-    assert.strictEqual(h.renderLog.length, renders, "no completion render before the official read lands");
+    assert.strictEqual(
+      h.renderLog.length,
+      renders,
+      "no completion render before the official read lands"
+    );
 
-    remote.resolve({ status: "ok", catalogStatus: "ok", themes: [official("a", "installed"), official("b")] });
+    remote.resolve({
+      status: "ok",
+      catalogStatus: "ok",
+      themes: [official("a", "installed"), official("b")],
+    });
     await settle();
 
     assert.ok(h.card("a").querySelector(".theme-uninstall-btn"), "a shows the installed state");
     assert.ok(
       cardButton(h, "b", ".theme-official-download-btn").disabled === false,
-      "neighbors recover after the official read lands",
+      "neighbors recover after the official read lands"
     );
   });
 
@@ -1055,10 +1325,13 @@ describe("official terminal refresh freshness", () => {
     h.progress(idle);
     await settle();
 
-    assert.ok(h.card("a").querySelector(".theme-official-progress") === null, "no stale progress bar");
+    assert.ok(
+      h.card("a").querySelector(".theme-official-progress") === null,
+      "no stale progress bar"
+    );
     assert.ok(
       cardButton(h, "b", ".theme-official-download-btn").disabled === false,
-      "neighbor buttons recover after a failed refresh",
+      "neighbor buttons recover after a failed refresh"
     );
   });
 

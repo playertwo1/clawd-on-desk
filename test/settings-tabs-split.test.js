@@ -10,7 +10,8 @@ const SRC_DIR = path.join(__dirname, "..", "src");
 const I18N = path.join(SRC_DIR, "settings-i18n.js");
 const LANGUAGE_PICKER_JS = path.join(SRC_DIR, "language-picker.js");
 const ANIM_MERGE = path.join(SRC_DIR, "settings-anim-overrides-merge.js");
-const UI_CORE = path.join(SRC_DIR, "settings-ui-core.js");
+const { getSettingsUiCoreScriptPaths } = require("./helpers/settings-ui-core-scripts");
+const UI_CORE_SCRIPTS = getSettingsUiCoreScriptPaths(SRC_DIR);
 const FEISHU_APPROVAL_RECIPIENT = path.join(SRC_DIR, "feishu-approval-recipient.js");
 const TELEGRAM_APPROVAL_TAB = path.join(SRC_DIR, "settings-tab-telegram-approval.js");
 const MOBILE_TAB = path.join(SRC_DIR, "settings-tab-mobile.js");
@@ -384,7 +385,7 @@ class FakeElement {
     if (tagAttribute) {
       return (
         this.tagName.toLowerCase() === tagAttribute[1].toLowerCase() &&
-        Object.prototype.hasOwnProperty.call(this.attributes, tagAttribute[2])
+        Object.hasOwn(this.attributes, tagAttribute[2])
       );
     }
     return this.tagName.toLowerCase() === selector.toLowerCase();
@@ -642,7 +643,9 @@ function createHarness({
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(LANGUAGE_PICKER_JS, "utf8"), context);
   vm.runInContext(fs.readFileSync(ANIM_MERGE, "utf8"), context);
-  vm.runInContext(fs.readFileSync(UI_CORE, "utf8"), context);
+  for (const scriptPath of UI_CORE_SCRIPTS) {
+    vm.runInContext(fs.readFileSync(scriptPath, "utf8"), context);
+  }
   for (const file of Object.values(TAB_FILES)) {
     vm.runInContext(fs.readFileSync(path.join(SRC_DIR, file), "utf8"), context);
   }
@@ -2306,7 +2309,9 @@ describe("settings tab split", () => {
       context.globalThis = context;
       vm.createContext(context);
       vm.runInContext(fs.readFileSync(ANIM_MERGE, "utf8"), context);
-      vm.runInContext(fs.readFileSync(UI_CORE, "utf8"), context);
+      for (const scriptPath of UI_CORE_SCRIPTS) {
+        vm.runInContext(fs.readFileSync(scriptPath, "utf8"), context);
+      }
       return context.ClawdSettingsCore;
     }
 

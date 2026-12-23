@@ -1,4 +1,11 @@
-const { formatDetail, formatReminderReason, truncate, parseMcpToolName, detectIrreversible, shouldScanIrreversibleCommand } = window.ClawdBubbleFormat;
+const {
+  formatDetail,
+  formatReminderReason,
+  truncate,
+  parseMcpToolName,
+  detectIrreversible,
+  shouldScanIrreversibleCommand,
+} = window.ClawdBubbleFormat;
 const card = document.getElementById("card");
 const toolPill = document.getElementById("toolPill");
 const toolPillText = document.getElementById("toolPillText");
@@ -56,7 +63,6 @@ let lastMeasuredViewportWidth = 0;
 
 // Mirrors body { padding: 6px; } above. Keep this in sync if the body padding changes.
 const BUBBLE_BODY_PADDING_Y = 12;
-const MIN_ELICITATION_FORM_HEIGHT = 80;
 const ELICITATION_OTHER_KEY = "__other__";
 
 function setSessionTag(data) {
@@ -73,7 +79,6 @@ function setSessionTag(data) {
     sessionTag.classList.remove("visible");
   }
 }
-
 
 const BUBBLE_STRINGS = {
   en: {
@@ -92,8 +97,10 @@ const BUBBLE_STRINGS = {
     allow: "Allow",
     deny: "Deny",
     alwaysAllowBlanket: "Always Allow (blanket)",
-    alwaysAllowBlanketTitle: "Warning: {agent}'s 'always' rule auto-approves every subsequent tool call of the same category in this session (including rm and similar destructive commands). The rule lives only in memory — restart {agent} to revoke.",
-    alwaysAllowBlanketTitleV2: "Warning: {agent}'s 'always' rule auto-approves every subsequent tool call of the same category in this session (including rm and similar destructive commands). The rule is kept in {agent}'s background service, so closing or restarting the {agent} terminal does not revoke it; it lasts until that background service restarts.",
+    alwaysAllowBlanketTitle:
+      "Warning: {agent}'s 'always' rule auto-approves every subsequent tool call of the same category in this session (including rm and similar destructive commands). The rule lives only in memory — restart {agent} to revoke.",
+    alwaysAllowBlanketTitleV2:
+      "Warning: {agent}'s 'always' rule auto-approves every subsequent tool call of the same category in this session (including rm and similar destructive commands). The rule is kept in {agent}'s background service, so closing or restarting the {agent} terminal does not revoke it; it lasts until that background service restarts.",
     needsInput: "Needs Input",
     questionDeliveryUnconfirmed: "This answer was not confirmed. Answer in the agent.",
     goToTerminal: "Go to Terminal",
@@ -148,7 +155,8 @@ const BUBBLE_STRINGS = {
     questionCount: "Questions: {count}",
   },
   zh: {
-    irreversibleHint: "\u7834\u574F\u6027\u64CD\u4F5C\u2014\u2014\u53EF\u80FD\u65E0\u6CD5\u6062\u590D",
+    irreversibleHint:
+      "\u7834\u574F\u6027\u64CD\u4F5C\u2014\u2014\u53EF\u80FD\u65E0\u6CD5\u6062\u590D",
     reminderHeldHint: "已暂停自动批准：{reason}",
     reviewHeldHint: "已暂停自动批准：外部审查",
     reviewWarningHint: "外部审查标记了警告",
@@ -163,8 +171,10 @@ const BUBBLE_STRINGS = {
     allow: "\u6279\u51C6",
     deny: "\u62D2\u7EDD",
     alwaysAllowBlanket: "\u59CB\u7EC8\u5141\u8BB8\uFF08\u901A\u914D\uFF09",
-    alwaysAllowBlanketTitle: "\u8B66\u544A\uFF1A{agent} \u7684 always \u89C4\u5219\u4F1A\u8BA9\u672C\u6B21 session \u5185\u4E0B\u4E00\u6B21\u6240\u6709\u540C\u7C7B\u5DE5\u5177\u8C03\u7528\u81EA\u52A8\u653E\u884C\uFF08\u5305\u62EC rm \u7B49\u5371\u9669\u547D\u4EE4\uFF09\u3002\u8BE5\u89C4\u5219\u53EA\u5728\u5185\u5B58\u4E2D\uFF0C\u91CD\u542F {agent} \u5373\u6062\u590D\u3002",
-    alwaysAllowBlanketTitleV2: "\u8B66\u544A\uFF1A{agent} \u7684 always \u89C4\u5219\u4F1A\u8BA9\u672C\u6B21 session \u5185\u4E4B\u540E\u6240\u6709\u540C\u7C7B\u5DE5\u5177\u8C03\u7528\u81EA\u52A8\u653E\u884C\uFF08\u5305\u62EC rm \u7B49\u5371\u9669\u547D\u4EE4\uFF09\u3002\u8BE5\u89C4\u5219\u4FDD\u5B58\u5728 {agent} \u7684\u540E\u53F0\u670D\u52A1\u4E2D\uFF0C\u5173\u95ED\u6216\u91CD\u5F00 {agent} \u7EC8\u7AEF\u4E0D\u4F1A\u64A4\u9500\uFF0C\u8981\u7B49\u540E\u53F0\u670D\u52A1\u91CD\u542F\u624D\u4F1A\u6E05\u9664\u3002",
+    alwaysAllowBlanketTitle:
+      "\u8B66\u544A\uFF1A{agent} \u7684 always \u89C4\u5219\u4F1A\u8BA9\u672C\u6B21 session \u5185\u4E0B\u4E00\u6B21\u6240\u6709\u540C\u7C7B\u5DE5\u5177\u8C03\u7528\u81EA\u52A8\u653E\u884C\uFF08\u5305\u62EC rm \u7B49\u5371\u9669\u547D\u4EE4\uFF09\u3002\u8BE5\u89C4\u5219\u53EA\u5728\u5185\u5B58\u4E2D\uFF0C\u91CD\u542F {agent} \u5373\u6062\u590D\u3002",
+    alwaysAllowBlanketTitleV2:
+      "\u8B66\u544A\uFF1A{agent} \u7684 always \u89C4\u5219\u4F1A\u8BA9\u672C\u6B21 session \u5185\u4E4B\u540E\u6240\u6709\u540C\u7C7B\u5DE5\u5177\u8C03\u7528\u81EA\u52A8\u653E\u884C\uFF08\u5305\u62EC rm \u7B49\u5371\u9669\u547D\u4EE4\uFF09\u3002\u8BE5\u89C4\u5219\u4FDD\u5B58\u5728 {agent} \u7684\u540E\u53F0\u670D\u52A1\u4E2D\uFF0C\u5173\u95ED\u6216\u91CD\u5F00 {agent} \u7EC8\u7AEF\u4E0D\u4F1A\u64A4\u9500\uFF0C\u8981\u7B49\u540E\u53F0\u670D\u52A1\u91CD\u542F\u624D\u4F1A\u6E05\u9664\u3002",
     needsInput: "\u9700\u8981\u8F93\u5165",
     questionDeliveryUnconfirmed: "回答未获确认，请在代理中回答。",
     goToTerminal: "\u524D\u5F80\u7EC8\u7AEF",
@@ -179,10 +189,12 @@ const BUBBLE_STRINGS = {
     otherPlaceholder: "\u8F93\u5165\u4F60\u7684\u56DE\u7B54\u2026",
     otherAnswerLabel: "\u81EA\u5B9A\u4E49\u56DE\u7B54",
     codexPermission: "Codex \u6743\u9650\u8BF7\u6C42",
-    codexRemoteWaiting: "\u90A3\u53F0\u7535\u8111\u4E0A\u7684 Codex \u53EF\u80FD\u5728\u7B49\u4F60\u786E\u8BA4",
+    codexRemoteWaiting:
+      "\u90A3\u53F0\u7535\u8111\u4E0A\u7684 Codex \u53EF\u80FD\u5728\u7B49\u4F60\u786E\u8BA4",
     codexToolApproval: "Codex \u5DE5\u5177\u8C03\u7528\u5BA1\u6279",
     kimiPermission: "Kimi \u6743\u9650\u8BF7\u6C42",
-    checkKimiTerminal: "\u8BF7\u5728 Kimi \u7EC8\u7AEF\u4E2D\u6279\u51C6\u6216\u62D2\u7EDD\u8BE5\u8BF7\u6C42\u3002",
+    checkKimiTerminal:
+      "\u8BF7\u5728 Kimi \u7EC8\u7AEF\u4E2D\u6279\u51C6\u6216\u62D2\u7EDD\u8BE5\u8BF7\u6C42\u3002",
     gotIt: "\u77E5\u9053\u4E86",
     codexNeedsInput: "Codex \u9700\u8981\u4F60\u7684\u56DE\u7B54",
     kiroWaitingApproval: "Kiro 在等你确认",
@@ -219,7 +231,8 @@ const BUBBLE_STRINGS = {
     questionCount: "{count} \u4E2A\u95EE\u9898",
   },
   "zh-TW": {
-    irreversibleHint: "\u7834\u58DE\u6027\u64CD\u4F5C\u2014\u2014\u53EF\u80FD\u7121\u6CD5\u5FA9\u539F",
+    irreversibleHint:
+      "\u7834\u58DE\u6027\u64CD\u4F5C\u2014\u2014\u53EF\u80FD\u7121\u6CD5\u5FA9\u539F",
     reminderHeldHint: "已暫停自動允許：{reason}",
     reviewHeldHint: "已暫停自動允許：外部審查",
     reviewWarningHint: "外部審查標記了警告",
@@ -234,8 +247,10 @@ const BUBBLE_STRINGS = {
     allow: "允許",
     deny: "拒絕",
     alwaysAllowBlanket: "一律允許（全部）",
-    alwaysAllowBlanketTitle: "警告：{agent} 的 'always' 規則會自動允許本次工作階段中後續所有同類工具呼叫（包含 rm 等破壞性命令）。此規則只儲存在記憶體中，重新啟動 {agent} 即可取消此規則。",
-    alwaysAllowBlanketTitleV2: "警告：{agent} 的 'always' 規則會自動允許本次工作階段中後續所有同類工具呼叫（包含 rm 等破壞性命令）。此規則儲存在 {agent} 的背景服務中，關閉或重新開啟 {agent} 終端不會取消，必須等到背景服務重新啟動才會清除。",
+    alwaysAllowBlanketTitle:
+      "警告：{agent} 的 'always' 規則會自動允許本次工作階段中後續所有同類工具呼叫（包含 rm 等破壞性命令）。此規則只儲存在記憶體中，重新啟動 {agent} 即可取消此規則。",
+    alwaysAllowBlanketTitleV2:
+      "警告：{agent} 的 'always' 規則會自動允許本次工作階段中後續所有同類工具呼叫（包含 rm 等破壞性命令）。此規則儲存在 {agent} 的背景服務中，關閉或重新開啟 {agent} 終端不會取消，必須等到背景服務重新啟動才會清除。",
     needsInput: "需要回應",
     questionDeliveryUnconfirmed: "回答未獲確認，請在代理中回答。",
     goToTerminal: "跳至終端機",
@@ -290,7 +305,8 @@ const BUBBLE_STRINGS = {
     questionCount: "{count} 個問題",
   },
   ko: {
-    irreversibleHint: "\uD30C\uAD34\uC801 \uC791\uC5C5 \u2014 \uBCF5\uAD6C\uB418\uC9C0 \uC54A\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4",
+    irreversibleHint:
+      "\uD30C\uAD34\uC801 \uC791\uC5C5 \u2014 \uBCF5\uAD6C\uB418\uC9C0 \uC54A\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4",
     reminderHeldHint: "자동 승인을 일시 중지했습니다: {reason}",
     reviewHeldHint: "자동 승인을 일시 중지했습니다: 외부 검토",
     reviewWarningHint: "외부 검토에서 경고가 표시되었습니다",
@@ -305,8 +321,10 @@ const BUBBLE_STRINGS = {
     allow: "\uD5C8\uC6A9",
     deny: "\uAC70\uBD80",
     alwaysAllowBlanket: "\uD56D\uC0C1 \uD5C8\uC6A9 (\uC804\uCCB4)",
-    alwaysAllowBlanketTitle: "\uACBD\uACE0: {agent}\uC758 'always' \uADDC\uCE59\uC740 \uC774 \uC138\uC158\uC5D0\uC11C \uAC19\uC740 \uC885\uB958\uC758 \uC774\uD6C4 \uBAA8\uB4E0 \uB3C4\uAD6C \uD638\uCD9C\uC744 \uC790\uB3D9 \uC2B9\uC778\uD569\uB2C8\uB2E4. (rm \uAC19\uC740 \uD30C\uAD34\uC801 \uBA85\uB839 \uD3EC\uD568) \uC774 \uADDC\uCE59\uC740 \uBA54\uBAA8\uB9AC\uC5D0\uB9CC \uB0A8\uC73C\uBA70, {agent}\uB97C \uC7AC\uC2DC\uC791\uD558\uBA74 \uD574\uC81C\uB429\uB2C8\uB2E4.",
-    alwaysAllowBlanketTitleV2: "\uACBD\uACE0: {agent}\uC758 'always' \uADDC\uCE59\uC740 \uC774 \uC138\uC158\uC5D0\uC11C \uAC19\uC740 \uC885\uB958\uC758 \uC774\uD6C4 \uBAA8\uB4E0 \uB3C4\uAD6C \uD638\uCD9C\uC744 \uC790\uB3D9 \uC2B9\uC778\uD569\uB2C8\uB2E4(rm \uAC19\uC740 \uD30C\uAD34\uC801 \uBA85\uB839 \uD3EC\uD568). \uC774 \uADDC\uCE59\uC740 {agent}\uC758 \uBC31\uADF8\uB77C\uC6B4\uB4DC \uC11C\uBE44\uC2A4\uC5D0 \uC800\uC7A5\uB418\uBBC0\uB85C {agent} \uD130\uBBF8\uB110\uC744 \uB2EB\uAC70\uB098 \uB2E4\uC2DC \uC2DC\uC791\uD574\uB3C4 \uD574\uC81C\uB418\uC9C0 \uC54A\uC73C\uBA70, \uD574\uB2F9 \uBC31\uADF8\uB77C\uC6B4\uB4DC \uC11C\uBE44\uC2A4\uAC00 \uC7AC\uC2DC\uC791\uB418\uC5B4\uC57C \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.",
+    alwaysAllowBlanketTitle:
+      "\uACBD\uACE0: {agent}\uC758 'always' \uADDC\uCE59\uC740 \uC774 \uC138\uC158\uC5D0\uC11C \uAC19\uC740 \uC885\uB958\uC758 \uC774\uD6C4 \uBAA8\uB4E0 \uB3C4\uAD6C \uD638\uCD9C\uC744 \uC790\uB3D9 \uC2B9\uC778\uD569\uB2C8\uB2E4. (rm \uAC19\uC740 \uD30C\uAD34\uC801 \uBA85\uB839 \uD3EC\uD568) \uC774 \uADDC\uCE59\uC740 \uBA54\uBAA8\uB9AC\uC5D0\uB9CC \uB0A8\uC73C\uBA70, {agent}\uB97C \uC7AC\uC2DC\uC791\uD558\uBA74 \uD574\uC81C\uB429\uB2C8\uB2E4.",
+    alwaysAllowBlanketTitleV2:
+      "\uACBD\uACE0: {agent}\uC758 'always' \uADDC\uCE59\uC740 \uC774 \uC138\uC158\uC5D0\uC11C \uAC19\uC740 \uC885\uB958\uC758 \uC774\uD6C4 \uBAA8\uB4E0 \uB3C4\uAD6C \uD638\uCD9C\uC744 \uC790\uB3D9 \uC2B9\uC778\uD569\uB2C8\uB2E4(rm \uAC19\uC740 \uD30C\uAD34\uC801 \uBA85\uB839 \uD3EC\uD568). \uC774 \uADDC\uCE59\uC740 {agent}\uC758 \uBC31\uADF8\uB77C\uC6B4\uB4DC \uC11C\uBE44\uC2A4\uC5D0 \uC800\uC7A5\uB418\uBBC0\uB85C {agent} \uD130\uBBF8\uB110\uC744 \uB2EB\uAC70\uB098 \uB2E4\uC2DC \uC2DC\uC791\uD574\uB3C4 \uD574\uC81C\uB418\uC9C0 \uC54A\uC73C\uBA70, \uD574\uB2F9 \uBC31\uADF8\uB77C\uC6B4\uB4DC \uC11C\uBE44\uC2A4\uAC00 \uC7AC\uC2DC\uC791\uB418\uC5B4\uC57C \uC0AC\uB77C\uC9D1\uB2C8\uB2E4.",
     needsInput: "\uC785\uB825 \uD544\uC694",
     questionDeliveryUnconfirmed: "답변이 확인되지 않았습니다. 에이전트에서 답변하세요.",
     goToTerminal: "\uD130\uBBF8\uB110\uB85C \uC774\uB3D9",
@@ -315,16 +333,19 @@ const BUBBLE_STRINGS = {
     previousQuestion: "\uC774\uC804",
     questionProgress: "{current} / {total}",
     chooseOneOption: "\uD56D\uBAA9 \uD558\uB098\uB97C \uC120\uD0DD\uD558\uC138\uC694",
-    chooseAtLeastOneOption: "\uC5EC\uB7EC \uD56D\uBAA9 \uC120\uD0DD \uAC00\uB2A5, \uCD5C\uC18C \uD558\uB098 \uC120\uD0DD",
+    chooseAtLeastOneOption:
+      "\uC5EC\uB7EC \uD56D\uBAA9 \uC120\uD0DD \uAC00\uB2A5, \uCD5C\uC18C \uD558\uB098 \uC120\uD0DD",
     questionLabel: "\uC9C8\uBB38 {index}",
     other: "\uAE30\uD0C0",
     otherPlaceholder: "\uC9C1\uC811 \uC785\uB825\u2026",
     otherAnswerLabel: "\uC9C1\uC811 \uC785\uB825 \uB2F5\uBCC0",
     codexPermission: "Codex \uAD8C\uD55C \uC694\uCCAD",
-    codexRemoteWaiting: "\uADF8 \uCEF4\uD4E8\uD130\uC758 Codex\uAC00 \uD655\uC778\uC744 \uAE30\uB2E4\uB9AC\uACE0 \uC788\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4",
+    codexRemoteWaiting:
+      "\uADF8 \uCEF4\uD4E8\uD130\uC758 Codex\uAC00 \uD655\uC778\uC744 \uAE30\uB2E4\uB9AC\uACE0 \uC788\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4",
     codexToolApproval: "Codex \uB3C4\uAD6C \uD638\uCD9C \uC2B9\uC778",
     kimiPermission: "Kimi \uAD8C\uD55C \uC694\uCCAD",
-    checkKimiTerminal: "Kimi \uD130\uBBF8\uB110\uC5D0\uC11C \uC774 \uC694\uCCAD\uC744 \uD5C8\uC6A9\uD558\uAC70\uB098 \uAC70\uBD80\uD558\uC138\uC694.",
+    checkKimiTerminal:
+      "Kimi \uD130\uBBF8\uB110\uC5D0\uC11C \uC774 \uC694\uCCAD\uC744 \uD5C8\uC6A9\uD558\uAC70\uB098 \uAC70\uBD80\uD558\uC138\uC694.",
     gotIt: "\uD655\uC778",
     codexNeedsInput: "Codex\uC5D0 \uC785\uB825\uC774 \uD544\uC694\uD569\uB2C8\uB2E4",
     kiroWaitingApproval: "Kiro가 확인을 기다리고 있습니다",
@@ -332,7 +353,8 @@ const BUBBLE_STRINGS = {
     goToKiro: "Kiro로 이동",
     kiroReminderReadOnly: "Kiro에서 확인하세요. 결정은 사용자에게 맡깁니다.",
     goToCodex: "Codex\uB85C \uC774\uB3D9",
-    answerInCodex: "Codex\uC5D0\uC11C \uB2F5\uBCC0\uC744 \uC120\uD0DD\uD558\uAC70\uB098 \uC785\uB825\uD558\uC138\uC694.",
+    answerInCodex:
+      "Codex\uC5D0\uC11C \uB2F5\uBCC0\uC744 \uC120\uD0DD\uD558\uAC70\uB098 \uC785\uB825\uD558\uC138\uC694.",
     claudeNeedsInput: "Claude\uC5D0 \uC785\uB825\uC774 \uD544\uC694\uD569\uB2C8\uB2E4",
     goToClaude: "Claude\uB85C \uC774\uB3D9",
     answerInClaude: "Claude Desktop\uC5D0\uC11C \uB2F5\uBCC0\uC744 \uC120\uD0DD\uD558\uC138\uC694.",
@@ -342,7 +364,8 @@ const BUBBLE_STRINGS = {
     antigravityNeedsInput: "Antigravity에 입력이 필요합니다",
     goToAntigravity: "Antigravity로 이동",
     answerInAntigravity: "Antigravity에서 답변하세요.",
-    returnToRemoteCodex: "\uC6D0\uACA9 Codex \uD130\uBBF8\uB110\uB85C \uB3CC\uC544\uAC00 \uB2F5\uBCC0\uD558\uC138\uC694.",
+    returnToRemoteCodex:
+      "\uC6D0\uACA9 Codex \uD130\uBBF8\uB110\uB85C \uB3CC\uC544\uAC00 \uB2F5\uBCC0\uD558\uC138\uC694.",
     otherInCodex: "\uAE30\uD0C0 (Codex\uC5D0\uC11C \uC785\uB825)",
     planReview: "\uACC4\uD68D \uAC80\uD1A0",
     approve: "\uC2B9\uC778",
@@ -357,11 +380,13 @@ const BUBBLE_STRINGS = {
     viewPlan: "\uACC4\uD68D \uBCF4\uAE30",
     answer: "\uB2F5\uBCC0",
     collapse: "\uC811\uAE30",
-    contentTruncated: "\uB0B4\uC6A9\uC774 \uB108\uBB34 \uCEE4\uC11C \uC798\uB838\uC2B5\uB2C8\uB2E4.",
+    contentTruncated:
+      "\uB0B4\uC6A9\uC774 \uB108\uBB34 \uCEE4\uC11C \uC798\uB838\uC2B5\uB2C8\uB2E4.",
     questionCount: "\uC9C8\uBB38 {count}\uAC1C",
   },
   ja: {
-    irreversibleHint: "\u7834\u58CA\u7684\u306A\u64CD\u4F5C \u2014 \u5FA9\u5143\u3067\u304D\u306A\u3044\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059",
+    irreversibleHint:
+      "\u7834\u58CA\u7684\u306A\u64CD\u4F5C \u2014 \u5FA9\u5143\u3067\u304D\u306A\u3044\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059",
     reminderHeldHint: "自動承認を一時停止しました：{reason}",
     reviewHeldHint: "自動承認を一時停止しました：外部レビュー",
     reviewWarningHint: "外部レビューが警告を付けました",
@@ -376,8 +401,10 @@ const BUBBLE_STRINGS = {
     allow: "許可",
     deny: "拒否",
     alwaysAllowBlanket: "常に許可（包括）",
-    alwaysAllowBlanketTitle: "警告: {agent} の 'always' ルールは、このセッション内で同じ種類の以後すべてのツール呼び出しを自動承認します（rm などの破壊的なコマンドを含む）。このルールはメモリ上だけに保存され、{agent} を再起動すると解除されます。",
-    alwaysAllowBlanketTitleV2: "警告: {agent} の 'always' ルールは、このセッション内で同じ種類の以後すべてのツール呼び出しを自動承認します（rm などの破壊的なコマンドを含む）。このルールは {agent} のバックグラウンドサービスに保存されるため、{agent} ターミナルを閉じたり再起動したりしても解除されず、バックグラウンドサービスが再起動するまで残ります。",
+    alwaysAllowBlanketTitle:
+      "警告: {agent} の 'always' ルールは、このセッション内で同じ種類の以後すべてのツール呼び出しを自動承認します（rm などの破壊的なコマンドを含む）。このルールはメモリ上だけに保存され、{agent} を再起動すると解除されます。",
+    alwaysAllowBlanketTitleV2:
+      "警告: {agent} の 'always' ルールは、このセッション内で同じ種類の以後すべてのツール呼び出しを自動承認します（rm などの破壊的なコマンドを含む）。このルールは {agent} のバックグラウンドサービスに保存されるため、{agent} ターミナルを閉じたり再起動したりしても解除されず、バックグラウンドサービスが再起動するまで残ります。",
     needsInput: "入力が必要",
     questionDeliveryUnconfirmed: "回答を確認できませんでした。エージェントで回答してください。",
     goToTerminal: "ターミナルへ移動",
@@ -447,8 +474,10 @@ const BUBBLE_STRINGS = {
     allow: "Permitir",
     deny: "Negar",
     alwaysAllowBlanket: "Sempre permitir (irrestrito)",
-    alwaysAllowBlanketTitle: "Aviso: a regra 'sempre' do {agent} aprova automaticamente todas as chamadas seguintes de ferramenta da mesma categoria nesta sessão (incluindo rm e outros comandos destrutivos). A regra vive só na memória — reinicie o {agent} para revogá-la.",
-    alwaysAllowBlanketTitleV2: "Aviso: a regra 'sempre' do {agent} aprova automaticamente todas as chamadas seguintes de ferramenta da mesma categoria nesta sessão (incluindo rm e outros comandos destrutivos). A regra fica no serviço em segundo plano do {agent}, portanto fechar ou reiniciar o terminal do {agent} não a revoga; ela permanece até o serviço em segundo plano reiniciar.",
+    alwaysAllowBlanketTitle:
+      "Aviso: a regra 'sempre' do {agent} aprova automaticamente todas as chamadas seguintes de ferramenta da mesma categoria nesta sessão (incluindo rm e outros comandos destrutivos). A regra vive só na memória — reinicie o {agent} para revogá-la.",
+    alwaysAllowBlanketTitleV2:
+      "Aviso: a regra 'sempre' do {agent} aprova automaticamente todas as chamadas seguintes de ferramenta da mesma categoria nesta sessão (incluindo rm e outros comandos destrutivos). A regra fica no serviço em segundo plano do {agent}, portanto fechar ou reiniciar o terminal do {agent} não a revoga; ela permanece até o serviço em segundo plano reiniciar.",
     needsInput: "Precisa de resposta",
     questionDeliveryUnconfirmed: "A resposta não foi confirmada. Responda no agente.",
     goToTerminal: "Ir para o terminal",
@@ -518,8 +547,10 @@ const BUBBLE_STRINGS = {
     allow: "Permitir",
     deny: "Denegar",
     alwaysAllowBlanket: "Permitir siempre (sin restricciones)",
-    alwaysAllowBlanketTitle: "Advertencia: la regla 'siempre' de {agent} aprueba automáticamente todas las llamadas posteriores a herramientas de la misma categoría durante esta sesión (incluidos rm y otros comandos destructivos). La regla solo se guarda en memoria; reinicia {agent} para revocarla.",
-    alwaysAllowBlanketTitleV2: "Advertencia: la regla 'siempre' de {agent} aprueba automáticamente todas las llamadas posteriores a herramientas de la misma categoría durante esta sesión (incluidos rm y otros comandos destructivos). La regla se guarda en el servicio en segundo plano de {agent}, así que cerrar o reiniciar la terminal de {agent} no la revoca; permanece hasta que ese servicio en segundo plano se reinicie.",
+    alwaysAllowBlanketTitle:
+      "Advertencia: la regla 'siempre' de {agent} aprueba automáticamente todas las llamadas posteriores a herramientas de la misma categoría durante esta sesión (incluidos rm y otros comandos destructivos). La regla solo se guarda en memoria; reinicia {agent} para revocarla.",
+    alwaysAllowBlanketTitleV2:
+      "Advertencia: la regla 'siempre' de {agent} aprueba automáticamente todas las llamadas posteriores a herramientas de la misma categoría durante esta sesión (incluidos rm y otros comandos destructivos). La regla se guarda en el servicio en segundo plano de {agent}, así que cerrar o reiniciar la terminal de {agent} no la revoca; permanece hasta que ese servicio en segundo plano se reinicie.",
     needsInput: "Necesita una respuesta",
     questionDeliveryUnconfirmed: "No se confirmó la respuesta. Responde en el agente.",
     goToTerminal: "Ir a la terminal",
@@ -601,7 +632,12 @@ function getSuggestionLabel(s, lang) {
     const tn = rule.toolName || s.toolName || "";
     if (rc) {
       if (rc.includes("**")) {
-        const dir = rc.split("**")[0].replace(/[\\/]$/, "").split(/[\\/]/).pop() || rc;
+        const dir =
+          rc
+            .split("**")[0]
+            .replace(/[\\/]$/, "")
+            .split(/[\\/]/)
+            .pop() || rc;
         return bubbleText(lang, "allowInDir", { tool: tn, dir });
       }
       const short = rc.length > 30 ? rc.slice(0, 29) + "\u2026" : rc;
@@ -638,7 +674,9 @@ function withUnconstrainedElicitationForm(fn) {
 function measureNaturalBubbleHeight() {
   return withUnconstrainedElicitationForm(() => {
     card.classList.add("measuring");
-    const height = Math.ceil(Math.max(card.offsetHeight, card.scrollHeight) + BUBBLE_BODY_PADDING_Y);
+    const height = Math.ceil(
+      Math.max(card.offsetHeight, card.scrollHeight) + BUBBLE_BODY_PADDING_Y
+    );
     card.classList.remove("measuring");
     return height;
   });
@@ -670,9 +708,8 @@ function scheduleBubbleHeightReport() {
     if (!currentData) return;
     const height = measureNaturalBubbleHeight();
     lastMeasuredViewportWidth = window.innerWidth;
-    const computed = typeof window.getComputedStyle === "function"
-      ? window.getComputedStyle(commandBlock)
-      : null;
+    const computed =
+      typeof window.getComputedStyle === "function" ? window.getComputedStyle(commandBlock) : null;
     const detailLineHeight = Number.parseFloat(computed && computed.lineHeight) || 18;
     const detailHeight = Math.max(detailScroll.scrollHeight || 0, commandBlock.scrollHeight || 0);
     window.bubbleAPI.reportHeight({
@@ -699,12 +736,19 @@ function renderIrreversibleBadge(data, isPlanReview = false) {
   // human's attention to destructive decisions. Allow/Deny semantics, the
   // suggestion buttons, and the no-decision fallback are untouched. textContent only.
   let hintInput = data.toolInput;
-  if (data.familyAgentId && shouldScanIrreversibleCommand(data.toolName)
-    && hintInput && !(typeof hintInput.command === "string" && hintInput.command)) {
+  if (
+    data.familyAgentId &&
+    shouldScanIrreversibleCommand(data.toolName) &&
+    hintInput &&
+    !(typeof hintInput.command === "string" && hintInput.command)
+  ) {
     if (typeof hintInput.resource === "string" && hintInput.resource) {
       hintInput = { ...hintInput, command: hintInput.resource };
-    } else if (Array.isArray(hintInput.resources) && hintInput.resources.length > 0
-      && hintInput.resources.every((resource) => typeof resource === "string")) {
+    } else if (
+      Array.isArray(hintInput.resources) &&
+      hintInput.resources.length > 0 &&
+      hintInput.resources.every((resource) => typeof resource === "string")
+    ) {
       hintInput = { ...hintInput, command: hintInput.resources.join("\n") };
     }
   }
@@ -715,37 +759,39 @@ function renderIrreversibleBadge(data, isPlanReview = false) {
   // long command sits past the preview cap the two disagree, and the hold is the
   // one that is right -- so it drives the badge instead of being filtered by the
   // local scan. Still display-only: nothing here decides Allow or Deny.
-  const reminderTag = typeof data.reminderTag === "string" && data.reminderTag
-    ? data.reminderTag
-    : null;
+  const reminderTag =
+    typeof data.reminderTag === "string" && data.reminderTag ? data.reminderTag : null;
   // The external review command's verdict, decided in the main process. The
   // note is its last stdout line (already bounded/control-stripped there).
   // Display-only, like the reminder badge: nothing in the renderer decides.
-  const reviewTag = typeof data.reviewTag === "string" && data.reviewTag
-    ? data.reviewTag
-    : null;
-  const reviewNote = typeof data.reviewNote === "string" && data.reviewNote
-    ? data.reviewNote
-    : null;
+  const reviewTag = typeof data.reviewTag === "string" && data.reviewTag ? data.reviewTag : null;
+  const reviewNote =
+    typeof data.reviewNote === "string" && data.reviewNote ? data.reviewNote : null;
   // Exit code 2 means the gate asked for a human AND said "this one is worth a
   // closer look". It must be visible, not just stored: the same badge gets a
   // second line so the distinction survives at a glance.
   const reviewWarning = reviewTag !== null && data.reviewWarning === true;
   const heldReasons = [];
   if (reminderTag) {
-    heldReasons.push(bubbleText(data.lang, "reminderHeldHint", {
-      reason: formatReminderReason(reminderTag, data.lang),
-    }));
+    heldReasons.push(
+      bubbleText(data.lang, "reminderHeldHint", {
+        reason: formatReminderReason(reminderTag, data.lang),
+      })
+    );
   }
   if (reviewTag) {
-    heldReasons.push(bubbleText(data.lang, "reviewHeldHint")
-      + (reviewNote ? ` \u2014 ${reviewNote}` : "")
-      + (reviewWarning ? ` (${bubbleText(data.lang, "reviewWarningHint")})` : ""));
+    heldReasons.push(
+      bubbleText(data.lang, "reviewHeldHint") +
+        (reviewNote ? ` \u2014 ${reviewNote}` : "") +
+        (reviewWarning ? ` (${bubbleText(data.lang, "reviewWarningHint")})` : "")
+    );
   }
   if ((heldReasons.length > 0 || irreversible) && !isPlanReview) {
-    irreversibleBadge.textContent = "\u26A0 " + (heldReasons.length > 0
-      ? heldReasons.join(" \u00B7 ")
-      : bubbleText(data.lang, "irreversibleHint"));
+    irreversibleBadge.textContent =
+      "\u26A0 " +
+      (heldReasons.length > 0
+        ? heldReasons.join(" \u00B7 ")
+        : bubbleText(data.lang, "irreversibleHint"));
     irreversibleBadge.setAttribute("data-reason", reminderTag || reviewTag || irreversible.tag);
     if (reviewWarning) irreversibleBadge.setAttribute("data-review-warning", "true");
     else irreversibleBadge.removeAttribute("data-review-warning");
@@ -775,9 +821,7 @@ function resetBubbleContent() {
     nativeQuestionOptions.classList.remove("visible");
   }
   card.classList.remove("kiro-desktop-reminder");
-  card.removeAttribute("role");
-  card.removeAttribute("tabindex");
-  card.removeAttribute("aria-label");
+  planFeedbackReturnFocusEl = null;
   commandBlock.style.display = "";
   commandBlock.textContent = "";
   irreversibleBadge.style.display = "none";
@@ -819,18 +863,21 @@ function resetBubbleContent() {
 
 function getCompactPreview(data) {
   if (data.isKiroDesktopNotify) {
-    return [data.toolInput?.question, bubbleText(data.lang, "kiroReminderReadOnly")].filter(Boolean).join("\n\n");
+    return [data.toolInput?.question, bubbleText(data.lang, "kiroReminderReadOnly")]
+      .filter(Boolean)
+      .join("\n\n");
   }
   if (elicitationMode || isNativeQuestionData(data)) {
-    const questions = data.toolInput && Array.isArray(data.toolInput.questions)
-      ? data.toolInput.questions
-      : [];
+    const questions =
+      data.toolInput && Array.isArray(data.toolInput.questions) ? data.toolInput.questions : [];
     const first = questions[0];
     return first && first.question ? first.question : bubbleText(data.lang, "needsInput");
   }
-  return formatDetail(data.toolName, data.toolInput, { isAntigravity: !!data.isAntigravity })
-    || commandBlock.textContent
-    || "";
+  return (
+    formatDetail(data.toolName, data.toolInput, { isAntigravity: !!data.isAntigravity }) ||
+    commandBlock.textContent ||
+    ""
+  );
 }
 
 function restoreDraftStateIfNeeded() {
@@ -842,7 +889,9 @@ function restoreDraftStateIfNeeded() {
     activeQuestionIndex = state.activeQuestionIndex;
     renderElicitationStep();
     if (currentData.questionAwaitingDelivery) {
-      elicitationForm.querySelectorAll("input, textarea").forEach(input => { input.disabled = true; });
+      elicitationForm.querySelectorAll("input, textarea").forEach((input) => {
+        input.disabled = true;
+      });
     }
   } else if (codexUserInputMode) {
     activeQuestionIndex = state.activeQuestionIndex;
@@ -860,9 +909,11 @@ function focusActiveElicitationControl() {
   const alreadyChecked = elicitationForm.querySelector(
     `input[name="elicitation-${activeQuestionIndex}"]:checked`
   );
-  const first = alreadyChecked || elicitationForm.querySelector(
-    `input[name="elicitation-${activeQuestionIndex}"]:not([data-other])`
-  );
+  const first =
+    alreadyChecked ||
+    elicitationForm.querySelector(
+      `input[name="elicitation-${activeQuestionIndex}"]:not([data-other])`
+    );
   if (first) first.focus();
 }
 
@@ -887,7 +938,12 @@ function applyPresentationView() {
 
   const compactPreview = getCompactPreview(data);
   compactBlock.textContent = compactPreview;
-  if (!elicitationMode && !codexUserInputMode && typeof data.detailText === "string" && data.detailText) {
+  if (
+    !elicitationMode &&
+    !codexUserInputMode &&
+    typeof data.detailText === "string" &&
+    data.detailText
+  ) {
     commandBlock.textContent = data.detailText;
   }
   detailTruncation.textContent = data.detailTruncated
@@ -895,30 +951,35 @@ function applyPresentationView() {
     : "";
   detailTruncation.classList.toggle("visible", data.detailTruncated === true);
 
-  const compactHidesSupplementaryActions = currentIsPlanReview || elicitationMode || codexUserInputMode;
-  const hiddenOptions = compactHidesSupplementaryActions
-    && (suggestionsContainer.children.length > 0 || footerSecondary.children.length > 0);
-  const detailDiffers = typeof data.detailText === "string"
-    && data.detailText
-    && data.detailText !== compactPreview;
-  const needsExpansion = !data.isKiroDesktopNotify && !codexUserInputMode && (
-    currentIsPlanReview
-    || elicitationMode
-    || detailDiffers
-    || compactContentOverflow
-    || data.detailTruncated === true
-    || hiddenOptions
-  );
+  const compactHidesSupplementaryActions =
+    currentIsPlanReview || elicitationMode || codexUserInputMode;
+  const hiddenOptions =
+    compactHidesSupplementaryActions &&
+    (suggestionsContainer.children.length > 0 || footerSecondary.children.length > 0);
+  const detailDiffers =
+    typeof data.detailText === "string" && data.detailText && data.detailText !== compactPreview;
+  const needsExpansion =
+    !data.isKiroDesktopNotify &&
+    !codexUserInputMode &&
+    (currentIsPlanReview ||
+      elicitationMode ||
+      detailDiffers ||
+      compactContentOverflow ||
+      data.detailTruncated === true ||
+      hiddenOptions);
   const expandLabel = currentIsPlanReview
     ? "viewPlan"
-    : (elicitationMode
+    : elicitationMode
       ? "answer"
-      : (hiddenOptions && !detailDiffers && !compactContentOverflow ? "moreOptions" : "viewDetails"));
+      : hiddenOptions && !detailDiffers && !compactContentOverflow
+        ? "moreOptions"
+        : "viewDetails";
   btnExpand.textContent = bubbleText(data.lang, expandLabel);
   if (elicitationMode) {
-    const questions = data.toolInput && Array.isArray(data.toolInput.questions)
-      ? data.toolInput.questions.length
-      : 0;
+    const questions =
+      data.toolInput && Array.isArray(data.toolInput.questions)
+        ? data.toolInput.questions.length
+        : 0;
     if (questions > 0) {
       btnExpand.textContent += ` · ${bubbleText(data.lang, "questionCount", { count: questions })}`;
     }
@@ -983,20 +1044,43 @@ function nativeQuestionCopy(data) {
   if (data && data.turnAskKind) {
     return {
       header: data.turnAskKind === "interrupted" ? "taskInterrupted" : "taskDone",
-      pill: String(data.turnAskAgentName || "").toUpperCase() + (data.turnAskInOrca ? " \u00b7 ORCA" : ""),
+      pill:
+        String(data.turnAskAgentName || "").toUpperCase() +
+        (data.turnAskInOrca ? " \u00b7 ORCA" : ""),
       tool: "ClaudeTurnAsk",
-      go: ({ "claude-code": "goToClaude", codex: "goToCodex", "antigravity-cli": "goToAntigravity" })[data.turnAskAgentId] || "goToTerminal",
+      go:
+        { "claude-code": "goToClaude", codex: "goToCodex", "antigravity-cli": "goToAntigravity" }[
+          data.turnAskAgentId
+        ] || "goToTerminal",
       hint: null,
     };
   }
-  const agent = data && data.isClaudeTurnAskNotify ? (data.turnAskAgentId || "claude-code") : "codex";
+  const agent = data && data.isClaudeTurnAskNotify ? data.turnAskAgentId || "claude-code" : "codex";
   if (agent === "claude-code") {
-    return { header: "claudeNeedsInput", pill: "CLAUDE", tool: "ClaudeTurnAsk", go: "goToClaude", hint: "answerInClaude" };
+    return {
+      header: "claudeNeedsInput",
+      pill: "CLAUDE",
+      tool: "ClaudeTurnAsk",
+      go: "goToClaude",
+      hint: "answerInClaude",
+    };
   }
   if (agent === "antigravity-cli") {
-    return { header: "antigravityNeedsInput", pill: "ANTIGRAVITY", tool: "ClaudeTurnAsk", go: "goToAntigravity", hint: "answerInAntigravity" };
+    return {
+      header: "antigravityNeedsInput",
+      pill: "ANTIGRAVITY",
+      tool: "ClaudeTurnAsk",
+      go: "goToAntigravity",
+      hint: "answerInAntigravity",
+    };
   }
-  return { header: "codexNeedsInput", pill: "CODEX", tool: "CodexUserInput", go: "goToCodex", hint: "answerInCodex" };
+  return {
+    header: "codexNeedsInput",
+    pill: "CODEX",
+    tool: "CodexUserInput",
+    go: "goToCodex",
+    hint: "answerInCodex",
+  };
 }
 
 function getQuestionLabel(question, questionIndex) {
@@ -1066,12 +1150,14 @@ function updateElicitationSubmitState() {
   }
   const total = elicitationQuestions.length;
   const currentComplete = total > 0 && isElicitationAnswerComplete(activeQuestionIndex);
-  const allComplete = total > 0 && elicitationQuestions.every((_, i) => isElicitationAnswerComplete(i));
+  const allComplete =
+    total > 0 && elicitationQuestions.every((_, i) => isElicitationAnswerComplete(i));
   const isLastQuestion = activeQuestionIndex >= total - 1;
 
-  elicitationProgress.textContent = total > 0
-    ? bubbleText(currentLang, "questionProgress", { current: activeQuestionIndex + 1, total })
-    : "";
+  elicitationProgress.textContent =
+    total > 0
+      ? bubbleText(currentLang, "questionProgress", { current: activeQuestionIndex + 1, total })
+      : "";
   elicitationProgress.classList.toggle("visible", total > 0);
 
   btnDeny.textContent = bubbleText(currentLang, "previousQuestion");
@@ -1092,8 +1178,11 @@ function collectElicitationAnswers() {
     const answerText = getElicitationAnswerText(i);
     if (!answerText) return null;
     if (currentData.isFamilyQuestion) {
-      answers[String(i)] = elicitationAnswers[i].selected.map(key => key === ELICITATION_OTHER_KEY
-        ? elicitationAnswers[i].otherText.trim() : getOptionAnswerLabel(question, key));
+      answers[String(i)] = elicitationAnswers[i].selected.map((key) =>
+        key === ELICITATION_OTHER_KEY
+          ? elicitationAnswers[i].otherText.trim()
+          : getOptionAnswerLabel(question, key)
+      );
     } else {
       answers[String(i)] = answerText;
     }
@@ -1239,7 +1328,9 @@ function createElicitationQuestionCard(question, questionIndex) {
       const shouldEscape = isEmpty || atStart;
       if (shouldEscape) {
         e.preventDefault();
-        const presetInputs = optionList.querySelectorAll(`input[name="elicitation-${questionIndex}"]:not([data-other])`);
+        const presetInputs = optionList.querySelectorAll(
+          `input[name="elicitation-${questionIndex}"]:not([data-other])`
+        );
         const target = presetInputs[presetInputs.length - 1];
         if (target) {
           target.focus();
@@ -1275,7 +1366,7 @@ function createElicitationQuestionCard(question, questionIndex) {
     }
   });
   if (!question.multiSelect) {
-    optionList.querySelectorAll("input[type=radio]").forEach(r => {
+    optionList.querySelectorAll("input[type=radio]").forEach((r) => {
       if (r !== otherInput) {
         r.addEventListener("change", () => updateOtherTextarea({ updateSubmitState: false }));
       }
@@ -1290,16 +1381,16 @@ function renderElicitationTerminalFallback(data) {
   const btn = document.createElement("button");
   btn.className = "btn-suggestion";
   btn.textContent = bubbleText(currentLang, "goToTerminal");
-    btn.addEventListener("click", () => {
-      btn.textContent = "...";
-      disableAll();
-      // Claude elicitation requires an explicit deny response to hand control
-      // back to its terminal prompt. Hermes clarify and ZCode questions treat
-      // deny as cancellation; deny-and-focus is normalized to a bodyless
-      // no-decision, which lets Hermes open its native clarification UI and
-      // ZCode keep its native question prompt.
-      window.bubbleAPI.decide(data && (data.isHermes || data.isZcode) ? "deny-and-focus" : "deny");
-    });
+  btn.addEventListener("click", () => {
+    btn.textContent = "...";
+    disableAll();
+    // Claude elicitation requires an explicit deny response to hand control
+    // back to its terminal prompt. Hermes clarify and ZCode questions treat
+    // deny as cancellation; deny-and-focus is normalized to a bodyless
+    // no-decision, which lets Hermes open its native clarification UI and
+    // ZCode keep its native question prompt.
+    window.bubbleAPI.decide(data && (data.isHermes || data.isZcode) ? "deny-and-focus" : "deny");
+  });
   footerSecondary.appendChild(btn);
   footerSecondary.classList.toggle("visible", currentExpanded);
 }
@@ -1341,9 +1432,7 @@ function renderElicitationStep() {
 
 function renderElicitationForm(data) {
   const input = data.elicitationDetailInput || data.toolInput;
-  elicitationQuestions = input && Array.isArray(input.questions)
-    ? input.questions
-    : [];
+  elicitationQuestions = input && Array.isArray(input.questions) ? input.questions : [];
   elicitationAnswers = {};
   activeQuestionIndex = 0;
   elicitationForm.classList.add("visible");
@@ -1409,11 +1498,13 @@ function renderCodexUserInputStep(data) {
   activeQuestionIndex = Math.max(0, Math.min(activeQuestionIndex, Math.max(0, total - 1)));
   elicitationForm.innerHTML = "";
   if (total) {
-    elicitationForm.appendChild(createCodexUserInputQuestionCard(
-      elicitationQuestions[activeQuestionIndex],
-      activeQuestionIndex,
-      nativeQuestionCopy(data).hint
-    ));
+    elicitationForm.appendChild(
+      createCodexUserInputQuestionCard(
+        elicitationQuestions[activeQuestionIndex],
+        activeQuestionIndex,
+        nativeQuestionCopy(data).hint
+      )
+    );
   }
   if (data.isRemote) {
     // The hint names the remote Codex terminal; the Claude card (#1326) has no
@@ -1425,9 +1516,10 @@ function renderCodexUserInputStep(data) {
       elicitationForm.appendChild(remoteHint);
     }
   }
-  elicitationProgress.textContent = total > 1
-    ? bubbleText(currentLang, "questionProgress", { current: activeQuestionIndex + 1, total })
-    : "";
+  elicitationProgress.textContent =
+    total > 1
+      ? bubbleText(currentLang, "questionProgress", { current: activeQuestionIndex + 1, total })
+      : "";
   elicitationProgress.classList.toggle("visible", total > 1);
   suggestionsContainer.innerHTML = "";
   if (activeQuestionIndex > 0) {
@@ -1457,32 +1549,33 @@ function renderCodexUserInputStep(data) {
 // line under the question. Codex keeps its original options-free card.
 function renderClaudeTurnAskOptions(data) {
   if (!nativeQuestionOptions || !data || !data.isClaudeTurnAskNotify) return;
-  const questions = data.toolInput && Array.isArray(data.toolInput.questions)
-    ? data.toolInput.questions
-    : [];
+  const questions =
+    data.toolInput && Array.isArray(data.toolInput.questions) ? data.toolInput.questions : [];
   const labels = (questions[0] && Array.isArray(questions[0].options) ? questions[0].options : [])
     .map((option) => (option && typeof option.label === "string" ? option.label.trim() : ""))
     .filter(Boolean);
   if (!labels.length) return;
-  nativeQuestionOptions.textContent = bubbleText(data.lang, "optionsInClaude", { options: labels.join(" · ") });
+  nativeQuestionOptions.textContent = bubbleText(data.lang, "optionsInClaude", {
+    options: labels.join(" · "),
+  });
   nativeQuestionOptions.classList.add("visible");
 }
 
 function renderCodexUserInputPreview(data) {
   codexUserInputMode = true;
-  elicitationQuestions = data.toolInput && Array.isArray(data.toolInput.questions)
-    ? data.toolInput.questions
-    : [];
+  elicitationQuestions =
+    data.toolInput && Array.isArray(data.toolInput.questions) ? data.toolInput.questions : [];
   activeQuestionIndex = 0;
   commandBlock.style.display = "none";
 }
 
 function show(data) {
-  const isPassiveRefresh = data.toolName === "CodexExec"
-    || data.toolName === "KimiPermission"
-    || isNativeQuestionData(data)
-    || data.isKiroDesktopNotify === true
-    || data.isFamilyQuestion === true;
+  const isPassiveRefresh =
+    data.toolName === "CodexExec" ||
+    data.toolName === "KimiPermission" ||
+    isNativeQuestionData(data) ||
+    data.isKiroDesktopNotify === true ||
+    data.isFamilyQuestion === true;
   if (currentData && !isPassiveRefresh) {
     currentData = {
       ...currentData,
@@ -1495,9 +1588,10 @@ function show(data) {
     };
     currentLang = currentData.lang || "en";
     setSessionTag(currentData);
-    const presentation = currentData.presentation && typeof currentData.presentation === "object"
-      ? currentData.presentation
-      : {};
+    const presentation =
+      currentData.presentation && typeof currentData.presentation === "object"
+        ? currentData.presentation
+        : {};
     currentExpanded = presentation.expanded === true;
     measurementEpoch = Number.isInteger(presentation.measurementEpoch)
       ? presentation.measurementEpoch
@@ -1521,25 +1615,22 @@ function show(data) {
     };
   }
   currentData = data;
-  const presentation = data.presentation && typeof data.presentation === "object"
-    ? data.presentation
-    : {};
+  const presentation =
+    data.presentation && typeof data.presentation === "object" ? data.presentation : {};
   currentExpanded = presentation.expanded === true;
   measurementEpoch = Number.isInteger(presentation.measurementEpoch)
     ? presentation.measurementEpoch
     : 0;
   resetBubbleContent();
   currentLang = data.lang || "en";
-  const interaction = data.interaction && typeof data.interaction === "object"
-    ? data.interaction
-    : null;
-  const interactionCapabilities = interaction && interaction.capabilities
-    ? interaction.capabilities
-    : {};
+  const interaction =
+    data.interaction && typeof data.interaction === "object" ? data.interaction : null;
+  const interactionCapabilities =
+    interaction && interaction.capabilities ? interaction.capabilities : {};
   const interactionIntent = interaction ? interaction.intent : "unknown";
   currentIsPlanReview = interactionIntent === "plan-review";
-  elicitationMode = interactionIntent === "human-question"
-    && interactionCapabilities.answerQuestions === true;
+  elicitationMode =
+    interactionIntent === "human-question" && interactionCapabilities.answerQuestions === true;
   setSessionTag(data);
 
   if (interactionIntent === "human-question" && !elicitationMode) {
@@ -1548,9 +1639,10 @@ function show(data) {
     // hand the request back to the agent's native UI.
     headerTitle.textContent = bubbleText(data.lang, "needsInput");
     toolPill.style.display = "none";
-    commandBlock.textContent = (data.questionDeliveryUnconfirmed
-      ? `${bubbleText(data.lang, "questionDeliveryUnconfirmed")}\n\n` : "")
-      + formatDetail(data.toolName, data.toolInput);
+    commandBlock.textContent =
+      (data.questionDeliveryUnconfirmed
+        ? `${bubbleText(data.lang, "questionDeliveryUnconfirmed")}\n\n`
+        : "") + formatDetail(data.toolName, data.toolInput);
     btnAllow.style.display = "none";
     btnDeny.style.display = "none";
     suggestionsContainer.innerHTML = "";
@@ -1569,7 +1661,9 @@ function show(data) {
     if (data.questionAwaitingDelivery) {
       btnAllow.textContent = "...";
       disableAll();
-      elicitationForm.querySelectorAll("input, textarea").forEach(input => { input.disabled = true; });
+      elicitationForm.querySelectorAll("input, textarea").forEach((input) => {
+        input.disabled = true;
+      });
     }
     revealCard();
     return;
@@ -1596,10 +1690,17 @@ function show(data) {
     // Command block preview: prefer concrete fields, then dedupe patterns,
     // then fall back to raw JSON. opencode edit metadata often repeats the
     // filepath (e.g. "foo.md, foo.md") — the Set dedupes that.
-    const input = (data.toolInput && typeof data.toolInput === "object") ? data.toolInput : {};
+    const input = data.toolInput && typeof data.toolInput === "object" ? data.toolInput : {};
     let detail = "";
     if (typeof input.filepath === "string" && input.filepath) {
-      detail = [...new Set(input.filepath.split(",").map(s => s.trim()).filter(Boolean))].join(", ");
+      detail = [
+        ...new Set(
+          input.filepath
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        ),
+      ].join(", ");
     } else if (typeof input.command === "string" && input.command) {
       detail = input.command;
     } else if (typeof input.url === "string" && input.url) {
@@ -1607,7 +1708,11 @@ function show(data) {
     } else if (Array.isArray(data.familyPatterns) && data.familyPatterns.length) {
       detail = [...new Set(data.familyPatterns)].join(", ");
     } else {
-      try { detail = JSON.stringify(input); } catch { detail = "(n/a)"; }
+      try {
+        detail = JSON.stringify(input);
+      } catch {
+        detail = "(n/a)";
+      }
     }
     commandBlock.textContent = truncate(detail, 200);
     renderIrreversibleBadge(data);
@@ -1653,8 +1758,10 @@ function show(data) {
 
   if (data.isKiroDesktopNotify) {
     card.classList.add("kiro-desktop-reminder");
-    headerTitle.textContent = bubbleText(data.lang, data.toolInput?.interactionType === "user_input"
-      ? "kiroWaitingInput" : "kiroWaitingApproval");
+    headerTitle.textContent = bubbleText(
+      data.lang,
+      data.toolInput?.interactionType === "user_input" ? "kiroWaitingInput" : "kiroWaitingApproval"
+    );
     toolPillText.textContent = "KIRO";
     toolPill.setAttribute("data-tool", "KiroDesktopApproval");
     btnAllow.textContent = bubbleText(data.lang, "goToKiro");
@@ -1673,11 +1780,10 @@ function show(data) {
     renderCodexUserInputPreview(data);
     renderClaudeTurnAskOptions(data);
     card.classList.add("codex-user-input-focus-card");
-    card.setAttribute("role", "button");
-    card.setAttribute("tabindex", "0");
-    const actionLabel = bubbleText(data.lang,
-      data.isRemote || data.nativeQuestionFocusUnavailable ? "gotIt" : copy.go);
-    card.setAttribute("aria-label", actionLabel);
+    const actionLabel = bubbleText(
+      data.lang,
+      data.isRemote || data.nativeQuestionFocusUnavailable ? "gotIt" : copy.go
+    );
     btnAllow.textContent = actionLabel;
     btnAllow.disabled = false;
     btnDeny.style.display = "none";
@@ -1687,24 +1793,26 @@ function show(data) {
 
   // Codex notify mode — informational bubble with Dismiss button only
   if (data.toolName === "CodexExec") {
-    const remoteTool = typeof data.displayToolName === "string" && data.displayToolName
-      ? data.displayToolName
-      : null;
-    const remoteInput = data.displayToolInput && typeof data.displayToolInput === "object"
-      ? data.displayToolInput
-      : null;
+    const remoteTool =
+      typeof data.displayToolName === "string" && data.displayToolName
+        ? data.displayToolName
+        : null;
+    const remoteInput =
+      data.displayToolInput && typeof data.displayToolInput === "object"
+        ? data.displayToolInput
+        : null;
     if (remoteTool && remoteInput) {
       // A remote Codex request went back to its native prompt. Show the real
       // tool and input, like the Kimi cue, but keep the card dismiss-only.
       const remoteMcp = parseMcpToolName(data.displayToolName);
       headerTitle.textContent = bubbleText(data.lang, "codexRemoteWaiting");
-      const displayHost = typeof data.displayHost === "string" && data.displayHost
-        ? data.displayHost
-        : null;
+      const displayHost =
+        typeof data.displayHost === "string" && data.displayHost ? data.displayHost : null;
       if (displayHost) headerTitle.textContent += ` \u00B7 ${displayHost}`;
       toolPillText.textContent = remoteMcp ? remoteMcp.display : data.displayToolName;
       toolPill.setAttribute("data-tool", data.displayToolName);
-      commandBlock.textContent = formatDetail(data.displayToolName, data.displayToolInput) || "(n/a)";
+      commandBlock.textContent =
+        formatDetail(data.displayToolName, data.displayToolInput) || "(n/a)";
     } else {
       headerTitle.textContent = bubbleText(data.lang, "codexPermission");
       toolPillText.textContent = "CODEX";
@@ -1728,17 +1836,20 @@ function show(data) {
     // standard cue path (formatDetail / detectIrreversible / real tool pill)
     // — display-only, the card stays dismiss-only. Without them (legacy
     // Python CLI, shape drift) this renders exactly the old generic card.
-    const kimiTool = typeof data.kimiToolName === "string" && data.kimiToolName ? data.kimiToolName : null;
-    const kimiInput = data.kimiToolInput && typeof data.kimiToolInput === "object" ? data.kimiToolInput : null;
+    const kimiTool =
+      typeof data.kimiToolName === "string" && data.kimiToolName ? data.kimiToolName : null;
+    const kimiInput =
+      data.kimiToolInput && typeof data.kimiToolInput === "object" ? data.kimiToolInput : null;
     if (kimiTool && kimiInput) {
       const kimiMcp = parseMcpToolName(kimiTool);
       toolPillText.textContent = kimiMcp ? kimiMcp.display : kimiTool;
       toolPill.setAttribute("data-tool", kimiTool);
       // The fallbacks are defense-in-depth only: formatDetail's generic
       // last-resort loop returns non-empty for any server-normalized input.
-      commandBlock.textContent = formatDetail(kimiTool, kimiInput)
-        || (data.toolInput && data.toolInput.command)
-        || bubbleText(data.lang, "checkKimiTerminal");
+      commandBlock.textContent =
+        formatDetail(kimiTool, kimiInput) ||
+        (data.toolInput && data.toolInput.command) ||
+        bubbleText(data.lang, "checkKimiTerminal");
       const kimiIrreversible = detectIrreversible(kimiTool, kimiInput);
       if (kimiIrreversible) {
         irreversibleBadge.textContent = "\u26A0 " + bubbleText(data.lang, "irreversibleHint");
@@ -1749,7 +1860,8 @@ function show(data) {
     } else {
       toolPillText.textContent = "KIMI";
       toolPill.setAttribute("data-tool", "KimiPermission");
-      commandBlock.textContent = (data.toolInput && data.toolInput.command) || bubbleText(data.lang, "checkKimiTerminal");
+      commandBlock.textContent =
+        (data.toolInput && data.toolInput.command) || bubbleText(data.lang, "checkKimiTerminal");
     }
     toolPill.style.display = "";
     btnAllow.textContent = bubbleText(data.lang, "goToTerminal");
@@ -1778,17 +1890,23 @@ function show(data) {
   btnDeny.style.display = canPlanFeedback ? "none" : "";
 
   // Tool pill — friendly "server · tool" for MCP, raw tool name otherwise
-  toolPillText.textContent = mcp ? mcp.display : (data.toolName || "Unknown");
+  toolPillText.textContent = mcp ? mcp.display : data.toolName || "Unknown";
   toolPill.setAttribute("data-tool", data.toolName || "");
 
   // Command block (textContent only — never innerHTML)
-  commandBlock.textContent = formatDetail(data.toolName, data.toolInput, { isAntigravity: !!data.isAntigravity });
+  commandBlock.textContent = formatDetail(data.toolName, data.toolInput, {
+    isAntigravity: !!data.isAntigravity,
+  });
 
   renderIrreversibleBadge(data, isPlanReview);
 
   // Button labels
-  btnAllow.textContent = isPlanReview ? bubbleText(data.lang, "approve") : bubbleText(data.lang, "allow");
-  btnDeny.textContent = isPlanReview ? bubbleText(data.lang, "reject") : bubbleText(data.lang, "deny");
+  btnAllow.textContent = isPlanReview
+    ? bubbleText(data.lang, "approve")
+    : bubbleText(data.lang, "allow");
+  btnDeny.textContent = isPlanReview
+    ? bubbleText(data.lang, "reject")
+    : bubbleText(data.lang, "deny");
 
   // Dynamic suggestion buttons
   suggestionsContainer.innerHTML = "";
@@ -1797,9 +1915,10 @@ function show(data) {
       // Only adapters that explicitly support feedback get the Claude-style
       // textarea. A matching tool name alone is never sufficient.
       const tellBtn = document.createElement("button");
+      tellBtn.type = "button";
       tellBtn.className = "btn-suggestion";
       tellBtn.textContent = bubbleText(data.lang, "tellClaudeWhatToChange");
-      tellBtn.addEventListener("click", () => enterPlanFeedbackMode(data.lang));
+      tellBtn.addEventListener("click", () => enterPlanFeedbackMode(data.lang, tellBtn));
       suggestionsContainer.appendChild(tellBtn);
     }
     if (interactionCapabilities.nativeFallback === true) {
@@ -1914,15 +2033,12 @@ function focusCodexUserInput() {
 card.addEventListener("click", (event) => {
   if (!codexUserInputMode) return;
   const target = event && event.target;
-  if (target && typeof target.closest === "function"
-      && target.closest("button, input, textarea, select, a")) return;
-  focusCodexUserInput();
-});
-
-card.addEventListener("keydown", (event) => {
-  if (!codexUserInputMode || event.target !== card) return;
-  if (event.key !== "Enter" && event.key !== " ") return;
-  event.preventDefault();
+  if (
+    target &&
+    typeof target.closest === "function" &&
+    target.closest("button, input, textarea, select, a")
+  )
+    return;
   focusCodexUserInput();
 });
 
@@ -1942,13 +2058,27 @@ btnDeny.addEventListener("click", () => {
 });
 
 // Elicitation-only Enter-to-submit: selecting a preset radio/checkbox then
-// pressing Enter should send. textarea has its own Enter handler so we skip
-// it here to avoid double-submit. Deliberately gated on elicitationMode so
-// regular permission bubbles never auto-Allow on Enter.
+// pressing Enter should send. Native interactive controls (buttons, links,
+// textareas, selects) keep their own Enter behavior so Back, Collapse/Expand,
+// answered question summaries, and Go to terminal are never hijacked.
 document.addEventListener("keydown", (e) => {
+  if (planFeedbackMode) {
+    if (e.key === "Escape" && !e.isComposing) {
+      e.preventDefault();
+      exitPlanFeedbackMode();
+    }
+    return;
+  }
   if (!elicitationMode) return;
   if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
-  if (e.target && e.target.tagName === "TEXTAREA") return;
+  const target = e.target;
+  if (
+    target &&
+    ((typeof target.closest === "function" && target.closest("button, a, textarea, select")) ||
+      /^(BUTTON|A|TEXTAREA|SELECT)$/.test(String(target.tagName || "").toUpperCase()))
+  ) {
+    return;
+  }
   if (btnAllow.disabled) return;
   e.preventDefault();
   btnAllow.click();
@@ -1971,8 +2101,11 @@ window.addEventListener("resize", () => {
 
 // ── Plan Feedback Mode ──
 
-function enterPlanFeedbackMode(lang) {
+let planFeedbackReturnFocusEl = null;
+
+function enterPlanFeedbackMode(lang, triggerEl) {
   planFeedbackMode = true;
+  planFeedbackReturnFocusEl = triggerEl || document.activeElement || null;
   // Hide action buttons and suggestions
   btnAllow.style.display = "none";
   btnDeny.style.display = "none";
@@ -1990,6 +2123,8 @@ function enterPlanFeedbackMode(lang) {
 }
 
 function exitPlanFeedbackMode() {
+  const returnTarget = planFeedbackReturnFocusEl;
+  planFeedbackReturnFocusEl = null;
   planFeedbackMode = false;
   planFeedbackForm.classList.remove("visible");
   // Restore plan review layout: Approve visible, Deny hidden, suggestions visible
@@ -1997,6 +2132,21 @@ function exitPlanFeedbackMode() {
   btnDeny.style.display = "none";
   suggestionsContainer.style.display = "";
   scheduleBubbleHeightReport();
+  requestAnimationFrame(() => {
+    if (planFeedbackMode) return;
+    const isUsable = (el) =>
+      el &&
+      typeof el.focus === "function" &&
+      !el.disabled &&
+      (typeof document.contains !== "function" || document.contains(el));
+    const target = isUsable(returnTarget) ? returnTarget : isUsable(btnAllow) ? btnAllow : null;
+    if (!target) return;
+    try {
+      target.focus({ preventScroll: true });
+    } catch {
+      target.focus();
+    }
+  });
 }
 
 planFeedbackTextarea.addEventListener("input", () => {
@@ -2008,11 +2158,6 @@ planFeedbackTextarea.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
     if (!planFeedbackSubmit.disabled) planFeedbackSubmit.click();
-    return;
-  }
-  if (e.key === "Escape") {
-    e.preventDefault();
-    exitPlanFeedbackMode();
   }
 });
 
@@ -2110,10 +2255,10 @@ if (typeof window.bubbleAPI.onRestoreActiveControl === "function") {
     const restoreEpoch = measurementEpoch;
     requestAnimationFrame(() => {
       if (
-        restoreToken !== restoreActiveControlToken
-        || restoreEpoch !== measurementEpoch
-        || document.visibilityState === "hidden"
-        || !currentExpanded
+        restoreToken !== restoreActiveControlToken ||
+        restoreEpoch !== measurementEpoch ||
+        document.visibilityState === "hidden" ||
+        !currentExpanded
       ) {
         return;
       }

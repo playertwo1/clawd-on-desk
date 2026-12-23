@@ -305,7 +305,7 @@ function loadSettingsHarness({ settingsAPI = {}, snapshot = {} } = {}) {
     "settings-size-slider.js",
     "settings-i18n.js",
     "settings-anim-overrides-merge.js",
-    "settings-ui-core.js",
+    ...require("./helpers/settings-ui-core-scripts").SETTINGS_UI_CORE_SCRIPTS,
     "settings-tab-general.js",
     "settings-tab-notifications.js",
     "settings-tab-pet.js",

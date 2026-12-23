@@ -472,7 +472,7 @@ h1 {
   height: 18px;
   border-radius: 5px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   font-family: ui-monospace, Menlo, Consolas, monospace;
   font-size: 11px;
   font-weight: 700;
@@ -545,12 +545,21 @@ h1 {
   color: var(--text);
 }
 
+.session-title-edit-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
 .session-title-input {
   width: 100%;
   min-width: 0;
-  height: 22px;
+  height: auto;
+  min-height: var(--a11y-target-min, 24px);
   margin: -2px 0 0;
-  padding: 1px 5px;
+  padding: 2px 6px;
   border: 1px solid var(--accent);
   border-radius: 5px;
   background: var(--surface-alt);
@@ -559,6 +568,22 @@ h1 {
   font-weight: 700;
   line-height: 1.35;
   user-select: text;
+}
+.session-title-input[aria-invalid="true"] {
+  border-color: var(--danger-text);
+}
+.session-title-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  color: var(--danger-text);
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.session-title-error-icon {
+  flex: 0 0 auto;
+  font-weight: 700;
 }
 .session-title-input:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
@@ -725,7 +750,7 @@ h1 {
 
 .session-history-toggle:hover:not(:disabled) {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   border-color: transparent;
 }
 
@@ -880,8 +905,7 @@ h1 {
   gap: 6px;
 }
 
-.focus-unavailable-reason,
-.session-action-feedback {
+.focus-unavailable-reason {
   flex-basis: 100%;
   min-width: 0;
   color: var(--muted);
@@ -891,9 +915,53 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+.session-action-feedback {
+  flex-basis: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  color: var(--danger-text);
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.session-action-feedback-icon {
+  flex: 0 0 auto;
+  font-weight: 700;
+}
+
+.session-action-feedback-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.session-action-feedback-dismiss {
+  flex: 0 0 auto;
+  min-width: auto;
+  min-height: var(--a11y-target-min, 24px);
+  height: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.session-action-feedback-dismiss:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--text);
+}
+
 .card-unfocusable .focus-unavailable-reason,
 .card-unfocusable .session-action-feedback {
   text-align: left;
+  justify-content: flex-start;
 }
 
 .session-action-feedback:empty { display: none; }
