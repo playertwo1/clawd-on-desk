@@ -1951,10 +1951,10 @@ describe("CodexLogMonitor", () => {
     });
     monitor._startupRecoveryReady = true;
 
-    const originalReadByteRange = monitor._readByteRange.bind(monitor);
+    const originalReadCompleteFirstLine = monitor._readCompleteFirstLine.bind(monitor);
     let appended = false;
-    monitor._readByteRange = (...args) => {
-      const result = originalReadByteRange(...args);
+    monitor._readCompleteFirstLine = async (...args) => {
+      const result = await originalReadCompleteFirstLine(...args);
       if (!appended) {
         appended = true;
         fs.appendFileSync(
@@ -1975,8 +1975,11 @@ describe("CodexLogMonitor", () => {
       }
       return result;
     };
-    await monitor._runReadyStartupRecovery({ remainingAttempts: 64 });
-    monitor._readByteRange = originalReadByteRange;
+    try {
+      await monitor._runReadyStartupRecovery({ remainingAttempts: 64 });
+    } finally {
+      monitor._readCompleteFirstLine = originalReadCompleteFirstLine;
+    }
 
     assert.deepStrictEqual(requests, []);
     assert.strictEqual(monitor._tracked.has(testFile), false);
@@ -2051,19 +2054,53 @@ describe("CodexLogMonitor", () => {
     });
     monitor._startupRecoveryReady = true;
 
-    const originalReadByteRange = monitor._readByteRange.bind(monitor);
+    // Track open handles on testFile so we verify on every OS (including Linux)
+    // that _readCompleteFirstLine has closed its FileHandle before the rename —
+    // Windows rejects fs.renameSync over a target with an open handle (EPERM/EBUSY).
+    const originalOpen = fs.promises.open;
+    let openHandlesOnTestFile = 0;
+    let openHandlesAtReplace = null;
+    fs.promises.open = async (candidate, ...args) => {
+      const handle = await originalOpen(candidate, ...args);
+      if (candidate === testFile) {
+        openHandlesOnTestFile += 1;
+        const originalClose = handle.close.bind(handle);
+        let closed = false;
+        handle.close = async () => {
+          if (!closed) {
+            closed = true;
+            openHandlesOnTestFile -= 1;
+          }
+          return originalClose();
+        };
+      }
+      return handle;
+    };
+
+    const originalReadCompleteFirstLine = monitor._readCompleteFirstLine.bind(monitor);
     let replaced = false;
-    monitor._readByteRange = (...args) => {
-      const result = originalReadByteRange(...args);
+    monitor._readCompleteFirstLine = async (...args) => {
+      const result = await originalReadCompleteFirstLine(...args);
       if (!replaced) {
         replaced = true;
+        openHandlesAtReplace = openHandlesOnTestFile;
         fs.renameSync(replacement, testFile);
       }
       return result;
     };
-    await monitor._runReadyStartupRecovery({ remainingAttempts: 64 });
-    monitor._readByteRange = originalReadByteRange;
+    try {
+      await monitor._runReadyStartupRecovery({ remainingAttempts: 64 });
+    } finally {
+      monitor._readCompleteFirstLine = originalReadCompleteFirstLine;
+      fs.promises.open = originalOpen;
+    }
 
+    assert.strictEqual(replaced, true);
+    assert.strictEqual(
+      openHandlesAtReplace,
+      0,
+      "head read must close its file handle before replacement between head and tail reads"
+    );
     assert.deepStrictEqual(requests, [], "mixed old head/new tail data must not emit");
     assert.strictEqual(monitor._tracked.has(testFile), false);
     assert.strictEqual(monitor._startupRecoveryCandidates.has(testFile), true);
@@ -2109,10 +2146,10 @@ describe("CodexLogMonitor", () => {
     });
     monitor._startupRecoveryReady = true;
 
-    const originalReadByteRange = monitor._readByteRange.bind(monitor);
+    const originalReadCompleteFirstLine = monitor._readCompleteFirstLine.bind(monitor);
     let truncated = false;
-    monitor._readByteRange = (...args) => {
-      const result = originalReadByteRange(...args);
+    monitor._readCompleteFirstLine = async (...args) => {
+      const result = await originalReadCompleteFirstLine(...args);
       if (!truncated) {
         truncated = true;
         fs.truncateSync(testFile, Buffer.byteLength(metaLine));
@@ -2120,8 +2157,11 @@ describe("CodexLogMonitor", () => {
       }
       return result;
     };
-    await monitor._runReadyStartupRecovery({ remainingAttempts: 64 });
-    monitor._readByteRange = originalReadByteRange;
+    try {
+      await monitor._runReadyStartupRecovery({ remainingAttempts: 64 });
+    } finally {
+      monitor._readCompleteFirstLine = originalReadCompleteFirstLine;
+    }
 
     assert.deepStrictEqual(requests, []);
     assert.strictEqual(monitor._startupRecoveryCandidates.has(testFile), true);
