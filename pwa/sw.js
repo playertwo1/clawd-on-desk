@@ -1,10 +1,11 @@
-const CACHE_NAME = "clawd-mobile-v10";
+const CACHE_NAME = "clawd-mobile-v11";
 const STATIC_ASSETS = [
   "/mobile/",
   "/mobile/index.html",
   "/mobile/a11y-base.css",
   "/mobile/style.css",
   "/mobile/live-announcer.js",
+  "/mobile/overlay-focus-helper.js",
   "/mobile/icons.js",
   "/mobile/app.js",
   "/mobile/manifest.json",
@@ -14,7 +15,8 @@ const STATIC_ASSETS = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
+    caches
+      .open(CACHE_NAME)
       .then((cache) => cache.addAll(STATIC_ASSETS))
       .then(() => self.skipWaiting())
   );
@@ -22,29 +24,40 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      )
+      .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin || !url.pathname.startsWith("/mobile/") || event.request.method !== "GET") return;
+  if (
+    url.origin !== self.location.origin ||
+    !url.pathname.startsWith("/mobile/") ||
+    event.request.method !== "GET"
+  )
+    return;
   const navigation = event.request.mode === "navigate";
   const networkFirst = navigation || /\.(js|css)$/.test(url.pathname);
   // Navigation credentials must never become cache keys.
   const key = navigation ? "/mobile/" : networkFirst ? url.pathname : event.request;
-  const fromNetwork = () => fetch(event.request).then((response) => {
-    if (response.ok && response.type === "basic") {
-      const copy = response.clone();
-      event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(key, copy)));
-    }
-    return response;
-  });
-  event.respondWith(networkFirst
-    ? fromNetwork().catch(() => caches.match(key))
-    : caches.match(key).then((cached) => cached || fromNetwork()));
+  const fromNetwork = () =>
+    fetch(event.request).then((response) => {
+      if (response.ok && response.type === "basic") {
+        const copy = response.clone();
+        event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(key, copy)));
+      }
+      return response;
+    });
+  event.respondWith(
+    networkFirst
+      ? fromNetwork().catch(() => caches.match(key))
+      : caches.match(key).then((cached) => cached || fromNetwork())
+  );
 });
 
 // 通知点击：聚焦到已有窗口

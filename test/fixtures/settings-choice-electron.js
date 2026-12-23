@@ -11,8 +11,12 @@ async function main() {
   assert.ok(profile && path.isAbsolute(profile));
   app.setPath("userData", profile);
   await app.whenReady();
-  const win = new BrowserWindow({ show: false, width: 1000, height: 700,
-    webPreferences: { offscreen: true, backgroundThrottling: false } });
+  const win = new BrowserWindow({
+    show: false,
+    width: 1000,
+    height: 700,
+    webPreferences: { offscreen: true, backgroundThrottling: false },
+  });
   const run = (code) => win.webContents.executeJavaScript(code);
   async function key(keyCode) {
     win.webContents.sendInputEvent({ type: "keyDown", keyCode });
@@ -20,10 +24,18 @@ async function main() {
     await run("new Promise(resolve => requestAnimationFrame(resolve))");
   }
   try {
+    const focusTokensCss = fs.readFileSync(path.join(src, "focus-tokens.css"), "utf8");
     const css = fs.readFileSync(path.join(src, "settings.css"), "utf8");
-    await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><style>${css}</style>
-      <div class="app"><aside id="sidebar" class="sidebar"></aside><main id="content" class="content"></main></div>`)}`);
-    for (const file of ["settings-size-slider.js", "settings-i18n.js", "settings-ui-core.js"]) {
+    await win.loadURL(
+      `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><style>${focusTokensCss}\n${css}</style>
+      <div class="app"><aside id="sidebar" class="sidebar"></aside><main id="content" class="content"></main></div>`)}`
+    );
+    const { SETTINGS_UI_CORE_SCRIPTS } = require("../helpers/settings-ui-core-scripts");
+    for (const file of [
+      "settings-size-slider.js",
+      "settings-i18n.js",
+      ...SETTINGS_UI_CORE_SCRIPTS,
+    ]) {
       await run(`${fs.readFileSync(path.join(src, file), "utf8")}\nvoid 0;`);
     }
     await run(`
@@ -36,8 +48,12 @@ async function main() {
     `);
     // Exercise the production shell; omit application bootstrap and IPC calls.
     const renderer = fs.readFileSync(path.join(src, "settings-renderer.js"), "utf8");
-    await run(renderer.slice(0, renderer.indexOf("globalThis.ClawdSettingsTabGeneral.init(core);")));
-    await run('ClawdSettingsCore.ops.requestRender({ sidebar: true, content: true }); document.querySelector("[role=tab]").focus();');
+    await run(
+      renderer.slice(0, renderer.indexOf("globalThis.ClawdSettingsTabGeneral.init(core);"))
+    );
+    await run(
+      'ClawdSettingsCore.ops.requestRender({ sidebar: true, content: true }); document.querySelector("[role=tab]").focus();'
+    );
     await key("Down");
     assert.deepEqual(await run("readChoice()"), { value: "general", focus: "pet", exits: 0 });
     await run("ClawdSettingsCore.ops.requestRender({ sidebar: true, content: true })");
@@ -46,7 +62,11 @@ async function main() {
     assert.deepEqual(await run("readChoice()"), { value: "pet", focus: "pet", exits: 1 });
     await key("Down");
     await key("Space");
-    assert.deepEqual(await run("readChoice()"), { value: "notifications", focus: "notifications", exits: 2 });
+    assert.deepEqual(await run("readChoice()"), {
+      value: "notifications",
+      focus: "notifications",
+      exits: 2,
+    });
     await key("Tab");
     assert.equal(await run('document.activeElement.getAttribute("role")'), "tabpanel");
 
@@ -55,8 +75,16 @@ async function main() {
     const tree = await win.webContents.debugger.sendCommand("Accessibility.getFullAXTree");
     const tabs = tree.nodes.filter((node) => !node.ignored && node.role?.value === "tab");
     assert.equal(tabs.length, 13);
-    assert.equal(tabs.filter((node) => node.properties.some((prop) => prop.name === "selected" && prop.value.value)).length, 1);
-    assert.equal(tree.nodes.filter((node) => !node.ignored && node.role?.value === "tabpanel").length, 1);
+    assert.equal(
+      tabs.filter((node) =>
+        node.properties.some((prop) => prop.name === "selected" && prop.value.value)
+      ).length,
+      1
+    );
+    assert.equal(
+      tree.nodes.filter((node) => !node.ignored && node.role?.value === "tabpanel").length,
+      1
+    );
     win.webContents.debugger.detach();
 
     await run(`
@@ -68,8 +96,12 @@ async function main() {
       radio.element.querySelector("button").focus();
     `);
     await key("Right");
-    assert.deepEqual(await run('({ value: radio.getValue(), focus: document.activeElement.dataset.value, calls: radioCalls })'),
-      { value: "c", focus: "c", calls: 1 });
+    assert.deepEqual(
+      await run(
+        "({ value: radio.getValue(), focus: document.activeElement.dataset.value, calls: radioCalls })"
+      ),
+      { value: "c", focus: "c", calls: 1 }
+    );
     await key("Left");
     assert.equal(await run("radioCalls"), 1);
     await run('radio.element.querySelector("button").focus()');
@@ -78,7 +110,11 @@ async function main() {
     await run('radio.setValue("b"); finishRadio(false);');
     win.webContents.sendInputEvent({ type: "keyUp", keyCode: "Space" });
     await run("new Promise(resolve => requestAnimationFrame(resolve))");
-    assert.equal(await run("radioCalls"), 1, "Space pressed during pending cannot submit after completion");
+    assert.equal(
+      await run("radioCalls"),
+      1,
+      "Space pressed during pending cannot submit after completion"
+    );
     assert.equal(await run("radio.getValue()"), "b");
     assert.equal(await run('radio.element.getAttribute("aria-busy")'), "false");
     await run(`${fs.readFileSync(path.join(src, "settings-tab-recap.js"), "utf8")}\nvoid 0;`);
@@ -105,45 +141,62 @@ async function main() {
       periodButtons[0].focus();
     `);
     await key("Right");
-    assert.deepEqual(await run(`({ header: document.querySelector(".recap-page-header") === recapHeader,
+    assert.deepEqual(
+      await run(`({ header: document.querySelector(".recap-page-header") === recapHeader,
       chart: document.querySelector(".recap-card") === recapChart,
       height: recapChart.getBoundingClientRect().height === recapHeight,
       inert: document.querySelector(".recap-data-body").inert,
       focus: document.activeElement === periodButtons[1] })`),
-    { header: true, chart: true, height: true, inert: true, focus: true });
+      { header: true, chart: true, height: true, inert: true, focus: true }
+    );
     await key("Right");
     await run('recapRequests.month({ ...recapSample, period: "month" })');
     await run("new Promise(resolve => requestAnimationFrame(resolve))");
     await run('recapRequests.week({ ...recapSample, period: "week" })');
     await run("new Promise(resolve => requestAnimationFrame(resolve))");
-    assert.deepEqual(await run(`({ header: document.querySelector(".recap-page-header") === recapHeader,
+    assert.deepEqual(
+      await run(`({ header: document.querySelector(".recap-page-header") === recapHeader,
       key: document.querySelector(".recap-grid").dataset.settingsFocusKey,
       focus: document.activeElement === periodButtons[2],
       inert: document.querySelector(".recap-data-body").inert })`),
-    { header: true, key: "recap-grid-month", focus: true, inert: false });
-    await run('periodButtons[3].click()');
+      { header: true, key: "recap-grid-month", focus: true, inert: false }
+    );
+    await run("periodButtons[3].click()");
     await run('recapRequests.year({ ...recapSample, period: "year" })');
     await run("new Promise(resolve => requestAnimationFrame(resolve))");
-    assert.match(await run(`document.getElementById(document.querySelector(".recap-grid").getAttribute("aria-activedescendant")).dataset.cellKey`), /2026-09-21/);
+    assert.match(
+      await run(
+        `document.getElementById(document.querySelector(".recap-grid").getAttribute("aria-activedescendant")).dataset.cellKey`
+      ),
+      /2026-09-21/
+    );
     win.webContents.debugger.attach("1.3");
-    await win.webContents.debugger.sendCommand("Emulation.setFocusEmulationEnabled", { enabled: true });
-    await run('periodButtons[3].focus()');
+    await win.webContents.debugger.sendCommand("Emulation.setFocusEmulationEnabled", {
+      enabled: true,
+    });
+    await run("periodButtons[3].focus()");
     await key("Tab");
     assert.equal(await run('document.activeElement.classList.contains("recap-grid")'), true);
     await key("Left");
     await run("new Promise(resolve => setTimeout(resolve, 120))");
-    assert.deepEqual(await run(`({ gridOutline: getComputedStyle(document.activeElement).outlineStyle,
+    assert.deepEqual(
+      await run(`({ gridOutline: getComputedStyle(document.activeElement).outlineStyle,
       cellOutline: getComputedStyle(document.querySelector(".recap-cell-keyboard")).outlineStyle,
       rounded: parseFloat(getComputedStyle(document.querySelector(".recap-cell-popover")).borderRadius) > 0,
       nativeTitles: document.querySelectorAll(".recap-cell[title]").length })`),
-    { gridOutline: "none", cellOutline: "solid", rounded: true, nativeTitles: 0 });
-    const target = await run(`(() => { document.querySelector(".recap-cell-keyboard").scrollIntoView({ block: "center" });
+      { gridOutline: "none", cellOutline: "solid", rounded: true, nativeTitles: 0 }
+    );
+    const target =
+      await run(`(() => { document.querySelector(".recap-cell-keyboard").scrollIntoView({ block: "center" });
       const r = document.querySelector(".recap-cell-keyboard").getBoundingClientRect();
       return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
     win.webContents.sendInputEvent({ type: "mouseDown", button: "left", clickCount: 1, ...target });
     win.webContents.sendInputEvent({ type: "mouseUp", button: "left", clickCount: 1, ...target });
     await run("new Promise(resolve => requestAnimationFrame(resolve))");
-    assert.equal(await run('getComputedStyle(document.querySelector(".recap-cell-keyboard")).outlineStyle'), "none");
+    assert.equal(
+      await run('getComputedStyle(document.querySelector(".recap-cell-keyboard")).outlineStyle'),
+      "none"
+    );
     win.webContents.debugger.detach();
 
     // Browser layout really clamps scroll when a tall panel is hidden. Capture
@@ -170,11 +223,20 @@ async function main() {
     `);
     await run("new Promise(resolve => requestAnimationFrame(resolve))");
     assert.equal(await run('document.getElementById("content").scrollTop'), 500);
-    console.log("PASS: native arrows/Enter/Space/Tab, rerender focus, AX tabs/panels, radio locking and snapshot race");
-    console.log("PASS: Recap pending geometry, local commit, rapid-period race, keyboard focus and subpage scroll");
+    console.log(
+      "PASS: native arrows/Enter/Space/Tab, rerender focus, AX tabs/panels, radio locking and snapshot race"
+    );
+    console.log(
+      "PASS: Recap pending geometry, local commit, rapid-period race, keyboard focus and subpage scroll"
+    );
   } finally {
     if (!win.isDestroyed()) win.destroy();
   }
 }
 
-main().then(() => app.quit()).catch((error) => { console.error(error.stack || error); app.exit(1); });
+main()
+  .then(() => app.quit())
+  .catch((error) => {
+    console.error(error.stack || error);
+    app.exit(1);
+  });

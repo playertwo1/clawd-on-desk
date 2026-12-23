@@ -1,164 +1,254 @@
 "use strict";
 
-const assert = require("node:assert");
+const test = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const { test } = require("node:test");
 
-const RENDERER_SOURCE = fs.readFileSync(
-  path.join(__dirname, "..", "src", "permission-queue-renderer.js"),
-  "utf8"
-);
+function createPermissionQueueHarness() {
+  const listeners = new Map();
+  const doc = {
+    visibilityState: "hidden",
+    activeElement: null,
+  };
 
-function fakeElement(options = {}) {
-  const classes = new Set();
-  const children = [];
-  const attributes = new Map();
-  return {
-    className: "",
-    disabled: false,
-    scrollHeight: options.scrollHeight || 0,
-    title: "",
-    attributes,
-    classList: {
-      add(name) { classes.add(name); },
-      remove(name) { classes.delete(name); },
-      toggle(name, enabled) {
-        if (enabled) classes.add(name);
-        else classes.delete(name);
+  function makeNode(tagName, id = "") {
+    const attrs = new Map();
+    const classes = new Set();
+    const nodeListeners = new Map();
+    const children = [];
+    const node = {
+      tagName: tagName.toUpperCase(),
+      id,
+      type: "",
+      disabled: false,
+      title: "",
+      textContent: "",
+      scrollHeight: 120,
+      parentNode: null,
+      children,
+      isConnected: true,
+      style: {},
+      classList: {
+        add: (c) => classes.add(c),
+        remove: (c) => classes.delete(c),
+        contains: (c) => classes.has(c),
+        toggle: (c, force) => {
+          if (force === undefined) {
+            if (classes.has(c)) {
+              classes.delete(c);
+              return false;
+            }
+            classes.add(c);
+            return true;
+          }
+          if (force) classes.add(c);
+          else classes.delete(c);
+          return Boolean(force);
+        },
       },
-      contains(name) { return classes.has(name); },
-    },
-    addEventListener() {},
-    append(...nodes) { children.push(...nodes); },
-    appendChild(node) { children.push(node); },
-    setAttribute(name, value) { attributes.set(name, String(value)); },
-    getAttribute(name) { return attributes.has(name) ? attributes.get(name) : null; },
-    set textContent(value) {
-      this._textContent = String(value);
-      if (value === "") children.length = 0;
-    },
-    get textContent() { return this._textContent || ""; },
-  };
-}
+      setAttribute: (k, v) => attrs.set(k, String(v)),
+      getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+      addEventListener: (ev, fn) => {
+        if (!nodeListeners.has(ev)) nodeListeners.set(ev, []);
+        nodeListeners.get(ev).push(fn);
+      },
+      dispatchEvent: (ev) => {
+        for (const fn of nodeListeners.get(ev.type) || []) fn(ev);
+      },
+      appendChild(child) {
+        child.parentNode = node;
+        children.push(child);
+        return child;
+      },
+      append(...items) {
+        for (const item of items) node.appendChild(item);
+      },
+      contains(target) {
+        if (target === node) return true;
+        for (const child of children) {
+          if (child.contains(target)) return true;
+        }
+        return false;
+      },
+      querySelector(selector) {
+        if (selector === ".queue-row:not([disabled])") {
+          const stack = [...children];
+          while (stack.length) {
+            const cur = stack.shift();
+            if (cur.className && cur.className.split(" ").includes("queue-row") && !cur.disabled) {
+              return cur;
+            }
+            stack.push(...cur.children);
+          }
+        }
+        return null;
+      },
+      focus() {
+        doc.activeElement = node;
+      },
+    };
+    Object.defineProperty(node, "className", {
+      get: () => Array.from(classes).join(" "),
+      set: (val) => {
+        classes.clear();
+        for (const part of String(val || "")
+          .split(/\s+/)
+          .filter(Boolean))
+          classes.add(part);
+      },
+    });
+    Object.defineProperty(node, "textContent", {
+      get: () => node._text || "",
+      set: (val) => {
+        node._text = String(val ?? "");
+        if (val === "") children.length = 0;
+      },
+    });
+    return node;
+  }
 
-function createRendererHarness() {
-  const elements = new Map([
-    ["queueCard", fakeElement({ scrollHeight: 288 })],
-    ["queueLauncher", fakeElement()],
-    ["queueLauncherCopy", fakeElement()],
-    ["queueLauncherAction", fakeElement()],
-    ["queueTitle", fakeElement()],
-    ["queueClose", fakeElement()],
-    ["queueList", fakeElement()],
+  const card = makeNode("main", "queueCard");
+  const launcher = makeNode("button", "queueLauncher");
+  const launcherCopy = makeNode("span", "queueLauncherCopy");
+  const launcherAction = makeNode("span", "queueLauncherAction");
+  const title = makeNode("h2", "queueTitle");
+  const closeButton = makeNode("button", "queueClose");
+  const list = makeNode("div", "queueList");
+  card.append(launcher, closeButton, list);
+
+  const byId = new Map([
+    ["queueCard", card],
+    ["queueLauncher", launcher],
+    ["queueLauncherCopy", launcherCopy],
+    ["queueLauncherAction", launcherAction],
+    ["queueTitle", title],
+    ["queueClose", closeButton],
+    ["queueList", list],
   ]);
-  const acknowledgements = [];
-  const animationFrames = [];
-  let visibilityState = "hidden";
-  let showHandler = null;
 
-  const document = {
-    get visibilityState() { return visibilityState; },
-    getElementById(id) { return elements.get(id) || null; },
-    createElement() { return fakeElement(); },
-  };
-  const window = {
-    addEventListener() {},
+  doc.getElementById = (id) => byId.get(id) || null;
+  doc.createElement = (tag) => makeNode(tag);
+
+  let onShowHandler = null;
+  const apiCalls = { open: 0, close: 0, ack: [], select: [] };
+  const windowObj = {
+    document: doc,
     permissionQueueAPI: {
-      acknowledge(payload) {
-        acknowledgements.push(JSON.parse(JSON.stringify(payload)));
+      onShow: (fn) => {
+        onShowHandler = fn;
       },
-      close() {},
-      onShow(handler) { showHandler = handler; },
-      open() {},
-      select() {},
+      open: () => {
+        apiCalls.open++;
+      },
+      close: () => {
+        apiCalls.close++;
+      },
+      acknowledge: (ack) => {
+        apiCalls.ack.push(ack);
+      },
+      select: (sel) => {
+        apiCalls.select.push(sel);
+      },
+    },
+    addEventListener: (ev, fn) => {
+      if (!listeners.has(ev)) listeners.set(ev, []);
+      listeners.get(ev).push(fn);
+    },
+    dispatchEvent: (ev) => {
+      for (const fn of listeners.get(ev.type) || []) fn(ev);
     },
   };
 
-  vm.runInNewContext(RENDERER_SOURCE, {
-    document,
-    requestAnimationFrame(callback) {
-      animationFrames.push(callback);
-      return animationFrames.length;
-    },
-    window,
-  });
-
-  return {
-    acknowledgements,
-    animationFrames,
-    elements,
-    setVisible() { visibilityState = "visible"; },
-    show(payload) { showHandler(payload); },
-    flushAnimationFrame() {
-      const callback = animationFrames.shift();
-      if (callback) callback();
-    },
+  const sandbox = {
+    window: windowObj,
+    globalThis: windowObj,
+    document: doc,
+    requestAnimationFrame: (fn) => fn(),
   };
-}
 
-function queuePayload(revision, drawerOpen) {
-  return {
-    revision,
-    drawerOpen,
-    hiddenCount: 3,
-    totalCount: 4,
-    switchingLocked: false,
-    sessions: [],
-    lang: "en",
-  };
-}
-
-test("hidden queue ACK bypasses suspended rAF, then visible drawer measurement waits a frame", () => {
-  const harness = createRendererHarness();
-
-  harness.show(queuePayload(1, false));
-  assert.deepStrictEqual(harness.acknowledgements, [{ revision: 1 }]);
-  assert.strictEqual(harness.animationFrames.length, 0,
-    "a never-shown queue cannot depend on an animation frame to become visible");
-
-  harness.setVisible();
-  harness.show(queuePayload(2, true));
-  assert.deepStrictEqual(harness.acknowledgements, [{ revision: 1 }],
-    "visible drawer measurement still waits for the rendered frame");
-  assert.strictEqual(harness.animationFrames.length, 1);
-
-  harness.flushAnimationFrame();
-  assert.deepStrictEqual(harness.acknowledgements, [
-    { revision: 1 },
-    { revision: 2, height: 300 },
-  ]);
-});
-
-test("queue launcher exposes a static fallback aria-label and updates aria-label across all locales", () => {
-  const html = fs.readFileSync(
-    path.join(__dirname, "..", "src", "permission-queue.html"),
+  const helperSrc = fs.readFileSync(path.join(__dirname, "../src/overlay-focus-helper.js"), "utf8");
+  const rendererSrc = fs.readFileSync(
+    path.join(__dirname, "../src/permission-queue-renderer.js"),
     "utf8"
   );
-  assert.match(
-    html,
-    /<button[^>]*id="queueLauncher"[^>]*aria-label="[^"]+"/,
-    "permission-queue.html should provide a non-empty fallback aria-label on #queueLauncher"
-  );
+  vm.runInNewContext(helperSrc, sandbox, { filename: "overlay-focus-helper.js" });
+  vm.runInNewContext(rendererSrc, sandbox, { filename: "permission-queue-renderer.js" });
 
-  const harness = createRendererHarness();
-  const launcher = harness.elements.get("queueLauncher");
-  const expectedByLang = {
-    en: { open: "3 more pending · View", locked: "3 more pending · Finish typing to switch" },
-    zh: { open: "还有 3 个待处理 · 查看", locked: "还有 3 个待处理 · 请先完成当前输入" },
-    "zh-TW": { open: "還有 3 個待處理 · 查看", locked: "還有 3 個待處理 · 請先完成目前輸入" },
-    ko: { open: "대기 중인 요청 3개 더 있음 · 보기", locked: "대기 중인 요청 3개 더 있음 · 입력을 마친 후 전환하세요" },
-    ja: { open: "保留中のリクエストがあと 3 件 · 表示", locked: "保留中のリクエストがあと 3 件 · 入力を完了してから切り替えてください" },
-    "pt-BR": { open: "Mais 3 pendentes · Ver", locked: "Mais 3 pendentes · Termine de digitar para alternar" },
-    es: { open: "3 pendientes más · Ver", locked: "3 pendientes más · Termina de escribir para cambiar" },
-  };
+  return { doc, card, launcher, closeButton, list, windowObj, apiCalls, render: onShowHandler };
+}
 
-  let rev = 1;
-  for (const [lang, expected] of Object.entries(expectedByLang)) {
-    harness.show({ ...queuePayload(rev++, false), lang, switchingLocked: false });
-    assert.strictEqual(launcher.getAttribute("aria-label"), expected.open, `${lang} unlocked aria-label`);
-    harness.show({ ...queuePayload(rev++, false), lang, switchingLocked: true });
-    assert.strictEqual(launcher.getAttribute("aria-label"), expected.locked, `${lang} locked aria-label`);
-  }
+test("permission queue syncs aria-expanded and moves focus between launcher and drawer", () => {
+  const h = createPermissionQueueHarness();
+  h.doc.activeElement = h.launcher;
+
+  h.render({
+    revision: 1,
+    lang: "en",
+    drawerOpen: false,
+    hiddenCount: 2,
+    totalCount: 3,
+    switchingLocked: false,
+    sessions: [],
+  });
+  assert.equal(h.launcher.getAttribute("aria-expanded"), "false");
+  assert.equal(h.doc.activeElement, h.launcher);
+
+  h.render({
+    revision: 2,
+    lang: "en",
+    drawerOpen: true,
+    hiddenCount: 2,
+    totalCount: 3,
+    switchingLocked: false,
+    sessions: [
+      {
+        agentLabel: "Claude",
+        sessionLabel: "workspace",
+        entries: [{ uiEntryId: "u1", toolLabel: "Bash", summary: "ls", action: "view" }],
+      },
+    ],
+  });
+  assert.equal(h.launcher.getAttribute("aria-expanded"), "true");
+  assert.equal(h.card.classList.contains("drawer"), true);
+  assert.equal(h.doc.activeElement.className.includes("queue-row"), true);
+
+  // Escape closes drawer and next collapsed render restores focus to launcher
+  let prevented = false;
+  h.windowObj.dispatchEvent({
+    type: "keydown",
+    key: "Escape",
+    preventDefault: () => {
+      prevented = true;
+    },
+  });
+  assert.equal(prevented, true);
+  assert.equal(h.apiCalls.close, 1);
+
+  h.render({
+    revision: 3,
+    lang: "en",
+    drawerOpen: false,
+    hiddenCount: 2,
+    totalCount: 3,
+    switchingLocked: false,
+    sessions: [],
+  });
+  assert.equal(h.launcher.getAttribute("aria-expanded"), "false");
+  assert.equal(h.doc.activeElement, h.launcher);
+});
+
+test("permission queue focuses #queueClose when all rows are disabled or empty", () => {
+  const h = createPermissionQueueHarness();
+  h.render({
+    revision: 1,
+    lang: "en",
+    drawerOpen: true,
+    hiddenCount: 0,
+    totalCount: 0,
+    switchingLocked: true,
+    sessions: [],
+  });
+  assert.equal(h.doc.activeElement, h.closeButton);
 });

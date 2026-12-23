@@ -22,7 +22,8 @@ const LANGUAGE_PICKER_CSS = path.join(SRC, "language-picker.css");
 const PWA_STYLE_CSS = path.join(PWA, "style.css");
 const SETTINGS_I18N = path.join(SRC, "settings-i18n.js");
 const SETTINGS_SIZE_SLIDER = path.join(SRC, "settings-size-slider.js");
-const SETTINGS_UI_CORE = path.join(SRC, "settings-ui-core.js");
+const { getSettingsUiCoreScriptPaths } = require("./helpers/settings-ui-core-scripts");
+const SETTINGS_UI_CORE_SCRIPTS = getSettingsUiCoreScriptPaths(SRC);
 const SETTINGS_DOCTOR_MODAL = path.join(SRC, "settings-doctor-modal.js");
 const SETTINGS_ANIM_OVERRIDES_MERGE = path.join(SRC, "settings-anim-overrides-merge.js");
 const SETTINGS_TAB_ANIM_OVERRIDES = path.join(SRC, "settings-tab-anim-overrides.js");
@@ -458,7 +459,7 @@ function loadSettingsCoreAndDoctor({ doctorApi = {}, commandImpl = null } = {}) 
   for (const file of [
     SETTINGS_I18N,
     SETTINGS_SIZE_SLIDER,
-    SETTINGS_UI_CORE,
+    ...SETTINGS_UI_CORE_SCRIPTS,
     SETTINGS_DOCTOR_MODAL,
   ]) {
     vm.runInContext(fs.readFileSync(file, "utf8"), context);
@@ -868,7 +869,7 @@ describe("non-text contrast tokens, mirror parity, and WCAG 2.2 luminance ratios
     }
     assert.match(
       bubbleCss,
-      /\.card\.codex-user-input-focus-card:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);[^}]*outline-offset:\s*-2px;/
+      /\.btn:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);/
     );
 
     // Update Bubble: secondary button border
@@ -876,6 +877,44 @@ describe("non-text contrast tokens, mirror parity, and WCAG 2.2 luminance ratios
       updateBubbleHtml,
       /\.btn-secondary\s*\{[^}]*border-color:\s*var\(--control-border\);/
     );
+
+    // Phase 5.2: Confirmation dialog, Roam Fence Picker, Session HUD icons, Settings & PWA focus rings
+    const srcDir = path.join(__dirname, "..", "src");
+    const confirmHtml = fs.readFileSync(
+      path.join(srcDir, "permission-automation-confirmation.html"),
+      "utf8"
+    );
+    const confirmCss = fs.readFileSync(
+      path.join(srcDir, "permission-automation-confirmation.css"),
+      "utf8"
+    );
+    const pickerHtml = fs.readFileSync(path.join(srcDir, "roam-fence-picker.html"), "utf8");
+    const hudHtml = fs.readFileSync(path.join(srcDir, "session-hud.html"), "utf8");
+
+    assert.match(confirmHtml, /href="focus-tokens\.css"/);
+    assert.match(confirmHtml, /href="theme-tokens\.css"/);
+    assert.match(pickerHtml, /href="focus-tokens\.css"/);
+    assert.match(pickerHtml, /border:\s*1px solid var\(--control-border\)/);
+    assert.match(confirmCss, /border:\s*1\.5px solid var\(--control-border\)/);
+    assert.match(confirmCss, /border:\s*1px solid var\(--control-border\)/);
+
+    // Block hardcoded var(--accent) or color-mix focus outlines in settings.css, confirmation.css, and pwa/style.css
+    for (const [label, css] of [
+      ["src/settings.css", settingsCss],
+      ["src/permission-automation-confirmation.css", confirmCss],
+      ["pwa/style.css", pwaCss],
+    ]) {
+      assert.doesNotMatch(
+        css,
+        /outline:\s*2px\s+solid\s+(?:var\(--accent\)|color-mix\()/,
+        `${label} must not hardcode var(--accent) or color-mix() in focus outlines`
+      );
+    }
+
+    // Session HUD light-mode pin & completion-bell icons >= 3:1
+    assert.doesNotMatch(hudHtml, /\.pin-btn\s*\{[^}]*opacity:\s*0\.55/);
+    assert.match(hudHtml, /\.pin-btn\.pinned\s*\{[^}]*color:\s*#b45309/);
+    assert.match(hudHtml, /\.completion-bell\s*\{[^}]*color:\s*#b45309/);
   });
 });
 
@@ -1224,7 +1263,7 @@ describe("settings-tab-anim-overrides asset picker modal shell and aria-pressed"
       SETTINGS_I18N,
       SETTINGS_SIZE_SLIDER,
       SETTINGS_ANIM_OVERRIDES_MERGE,
-      SETTINGS_UI_CORE,
+      ...SETTINGS_UI_CORE_SCRIPTS,
       SETTINGS_TAB_ANIM_OVERRIDES,
     ]) {
       vm.runInContext(fs.readFileSync(file, "utf8"), context);

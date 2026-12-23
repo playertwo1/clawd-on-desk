@@ -764,7 +764,7 @@ function renderInitError(err) {
 
   const retryBtn = document.createElement("button");
   retryBtn.type = "button";
-  retryBtn.className = "hud-retry-btn";
+  retryBtn.className = "hud-retry-btn a11y-target";
   retryBtn.textContent = retryLabel;
   retryBtn.addEventListener("click", () => {
     init().catch(renderInitError);

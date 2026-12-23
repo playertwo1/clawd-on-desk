@@ -96,6 +96,52 @@ const STRINGS = {
 };
 
 let currentPayload = null;
+let wasDrawerOpen = false;
+
+function getFocusHelper() {
+  return window.ClawdOverlayFocus || null;
+}
+
+function focusDrawerEntry() {
+  const focusHelper = getFocusHelper();
+  const firstEnabledRow =
+    list && typeof list.querySelector === "function"
+      ? list.querySelector(".queue-row:not([disabled])")
+      : null;
+  const targets = [firstEnabledRow, closeButton].filter(Boolean);
+  if (focusHelper && typeof focusHelper.focusFirstTarget === "function") {
+    focusHelper.focusFirstTarget(targets, document);
+    return;
+  }
+  for (const target of targets) {
+    if (target && !target.disabled && typeof target.focus === "function") {
+      try {
+        target.focus({ preventScroll: true });
+      } catch {
+        target.focus();
+      }
+      return;
+    }
+  }
+}
+
+function focusLauncher() {
+  if (!launcher || launcher.disabled) return;
+  const focusHelper = getFocusHelper();
+  if (focusHelper && typeof focusHelper.safeFocus === "function") {
+    if (focusHelper.isFocusableVisible(launcher)) {
+      focusHelper.safeFocus(launcher);
+    }
+    return;
+  }
+  if (typeof launcher.focus === "function") {
+    try {
+      launcher.focus({ preventScroll: true });
+    } catch {
+      launcher.focus();
+    }
+  }
+}
 
 function text(lang, key, values = {}) {
   const strings = STRINGS[lang] || STRINGS.en;
@@ -207,9 +253,14 @@ function acknowledge(payload) {
 
 function render(payload) {
   if (!payload || !Number.isInteger(payload.revision)) return;
+  const drawerOpen = payload.drawerOpen === true;
+  const focusHelper = getFocusHelper();
+  const listHadFocus =
+    focusHelper && typeof focusHelper.containsActiveElement === "function"
+      ? focusHelper.containsActiveElement(list, document)
+      : false;
   currentPayload = payload;
   const lang = syncDocumentLang(payload.lang || "en");
-  card.classList.toggle("drawer", payload.drawerOpen === true);
   const pendingText = text(lang, "pending", { count: payload.hiddenCount });
   const actionText = payload.switchingLocked ? text(lang, "locked") : text(lang, "view");
   const accessibleAction = payload.switchingLocked
@@ -222,7 +273,19 @@ function render(payload) {
     text(lang, "launcherLabel", { pending: pendingText, action: accessibleAction })
   );
   launcher.disabled = payload.switchingLocked === true;
+  if (focusHelper && typeof focusHelper.syncDisclosureExpanded === "function") {
+    focusHelper.syncDisclosureExpanded(launcher, drawerOpen);
+  } else {
+    launcher.setAttribute("aria-expanded", drawerOpen ? "true" : "false");
+  }
   renderDrawer(payload);
+  card.classList.toggle("drawer", drawerOpen);
+  if (drawerOpen && (!wasDrawerOpen || listHadFocus)) {
+    focusDrawerEntry();
+  } else if (!drawerOpen && wasDrawerOpen) {
+    focusLauncher();
+  }
+  wasDrawerOpen = drawerOpen;
   acknowledge(payload);
 }
 
