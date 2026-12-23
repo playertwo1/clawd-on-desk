@@ -54,7 +54,7 @@
     --subtle: #4b5563;
     --accent: #b5451b;
     --on-accent: #ffffff;
-    --green: #15803d;
+    --green: #166534;
     --green-dim: rgba(21, 128, 61, 0.10);
     --green-border: rgba(21, 128, 61, 0.30);
     --blue: #1d4ed8;
@@ -105,8 +105,9 @@ button:focus-visible,
 input:focus-visible,
 a:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner);
 }
 
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
@@ -361,12 +362,19 @@ a:focus-visible,
 .empty-icon { color: var(--subtle); animation: breathe 3s ease-in-out infinite; }
 .empty-icon svg { width: 64px; height: 64px; }
 .empty-text { font-size: 16px; }
-.empty-hint { font-size: 13px; color: var(--faint); }
+.empty-hint { font-size: 13px; color: var(--faint); max-width: 300px; line-height: 1.45; }
+.empty-state-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-top: 4px; }
+.empty-state-actions .primary-btn,
+.empty-state-actions .secondary-btn { min-height: 38px; padding: 8px 16px; }
 @keyframes breathe { 0%, 100% { transform: scale(1); opacity: 0.6; } 50% { transform: scale(1.05); opacity: 1; } }
 
 /* === Session Card === */
 .session-card { background: var(--card); border: 0.5px solid var(--card-border); border-radius: var(--radius); padding: 12px 14px 10px; }
-.session-card.stale { opacity: 0.72; }
+.session-card.stale {
+  border-style: dashed;
+  border-color: var(--control-border);
+  background: var(--surface-subtle);
+}
 .card-header { display: flex; align-items: center; justify-content: space-between; }
 .card-agent { display: flex; align-items: center; gap: 5px; }
 .agent-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }

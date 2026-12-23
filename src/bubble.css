@@ -124,10 +124,6 @@ body { padding: 6px; }
 .card.codex-user-input-focus-card:hover {
   border-color: var(--sug-hover-border);
 }
-.card.codex-user-input-focus-card:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: -2px;
-}
 
 /* ── Header ── */
 .header {

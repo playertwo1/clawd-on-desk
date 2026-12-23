@@ -823,9 +823,7 @@ function resetBubbleContent() {
     nativeQuestionOptions.classList.remove("visible");
   }
   card.classList.remove("kiro-desktop-reminder");
-  card.removeAttribute("role");
-  card.removeAttribute("tabindex");
-  card.removeAttribute("aria-label");
+  planFeedbackReturnFocusEl = null;
   commandBlock.style.display = "";
   commandBlock.textContent = "";
   irreversibleBadge.style.display = "none";
@@ -1792,13 +1790,10 @@ function show(data) {
     renderCodexUserInputPreview(data);
     renderClaudeTurnAskOptions(data);
     card.classList.add("codex-user-input-focus-card");
-    card.setAttribute("role", "button");
-    card.setAttribute("tabindex", "0");
     const actionLabel = bubbleText(
       data.lang,
       data.isRemote || data.nativeQuestionFocusUnavailable ? "gotIt" : copy.go
     );
-    card.setAttribute("aria-label", actionLabel);
     btnAllow.textContent = actionLabel;
     btnAllow.disabled = false;
     btnDeny.style.display = "none";
@@ -1931,9 +1926,10 @@ function show(data) {
       // Only adapters that explicitly support feedback get the Claude-style
       // textarea. A matching tool name alone is never sufficient.
       const tellBtn = document.createElement("button");
+      tellBtn.type = "button";
       tellBtn.className = "btn-suggestion";
       tellBtn.textContent = bubbleText(data.lang, "tellClaudeWhatToChange");
-      tellBtn.addEventListener("click", () => enterPlanFeedbackMode(data.lang));
+      tellBtn.addEventListener("click", () => enterPlanFeedbackMode(data.lang, tellBtn));
       suggestionsContainer.appendChild(tellBtn);
     }
     if (interactionCapabilities.nativeFallback === true) {
@@ -2057,13 +2053,6 @@ card.addEventListener("click", (event) => {
   focusCodexUserInput();
 });
 
-card.addEventListener("keydown", (event) => {
-  if (!codexUserInputMode || event.target !== card) return;
-  if (event.key !== "Enter" && event.key !== " ") return;
-  event.preventDefault();
-  focusCodexUserInput();
-});
-
 btnDeny.addEventListener("click", () => {
   if (currentData?.isKiroDesktopNotify) {
     disableAll();
@@ -2080,13 +2069,27 @@ btnDeny.addEventListener("click", () => {
 });
 
 // Elicitation-only Enter-to-submit: selecting a preset radio/checkbox then
-// pressing Enter should send. textarea has its own Enter handler so we skip
-// it here to avoid double-submit. Deliberately gated on elicitationMode so
-// regular permission bubbles never auto-Allow on Enter.
+// pressing Enter should send. Native interactive controls (buttons, links,
+// textareas, selects) keep their own Enter behavior so Back, Collapse/Expand,
+// answered question summaries, and Go to terminal are never hijacked.
 document.addEventListener("keydown", (e) => {
+  if (planFeedbackMode) {
+    if (e.key === "Escape" && !e.isComposing) {
+      e.preventDefault();
+      exitPlanFeedbackMode();
+    }
+    return;
+  }
   if (!elicitationMode) return;
   if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
-  if (e.target && e.target.tagName === "TEXTAREA") return;
+  const target = e.target;
+  if (
+    target &&
+    ((typeof target.closest === "function" && target.closest("button, a, textarea, select")) ||
+      /^(BUTTON|A|TEXTAREA|SELECT)$/.test(String(target.tagName || "").toUpperCase()))
+  ) {
+    return;
+  }
   if (btnAllow.disabled) return;
   e.preventDefault();
   btnAllow.click();
@@ -2109,8 +2112,11 @@ window.addEventListener("resize", () => {
 
 // ── Plan Feedback Mode ──
 
-function enterPlanFeedbackMode(lang) {
+let planFeedbackReturnFocusEl = null;
+
+function enterPlanFeedbackMode(lang, triggerEl) {
   planFeedbackMode = true;
+  planFeedbackReturnFocusEl = triggerEl || document.activeElement || null;
   // Hide action buttons and suggestions
   btnAllow.style.display = "none";
   btnDeny.style.display = "none";
@@ -2128,6 +2134,8 @@ function enterPlanFeedbackMode(lang) {
 }
 
 function exitPlanFeedbackMode() {
+  const returnTarget = planFeedbackReturnFocusEl;
+  planFeedbackReturnFocusEl = null;
   planFeedbackMode = false;
   planFeedbackForm.classList.remove("visible");
   // Restore plan review layout: Approve visible, Deny hidden, suggestions visible
@@ -2135,6 +2143,21 @@ function exitPlanFeedbackMode() {
   btnDeny.style.display = "none";
   suggestionsContainer.style.display = "";
   scheduleBubbleHeightReport();
+  requestAnimationFrame(() => {
+    if (planFeedbackMode) return;
+    const isUsable = (el) =>
+      el &&
+      typeof el.focus === "function" &&
+      !el.disabled &&
+      (typeof document.contains !== "function" || document.contains(el));
+    const target = isUsable(returnTarget) ? returnTarget : isUsable(btnAllow) ? btnAllow : null;
+    if (!target) return;
+    try {
+      target.focus({ preventScroll: true });
+    } catch {
+      target.focus();
+    }
+  });
 }
 
 planFeedbackTextarea.addEventListener("input", () => {
@@ -2146,11 +2169,6 @@ planFeedbackTextarea.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
     if (!planFeedbackSubmit.disabled) planFeedbackSubmit.click();
-    return;
-  }
-  if (e.key === "Escape") {
-    e.preventDefault();
-    exitPlanFeedbackMode();
   }
 });
 

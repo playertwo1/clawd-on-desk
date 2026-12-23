@@ -211,4 +211,67 @@ describe("shared desktop theme tokens and WCAG AA contrast", () => {
     assert.match(queueCss, /\.queue-close:focus-visible/);
     assert.match(queueCss, /\.queue-row:focus-visible/);
   });
+
+  it("enforces WCAG AA (>= 4.5:1) across bootstrap, tutorial, dashboard, settings, update-bubble, session-hud, and PWA surfaces", () => {
+    function blendHex(fgHex, bgHex, alpha) {
+      const parse = (h) => {
+        const clean = h.replace("#", "").trim();
+        return [0, 2, 4].map((i) => parseInt(clean.slice(i, i + 2), 16));
+      };
+      const fg = parse(fgHex);
+      const bg = parse(bgHex);
+      const mixed = fg.map((c, i) => Math.round(c * alpha + bg[i] * (1 - alpha)));
+      return `#${mixed.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+    }
+
+    const bootstrapCss = fs.readFileSync(path.join(SRC_DIR, "bootstrap-shell.css"), "utf8");
+    const tutorialHtml = fs.readFileSync(path.join(SRC_DIR, "tutorial.html"), "utf8");
+    const dashboardHtml = fs.readFileSync(path.join(SRC_DIR, "dashboard.html"), "utf8");
+    const settingsCss = fs.readFileSync(path.join(SRC_DIR, "settings.css"), "utf8");
+    const updateBubbleHtml = fs.readFileSync(path.join(SRC_DIR, "update-bubble.html"), "utf8");
+    const sessionHudHtml = fs.readFileSync(path.join(SRC_DIR, "session-hud.html"), "utf8");
+    const pwaCss = fs.readFileSync(path.join(__dirname, "..", "pwa", "style.css"), "utf8");
+
+    // 1. No color: #ffffff paired with background: var(--accent)
+    assert.match(bootstrapCss, /\.bootstrap-retry-btn\s*\{[^}]*color:\s*var\(--on-accent\)/);
+    assert.match(dashboardHtml, /\.quick-digit-badge\s*\{[^}]*color:\s*var\(--on-accent\)/);
+    assert.match(
+      dashboardHtml,
+      /\.session-history-toggle:hover:not\(:disabled\)\s*\{[^}]*color:\s*var\(--on-accent\)/
+    );
+    assert.match(
+      settingsCss,
+      /\.doctor-fix-button:hover:not\(:disabled\)\s*\{[^}]*color:\s*var\(--on-accent\)/
+    );
+
+    // 2. Tutorial .hero-fallback uses --on-accent
+    assert.match(tutorialHtml, /\.hero-fallback\s*\{[^}]*color:\s*var\(--on-accent\)/);
+
+    // 3. Update bubble .version uses --text-secondary and dark --danger-bg uses --pill-danger
+    assert.match(updateBubbleHtml, /\.version\s*\{[^}]*color:\s*var\(--text-secondary\)/);
+    assert.match(updateBubbleHtml, /--danger-bg:\s*var\(--pill-danger\)/);
+    assert.ok(contrastRatio("#52525b", "#f4f4f5") >= 4.5, "Light .version on --cmd-bg >= 4.5");
+    assert.ok(contrastRatio("#ffffff", "#b91c1c") >= 4.5, "Dark .btn-danger >= 4.5");
+    assert.ok(contrastRatio("#ffffff", "#991b1b") >= 4.5, "Dark .btn-danger:hover >= 4.5");
+
+    // 4. Session HUD dark .chip-thinking (#a5b4fc on rgba(99,102,241,0.20) over #202024)
+    assert.match(
+      sessionHudHtml,
+      /\.chip-thinking\s*\{\s*background:\s*rgba\(99,\s*102,\s*241,\s*0\.20\);\s*color:\s*#a5b4fc;/
+    );
+    const darkThinkingBg = blendHex("#6366f1", "#202024", 0.2);
+    assert.ok(
+      contrastRatio("#a5b4fc", darkThinkingBg) >= 4.5,
+      "Dark .chip-thinking must meet >= 4.5:1"
+    );
+
+    // 5. PWA light --green (#166534) and .session-card.stale without opacity
+    assert.match(pwaCss, /--green:\s*#166534;/);
+    const lightGreenBg = blendHex("#15803d", "#ffffff", 0.1);
+    assert.ok(
+      contrastRatio("#166534", lightGreenBg) >= 4.5,
+      "PWA light .state-badge.working must meet >= 4.5:1"
+    );
+    assert.doesNotMatch(pwaCss, /\.session-card\.stale\s*\{[^}]*opacity\s*:/);
+  });
 });

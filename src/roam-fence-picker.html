@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'">
   <title>Choose Clawd activity area</title>
   <link rel="stylesheet" href="a11y-base.css">
+  <link rel="stylesheet" href="focus-tokens.css">
   <link rel="stylesheet" href="theme-tokens.css">
   <style>
     :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
@@ -55,13 +56,17 @@
       background: rgba(18, 20, 26, .9); cursor: default;
     }
     button {
-      border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #fff;
+      border: 1px solid var(--control-border); background: rgba(255,255,255,.08); color: #fff;
       border-radius: 8px; padding: 8px 14px; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer;
     }
     button.primary { background: var(--accent); border-color: #e58b6f; color: var(--on-accent); }
     button.primary:hover:not(:disabled) { background: var(--accent-hover); }
     button:disabled { opacity: .45; cursor: not-allowed; }
-    button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    button:focus-visible {
+      outline: var(--focus-ring-width) solid var(--focus-ring-color);
+      outline-offset: var(--focus-ring-offset);
+      box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner);
+    }
   </style>
 </head>
 <body>
@@ -71,7 +76,7 @@
       <span class="selection-handle ne"></span><span class="selection-handle e"></span>
       <span class="selection-handle se"></span><span class="selection-handle s"></span>
       <span class="selection-handle sw"></span><span class="selection-handle w"></span>
-      <span id="selection-size"></span>
+      <span id="selection-size" role="status" aria-live="polite"></span>
     </div>
     <div id="instruction"><h1 id="title">Choose Clawd activity area</h1><div id="hint"></div></div>
     <div id="actions">
@@ -79,6 +84,7 @@
       <button id="confirm" class="primary" type="button" disabled></button>
     </div>
   </main>
+  <script src="live-announcer.js"></script>
   <script src="roam-fence-picker-geometry.js"></script>
   <script src="roam-fence-picker-renderer.js"></script>
 </body>

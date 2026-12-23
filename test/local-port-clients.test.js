@@ -154,7 +154,7 @@ test("restart hints persist independently, reject corrupt content, and never bec
 test("each native client sends to dynamic runtime and recovers its first send after a restart", async (t) => {
   const v1 = family("opencode"), mimo = family("mimocode"), v2 = family("opencode",true);
   const senders = [
-    ["CJS", body => new Promise(resolve => config.postStateToRunningServer(body,{runtimePort:config.readRuntimePort({runtimeConfigPath:runtimePath}),sshSecure:false},resolve))],
+    ["CJS", body => new Promise(resolve => config.postStateToRunningServer(body,{runtimePort:config.readRuntimePort({runtimeConfigPath:runtimePath}),sshSecure:false,/* the 100 ms production default drops the send on a busy CI runner */timeoutMs:2000},resolve))],
     ["OpenCode v1",body => v1.__test.postStateToClawd(body)],
     ["MiMo",body => mimo.__test.postStateToClawd(body)],
     ["OpenCode v2",body => v2.__test.postStateToClawdV2(body)],

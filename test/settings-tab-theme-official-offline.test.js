@@ -29,10 +29,12 @@ class FakeElement {
     this.scrollTop = 0;
     const self = this;
     this.classList = {
-      // biome-ignore lint/suspicious/useIterableCallbackReturn: pre-existing
-      add: (...names) => names.forEach((n) => self._classList.add(n)),
-      // biome-ignore lint/suspicious/useIterableCallbackReturn: pre-existing
-      remove: (...names) => names.forEach((n) => self._classList.delete(n)),
+      add: (...names) => {
+        for (const n of names) self._classList.add(n);
+      },
+      remove: (...names) => {
+        for (const n of names) self._classList.delete(n);
+      },
       toggle: (name, force) => {
         const on = force === undefined ? !self._classList.has(name) : !!force;
         if (on) self._classList.add(name);
@@ -191,8 +193,8 @@ function createHarness(options = {}) {
   const timers = new Map();
   let nextTimerId = 1;
   const fakeSetTimeout = (fn, ms) => {
-    // biome-ignore lint/suspicious/noAssignInExpressions: pre-existing
-    const id = (nextTimerId += 1);
+    nextTimerId += 1;
+    const id = nextTimerId;
     timers.set(id, { fn, ms });
     return id;
   };
@@ -211,7 +213,8 @@ function createHarness(options = {}) {
   };
   sandbox.globalThis = sandbox;
 
-  for (const file of ["settings-i18n.js", "settings-size-slider.js", "settings-ui-core.js"]) {
+  const { SETTINGS_UI_CORE_SCRIPTS } = require("./helpers/settings-ui-core-scripts");
+  for (const file of ["settings-i18n.js", "settings-size-slider.js", ...SETTINGS_UI_CORE_SCRIPTS]) {
     vm.runInNewContext(fs.readFileSync(path.join(SRC_DIR, file), "utf8"), sandbox, {
       filename: file,
     });

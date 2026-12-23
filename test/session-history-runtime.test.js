@@ -152,7 +152,15 @@ describe("session history resume owner", () => {
     assert.deepEqual(defaultResult, customResult);
     assert.equal(defaultResult.status, "submitted");
     assert.equal(launches.length, 1);
-    assert.deepEqual(launches[0][3], { kind: "default", configDir: null });
+    // Both requests resolve their target from disk first, so either profile may win;
+    // the contract is a single launch that uses one of the two recorded profiles.
+    const launchedProfile = launches[0][3];
+    assert.deepEqual(
+      launchedProfile,
+      launchedProfile.kind === "custom"
+        ? { kind: "custom", configDir: customConfigDir }
+        : { kind: "default", configDir: null }
+    );
     assert.deepEqual((await runtime.getHistory()).map((row) => row.resumePending), [true, true]);
   });
 

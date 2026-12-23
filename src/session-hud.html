@@ -84,18 +84,15 @@ body { padding: 2px 3px 8px; }
   justify-content: center;
   border-radius: 4px;
   z-index: 2;
-  opacity: 0.55;
   transition: opacity 100ms ease, background 100ms ease, color 100ms ease;
 }
 
 .pin-btn:hover {
-  opacity: 1;
   background: rgba(0, 0, 0, 0.06);
 }
 
 .pin-btn.pinned {
-  opacity: 1;
-  color: #f59e0b;
+  color: #b45309;
 }
 
 .pin-btn:focus-visible,
@@ -109,6 +106,10 @@ body { padding: 2px 3px 8px; }
 @media (prefers-color-scheme: dark) {
   .pin-btn:hover {
     background: rgba(255, 255, 255, 0.10);
+  }
+  .pin-btn.pinned,
+  .completion-bell {
+    color: #f59e0b;
   }
 }
 
@@ -387,7 +388,7 @@ button.row-folded:focus-visible {
 .usage-hot { background: rgba(239, 68, 68, 0.10); color: #b91c1c; }
 
 @media (prefers-color-scheme: dark) {
-  .chip-thinking { background: rgba(99, 102, 241, 0.20); color: #818cf8; }
+  .chip-thinking { background: rgba(99, 102, 241, 0.20); color: #a5b4fc; }
   .chip-working { background: rgba(22, 163, 74, 0.20); color: #4ade80; }
   .chip-juggling { background: rgba(245, 158, 11, 0.20); color: #fbbf24; }
   .chip-sweeping { background: rgba(107, 114, 128, 0.20); color: #a1a1aa; }
@@ -401,7 +402,7 @@ button.row-folded:focus-visible {
 
 .completion-bell {
   flex: 0 0 auto;
-  color: #f59e0b;
+  color: #b45309;
   display: flex;
   align-items: center;
 }
@@ -460,6 +461,9 @@ button.row-folded:focus-visible {
 }
 
 .hud-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
   border: 0;
   border-radius: 5px;

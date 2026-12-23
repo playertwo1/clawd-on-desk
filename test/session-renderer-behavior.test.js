@@ -639,7 +639,10 @@ test("Dashboard folder click sends only id and exposes open failure", async () =
   const feedback = byClass(root, "session-action-feedback")[0];
   assert.ok(feedback);
   assert.strictEqual(feedback.attributes["aria-live"], "polite");
-  assert.strictEqual(feedback.textContent, "Could not open folder: denied");
+  assert.strictEqual(
+    byClass(feedback, "session-action-feedback-text")[0].textContent,
+    "Could not open folder: denied"
+  );
 });
 
 test("Dashboard preserves folder pending and failure state across interval renders", async () => {
@@ -665,7 +668,7 @@ test("Dashboard preserves folder pending and failure state across interval rende
   await clickPromise;
   tickRender();
   assert.strictEqual(
-    byClass(root, "session-action-feedback")[0].textContent,
+    byClass(root, "session-action-feedback-text")[0].textContent,
     "Could not open folder: slow denial"
   );
   assert.strictEqual(byClass(root, "open-folder-button")[0].disabled, false);
@@ -1336,7 +1339,7 @@ test("Dashboard 1-second tick clears expired folder feedback and re-enables time
   await flush();
 
   assert.strictEqual(
-    byClass(harness.root, "session-action-feedback")[0].textContent,
+    byClass(harness.root, "session-action-feedback-text")[0].textContent,
     "Could not open folder: missing dir"
   );
   assert.strictEqual(byClass(harness.root, "session-history-resume")[0].disabled, true);
@@ -1347,7 +1350,7 @@ test("Dashboard 1-second tick clears expired folder feedback and re-enables time
   harness.tickRender();
   assert.strictEqual(harness.counters.replaceChildrenCalls, 0);
   assert.strictEqual(
-    byClass(harness.root, "session-action-feedback")[0].textContent,
+    byClass(harness.root, "session-action-feedback-text")[0].textContent,
     "Could not open folder: missing dir"
   );
 
