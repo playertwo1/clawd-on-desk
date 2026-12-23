@@ -746,6 +746,10 @@ function loadSharedChoiceHelpersForTest(document) {
     buildSegmentedRadio: core.helpers.buildSegmentedRadio,
     registerMountedDisposable: core.helpers.registerMountedDisposable,
     showSettingsDialog: core.helpers.showSettingsDialog,
+    buildSlider: core.helpers.buildSlider,
+    buildSliderRow: core.helpers.buildSliderRow,
+    buildFormField: core.helpers.buildFormField,
+    createSettingsDomId: core.helpers.createSettingsDomId,
   };
 }
 
@@ -13029,7 +13033,9 @@ describe("settings renderer browser environment", () => {
       )
     );
     assert.ok(
-      /\.language-picker-option\.selected\s*\{[\s\S]*color:\s*var\(--accent\);/.test(pickerCss)
+      /\.language-picker-option\.selected\s*\{[\s\S]*color:\s*var\(--accent-text,\s*#ad4321\);/.test(
+        pickerCss
+      )
     );
     assert.ok(
       /@media \(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*\.language-picker-menu/.test(pickerCss)
@@ -14074,13 +14080,13 @@ describe("settings renderer browser environment", () => {
     );
     assert.match(
       animSource,
-      /const range = document\.createElement\("input"\);[\s\S]*range\.type = "range";/,
-      "Range remains a documented P2 exception"
+      /helpers\.buildSlider\(\{/,
+      "Animation Override timing sliders route through the shared buildSlider helper"
     );
     assert.match(
       animSource,
-      /const number = document\.createElement\("input"\);[\s\S]*number\.type = "number";/,
-      "the number input paired with Range remains in the Range contract"
+      /helpers\.buildFormField\(\{[\s\S]*type:\s*"number",/,
+      "the number input paired with Range routes through the shared buildFormField helper"
     );
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     assert.match(
@@ -15618,7 +15624,7 @@ describe("settings renderer browser environment", () => {
       "utf8"
     );
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
-    assert.ok(notificationsSource.includes('row.className = "row volume-slider-row"'));
+    assert.ok(notificationsSource.includes('className: "volume-slider-row"'));
     assert.match(
       css,
       /\.sound-section \.section-rows,\s*\.quota-ring-section \.section-rows\s*\{\s*container-type:\s*inline-size;/s

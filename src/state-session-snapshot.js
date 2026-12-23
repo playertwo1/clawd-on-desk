@@ -1,4 +1,5 @@
 "use strict";
+
 const {
   isLocalApprovalReminderSession,
   isTerminalWaitSession,
@@ -89,7 +90,7 @@ function isDoneEvent(event) {
 // Bidi formatting marks are not HTML injection, but can visually reorder and
 // disguise filenames or commands even when renderers use textContent.
 const SESSION_TITLE_CONTROL_RE =
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional stripping of ASCII control and bidi marks
   /[\u0000-\u001F\u007F-\u009F\u061C\u200E-\u200F\u202A-\u202E\u2066-\u2069]+/g;
 const SESSION_TITLE_MAX = 80;
 

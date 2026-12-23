@@ -19,6 +19,7 @@ const {
   newPairing,
 } = require("./mobile-device-store");
 const { sessionDisplayFolder } = require("../state-session-snapshot");
+const { getAgentName, getAgentLabelMap } = require("../../agents/registry");
 const { buildPairQrSvg } = require("../mobile-pair-qr");
 const { resolveStrings } = require("./mobile-pwa-i18n");
 
@@ -526,10 +527,12 @@ function initMobilePreviewServer(ctx) {
     const strings = resolveStrings(lang);
     // Escape `<` so a translated string can never close the injected script tag.
     const stringsJson = JSON.stringify(strings).replaceAll("<", "\\u003c");
+    const agentLabelsJson = JSON.stringify(getAgentLabelMap()).replaceAll("<", "\\u003c");
     return source
       .replaceAll("__CLAWD_APP_VERSION__", APP_VERSION)
       .replaceAll("__CLAWD_LANG__", lang)
       .replaceAll("__CLAWD_STRINGS_JSON__", stringsJson)
+      .replaceAll("__CLAWD_AGENT_LABELS_JSON__", agentLabelsJson)
       .replaceAll("__CLAWD_T_PAIR_LABEL__", strings.pairLabel)
       .replaceAll("__CLAWD_T_PAIR_SUBMIT__", strings.pairSubmit)
       .replaceAll("__CLAWD_T_NAV_SESSIONS__", strings.navSessions)
@@ -811,12 +814,13 @@ function initMobilePreviewServer(ctx) {
     // Explicit empty displayFolder is a privacy decision made by the shared
     // snapshot builder. Raw/legacy session maps do not carry the additive field,
     // so derive the same safe display value through the shared helper.
-    const folderSource = Object.prototype.hasOwnProperty.call(session, "displayFolder")
+    const folderSource = Object.hasOwn(session, "displayFolder")
       ? session.displayFolder
       : sessionDisplayFolder(sid, session);
     return {
       sessionId: sid,
       agentId: session.agentId || null,
+      agentName: session.agentName || getAgentName(session.agentId) || null,
       title: session.sessionTitle || null,
       basename: folderSource ? path.basename(String(folderSource)) : null,
       state: session.state || "idle",

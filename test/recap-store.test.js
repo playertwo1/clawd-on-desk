@@ -389,3 +389,31 @@ test("managed JSON reads reject oversized files without loading them", (t) => {
   fs.truncateSync(filePath, MAX_MANAGED_JSON_BYTES + 1);
   assert.equal(store.readJson(filePath, "bounded"), "bounded");
 });
+
+test("async managed path validation rejects symlinks, junctions, and escapes", async (t) => {
+  const parent = tempRoot();
+  t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
+  const outside = path.join(parent, "outside");
+  fs.mkdirSync(outside);
+  const root = path.join(parent, "safe-root");
+  const store = createRecapStore({ root });
+  store.initialize();
+
+  const okPath = await store.childPathAsync("events", "2026-08-30.jsonl");
+  assert.equal(okPath, path.join(root, "events", "2026-08-30.jsonl"));
+  await assert.rejects(
+    () => store.assertManagedPathAsync(path.join(outside, "escape.jsonl")),
+    /escaped/
+  );
+
+  fs.rmSync(path.join(root, "events"), { recursive: true, force: true });
+  fs.symlinkSync(
+    outside,
+    path.join(root, "events"),
+    process.platform === "win32" ? "junction" : "dir"
+  );
+  await assert.rejects(
+    () => store.childPathAsync("events", "2026-08-30.jsonl"),
+    (err) => err && err.code === "RECAP_UNSAFE_LINK"
+  );
+});

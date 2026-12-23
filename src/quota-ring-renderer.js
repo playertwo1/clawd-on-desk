@@ -525,12 +525,10 @@ function formatBalanceAmount(amount, currency) {
   return symbol + (amount >= 100 ? Math.round(amount).toString() : amount.toFixed(2));
 }
 
-function buildCoinRow(model, now = Date.now()) {
-  const row = document.createElement("div");
+function buildCoinRow(model, _now = Date.now()) {
+  const row = document.createElement("button");
+  row.type = "button";
   row.className = `coin-row is-${model.state}`;
-  // The hosting Electron panel is intentionally non-focusable so checking
-  // quota never steals focus from the terminal. Treat the ring as a decorative
-  // pointer convenience; keyboard/screen-reader access remains in Dashboard.
   row.addEventListener("click", () => window.quotaRingAPI.openDashboard());
 
   const readout = document.createElement("div");
@@ -578,7 +576,14 @@ function buildCoinRow(model, now = Date.now()) {
   const foot = buildReadoutFoot(model);
   if (foot) readout.appendChild(foot);
 
-  row.append(readout, buildCoinSvg(model));
+  const providerLabel =
+    model.label || model.providerName || String(model.providerKey || "Quota").replace(/Quota$/, "");
+  const labelParts = [providerLabel, pct.textContent, win.textContent].filter(Boolean);
+  row.setAttribute("aria-label", labelParts.join(" "));
+
+  const coinSvg = buildCoinSvg(model);
+  coinSvg.setAttribute("aria-hidden", "true");
+  row.append(readout, coinSvg);
   return row;
 }
 

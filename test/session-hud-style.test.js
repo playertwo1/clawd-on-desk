@@ -50,7 +50,7 @@ describe("pet-attached quota ring", () => {
     const providers = require("../src/quota-ring-geometry").RING_PROVIDERS;
     const providerKeys = providers.map((provider) => provider.key);
     assert.ok(providerKeys.length >= 3, `expected the ring providers, got ${providerKeys}`);
-    const getColorValue = (name, slot) =>
+    const tokenColor = (name, slot) =>
       (quotaRingHtml.match(new RegExp(`--id-${name}-${slot}\\s*:\\s*(#[0-9a-fA-F]{3,8})`)) ||
         [])[1];
     for (const key of providerKeys) {
@@ -75,8 +75,8 @@ describe("pet-attached quota ring", () => {
       // bug this palette exists to fix.
       if (slots.length === 2)
         assert.notStrictEqual(
-          getColorValue(name, "outer"),
-          getColorValue(name, "inner"),
+          tokenColor(name, "outer"),
+          tokenColor(name, "inner"),
           `${key} paints its outer and inner rings the same color`
         );
     }
@@ -164,11 +164,14 @@ describe("pet-attached quota ring", () => {
     assert.doesNotMatch(quotaRingHtml, /\.overflow/);
   });
 
-  it("does not advertise unreachable keyboard controls in the non-focusable ring panel", () => {
-    assert.match(quotaRingHtml, /id="cluster"[^>]*aria-hidden="true"/);
-    assert.doesNotMatch(quotaRingRenderer, /tabindex/);
-    assert.doesNotMatch(quotaRingRenderer, /addEventListener\("keydown"/);
-    assert.doesNotMatch(quotaRingRenderer, /setAttribute\("role", "button"\)/);
+  it("renders interactive coin rows as native accessible buttons outside aria-hidden", () => {
+    assert.doesNotMatch(quotaRingHtml, /id="cluster"[^>]*aria-hidden="true"/);
+    assert.match(quotaRingHtml, /<link rel="stylesheet" href="focus-tokens\.css">/);
+    assert.match(quotaRingHtml, /\.coin-row:focus-visible/);
+    assert.match(quotaRingRenderer, /document\.createElement\("button"\)/);
+    assert.match(quotaRingRenderer, /row\.type = "button"/);
+    assert.match(quotaRingRenderer, /row\.setAttribute\("aria-label"/);
+    assert.match(quotaRingRenderer, /coinSvg\.setAttribute\("aria-hidden", "true"\)/);
   });
 
   it("honors reduced motion for the near-exhausted pulse", () => {

@@ -719,7 +719,7 @@ test("each socket announces only its first snapshot while all snapshots still up
   h.socket().message({ type: "snapshot" });
   h.socket().message({ type: "snapshot" });
   assert.equal(snapshots, 2);
-  assert.equal(permissionRequests, 1);
+  assert.equal(permissionRequests, 0);
   assert.equal(
     h.elements.get("toast-container").children.filter((el) => el.textContent === "已连接到桌面端")
       .length,
@@ -728,7 +728,7 @@ test("each socket announces only its first snapshot while all snapshots still up
   h.socket().end(4001);
   h.reconnect();
   h.socket().message({ type: "snapshot" });
-  assert.equal(permissionRequests, 2);
+  assert.equal(permissionRequests, 0);
   assert.equal(snapshots, 3);
 });
 

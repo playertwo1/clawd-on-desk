@@ -12,17 +12,14 @@ const {
   isTerminalWaitSession,
 } = require("./approval-reminder-session");
 const { mergeCodexClientEphemeral } = require("./codex-session-persistence");
-const { normalizePlanProgress } = require("../hooks/codex-plan-progress");
 const {
   createStatePriorityConstants,
   getStatePriority,
   resolveDisplayStateFromSessions,
-  resolveDominantSessionState,
 } = require("./state-priority");
 const {
   buildStateBindings,
   createStableVisualPicker,
-  getVisualState,
   hasOwnVisualFiles: hasOwnVisualFilesWithBindings,
   resolveVisualBinding: resolveVisualBindingWithBindings,
   getSvgOverride: getSvgOverrideWithDeps,
@@ -45,19 +42,12 @@ const {
   getActiveSessionAliasKeys: getActiveSessionAliasKeysFromSessions,
   sessionSnapshotSignature,
   shouldHideActiveCodexEphemeral,
-  AWAITING_ACTIVITY_AGENTS,
 } = require("./state-session-snapshot");
 const { getAgentIconUrl } = require("./state-agent-icons");
 const { resolveSessionIdentity } = require("./session-key");
-const { normalizeOpencodeAttachUrl } = require("./opencode-attach-target");
 const { normalizeTranscriptPath } = require("./transcript-path");
 const { createAccountQuotaStore } = require("./state-account-quota");
-const { getClaudeStopDisposition } = require("../hooks/claude-stop-disposition");
 const { createClaudeToolPhaseLedger } = require("./claude-tool-phase");
-const {
-  classifyPermissionInteraction,
-  INTERACTION_INTENT,
-} = require("./permission-automation-policy");
 const { getStartupRecoveryProcessNames } = require("../agents/registry");
 const { normalizeCodexTurnId } = require("./codex-turn-id");
 const {
@@ -72,6 +62,11 @@ const {
   readTranscriptTailEntries: readClaudeTranscriptTailEntries,
   extractLastAssistantTextFromEntries: extractLastClaudeAssistantTextFromEntries,
 } = require("../hooks/clawd-hook");
+const { createDisplayController } = require("./state-display");
+const {
+  updateSessionMetadata: updateSessionMetadataWithDeps,
+} = require("./state-session-metadata");
+const { createSessionUpdater } = require("./state-session-transition");
 
 module.exports = function initState(ctx) {
   const recapSink =
@@ -145,8 +140,6 @@ module.exports = function initState(ctx) {
     clearSubagentTracker,
     cloneSubagentTracker,
     getSubagentVisualCount,
-    hasConfirmedSubagents,
-    hasSubagentHoldEvidence,
     normalizeChildId,
   } = require("./subagent-lifecycle");
 
@@ -523,7 +516,7 @@ module.exports = function initState(ctx) {
     if (typeof value !== "string") return null;
     const text = value
       .replace(/\r\n?/g, "\n")
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: intentionally strips control characters from assistant output
       .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, " ")
       .replace(/[ \t]+\n/g, "\n")
       .trim();
@@ -557,7 +550,6 @@ module.exports = function initState(ctx) {
   // visual I put up is still the current one" from "something applied a state
   // since" — including a real event that re-applies the same state name.
   let displayRevision = 0;
-  let previousState = "idle";
   let currentSvg = null;
   // Where the currently displayed visual came from. A Settings animation preview
   // temporarily owns the pet's visual even though it reuses a logical state name.
@@ -899,15 +891,6 @@ module.exports = function initState(ctx) {
   let staleCleanupTimer = null;
   let _detectInFlight = false;
 
-  // ── Session Dashboard constants ──
-  const _STATE_LABEL_KEY = {
-    working: "sessionWorking",
-    thinking: "sessionThinking",
-    juggling: "sessionJuggling",
-    idle: "sessionIdle",
-    sleeping: "sessionSleeping",
-  };
-
   function resolveHitBoxForSvg(svg) {
     return resolveHitBoxForSvgWithRuntime(svg, hitboxRuntime);
   }
@@ -1008,152 +991,92 @@ module.exports = function initState(ctx) {
     pendingState = null;
   }
 
+  function getDisplayThemeConfig() {
+    return {
+      STATE_PRIORITY,
+      ONESHOT_STATES,
+      SLEEP_SEQUENCE,
+      MIN_DISPLAY_MS,
+      AUTO_RETURN_MS,
+      STATE_SVGS,
+      YAWN_DURATION,
+      COLLAPSE_DURATION,
+      WAKE_DURATION,
+      DND_SLEEP_TRANSITION_SVG,
+      DND_SLEEP_TRANSITION_DURATION,
+    };
+  }
+
+  const displayRefs = {
+    getCurrentState: () => currentState,
+    setCurrentState: (v) => {
+      currentState = v;
+    },
+    incrementDisplayRevision: () => {
+      displayRevision += 1;
+    },
+    getCurrentVisualSource: () => currentVisualSource,
+    setCurrentVisualSource: (v) => {
+      currentVisualSource = v;
+    },
+    getStateChangedAt: () => stateChangedAt,
+    setStateChangedAt: (v) => {
+      stateChangedAt = v;
+    },
+    getCurrentSvg: () => currentSvg,
+    setCurrentSvg: (v) => {
+      currentSvg = v;
+    },
+    setCurrentHitBox: (v) => {
+      currentHitBox = v;
+    },
+    getPendingState: () => pendingState,
+    setPendingState: (v) => {
+      pendingState = v;
+    },
+    getPendingTimer: () => pendingTimer,
+    setPendingTimer: (v) => {
+      pendingTimer = v;
+    },
+    getAutoReturnTimer: () => autoReturnTimer,
+    setAutoReturnTimer: (v) => {
+      autoReturnTimer = v;
+    },
+    getEyeResendTimer: () => eyeResendTimer,
+    setEyeResendTimer: (v) => {
+      eyeResendTimer = v;
+    },
+  };
+
+  const displayController = createDisplayController({
+    ctx,
+    sessions,
+    stableVisualPicker,
+    VISUAL_SOURCE_SETTINGS_PREVIEW,
+    getThemeConfig: getDisplayThemeConfig,
+    getDisplayRefs: () => displayRefs,
+    shouldDropForDnd,
+    hasCodexCompactionVisual,
+    resolveDisplayState,
+    getSvgOverride,
+    logicalReminderState,
+    hasPendingReminderAttention,
+    normalizeApplyStateOptions,
+    isOneshotDisabled,
+    clearPendingStateTimer,
+    hasPermissionAnimationLock,
+    scheduleAutoReturn,
+    hasOwnVisualFiles,
+    resolveVisualBinding,
+    resolveHitBoxForSvg,
+    isWakePollState,
+    scheduleWakePollStart,
+    stopWakePoll,
+    applyResolvedDisplayState,
+  });
+
   function setState(newState, svgOverride, options = {}) {
-    if (shouldDropForDnd()) return;
-
-    // Every non-preview sweep request while a Codex hold is live, including
-    // Claude PreCompact and /clear, is a low-priority busy cue. Preserve queued
-    // one-shot cues before
-    // the generic sweeping priority can cancel them. Settings previews retain
-    // their explicit presentation behavior.
-    if (
-      newState === "sweeping" &&
-      options.settingsPreview !== true &&
-      (options.codexCompactionCue === true || hasCodexCompactionVisual())
-    ) {
-      if (pendingState && ONESHOT_STATES.has(pendingState) && pendingState !== "sweeping") return;
-      const active = resolveDominantSessionState(sessions, { statePriority: STATE_PRIORITY });
-      if (
-        active !== "sweeping" &&
-        getStatePriority(active, STATE_PRIORITY) >= getStatePriority("thinking", STATE_PRIORITY)
-      ) {
-        const resolved = resolveDisplayState();
-        if (resolved !== newState) {
-          setState(resolved, getSvgOverride(resolved));
-          return;
-        }
-      }
-    }
-
-    if (newState === "yawning" && SLEEP_SEQUENCE.has(currentState)) return;
-
-    const sameMiniAlert =
-      ctx.miniMode &&
-      logicalReminderState(newState) === "notification" &&
-      logicalReminderState(currentState) === "notification";
-    const sameState = newState === currentState || sameMiniAlert;
-    const sameSvg = sameMiniAlert || !svgOverride || svgOverride === currentSvg;
-    // A Settings animation preview can hold the current visual under the same
-    // state name a real event wants. The name+svg dedupe below would swallow the
-    // real event, leaving the preview asset up, the display revision frozen, and
-    // the preview's own auto-return timer in charge — so the completion cue/flash
-    // never play and the one-shot never restarts from the real event. Let the
-    // real event through once so it takes the visual back and re-establishes
-    // everything from now. Repeated real events still dedupe below.
-    const realEventTakingOverPreview =
-      currentVisualSource === VISUAL_SOURCE_SETTINGS_PREVIEW && options.settingsPreview !== true;
-    if (sameState && sameSvg && !realEventTakingOverPreview) {
-      // A fresh request still needs a bell while an earlier wait owns the pose.
-      if (
-        logicalReminderState(newState) === "notification" &&
-        options.notificationCue === true &&
-        hasPendingReminderAttention()
-      ) {
-        const soundOptions = normalizeApplyStateOptions(newState, options);
-        if (
-          !isOneshotDisabled("notification") &&
-          !soundOptions.muteStateSounds &&
-          !soundOptions.muteNotificationSound
-        ) {
-          ctx.playSound("confirm");
-        }
-      }
-      // Compaction start and completion are distinct cues with the same visual.
-      // Restart the SVG and its minimum hold at completion, while preserving a
-      // queued higher-priority alert and ordinary repeated-event deduplication.
-      if (options.restartAnimation === true) {
-        if (
-          pendingState &&
-          getStatePriority(newState, STATE_PRIORITY) <
-            getStatePriority(pendingState, STATE_PRIORITY)
-        ) {
-          return;
-        }
-        clearPendingStateTimer();
-        applyState(newState, svgOverride, options);
-        return;
-      }
-      // Kimi CLI permission hold: re-arm the auto-return timer so the
-      // notification animation keeps cycling while the user is reviewing
-      // the permission prompt.
-      if (hasPermissionAnimationLock() && newState === "notification" && AUTO_RETURN_MS[newState]) {
-        clearPendingStateTimer();
-        if (autoReturnTimer) {
-          clearTimeout(autoReturnTimer);
-          autoReturnTimer = null;
-        }
-        scheduleAutoReturn(newState);
-      } else if (AUTO_RETURN_MS[newState] && !autoReturnTimer && !pendingTimer) {
-        scheduleAutoReturn(newState);
-      }
-      return;
-    }
-
-    // A preview is not a real display of this state, so its min-display hold must
-    // not delay (or let the preview timer beat) the real event taking over.
-    if (realEventTakingOverPreview) {
-      options = { ...options, bypassMinDisplay: true };
-    }
-
-    if (pendingTimer) {
-      // A display refresh must preserve the first real notification's queued bell.
-      if (
-        logicalReminderState(newState) === "notification" &&
-        logicalReminderState(pendingState) === "notification" &&
-        options.notificationCue !== true &&
-        options.settingsPreview !== true
-      )
-        return;
-      if (
-        pendingState &&
-        getStatePriority(newState, STATE_PRIORITY) < getStatePriority(pendingState, STATE_PRIORITY)
-      ) {
-        return;
-      }
-      clearPendingStateTimer();
-    }
-
-    // Internal movement states such as free roam must be interruptible by direct
-    // user interaction. Callers may bypass only the current state's display
-    // hold; DND and pending-state priority checks above still apply unchanged.
-    const minTime = options.bypassMinDisplay === true ? 0 : MIN_DISPLAY_MS[currentState] || 0;
-    const elapsed = Date.now() - stateChangedAt;
-    const remaining = minTime - elapsed;
-
-    if (remaining > 0) {
-      if (autoReturnTimer) {
-        clearTimeout(autoReturnTimer);
-        autoReturnTimer = null;
-      }
-      pendingState = newState;
-      const pendingSvgOverride = svgOverride;
-      const pendingOptions = options;
-      pendingTimer = setTimeout(() => {
-        pendingTimer = null;
-        const queued = pendingState;
-        const queuedSvg = pendingSvgOverride;
-        const queuedOptions = pendingOptions || {};
-        pendingState = null;
-        if (ONESHOT_STATES.has(queued)) {
-          applyState(queued, queuedSvg, queuedOptions);
-        } else {
-          const resolved = resolveDisplayState();
-          applyState(resolved, getSvgOverride(resolved), queuedOptions);
-        }
-      }, remaining);
-    } else {
-      applyState(newState, svgOverride, options);
-    }
+    return displayController.setState(newState, svgOverride, options);
   }
 
   function isOneshotDisabled(logicalState) {
@@ -1247,147 +1170,7 @@ module.exports = function initState(ctx) {
   }
 
   function applyState(state, svgOverride, options = {}) {
-    const applyOptions = normalizeApplyStateOptions(state, options);
-    // Phase 3b: user-disabled oneshot state — skip visual + sound, fall back to
-    // whatever resolveDisplayState picks (usually working/idle). Gate lives at
-    // applyState() top so it catches all three paths that reach here:
-    //   · oneshot direct setState (state.js:419)
-    //   · PermissionRequest direct setState (state.js:342)
-    //   · pending queued oneshot (state.js:163)
-    // and also runs before the mini-mode remap below, so "disable notification"
-    // silences both normal and mini visuals consistently.
-    if (isOneshotDisabled(state)) {
-      const resolved = resolveDisplayState();
-      if (resolved !== state) {
-        setState(resolved, getSvgOverride(resolved));
-      }
-      return;
-    }
-
-    if (ctx.miniTransitioning && !state.startsWith("mini-")) {
-      return;
-    }
-
-    if (ctx.miniMode && !state.startsWith("mini-")) {
-      // Every mini remap that actually lands must forward applyOptions so a
-      // Settings preview keeps ownership of the visual it just put up — in
-      // particular mini-working, where the preview asset is replaced by the
-      // theme's mini binding but the Settings runtime still needs to schedule
-      // and later perform the hand-back.
-      if (state === "notification") return applyState("mini-alert", undefined, applyOptions);
-      if (state === "attention") return applyState("mini-happy", undefined, applyOptions);
-      if (
-        state === "working" ||
-        state === "executing" ||
-        state === "thinking" ||
-        state === "juggling"
-      ) {
-        if (hasOwnVisualFiles("mini-working"))
-          return applyState("mini-working", undefined, applyOptions);
-        return;
-      }
-      if ((AUTO_RETURN_MS[currentState] || currentState === "mini-working") && !autoReturnTimer) {
-        return applyState(ctx.mouseOverPet ? "mini-peek" : "mini-idle", undefined, applyOptions);
-      }
-      return;
-    }
-
-    previousState = currentState;
-    currentState = state;
-    stableVisualPicker.retainOnly(getVisualState(state, STATE_SVGS));
-    displayRevision += 1;
-    currentVisualSource =
-      applyOptions.settingsPreview === true ? VISUAL_SOURCE_SETTINGS_PREVIEW : null;
-    stateChangedAt = Date.now();
-    ctx.idlePaused = false;
-
-    // Sound triggers. muteStateSounds is for re-applying a state the pet is
-    // already in — handing an animation preview back — where the cue already
-    // played when that state first arrived.
-    if (!applyOptions.muteStateSounds) {
-      if (state === "attention" || state === "mini-happy") {
-        ctx.playSound("complete");
-        if (ctx.flashTaskbar) ctx.flashTaskbar();
-      } else if (state === "notification" || state === "mini-alert") {
-        if (!applyOptions.muteNotificationSound) ctx.playSound("confirm");
-      }
-    }
-
-    // #509: no-override idle entries (e.g. roam ending) also rest on the
-    // user-selected idle visual instead of a random states.idle pick.
-    const userIdle =
-      state === "idle" && !svgOverride && typeof ctx.getIdleVisualChoice === "function"
-        ? ctx.getIdleVisualChoice()
-        : null;
-    const svg = svgOverride || userIdle || resolveVisualBinding(state);
-    currentSvg = svg;
-
-    // Force eye resend after SVG load completes (~300ms)
-    // After sweeping → idle, pause eye tracking briefly so eyes stay centered before resuming
-    if (eyeResendTimer) {
-      clearTimeout(eyeResendTimer);
-      eyeResendTimer = null;
-    }
-    if (state === "idle" || state === "mini-idle") {
-      const afterSweep = previousState === "sweeping";
-      const delay = afterSweep ? 800 : 300;
-      if (afterSweep) ctx.eyePauseUntil = Date.now() + delay;
-      eyeResendTimer = setTimeout(() => {
-        eyeResendTimer = null;
-        ctx.forceEyeResend = true;
-      }, delay);
-    }
-
-    currentHitBox = resolveHitBoxForSvg(svg);
-
-    if (applyOptions.restartAnimation === true) {
-      ctx.sendToRenderer("state-change", state, svg, { restartAnimation: true });
-    } else {
-      ctx.sendToRenderer("state-change", state, svg);
-    }
-    ctx.syncHitWin();
-    ctx.sendToHitWin("hit-state-sync", { currentState: state });
-    ctx.sendToHitWin("hit-cancel-reaction");
-
-    if (state !== "idle" && state !== "mini-idle") {
-      ctx.sendToRenderer("eye-move", 0, 0);
-    }
-
-    if (isWakePollState(state) && !ctx.doNotDisturb) {
-      scheduleWakePollStart(state);
-    } else {
-      stopWakePoll();
-    }
-
-    if (autoReturnTimer) clearTimeout(autoReturnTimer);
-    if (state === "yawning") {
-      autoReturnTimer = setTimeout(() => {
-        autoReturnTimer = null;
-        applyState(ctx.doNotDisturb ? "collapsing" : "dozing");
-      }, YAWN_DURATION);
-    } else if (state === "collapsing") {
-      const dndCollapseDuration =
-        ctx.doNotDisturb &&
-        DND_SLEEP_TRANSITION_SVG &&
-        svg === DND_SLEEP_TRANSITION_SVG &&
-        DND_SLEEP_TRANSITION_DURATION > 0
-          ? DND_SLEEP_TRANSITION_DURATION
-          : 0;
-      const collapseDuration = dndCollapseDuration || COLLAPSE_DURATION;
-      if (collapseDuration > 0) {
-        autoReturnTimer = setTimeout(() => {
-          autoReturnTimer = null;
-          applyState("sleeping");
-        }, collapseDuration);
-      }
-    } else if (state === "waking") {
-      autoReturnTimer = setTimeout(() => {
-        autoReturnTimer = null;
-        applyResolvedDisplayState();
-      }, WAKE_DURATION);
-    } else if (state !== "mini-peek-hold" && state !== "mini-sleep-peek" && AUTO_RETURN_MS[state]) {
-      scheduleAutoReturn(state);
-    }
+    return displayController.applyState(state, svgOverride, options);
   }
 
   // ── Wake poll ──
@@ -1932,7 +1715,7 @@ module.exports = function initState(ctx) {
     const err =
       typeof diag.parseError === "string" && diag.parseError
         ? ` stdinErr="${diag.parseError
-            // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
+            // biome-ignore lint/suspicious/noControlCharactersInRegex: intentionally strips quotes, backslashes, and control characters from log diagnostic
             .replace(/["\\\u0000-\u001F\u007F-\u009F]/g, " ")
             .replace(/\s+/g, " ")
             .trim()
@@ -2335,148 +2118,19 @@ module.exports = function initState(ctx) {
   // Broadcast goes through emitSessionSnapshot, whose signature dedup already
   // swallows no-op refreshes.
   function updateSessionMetadata(sessionId, opts = {}) {
-    const id = typeof sessionId === "string" ? sessionId : "";
-    if (!id) return false;
-    const session = sessions.get(id);
-    if (!session) {
-      debugSession(`metadata-only drop sid=${id} reason=no-session`);
-      return false;
-    }
-    // Some metadata channels bypass the lifecycle sequence fence, so they must
-    // prove they only annotate their own agent's session. Without this, a
-    // metadata-only POST could rewrite the title/usage of a session that another
-    // agent happened to create with a colliding raw id. Absent means the legacy
-    // "annotate whatever exists" behavior (opencode-family, statusline, ...).
-    const expectedAgentId = typeof opts.expectedAgentId === "string" ? opts.expectedAgentId : null;
-    if (expectedAgentId && session.agentId !== expectedAgentId) {
-      debugSession(
-        `metadata-only drop sid=${id} reason=agent-mismatch expected=${expectedAgentId} actual=${session.agentId}`
-      );
-      return false;
-    }
-    const incomingContextUsage = normalizeContextUsage(opts.contextUsage);
-    const hasPlanProgress = Object.prototype.hasOwnProperty.call(opts, "planProgress");
-    const incomingPlanProgress = hasPlanProgress
-      ? normalizePlanProgress(opts.planProgress)
-      : undefined;
-    const hasPlanProgressTurnId = Object.prototype.hasOwnProperty.call(opts, "planProgressTurnId");
-    const incomingPlanProgressTurnId = hasPlanProgressTurnId
-      ? normalizeCodexTurnId(opts.planProgressTurnId)
-      : null;
-    const incomingTitle =
-      typeof opts.sessionTitle === "string" ? normalizeTitle(opts.sessionTitle) : null;
-    const incomingModel = typeof opts.model === "string" ? opts.model.trim() : "";
-    const clearContextUsage = opts.clearContextUsage === true;
-    const hasAttachUpdate =
-      Object.hasOwn(opts, "opencodeAttachUrl") &&
-      opts.opencodeAttachSource === "opencode-plugin" &&
-      session.agentId === "opencode" &&
-      (session.profileId || "local") === "local" &&
-      !session.host &&
-      !session.wslDistro &&
-      !session.headless;
-    if (
-      !incomingContextUsage &&
-      !clearContextUsage &&
-      !incomingTitle &&
-      !incomingModel &&
-      !hasPlanProgress &&
-      !hasAttachUpdate
-    )
-      return false;
-    let applied = false;
-    const currentCodexTurnId = codexSessionTurnIds.get(id) || null;
-    const planTurnMatches =
-      !!incomingPlanProgressTurnId &&
-      (!currentCodexTurnId || currentCodexTurnId === incomingPlanProgressTurnId);
-    const incomingPlanSource =
-      opts.planProgressSource === "codex-official" ? "codex-official" : "jsonl";
-    if (
-      hasPlanProgress &&
-      hasPlanProgressTurnId &&
-      session.agentId === "codex" &&
-      planTurnMatches &&
-      (incomingPlanSource === "codex-official" || session.planProgressSource !== "codex-official")
-    ) {
-      if (!currentCodexTurnId && incomingPlanProgressTurnId) {
-        codexSessionTurnIds.set(id, incomingPlanProgressTurnId);
-        applied = true;
-      }
-      if (session.planProgressSource !== incomingPlanSource) {
-        session.planProgressSource = incomingPlanSource;
-        applied = true;
-      }
-      if (JSON.stringify(session.planProgress || null) !== JSON.stringify(incomingPlanProgress)) {
-        session.planProgress = incomingPlanProgress;
-        applied = true;
-      }
-    }
-    if (hasAttachUpdate) {
-      const url = normalizeOpencodeAttachUrl(opts.opencodeAttachUrl);
-      if (
-        session.opencodeAttachUrl !== url ||
-        session.opencodeAttachSource !== opts.opencodeAttachSource
-      ) {
-        session.opencodeAttachUrl = url;
-        session.opencodeAttachSource = opts.opencodeAttachSource;
-        applied = true;
-      }
-    }
-    if (clearContextUsage) {
-      if (session.contextUsage || session.contextUsageOrigin) {
-        session.contextUsage = null;
-        session.contextUsageOrigin = null;
-        session.metadataUpdatedAt = Date.now();
-        applied = true;
-      }
-    } else if (incomingContextUsage) {
-      const resolved = resolveContextUsageUpdate(
-        session,
-        incomingContextUsage,
-        opts.contextUsageOrigin
-      );
-      const usageChanged =
-        JSON.stringify(resolved.contextUsage) !== JSON.stringify(session.contextUsage);
-      const originChanged =
-        resolved.contextUsageOrigin !== normalizeContextUsageOrigin(session.contextUsageOrigin);
-      if (usageChanged || originChanged) {
-        session.contextUsage = resolved.contextUsage;
-        session.contextUsageOrigin = resolved.contextUsageOrigin;
-        // Freshness stamp for telemetry arbitration. Deliberately a separate
-        // field from updatedAt: staleness sweeps, badge derivation and eviction
-        // all key on updatedAt, and a statusline heartbeat must not feed them.
-        // Stamped only on real changes, so it cannot re-introduce a per-tick
-        // broadcast (and it is excluded from the snapshot signature anyway).
-        session.metadataUpdatedAt = Date.now();
-        applied = true;
-      }
-    }
-    // OpenCode swaps its placeholder title for a real one after session
-    // creation; that arrives on session.updated which maps to no state change,
-    // so the plugin forwards the title change as a metadata-only POST. Update
-    // the stored title here without touching the lifecycle state. Deliberately
-    // NOT stamping metadataUpdatedAt: that field is context/quota telemetry
-    // freshness, and a rename must not make stale telemetry look fresh. The
-    // title broadcasts anyway - sessionTitle/displayTitle are in the snapshot
-    // signature, so emitSessionSnapshot below fans it out.
-    if (incomingTitle) {
-      if (incomingTitle !== session.sessionTitle) {
-        session.sessionTitle = incomingTitle;
-        applied = true;
-      }
-      // Metadata titles are formal: a later prompt fallback must not displace
-      // them, even when the text happens to match the current prompt fallback.
-      session.sessionTitleFromPrompt = false;
-    }
-    // Deliberately NOT stamping metadataUpdatedAt: that field is context/quota
-    // telemetry freshness, and a model switch must not make stale telemetry
-    // look fresh.
-    if (incomingModel && incomingModel !== session.model) {
-      session.model = incomingModel;
-      applied = true;
-    }
-    if (applied) emitSessionSnapshot();
-    return true;
+    return updateSessionMetadataWithDeps(
+      {
+        sessions,
+        codexSessionTurnIds,
+        debugSession,
+        normalizeContextUsage,
+        resolveContextUsageUpdate,
+        normalizeContextUsageOrigin,
+        emitSessionSnapshot,
+      },
+      sessionId,
+      opts
+    );
   }
 
   // Runtime-only, accepted late Codex initialization. Unlike a lifecycle update,
@@ -3041,1596 +2695,87 @@ module.exports = function initState(ctx) {
     );
   }
 
-  function updateSession(sessionId, state, event, opts = {}) {
-    // The ledger gates the new batch hint, not ordinary message/lifecycle work.
-    // Proven old tools may annotate existing metadata without changing phase,
-    // completion timers, acknowledgement, history or activity freshness.
-    const phase = opts.claudeToolPhaseDecision || observeClaudeToolPhase(sessionId, event, opts);
-    if (!phase.accept) return false;
-    codexProcessExitRecovery.delete(sessionId);
-    if (phase.preservePhase && !phase.errorCue) {
-      const existing = sessions.get(sessionId);
-      const syntheticToolStart =
-        event === "SubagentStart" && opts.subagentLifecycleSource === "synthetic-tool";
-      // A proven first tool start may arrive after its batch or terminal. Only
-      // recap accounting runs here: no activity freshness, completion timers,
-      // child lifecycle or permission-decision fallback is replayed.
-      if (phase.countToolCall && existing && (event === "PreToolUse" || syntheticToolStart)) {
-        recordAcceptedRecapEvent(
-          {
-            occurredAt:
-              Number.isSafeInteger(opts.recapOccurredAt) && opts.recapOccurredAt >= 0
-                ? opts.recapOccurredAt
-                : Date.now(),
-            agentId: "claude-code",
-            sessionId,
-            rawSessionId: existing.rawSessionId || sessionId,
-            profileId: existing.profileId || "local",
-            host: existing.host || null,
-            wslDistro: existing.wslDistro || null,
-            event: "PreToolUse",
-            toolUseId: opts.toolUseId,
-            recapSuppressed: opts.recapSuppressed,
-            recapIsSubagent: opts.recapIsSubagent,
-            subagentId: opts.subagentId,
-            subagentType: opts.subagentType,
-          },
-          getLastSessionSnapshot()
-        );
-      }
-      if (
-        phase.reason === "settled-tool-tail" &&
-        event === "PostToolUse" &&
-        existing &&
-        existing.state === "thinking" &&
-        isClaudeElicitationCompletionTool(opts.toolName || (existing && existing.lastToolName))
-      ) {
-        scheduleClaudeTranscriptCompletionProbe(
-          sessionId,
-          opts.transcriptPath || (existing && existing.transcriptPath),
-          existing && existing.state === "thinking"
-        );
-      }
-      return updateSessionMetadata(sessionId, {
-        expectedAgentId: "claude-code",
-        contextUsage: opts.contextUsage,
-        contextUsageOrigin: opts.contextUsageOrigin,
-        sessionTitle: opts.sessionTitleFromPrompt ? null : opts.sessionTitle,
-        model: opts.model,
-      });
-    }
-    // A result racing behind its accepted batch still reports a real failure.
-    // Keep the model phase as the logical resume state while the error cue runs.
-    if (phase.errorCue) opts = { ...opts, preserveState: true };
-    if (phase.thinking && !phase.errorCue && event !== "SubagentStart") state = "thinking";
-    if (
-      state === "working" &&
-      event === "PreToolUse" &&
-      phase.freshStart === true &&
-      !ctx.doNotDisturb &&
-      isLocalClaudeExecutionSource(sessions.get(sessionId), opts) &&
-      classifyPermissionInteraction({ agentId: "claude-code", toolName: opts.toolName }).intent ===
-        INTERACTION_INTENT.TOOL_APPROVAL
-    ) {
-      state = "executing";
-    }
-    const suppliedRecapOccurredAt = opts && opts.recapOccurredAt;
-    const recapTimestampTrusted =
-      Number.isSafeInteger(suppliedRecapOccurredAt) && suppliedRecapOccurredAt >= 0;
-    const recapOccurredAt = recapTimestampTrusted ? suppliedRecapOccurredAt : Date.now();
-    let recapPendingInput = null;
-    try {
-      const {
-        sourcePid = null,
-        wtHwnd = null,
-        cwd = null,
-        editor = null,
-        pidChain = null,
-        tmuxSocket = null,
-        tmuxClient = null,
-        orcaPaneKey = null,
-        herdrPaneId = null,
-        herdrSocket = null,
-        agentPid = null,
-        agentId = null,
-        profileId = "local",
-        rawSessionId = null,
-        host = null,
-        wslDistro = null,
-        claudeConfigDir = null,
-        claudeEntrypoint = null,
-        headless = false,
-        platform = null,
-        model = null,
-        provider = null,
-        codexOriginator = null,
-        codexSource = null,
-        codexProfileId = null,
-        codexProfileLabel = null,
-        dshCarrier = null,
-        codebuddyClient = null,
-        ghosttyTerminalId = null,
-        displayHint = undefined,
-        sessionTitle = null,
-        sessionTitleFromPrompt = false,
-        opencodeAttachUrl = undefined,
-        contextUsage = null,
-        contextUsageOrigin = null,
-        planProgress = undefined,
-        planProgressTurnId = undefined,
-        planProgressSource = null,
-        turnId = null,
-        assistantLastOutput = null,
-        assistantLastOutputTruncated = false,
-        toolName = null,
-        transcriptPath = null,
-        permissionSuspect = false,
-        permissionAction = null,
-        permissionCommand = null,
-        permissionToolInput = null,
-        permissionGateOpen = false,
-        permissionGated = false,
-        permissionGateId = null,
-        preserveState = false,
-        hookSource = null,
-        agentIdDefaulted = false,
-        muteNotificationSound = false,
-        transientPermissionEvent = false,
-        backgroundTasksCount = 0,
-        backgroundSubagentsCount,
-        sessionCronsCount = 0,
-        stopHookActive = false,
-        stdinDiag = null,
-        sessionAutomationIdentity = null,
-        subagentId = null,
-        subagentType = null,
-        subagentLifecycleSource = null,
-        sessionStartSource = null,
-        recapBoundary = null,
-        recapIsSubagent = false,
-        recapDedupeId = null,
-        toolUseId = null,
-        recapSuppressed = false,
-        replaceProcessMetadata = false,
-      } = opts;
-      endStartupRecovery();
-
-      // #406: forward progress cancels a pending debounced completion. Runs before
-      // the PermissionRequest early-return so a permission prompt cancels too.
-      if (event !== "Stop" && COMPLETION_CANCEL_EVENTS.has(event)) {
-        cancelCompletionDebounce(sessionId, event);
-      }
-      if (event === "Stop" || (COMPLETION_CANCEL_EVENTS.has(event) && event !== "PostToolBatch")) {
-        cancelClaudeTranscriptCompletionProbe(sessionId, event);
-      }
-      if (phase.thinking) {
-        const probe = claudeTranscriptCompletionProbes.get(sessionId);
-        if (probe) probe.allowThinking = true;
-      }
-
-      const sessionForPerm = sessions.get(sessionId);
-      const permAgentId = resolveIncomingAgentId(sessionForPerm, agentId, agentIdDefaulted);
-      const normalizedSessionAutomationIdentity =
-        normalizeSessionAutomationIdentity(sessionAutomationIdentity);
-
-      const isTransientAttentionRequest =
-        event === "PermissionRequest" || event === "CodexUserInputRequest";
-      if (isTransientAttentionRequest) {
-        const isPassiveUserInput =
-          permAgentId === "codex" &&
-          event === "CodexUserInputRequest" &&
-          transientPermissionEvent === true;
-        if (permAgentId === "codex" && !isPassiveUserInput) cancelCodexExitProbe(sessionId, event);
-        // A transient route event owns its identity assessment just as ordinary
-        // state traffic does. Merge it only into an existing session for the same agent:
-        // PermissionRequest must not create a ghost session, and a raw-id collision
-        // from another agent must not relabel an existing Dashboard row.
-        const shouldStorePermissionAutomationIdentity = !!(
-          normalizedSessionAutomationIdentity &&
-          sessionForPerm &&
-          permAgentId &&
-          sessionForPerm.agentId === permAgentId
-        );
-        if (shouldStorePermissionAutomationIdentity) {
-          sessionForPerm.sessionAutomationIdentity = normalizedSessionAutomationIdentity;
-        }
-        // An approval is an action. Clear the reopened-conversation marker so the
-        // HUD reveals it. Only mutate an existing same-agent session: this transient
-        // branch never creates one, and a raw-id collision must not relabel a row.
-        const clearedAwaitingActivity = !!(
-          AWAITING_ACTIVITY_AGENTS.has(permAgentId) &&
-          sessionForPerm &&
-          sessionForPerm.agentId === permAgentId &&
-          sessionForPerm.awaitingActivity === true
-        );
-        if (clearedAwaitingActivity) {
-          sessionForPerm.awaitingActivity = false;
-        }
-        // Observation is independent from the permission-bubble preference. A
-        // legacy Kimi PreToolUse may arrive here as PermissionRequest with a
-        // closed tool-call provenance marker; disabling that UI must not erase
-        // the underlying accepted activity from recap.
-        recapPendingInput = {
-          occurredAt: recapOccurredAt,
-          sessionId,
-          rawSessionId:
-            (sessionForPerm && sessionForPerm.rawSessionId) || rawSessionId || sessionId,
-          agentId: permAgentId,
-          profileId: (sessionForPerm && sessionForPerm.profileId) || profileId || "local",
-          codexProfileId:
-            (sessionForPerm && sessionForPerm.codexProfileId) || codexProfileId || null,
-          host: host || (sessionForPerm && sessionForPerm.host) || null,
-          wslDistro: wslDistro || (sessionForPerm && sessionForPerm.wslDistro) || null,
-          event,
-          sessionStartSource,
-          recapBoundary,
-          recapIsSubagent,
-          recapDedupeId,
-          toolUseId,
-          hookSource,
-          recapSuppressed,
-          subagentId,
-          subagentType,
-          completionCandidate: false,
-        };
-        // Kimi-only gate: startKimiPermissionPoll suppresses the passive bubble
-        // when the user disabled Kimi permissions in Settings, but the setState
-        // ran first and flashed notification anyway — leaving a silent animation
-        // with no follow-up UI. setState already early-returns under DND so we
-        // don't need a second DND check here. CC / opencode keep the
-        // unconditional setState — their bubble flow gates DND upstream.
-        if (
-          event === "PermissionRequest" &&
-          permAgentId === "kimi-cli" &&
-          typeof ctx.isAgentPermissionsEnabled === "function" &&
-          !ctx.isAgentPermissionsEnabled("kimi-cli")
-        )
-          return;
-        const hasCodexPermissionMetadata = !!(
-          sourcePid ||
-          wtHwnd ||
-          agentPid ||
-          (pidChain && pidChain.length) ||
-          cwd ||
-          host ||
-          wslDistro ||
-          model ||
-          provider ||
-          codexOriginator ||
-          codexSource ||
-          Object.hasOwn(opts, "codexClientEphemeral") ||
-          platform ||
-          ghosttyTerminalId ||
-          tmuxSocket ||
-          tmuxClient ||
-          orcaPaneKey ||
-          herdrPaneId
-        );
-        const shouldPersistCodexPermissionFocus =
-          permAgentId === "codex" &&
-          (hasCodexPermissionMetadata ||
-            // An authoritative all-null result still has to clear stale process
-            // metadata on an existing session. It must not create a new ghost row.
-            (replaceProcessMetadata === true && !!sessionForPerm));
-        if (shouldPersistCodexPermissionFocus) {
-          const existing = sessions.get(sessionId);
-          evictOldestSessionIfNeeded(sessionId);
-          const processMetadata = mergeSessionProcessMetadata(
-            existing,
-            { sourcePid, wtHwnd, editor, pidChain, agentPid },
-            { replace: replaceProcessMetadata === true }
-          );
-          const srcPid = processMetadata.sourcePid;
-          const srcWtHwnd = processMetadata.wtHwnd;
-          const srcCwd = cwd || (existing && existing.cwd) || "";
-          const srcEditor = processMetadata.editor;
-          const srcPidChain = processMetadata.pidChain;
-          const srcTmuxSocket = tmuxSocket || (existing && existing.tmuxSocket) || null;
-          const srcTmuxClient = tmuxClient || (existing && existing.tmuxClient) || null;
-          const srcOrcaPaneKey =
-            processMetadata.identityChanged && !orcaPaneKey
-              ? null
-              : mergeOrcaPaneKey(orcaPaneKey, existing, event, { sourcePid, wtHwnd });
-          const srcHerdr = mergeHerdrPane(
-            herdrPaneId,
-            herdrSocket,
-            existing,
-            event,
-            { sourcePid, wtHwnd },
-            processMetadata.identityChanged
-          );
-          const srcAgentPid = processMetadata.agentPid;
-          const srcAgentId = resolveIncomingAgentId(existing, agentId, agentIdDefaulted);
-          const srcHost = host || (existing && existing.host) || null;
-          const srcWslDistro = wslDistro || (existing && existing.wslDistro) || null;
-          const srcClaudeConfigDir =
-            claudeConfigDir || (existing && existing.claudeConfigDir) || null;
-          const srcHeadless = headless || (existing && existing.headless) || false;
-          const srcPlatform = platform || (existing && existing.platform) || null;
-          const srcModel = model || (existing && existing.model) || null;
-          const srcProvider = provider || (existing && existing.provider) || null;
-          const srcCodexOriginator =
-            codexOriginator || (existing && existing.codexOriginator) || null;
-          const srcCodexSource = codexSource || (existing && existing.codexSource) || null;
-          const srcCodexProfile = normalizeLocalCodexProfileFields(
-            {
-              agentId: srcAgentId,
-              profileId: (existing && existing.profileId) || profileId,
-              host: srcHost,
-              wslDistro: srcWslDistro,
-              codexProfileId,
-              codexProfileLabel,
-            },
-            existing
-          );
-          const srcGhosttyTerminalId =
-            normalizeGhosttyTerminalId(ghosttyTerminalId) ||
-            (existing && existing.ghosttyTerminalId) ||
-            null;
-          const { title: srcSessionTitle, fromPrompt: srcSessionTitleFromPrompt } =
-            resolveIncomingSessionTitle(existing, srcAgentId, sessionTitle, sessionTitleFromPrompt);
-          const permissionContext = resolveContextUsageUpdate(
-            existing,
-            contextUsage,
-            contextUsageOrigin
-          );
-          const srcContextUsage = permissionContext.contextUsage;
-          const srcContextUsageOrigin = permissionContext.contextUsageOrigin;
-          // PermissionRequest should flash the pet via setState("notification"),
-          // but a brand-new Codex permission session must not persist as
-          // notification. Otherwise, if the prompt is resolved remotely and no
-          // later hook arrives for that synthetic session, auto-return keeps
-          // resolving back to notification forever.
-          const storedState = existing && existing.state ? existing.state : "idle";
-          const recentEvents =
-            transientPermissionEvent === true
-              ? Array.isArray(existing && existing.recentEvents)
-                ? existing.recentEvents.slice()
-                : []
-              : pushRecentEvent(existing, storedState, event);
-          sessions.set(sessionId, {
-            // A recovered question may refresh focus metadata, but cannot erase
-            // terminal/acknowledgement state or extend an existing turn's lifetime.
-            // Accepted live activity already touched the session through its fence.
-            ...(isPassiveUserInput ? existing : null),
-            state: storedState,
-            updatedAt: isPassiveUserInput && existing ? existing.updatedAt : Date.now(),
-            displayHint: existing ? existing.displayHint : null,
-            sourcePid: srcPid,
-            wtHwnd: srcWtHwnd,
-            cwd: srcCwd,
-            editor: srcEditor,
-            pidChain: srcPidChain,
-            tmuxSocket: srcTmuxSocket,
-            tmuxClient: srcTmuxClient,
-            orcaPaneKey: srcOrcaPaneKey,
-            herdrPaneId: srcHerdr.herdrPaneId,
-            herdrSocket: srcHerdr.herdrSocket,
-            agentPid: srcAgentPid,
-            agentId: srcAgentId,
-            profileId: (existing && existing.profileId) || profileId || "local",
-            rawSessionId: (existing && existing.rawSessionId) || rawSessionId || sessionId,
-            sessionAutomationIdentity:
-              normalizedSessionAutomationIdentity ||
-              (existing && existing.sessionAutomationIdentity) ||
-              null,
-            host: srcHost,
-            wslDistro: srcWslDistro,
-            claudeConfigDir: srcClaudeConfigDir,
-            headless: srcHeadless,
-            platform: srcPlatform,
-            model: srcModel,
-            provider: srcProvider,
-            codexOriginator: srcCodexOriginator,
-            codexSource: srcCodexSource,
-            ...srcCodexProfile,
-            codexClientEphemeral: mergeCodexClientEphemeral(existing, opts),
-            codebuddyClient:
-              existing && typeof existing.codebuddyClient === "string"
-                ? existing.codebuddyClient
-                : null,
-            ghosttyTerminalId: srcGhosttyTerminalId,
-            sessionTitle: srcSessionTitle,
-            sessionTitleFromPrompt: srcSessionTitleFromPrompt,
-            contextUsage: srcContextUsage,
-            contextUsageOrigin: srcContextUsageOrigin,
-            // Permission focus refreshes do not own a turn or a checklist.
-            // Keep the accepted plan while rebuilding an existing Codex row.
-            planProgress:
-              srcAgentId === "codex" && existing && existing.agentId === "codex"
-                ? existing.planProgress || null
-                : null,
-            planProgressSource:
-              srcAgentId === "codex" && existing && existing.agentId === "codex"
-                ? existing.planProgressSource || null
-                : null,
-            recentEvents,
-            pidReachable: resolvePidReachable(
-              replaceProcessMetadata === true ? null : existing,
-              srcAgentPid,
-              srcPid
-            ),
-            resumeState: (existing && existing.resumeState) || null,
-            muteNotificationSound: muteNotificationSound === true,
-            subagentTracker: cloneSubagentTracker(existing),
-            claudeBackgroundSubagentHoldAt:
-              existing &&
-              Number.isFinite(existing.claudeBackgroundSubagentHoldAt) &&
-              existing.claudeBackgroundSubagentHoldAt > 0
-                ? existing.claudeBackgroundSubagentHoldAt
-                : null,
-          });
-        }
-        setState("notification", undefined, {
-          muteNotificationSound: muteNotificationSound === true,
-          notificationCue: true,
-        });
-        if (event === "PermissionRequest" && permAgentId === "kimi-cli") {
-          // Synthesized PermissionRequest (rewritten gated PreToolUse) carries a
-          // gate marker — record it so the Post that settles it can re-arm the
-          // cue for the next queued approval. Native Kimi Code PermissionRequests
-          // have no marker and skip the ledger.
-          if (permissionGateOpen === true) {
-            openKimiPermissionGate(
-              sessionId,
-              permissionGateId,
-              buildKimiGateDetail(
-                toolName,
-                permissionAction,
-                permissionCommand,
-                permissionToolInput
-              )
-            );
-            // Same invariant as the suspect path: the cue must describe what the
-            // terminal actually blocks on — the OLDEST outstanding gate. Batched
-            // synthesized requests all land up front, so refreshing the card with
-            // the newest arrival would show a tool whose prompt hasn't appeared
-            // yet.
-            const gates = kimiPermissionGateLedgers.get(sessionId);
-            const headDetail =
-              gates && gates.length
-                ? gates[0].detail
-                : buildKimiGateDetail(
-                    toolName,
-                    permissionAction,
-                    permissionCommand,
-                    permissionToolInput
-                  );
-            startKimiPermissionPoll(sessionId, headDetail);
-          } else {
-            // Native Kimi Code: a PermissionRequest fires when its prompt really
-            // is on screen, so the newest request IS what the terminal blocks on —
-            // refresh-to-newest stays correct here.
-            startKimiPermissionPoll(sessionId, {
-              toolName,
-              permissionAction,
-              permissionCommand,
-              permissionToolInput,
-            });
-          }
-        }
-        if (
-          shouldStorePermissionAutomationIdentity ||
-          (shouldPersistCodexPermissionFocus && normalizedSessionAutomationIdentity) ||
-          clearedAwaitingActivity
-        ) {
-          emitSessionSnapshot();
-        }
-        return;
-      }
-
-      const existing = sessions.get(sessionId);
-      if (existing && existing.startupRecovered === true) {
-        delete existing.startupRecovered;
-        delete existing.recoveryEventAt;
-        delete existing.recoveryValidUntil;
-      }
-      const processMetadata = mergeSessionProcessMetadata(
-        existing,
-        { sourcePid, wtHwnd, editor, pidChain, agentPid },
-        { replace: replaceProcessMetadata === true }
-      );
-      const srcPid = processMetadata.sourcePid;
-      const srcWtHwnd = processMetadata.wtHwnd;
-      const srcCwd = cwd || (existing && existing.cwd) || "";
-      const srcEditor = processMetadata.editor;
-      const srcPidChain = processMetadata.pidChain;
-      const srcTmuxSocket = tmuxSocket || (existing && existing.tmuxSocket) || null;
-      const srcTmuxClient = tmuxClient || (existing && existing.tmuxClient) || null;
-      const srcOrcaPaneKey =
-        processMetadata.identityChanged && !orcaPaneKey
-          ? null
-          : mergeOrcaPaneKey(orcaPaneKey, existing, event, { sourcePid, wtHwnd });
-      const srcHerdr = mergeHerdrPane(
-        herdrPaneId,
-        herdrSocket,
-        existing,
-        event,
-        { sourcePid, wtHwnd },
-        processMetadata.identityChanged
-      );
-      const srcAgentPid = processMetadata.agentPid;
-      const srcAgentId = resolveIncomingAgentId(existing, agentId, agentIdDefaulted);
-      const srcSessionAutomationIdentity =
-        normalizedSessionAutomationIdentity ||
-        (existing && existing.sessionAutomationIdentity) ||
-        null;
-      const srcHost = host || (existing && existing.host) || null;
-      const srcWslDistro = wslDistro || (existing && existing.wslDistro) || null;
-      const srcClaudeConfigDir = claudeConfigDir || (existing && existing.claudeConfigDir) || null;
-      const srcClaudeEntrypoint =
-        claudeEntrypoint || (existing && existing.claudeEntrypoint) || null;
-      const srcHeadless = headless || (existing && existing.headless) || false;
-      const srcPlatform = platform || (existing && existing.platform) || null;
-      if (observeCodexCompaction(sessionId, state, event, srcAgentId, srcHeadless, opts) === false)
-        return false;
-      // An accepted lifecycle owns the state again; only stale working expiry may
-      // leave a row eligible for activity-only Codex revival.
-      if (existing) {
-        delete existing.codexWorkingTimeoutAt;
-        delete existing.codexWorkingTimeoutActivityAt;
-      }
-      const srcModel = model || (existing && existing.model) || null;
-      const srcProvider = provider || (existing && existing.provider) || null;
-      const srcCodexOriginator = codexOriginator || (existing && existing.codexOriginator) || null;
-      const srcCodexSource = codexSource || (existing && existing.codexSource) || null;
-      const srcCodexProfile = normalizeLocalCodexProfileFields(
-        {
-          agentId: srcAgentId,
-          profileId: (existing && existing.profileId) || profileId,
-          host: srcHost,
-          wslDistro: srcWslDistro,
-          codexProfileId,
-          codexProfileLabel,
-        },
-        existing
-      );
-      // Deliberately NOT sticky like codexOriginator: each lifecycle event states
-      // its own carrier, so a missing value clears it. A DSH session can be
-      // reopened in the other carrier (or a stale field can appear without one),
-      // and an app-focus target must never survive on a comparison the last event
-      // no longer supports.
-      const srcDshCarrier = dshCarrier || null;
-      // Sticky across an IDE CodeBuddy session: only UserPromptSubmit is guaranteed
-      // to carry the client field, and later tool/Stop events must keep the carrier.
-      const srcCodebuddyClient =
-        (typeof codebuddyClient === "string" && codebuddyClient.trim()) ||
-        (existing && typeof existing.codebuddyClient === "string"
-          ? existing.codebuddyClient
-          : null);
-      const srcGhosttyTerminalId =
-        normalizeGhosttyTerminalId(ghosttyTerminalId) ||
-        (existing && existing.ghosttyTerminalId) ||
-        null;
-      // Sticky: empty input does not clear an existing title. A session that has
-      // ever been named keeps that name until the user explicitly renames it.
-      const { title: srcSessionTitle, fromPrompt: srcSessionTitleFromPrompt } =
-        resolveIncomingSessionTitle(existing, srcAgentId, sessionTitle, sessionTitleFromPrompt);
-      const normalizedIncomingContextUsage = normalizeContextUsage(contextUsage);
-      const effectiveContextUsageOrigin =
-        normalizeContextUsageOrigin(contextUsageOrigin) ||
-        (srcAgentId === "claude-code" &&
-        normalizedIncomingContextUsage &&
-        normalizedIncomingContextUsage.source === "claude"
-          ? "claude-transcript"
-          : null);
-      const resolvedContextUsage = resolveContextUsageUpdate(
-        existing,
-        normalizedIncomingContextUsage,
-        effectiveContextUsageOrigin
-      );
-      const srcContextUsage = resolvedContextUsage.contextUsage;
-      const srcContextUsageOrigin = resolvedContextUsage.contextUsageOrigin;
-      const normalizedPlanProgress =
-        planProgress === undefined ? undefined : normalizePlanProgress(planProgress);
-      const startsNewCodexTurn =
-        srcAgentId === "codex" &&
-        (event === "UserPromptSubmit" || event === "event_msg:task_started");
-      const normalizedCodexTurnId = srcAgentId === "codex" ? normalizeCodexTurnId(turnId) : null;
-      const srcCodexTurnId =
-        srcAgentId !== "codex"
-          ? null
-          : startsNewCodexTurn
-            ? normalizedCodexTurnId
-            : codexSessionTurnIds.get(sessionId) || normalizedCodexTurnId;
-      const normalizedPlanProgressTurnId =
-        planProgressTurnId === undefined
-          ? normalizedCodexTurnId
-          : normalizeCodexTurnId(planProgressTurnId);
-      const planProgressTurnMatches =
-        !!normalizedPlanProgressTurnId && normalizedPlanProgressTurnId === srcCodexTurnId;
-      const incomingPlanSource =
-        planProgressSource === "codex-official" ? "codex-official" : "jsonl";
-      const acceptPlanProgress =
-        normalizedPlanProgress !== undefined &&
-        planProgressTurnMatches &&
-        (incomingPlanSource === "codex-official" ||
-          !existing ||
-          existing.planProgressSource !== "codex-official");
-      const srcPlanProgressSource =
-        srcAgentId !== "codex" || startsNewCodexTurn
-          ? null
-          : acceptPlanProgress
-            ? incomingPlanSource
-            : (existing && existing.planProgressSource) || null;
-      const srcPlanProgress =
-        srcAgentId !== "codex"
-          ? null
-          : startsNewCodexTurn
-            ? null
-            : normalizedPlanProgress === undefined
-              ? (existing && existing.planProgress) || null
-              : acceptPlanProgress
-                ? normalizedPlanProgress
-                : (existing && existing.planProgress) || null;
-      // Only accepted lifecycle traffic may change the private turn owner.
-      // An id-less new turn clears the old checklist and its ownership.
-      if (srcAgentId === "codex" && srcCodexTurnId) {
-        codexSessionTurnIds.set(sessionId, srcCodexTurnId);
-      } else if (srcAgentId !== "codex" || startsNewCodexTurn) {
-        codexSessionTurnIds.delete(sessionId);
-      }
-      const incomingAssistantLastOutput = normalizeAssistantOutput(assistantLastOutput);
-      const srcAssistantLastOutput = incomingAssistantLastOutput;
-      const srcAssistantLastOutputTruncated = !!(
-        srcAssistantLastOutput && assistantLastOutputTruncated === true
-      );
-      const incomingToolName = normalizeToolName(toolName);
-      const srcToolName = incomingToolName || (existing && existing.lastToolName) || null;
-      const srcTranscriptPath =
-        normalizeTranscriptPath(transcriptPath) || (existing && existing.transcriptPath) || null;
-      const srcResumeState =
-        existing && existing.resumeState === "executing"
-          ? "working"
-          : (existing && existing.resumeState) || null;
-      const isSubagentStart = event === "SubagentStart" || event === "subagentStart";
-      const isSubagentStop = event === "SubagentStop" || event === "subagentStop";
-      const normalizedSubagentId = normalizeChildId(subagentId);
-      const isSubagentScopedSessionEnd = SESSION_END_EVENTS.has(event) && !!normalizedSubagentId;
-      const isSyntheticSubagentStart = !!(
-        isSubagentStart &&
-        (["synthetic-tool", "synthetic-task"].includes(subagentLifecycleSource) ||
-          ["Agent", "Task"].includes(incomingToolName))
-      );
-      let preservedState =
-        preserveState && existing ? (phase.thinking ? "thinking" : existing.state) : null;
-      const duplicateCompletionVisualAtEntry = shouldSuppressDuplicateCompletionVisual(
-        existing,
-        state,
-        event
-      );
-      const isClaudeMainStop =
-        event === "Stop" &&
-        state === "attention" &&
-        srcAgentId === "claude-code" &&
-        !normalizedSubagentId;
-      const completionVisual = isClaudeMainStop
-        ? completionVisualForHint(existing && existing.displayHint)
-        : null;
-      const typedSubagentSnapshotKnown =
-        Object.prototype.hasOwnProperty.call(opts, "backgroundSubagentsCount") &&
-        Number.isSafeInteger(backgroundSubagentsCount) &&
-        backgroundSubagentsCount >= 0;
-      const incomingTypedSubagentCount = typedSubagentSnapshotKnown ? backgroundSubagentsCount : 0;
-      const typedSubagentSnapshotIsZero =
-        typedSubagentSnapshotKnown && incomingTypedSubagentCount === 0;
-      const existingTypedSubagentHold = !!(
-        existing &&
-        Number.isFinite(existing.claudeBackgroundSubagentHoldAt) &&
-        existing.claudeBackgroundSubagentHoldAt > 0
-      );
-      const effectiveTypedSubagentHold =
-        incomingTypedSubagentCount > 0 ||
-        (existingTypedSubagentHold && !typedSubagentSnapshotKnown);
-      let claudeBackgroundSubagentHoldAt = existingTypedSubagentHold
-        ? existing.claudeBackgroundSubagentHoldAt
-        : null;
-      if (isClaudeMainStop && duplicateCompletionVisualAtEntry) {
-        // A late duplicate Stop must not reopen a completed session or leave a
-        // private hold behind that can block a later legitimate completion.
-        claudeBackgroundSubagentHoldAt = null;
-      } else if (isClaudeMainStop && incomingTypedSubagentCount > 0) {
-        claudeBackgroundSubagentHoldAt = Math.max(1, Date.now());
-      } else if (isClaudeMainStop && typedSubagentSnapshotIsZero) {
-        claudeBackgroundSubagentHoldAt = null;
-      }
-
-      // #406 Stop completion gate — Claude Code only; other agents keep their own
-      // completion semantics (Codex task_complete + remote exit probes, etc.). A
-      // Stop → "attention" is not always a real turn end:
-      //   · live background_tasks / session_crons → work continues in the bg
-      //   · stop_hook_active → a Stop hook vetoed the stop; Claude will continue
-      //   · a third-party Stop hook can veto THIS stop, invisibly to us → debounce
-      // Hard gates hold "working" (badge stays "running", no celebrate, no
-      // "done"). A plain Stop, and a bg-only Stop that already has final assistant
-      // text, can be debounced until a quiet window confirms the turn really ended.
-      if (!duplicateCompletionVisualAtEntry && isClaudeMainStop) {
-        cancelCompletionDebounce(sessionId, "stop-superseded");
-        const disposition = getClaudeStopDisposition({
-          backgroundTasksCount,
-          backgroundSubagentsCount: typedSubagentSnapshotKnown
-            ? incomingTypedSubagentCount
-            : undefined,
-          sessionCronsCount,
-          stopHookActive,
-          // Incoming, never the carried-forward value: this asks whether THIS Stop
-          // ended the turn with text. Feeding it a carried value flips a genuinely
-          // text-less Stop from "hold" to "promote", celebrating and pushing while
-          // background work is still live -- the exact case #406 exists to prevent.
-          hasFinalAssistantText: !!incomingAssistantLastOutput,
-          headless: srcHeadless,
-        });
-        const hardLiveWork = disposition.kind === "hold" || effectiveTypedSubagentHold;
-        const debounceMs = hardLiveWork ? 0 : disposition.debounceMs;
-        if (hardLiveWork || debounceMs > 0) {
-          // Hold the Stop as "working" and DROP the event to null so recentEvents
-          // keeps NO "Stop" tail while held. Why null and not "Stop": deriveSessionBadge
-          // only inspects the latest event, so a withheld Stop tail would (a) be
-          // resurrected as a false "done" once stale-cleanup flips the session to
-          // idle, and (b) be buried by a follow-up Notification, losing the real
-          // completion. With no tail the badge stays "running" (no celebrate, no
-          // done, no Telegram push). promoteCompletion replays a real Stop if/when
-          // the quiet window confirms the turn actually ended.
-          state = "working";
-          event = null;
-          if (hardLiveWork) {
-            debugSession(
-              `stop-gate sid=${sessionId} bg=${backgroundTasksCount} subagents=${typedSubagentSnapshotKnown ? incomingTypedSubagentCount : "unknown"} crons=${sessionCronsCount} active=${stopHookActive} action=hold-working`
-            );
-            // Hard live work never auto-promotes; a later plain Stop (no hard
-            // blockers) will.
-          } else {
-            if (backgroundTasksCount > 0) {
-              debugSession(
-                `stop-gate sid=${sessionId} bg=${backgroundTasksCount} crons=${sessionCronsCount} active=${stopHookActive} action=debounce-working`
-              );
-            }
-            scheduleCompletionDebounce(sessionId, debounceMs, {
-              occurredAt: recapOccurredAt,
-              text: incomingAssistantLastOutput,
-              truncated: assistantLastOutputTruncated === true,
-            });
-          }
-        }
-        // debounceMs <= 0 && !hardLiveWork → keep "attention" (immediate celebration).
-      }
-
-      // Qwen Code 0.16.1 self-submit guard. qwen's agentic loop fires a synthetic
-      // UserPromptSubmit ~900-1000ms after PostToolUse to feed the tool result
-      // back to the model. Dropping it here (before pushRecentEvent / setState)
-      // prevents the mascot from flashing "thinking" between working and idle.
-      // Falls through to normal handling when:
-      //   - No existing session / no tool boundary (cannot prove self-submit)
-      //   - Outside the window (real human input)
-      //   - Stop has fired AFTER the most recent tool boundary (end-of-turn
-      //     reached — any UserPromptSubmit now is real user input)
-      //   - Kill switch CLAWD_QWEN_SELF_SUBMIT_FILTER="0"
-      if (
-        event === "UserPromptSubmit" &&
-        srcAgentId === "qwen-code" &&
-        existing &&
-        Number.isFinite(existing.lastToolBoundaryAt) &&
-        Date.now() - existing.lastToolBoundaryAt < getQwenSelfSubmitWindowMs() &&
-        !(
-          Number.isFinite(existing.lastStopAt) && existing.lastStopAt >= existing.lastToolBoundaryAt
-        ) &&
-        isQwenSelfSubmitFilterEnabled()
-      ) {
-        debugSession(
-          `qwen self-submit drop sid=${sessionId} elapsed=${Date.now() - existing.lastToolBoundaryAt}ms`
-        );
-        return;
-      }
-
-      // Antigravity 1.0.6 can emit a trailing PostToolUse about a second after a
-      // fully-idle Stop for the same conversation. Treat it as stale so it does not
-      // resurrect the completed session into a permanent typing/working state.
-      if (shouldDropAntigravityPostStopToolUse(existing, state, event, srcAgentId)) {
-        debugSession(`antigravity trailing PostToolUse drop sid=${sessionId}`);
-        return;
-      }
-
-      debugSession(
-        `event ${describeSession(sessionId, existing)} -> incoming=${state}/${event || "-"} hint=${displayHint || "-"} source=${hookSource || "-"}${formatStdinDiag(stdinDiag)}`
-      );
-
-      const pidReachable = resolvePidReachable(
-        replaceProcessMetadata === true ? null : existing,
-        srcAgentPid,
-        srcPid
-      );
-
-      const keepExistingCompletionEventTail = shouldKeepExistingCompletionEventTail(
-        existing,
-        state,
-        event
-      );
-      const recentEvents =
-        keepExistingCompletionEventTail && Array.isArray(existing.recentEvents)
-          ? duplicateCompletionVisualAtEntry
-            ? existing.recentEvents.slice()
-            : markCompletionTailPresented(existing.recentEvents)
-          : pushRecentEvent(existing, preservedState || state, event);
-      const recapSnapshotEvent =
-        event && recentEvents.length > 0 ? recentEvents[recentEvents.length - 1] : null;
-      if (event && !(duplicateCompletionVisualAtEntry && isDoneEvent(event))) {
-        recapPendingInput = {
-          occurredAt: recapOccurredAt,
-          sessionId,
-          rawSessionId: (existing && existing.rawSessionId) || rawSessionId || sessionId,
-          agentId: srcAgentId,
-          profileId: (existing && existing.profileId) || profileId || "local",
-          codexProfileId: srcCodexProfile.codexProfileId || null,
-          host: srcHost,
-          wslDistro: srcWslDistro,
-          event,
-          snapshotEventAt: recapSnapshotEvent && recapSnapshotEvent.at,
-          sessionStartSource,
-          recapBoundary,
-          recapIsSubagent,
-          recapDedupeId,
-          toolUseId,
-          hookSource,
-          recapSuppressed,
-          subagentId: normalizedSubagentId,
-          subagentType,
-          completionCandidate: !duplicateCompletionVisualAtEntry && isDoneEvent(event),
-        };
-      }
-      const preserveCompletionAck =
-        existing &&
-        existing.requiresCompletionAck === true &&
-        isAckPreservingHousekeepingEvent(srcAgentId, srcHost, event);
-      // Agent-loop boundary timestamps for the qwen self-submit filter. Two
-      // split fields: `lastToolBoundaryAt` (PostToolUse / PostToolUseFailure)
-      // marks where a synthetic UserPromptSubmit may still follow within the
-      // ~1s window; `lastStopAt` (Stop) marks end-of-turn after which any
-      // UserPromptSubmit is real user input. PostToolUseFailure is a generic
-      // defensive boundary — qwen 0.16.1 does not emit it, but other agents
-      // sharing this state.js do (claude-code, codex), and a future qwen
-      // version may. Propagated through `base` so every sessions.set path
-      // keeps both values until the next bump.
-      const isToolBoundary = event === "PostToolUse" || event === "PostToolUseFailure";
-      const isStopBoundary = event === "Stop";
-      const srcLastToolBoundaryAt = isToolBoundary
-        ? Date.now()
-        : existing && Number.isFinite(existing.lastToolBoundaryAt)
-          ? existing.lastToolBoundaryAt
-          : null;
-      const srcLastStopAt = isStopBoundary
-        ? Date.now()
-        : existing && Number.isFinite(existing.lastStopAt)
-          ? existing.lastStopAt
-          : null;
-      // metadataUpdatedAt rides along with the telemetry it timestamps
-      // (contextUsage): a lifecycle event that carries it forward from
-      // `existing` must not silently reset the freshness stamp.
-      const srcMetadataUpdatedAt =
-        existing && Number.isFinite(existing.metadataUpdatedAt) ? existing.metadataUpdatedAt : null;
-      const subagentTracker = cloneSubagentTracker(existing);
-      if (
-        srcAgentId === "codex" &&
-        !srcHeadless &&
-        ["UserPromptSubmit", "event_msg:task_started", "SessionStart"].includes(event)
-      ) {
-        codexSubagentPresentation.resume(sessionId);
-        deferredCodexCompletionCues.delete(sessionId);
-      }
-      const hadSubagentHoldBefore = hasSubagentHoldEvidence(subagentTracker);
-
-      // A restored lease is only an initial visual guess. The first real lifecycle
-      // event replaces it; metadata-only statusline traffic bypasses updateSession.
-      if (event && preserveState !== true) subagentTracker.recoveredFloor = false;
-
-      // SessionStart has several upstream sources. Only startup/clear are known to
-      // begin a fresh lifecycle; resume/compact and unknown sources preserve
-      // confirmed ids until D0 proves a stronger boundary.
-      if (
-        event === "SessionStart" &&
-        !normalizedSubagentId &&
-        (sessionStartSource === "startup" || sessionStartSource === "clear")
-      ) {
-        clearSubagentTracker(subagentTracker);
-        claudeBackgroundSubagentHoldAt = null;
-      }
-
-      // A new parent prompt bounds only anonymous evidence. Trusted child ids may
-      // represent background work spanning the parent turn.
-      if (event === "UserPromptSubmit" && !normalizedSubagentId) {
-        subagentTracker.legacyFloor = false;
-        subagentTracker.recoveredFloor = false;
-      }
-
-      if (isSubagentStart) {
-        subagentTracker.recoveredFloor = false;
-        if (isSyntheticSubagentStart) {
-          subagentTracker.legacyFloor = true;
-          // A nested Task/Agent tool call's id names the originator, not the new
-          // child. Activity still proves that originator itself is live, so it may
-          // be readmitted.
-          if (normalizedSubagentId) subagentTracker.confirmedIds.add(normalizedSubagentId);
-        } else if (normalizedSubagentId) {
-          subagentTracker.confirmedIds.add(normalizedSubagentId);
-        } else {
-          subagentTracker.legacyFloor = true;
-        }
-      } else if (isSubagentStop || isSubagentScopedSessionEnd) {
-        subagentTracker.recoveredFloor = false;
-        if (normalizedSubagentId) subagentTracker.confirmedIds.delete(normalizedSubagentId);
-        // Native + synthetic double delivery observes the same population. Any
-        // child close is also the bounded legacy lane's first-stop release.
-        subagentTracker.legacyFloor = false;
-      } else if (normalizedSubagentId && !SESSION_END_EVENTS.has(event)) {
-        // SubagentStop can be vetoed by another hook. Any later activity from the
-        // same child is positive liveness evidence and self-corrects the removal.
-        subagentTracker.confirmedIds.add(normalizedSubagentId);
-      }
-
-      if (
-        (isSubagentStop || isSubagentScopedSessionEnd) &&
-        typedSubagentSnapshotIsZero &&
-        !hasSubagentHoldEvidence(subagentTracker)
-      ) {
-        // SubagentStop is resolving evidence, not a completion event. It may clear
-        // the aggregate typed marker only after the identity tracker agrees that no
-        // child remains; the existing session state is preserved below.
-        claudeBackgroundSubagentHoldAt = null;
-      }
-
-      // Reaching this point with a real main Stop means the completion gate above
-      // accepted it. Held/debounced stops were rewritten to event=null.
-      // An authoritative typed zero must release the tracker before a debounced
-      // completion timer can call promoteCompletion(); duplicate completion Stops
-      // likewise cannot retain hidden child evidence on an already-complete row.
-      if (
-        (event === "Stop" && !normalizedSubagentId) ||
-        (isClaudeMainStop && typedSubagentSnapshotIsZero) ||
-        (isClaudeMainStop && duplicateCompletionVisualAtEntry)
-      ) {
-        clearSubagentTracker(subagentTracker);
-      }
-
-      const attachSource =
-        srcAgentId === "opencode" &&
-        hookSource === "opencode-plugin" &&
-        !srcHost &&
-        !srcWslDistro &&
-        !srcHeadless &&
-        profileId === "local"
-          ? hookSource
-          : null;
-      const attachUrl = attachSource
-        ? normalizeOpencodeAttachUrl(
-            opencodeAttachUrl === undefined &&
-              existing &&
-              existing.opencodeAttachSource === attachSource
-              ? existing.opencodeAttachUrl
-              : opencodeAttachUrl
-          )
-        : null;
-      const base = {
-        opencodeAttachUrl: attachUrl,
-        opencodeAttachSource: attachSource,
-        sourcePid: srcPid,
-        wtHwnd: srcWtHwnd,
-        cwd: srcCwd,
-        editor: srcEditor,
-        pidChain: srcPidChain,
-        tmuxSocket: srcTmuxSocket,
-        tmuxClient: srcTmuxClient,
-        orcaPaneKey: srcOrcaPaneKey,
-        herdrPaneId: srcHerdr.herdrPaneId,
-        herdrSocket: srcHerdr.herdrSocket,
-        agentPid: srcAgentPid,
-        agentId: srcAgentId,
-        profileId: (existing && existing.profileId) || profileId || "local",
-        rawSessionId: (existing && existing.rawSessionId) || rawSessionId || sessionId,
-        sessionAutomationIdentity: srcSessionAutomationIdentity,
-        host: srcHost,
-        wslDistro: srcWslDistro,
-        claudeConfigDir: srcClaudeConfigDir,
-        claudeEntrypoint: srcClaudeEntrypoint,
-        headless: srcHeadless,
-        platform: srcPlatform,
-        model: srcModel,
-        provider: srcProvider,
-        codexOriginator: srcCodexOriginator,
-        codexSource: srcCodexSource,
-        ...srcCodexProfile,
-        codexClientEphemeral: mergeCodexClientEphemeral(existing, opts),
-        codebuddyClient: srcCodebuddyClient,
-        dshCarrier: srcDshCarrier,
-        ghosttyTerminalId: srcGhosttyTerminalId,
-        sessionTitle: srcSessionTitle,
-        sessionTitleFromPrompt: srcSessionTitleFromPrompt,
-        contextUsage: srcContextUsage,
-        contextUsageOrigin: srcContextUsageOrigin,
-        planProgress: srcPlanProgress,
-        planProgressSource: srcPlanProgressSource,
-        metadataUpdatedAt: srcMetadataUpdatedAt,
-        assistantLastOutput: srcAssistantLastOutput,
-        assistantLastOutputTruncated: srcAssistantLastOutputTruncated,
-        lastToolName: srcToolName,
-        transcriptPath: srcTranscriptPath,
-        recentEvents,
-        pidReachable,
-        lastToolBoundaryAt: srcLastToolBoundaryAt,
-        lastStopAt: srcLastStopAt,
-        awaitingInputSinceStop: resolveAwaitingInputSinceStop(existing, event),
-        muteNotificationSound: state === "notification" && muteNotificationSound === true,
-        claudeBackgroundSubagentHoldAt,
-      };
-      // Desktop apps can reopen a previous conversation on launch, so a start event
-      // (see SESSION_START_EVENTS — "SessionStart", Copilot's raw "sessionStart",
-      // Kiro's "agentSpawn") only means "opened" — not "used". A repeated start does
-      // not mark the row while the same agent still has a live approval for it, since
-      // the user is looking at a decision, not an untouched conversation. Any other
-      // event clears the marker; a main-session end deletes the row before this value
-      // would be written back. Only the listed agents carry the field; others are
-      // untouched.
-      if (AWAITING_ACTIVITY_AGENTS.has(srcAgentId)) {
-        base.awaitingActivity =
-          SESSION_START_EVENTS.has(event) &&
-          !hasLivePendingPermissionForSession(sessionId, srcAgentId);
-      }
-      if (preserveCompletionAck) base.requiresCompletionAck = true;
-      // #862: every branch below rebuilds the session object from `base`; carry the
-      // private identity tracker through without exposing it on snapshot surfaces.
-      base.subagentTracker = subagentTracker;
-      const typedSubagentHoldActive =
-        Number.isFinite(claudeBackgroundSubagentHoldAt) && claudeBackgroundSubagentHoldAt > 0;
-      if (preservedState && phase.thinking) {
-        if (hasSubagentHoldEvidence(subagentTracker)) preservedState = "juggling";
-        else if (typedSubagentHoldActive) preservedState = "working";
-      }
-
-      // Evict the oldest session if at capacity and this is a new session. End
-      // events never create a row, so they must not free a slot by evicting a live
-      // session for an id that is already gone.
-      if (!SESSION_END_EVENTS.has(event)) evictOldestSessionIfNeeded(sessionId);
-
-      if (isSubagentStop || isSubagentScopedSessionEnd) {
-        updateCodexExitProbe(sessionId, srcAgentId, event);
-        if (!existing) {
-          recapPendingInput = null;
-          debugSession(`subagent-stop ignore sid=${sessionId} reason=no-session`);
-          cleanStaleSessions();
-          const displayState = resolveDisplayState();
-          setState(displayState, getSvgOverride(displayState));
-          return;
-        }
-
-        if (hasConfirmedSubagents(subagentTracker)) {
-          const dh = pickDisplayHint("juggling", existing, displayHint);
-          sessions.set(sessionId, {
-            state: "juggling",
-            updatedAt: Date.now(),
-            displayHint: dh,
-            ...base,
-            resumeState: existing.resumeState || null,
-          });
-          debugSession(`subagent-stop hold ${describeSession(sessionId, sessions.get(sessionId))}`);
-          cleanStaleSessions();
-          const heldState = resolveDisplayState();
-          setState(heldState, getSvgOverride(heldState));
-          return;
-        }
-
-        if (existing.state === "juggling") {
-          // #862: one stop does not mean the work is over. Restoring on the first
-          // stop dropped the pet back to typing while other subagents were still
-          // running; hold juggling until the last one reports in.
-          const resumeState = srcResumeState;
-          if (resumeState) {
-            const dh = pickDisplayHint(resumeState, existing, displayHint);
-            sessions.set(sessionId, {
-              state: resumeState,
-              updatedAt: Date.now(),
-              displayHint: dh,
-              ...base,
-              resumeState: null,
-            });
-            debugSession(
-              `subagent-stop restore ${describeSession(sessionId, sessions.get(sessionId))}`
-            );
-          } else if (typedSubagentHoldActive) {
-            sessions.set(sessionId, {
-              state: "working",
-              updatedAt: Date.now(),
-              displayHint: pickDisplayHint("working", existing, displayHint),
-              ...base,
-              resumeState: null,
-            });
-            debugSession(
-              `subagent-stop typed-hold ${describeSession(sessionId, sessions.get(sessionId))}`
-            );
-          } else {
-            deleteSessionWithCompletionCleanup(sessionId, "subagent-stop-no-resume");
-            debugSession(`subagent-stop delete sid=${sessionId} reason=no-resume`);
-          }
-        } else {
-          const dh = pickDisplayHint(existing.state, existing, displayHint);
-          sessions.set(sessionId, {
-            state: existing.state,
-            updatedAt: Date.now(),
-            displayHint: dh,
-            ...base,
-            resumeState: null,
-          });
-          debugSession(`subagent-stop keep ${describeSession(sessionId, sessions.get(sessionId))}`);
-        }
-
-        cleanStaleSessions();
-        const displayState = resolveDisplayState();
-        setState(displayState, getSvgOverride(displayState));
-        return;
-      }
-
-      // A completion-mapped hint (such as /design) belongs to the parent
-      // turn. Temporary cues may settle the session idle without ending that turn.
-      // Keep explicit null, terminal events and ordinary per-tool hints clearing.
-      const continuationDisplayHint =
-        srcAgentId === "claude-code" &&
-        !normalizedSubagentId &&
-        completionVisualForHint(existing && existing.displayHint) &&
-        ([
-          "PostToolUseFailure",
-          "Notification",
-          "Elicitation",
-          "PreCompact",
-          "WorktreeCreate",
-        ].includes(event) ||
-          (event === "SessionStart" && sessionStartSource === "compact"))
-          ? pickDisplayHint("working", existing, displayHint)
-          : null;
-
-      if (SESSION_END_EVENTS.has(event)) {
-        const endingSession = sessions.get(sessionId);
-        const deferredCueSessions = [];
-        if (srcAgentId === "codex" && srcHeadless) {
-          // Only children present before this SessionEnd can settle a deferred cue;
-          // an unrelated child must not settle a parent whose evidence expired.
-          const activeParents = [...deferredCodexCompletionCues].filter((id) =>
-            codexSubagentPresentation.has(id)
-          );
-          codexSubagentPresentation.endChild(
-            rawSessionId || endingSession?.rawSessionId || sessionId,
-            srcCodexProfile.codexProfileId
-          );
-          for (const id of activeParents) {
-            if (codexSubagentPresentation.has(id)) continue;
-            deferredCodexCompletionCues.delete(id);
-            deferredCueSessions.push(sessions.get(id));
-          }
-        }
-        if (srcAgentId === "codex" && !srcHeadless && deferredCodexCompletionCues.has(sessionId)) {
-          deferredCueSessions.push(endingSession);
-        }
-        deferredCodexCompletionCues.delete(sessionId);
-        const endedDelegatedChildren =
-          srcAgentId === "codex" && !srcHeadless ? codexSubagentPresentation.end(sessionId) : false;
-        // Codex Desktop unloads an idle thread hours after its last turn, and that
-        // SessionEnd must not retire a local Codex session the user can still reply
-        // to through Telegram: a direct reply needs the live row
-        // (src/telegram-direct-send.js returns session_not_live otherwise) and the
-        // completion mapping stays valid for 24h. Keep the canonical row unchanged
-        // for stale cleanup; a deferred presentation cue can still settle below.
-        if (
-          endingSession &&
-          endingSession.agentId === "codex" &&
-          (endingSession.profileId || "local") === "local" &&
-          !endingSession.host &&
-          !endingSession.wslDistro &&
-          typeof ctx.hasReplyableCompletionMapping === "function" &&
-          ctx.hasReplyableCompletionMapping(sessionId, endingSession) === true
-        ) {
-          debugSession(`session-end keep replyable ${describeSession(sessionId, endingSession)}`);
-          if (endedDelegatedChildren) {
-            const resolved = resolveDisplayState();
-            setState(resolved, getSvgOverride(resolved));
-          }
-          deferredCueSessions.some(playDeferredCodexCompletionCue);
-          return;
-        }
-        cancelCodexExitProbe(sessionId, "SessionEnd");
-        if (
-          !subagentId &&
-          !subagentType &&
-          typeof ctx.onSessionAutomationLifecycleEnd === "function"
-        ) {
-          ctx.onSessionAutomationLifecycleEnd({
-            agentId: (endingSession && endingSession.agentId) || srcAgentId,
-            sessionId,
-            reason: "session-end",
-          });
-        }
-        deleteSessionWithCompletionCleanup(sessionId, "session-end");
-        debugSession(`session-end delete ${describeSession(sessionId, endingSession)}`);
-        cleanStaleSessions();
-        if (srcAgentId === "kimi-cli") disposeKimiPermissionSession(sessionId);
-        if (!endingSession || !endingSession.headless) {
-          // /clear sends sweeping — play it even if other sessions are active
-          // (sweeping is ONESHOT and auto-returns, so it won't interfere)
-          if (state === "sweeping") {
-            setState("sweeping");
-            return;
-          }
-        }
-        const displayState = resolveDisplayState();
-        setState(displayState, getSvgOverride(displayState));
-        deferredCueSessions.some(playDeferredCodexCompletionCue);
-        return;
-      } else if (preservedState) {
-        const dh = pickDisplayHint(preservedState, existing, displayHint);
-        sessions.set(sessionId, {
-          state: preservedState,
-          updatedAt: Date.now(),
-          displayHint: dh,
-          ...base,
-          resumeState: srcResumeState,
-        });
-      } else if (state === "attention" || state === "notification" || SLEEP_SEQUENCE.has(state)) {
-        if (hasSubagentHoldEvidence(subagentTracker)) {
-          sessions.set(sessionId, {
-            state: "juggling",
-            updatedAt: Date.now(),
-            displayHint: pickDisplayHint("juggling", existing, displayHint),
-            ...base,
-            resumeState: (existing && existing.resumeState) || null,
-          });
-        } else if (typedSubagentHoldActive) {
-          sessions.set(sessionId, {
-            state: "working",
-            updatedAt: Date.now(),
-            displayHint: pickDisplayHint("working", existing, displayHint),
-            ...base,
-            resumeState: (existing && existing.resumeState) || null,
-          });
-        } else {
-          sessions.set(sessionId, {
-            state: "idle",
-            updatedAt: Date.now(),
-            displayHint: continuationDisplayHint,
-            ...base,
-            resumeState: null,
-          });
-        }
-      } else if (ONESHOT_STATES.has(state)) {
-        if (hasSubagentHoldEvidence(subagentTracker)) {
-          sessions.set(sessionId, {
-            state: "juggling",
-            updatedAt: Date.now(),
-            displayHint: pickDisplayHint("juggling", existing, displayHint),
-            ...base,
-            resumeState: (existing && existing.resumeState) || null,
-          });
-        } else if (typedSubagentHoldActive) {
-          sessions.set(sessionId, {
-            state: "working",
-            updatedAt: Date.now(),
-            displayHint: pickDisplayHint("working", existing, displayHint),
-            ...base,
-            resumeState: (existing && existing.resumeState) || null,
-          });
-        } else if (existing) {
-          Object.assign(existing, base);
-          existing.state = "idle";
-          existing.updatedAt = Date.now();
-          existing.displayHint = continuationDisplayHint;
-          existing.resumeState = null;
-        } else {
-          sessions.set(sessionId, {
-            state: "idle",
-            updatedAt: Date.now(),
-            displayHint: null,
-            ...base,
-            resumeState: null,
-          });
-        }
-      } else {
-        if (isSubagentStart) {
-          const dh = pickDisplayHint(state, existing, displayHint);
-          const resumeState =
-            !hadSubagentHoldBefore && existing && existing.state !== "juggling"
-              ? existing.state === "executing"
-                ? "working"
-                : existing.state
-              : srcResumeState;
-          sessions.set(sessionId, {
-            state,
-            updatedAt: Date.now(),
-            displayHint: dh,
-            ...base,
-            resumeState,
-          });
-          debugSession(
-            `subagent-start store ${describeSession(sessionId, sessions.get(sessionId))}`
-          );
-        } else if (
-          hasSubagentHoldEvidence(subagentTracker) &&
-          (state === "working" ||
-            state === "executing" ||
-            state === "thinking" ||
-            state === "idle" ||
-            state === "juggling")
-        ) {
-          sessions.set(sessionId, {
-            state: "juggling",
-            updatedAt: Date.now(),
-            displayHint: pickDisplayHint("juggling", existing, displayHint),
-            ...base,
-            resumeState: (existing && existing.resumeState) || null,
-          });
-          debugSession(
-            `juggling-hold ${describeSession(sessionId, sessions.get(sessionId))} event=${event || "-"}`
-          );
-        } else if (typedSubagentHoldActive && state === "idle") {
-          sessions.set(sessionId, {
-            state: "working",
-            updatedAt: Date.now(),
-            displayHint: pickDisplayHint("working", existing, displayHint),
-            ...base,
-            resumeState: (existing && existing.resumeState) || null,
-          });
-        } else {
-          const dh =
-            state === "idle"
-              ? continuationDisplayHint
-              : pickDisplayHint(state, existing, displayHint);
-          sessions.set(sessionId, {
-            state,
-            updatedAt: Date.now(),
-            displayHint: dh,
-            ...base,
-            resumeState: null,
-          });
-        }
-      }
-      cleanStaleSessions();
-      updateCodexExitProbe(sessionId, srcAgentId, event);
-      if (
-        srcAgentId === "claude-code" &&
-        event === "PostToolUse" &&
-        isClaudeElicitationCompletionTool(srcToolName) &&
-        srcTranscriptPath
-      ) {
-        scheduleClaudeTranscriptCompletionProbe(
-          sessionId,
-          srcTranscriptPath,
-          phase.thinking === true
-        );
-      }
-      // Any Kimi event other than the PreToolUse that originally opened the hold
-      // means the user already answered (Approve / Reject / Reject-and-tell-model)
-      // and the agent loop has moved on. We must NOT keep the pet stuck on the
-      // notification animation past that point, even if PostToolUse is delayed
-      // (e.g. user approved `sleep 30`).
-      const KIMI_HOLD_CLEAR_EVENTS = new Set([
-        "PostToolUse",
-        "PostToolUseFailure",
-        "Stop",
-        "StopFailure",
-        "UserPromptSubmit",
-        "SubagentStart",
-        "SubagentStop",
-        "PreCompact",
-        "PostCompact",
-        "Notification",
-        // Kimi Code native events (#563). PermissionResult is the definitive
-        // "approval answered" signal (decision: approved/rejected). On the
-        // rejected path upstream fires PostToolUseFailure BEFORE
-        // PermissionResult — both clear, so ordering does not matter here.
-        // Interrupt is the user's Esc: any pending approval UI is gone with it.
-        "PermissionResult",
-        "Interrupt",
-      ]);
-      if (srcAgentId === "kimi-cli" && KIMI_HOLD_CLEAR_EVENTS.has(event)) {
-        if (event === "PostToolUse" || event === "PostToolUseFailure") {
-          // A gated Post settles its ledger entry first (exact tool_call_id
-          // match, FIFO for anonymous entries). Non-gated Posts leave the
-          // ledger alone.
-          if (permissionGated === true) closeKimiPermissionGate(sessionId, permissionGateId);
-          // Cue-level clear only — the ledger survives. The user answered THIS
-          // tool, so the pet must leave notification now (sleep-30 rule above);
-          // but if the same assistant message queued more gated calls, re-arm
-          // the suspect window so the NEXT pending approval re-surfaces its own
-          // cue ~800ms later. Like any suspect it is cancelled if the next
-          // PostToolUse lands sooner (auto-approved chain → no flash). This also
-          // covers a non-gated tool finishing between two gated ones: its Post
-          // clears the cue, and the re-arm brings the pending approval back.
-          stopKimiPermissionPoll(sessionId);
-          const pendingGates = kimiPermissionGateLedgers.get(sessionId);
-          if (pendingGates && pendingGates.length) {
-            schedulePermissionSuspect(sessionId, pendingGates[0].detail);
-          }
-        } else {
-          // Turn-level / terminal events (Stop, UserPromptSubmit, PermissionResult,
-          // Interrupt, …): the whole approval context is gone — drop the ledger
-          // together with the cue.
-          disposeKimiPermissionSession(sessionId);
-        }
-      }
-
-      // A brand-new PreToolUse normally starts a fresh approval gate. Preserve an
-      // existing cue, however, when the legacy hook batches a gated Pre followed
-      // by a non-gated Pre: the first tool is still blocked in the terminal and
-      // its ledger/timer remains authoritative until its matching Post arrives.
-      if (event === "PreToolUse" && srcAgentId === "kimi-cli") {
-        const pendingGates = kimiPermissionGateLedgers.get(sessionId);
-        const preservePendingGateCue =
-          permissionGateOpen !== true && pendingGates && pendingGates.length > 0;
-        if (!preservePendingGateCue) {
-          if (kimiPermissionHolds.has(sessionId)) stopKimiPermissionPoll(sessionId);
-          else cancelPermissionSuspect(sessionId);
-        }
-      }
-
-      // Kimi permission heuristic: hook reports permission_suspect=true on
-      // PreToolUse for gated tools. We defer the notification switch; if the
-      // tool was auto-approved a PostToolUse will cancel us before the timer
-      // fires, which is how we avoid flashing notification for auto-approved
-      // commands.
-      if (permissionSuspect === true && srcAgentId === "kimi-cli" && event === "PreToolUse") {
-        if (permissionGateOpen === true) {
-          openKimiPermissionGate(
-            sessionId,
-            permissionGateId,
-            buildKimiGateDetail(toolName, permissionAction, permissionCommand, permissionToolInput)
-          );
-        }
-        // The cue must describe what the terminal actually blocks on — the OLDEST
-        // outstanding gate — not the PreToolUse that happened to arrive last
-        // (batched Pres land back-to-back and each reschedules this timer).
-        const gates = kimiPermissionGateLedgers.get(sessionId);
-        const headDetail =
-          gates && gates.length
-            ? gates[0].detail
-            : buildKimiGateDetail(
-                toolName,
-                permissionAction,
-                permissionCommand,
-                permissionToolInput
-              );
-        schedulePermissionSuspect(sessionId, headDetail);
-      }
-
-      const suppressDuplicateCompletionVisual =
-        duplicateCompletionVisualAtEntry ||
-        shouldSuppressDuplicateCompletionVisual(existing, state, event);
-
-      if (ONESHOT_STATES.has(state)) {
-        // Recoverable errors and compaction do not prove a terminal wait ended.
-        if (
-          isTerminalWaitSession(sessions.get(sessionId)) &&
-          state !== "notification" &&
-          event !== "agentStop" &&
-          getPendingAttentionIds().has(sessionId)
-        ) {
-          const displayState = resolveDisplayState();
-          setState(displayState, getSvgOverride(displayState));
-          return;
-        }
-        if (
-          srcAgentId === "codex" &&
-          state === "attention" &&
-          codexSubagentPresentation.has(sessionId)
-        ) {
-          if (!suppressDuplicateCompletionVisual) deferredCodexCompletionCues.add(sessionId);
-          const displayState = resolveDisplayState();
-          setState(displayState, getSvgOverride(displayState));
-          return;
-        }
-        if (srcAgentId === "codex" && srcHeadless && state === "sweeping") {
-          const displayState = resolveDisplayState();
-          setState(displayState, getSvgOverride(displayState));
-          return;
-        }
-        // Permission animation lock: while any permission request is pending,
-        // keep the pet on notification and block all other one-shot visuals.
-        // (One-shot branch normally bypasses resolveDisplayState()).
-        if (hasConfirmedPermissionAnimationLock() && state !== "notification") {
-          return;
-        }
-        // Mini mode already celebrated completion with mini-happy. Keep the idle
-        // wait-for-input event in session history, but do not make the tucked-away
-        // pet pop a second strong alert for the same completed turn.
-        if (
-          event === "Notification" &&
-          state === "notification" &&
-          shouldMuteMiniPostCompletionNotification(state, event, sessions.get(sessionId))
-        ) {
-          const displayState = resolveDisplayState();
-          setState(displayState, getSvgOverride(displayState));
-          return;
-        }
-        // Per-agent Notification-hook mute: presentation-layer only. By this
-        // point session bookkeeping, recentEvents, and Kimi hold-release cleanup
-        // have already run — matching the Animation Map "events still fire"
-        // contract. We only skip the bell + animation for agents whose
-        // wait-for-input alerts toggle is off.
-        if (
-          event === "Notification" &&
-          (state === "notification" || state === "attention") &&
-          srcAgentId &&
-          typeof ctx.isAgentNotificationHookEnabled === "function" &&
-          !ctx.isAgentNotificationHookEnabled(srcAgentId)
-        ) {
-          const displayState = resolveDisplayState();
-          setState(displayState, getSvgOverride(displayState));
-          return;
-        }
-        if (suppressDuplicateCompletionVisual) {
-          const displayState = resolveDisplayState();
-          setState(displayState, getSvgOverride(displayState));
-          return;
-        }
-        setState(state, state === "attention" && event === "Stop" ? completionVisual : null, {
-          notificationCue: state === "notification",
-          codexCompactionCue:
-            srcAgentId === "codex" &&
-            state === "sweeping" &&
-            (event === "PreCompact" ||
-              event === "PostCompact" ||
-              event === "event_msg:context_compacted"),
-          restartAnimation:
-            srcAgentId === "codex" &&
-            state === "sweeping" &&
-            (event === "PostCompact" || event === "event_msg:context_compacted"),
-        });
-        return;
-      }
-
-      // Headless child metadata/state bookkeeping is valid, but cannot interrupt
-      // a stronger foreground one-shot while its delegated work is projected.
-      if (
-        srcAgentId === "codex" &&
-        srcHeadless &&
-        codexSubagentPresentation.hasAny() &&
-        (isSettingsPreviewVisual() ||
-          (ONESHOT_STATES.has(currentState) &&
-            getStatePriority(currentState, STATE_PRIORITY) >
-              getStatePriority("juggling", STATE_PRIORITY)))
-      )
-        return;
-      // A hidden temporary request must not reset an existing sleep/idle animation
-      // merely by resolving to idle. Canonical lifecycle and the snapshot below
-      // still advance, including keep-awake and recap consumers.
-      if (
-        shouldHideActiveCodexEphemeral(
-          sessionId,
-          sessions.get(sessionId),
-          getPetPresentationOptions()
-        ) &&
-        isPassivePetPresentation() &&
-        resolveDisplayState() === "idle"
-      )
-        return;
-      const displayState = resolveDisplayState();
-      setState(displayState, getSvgOverride(displayState));
-    } finally {
-      try {
-        // Reconcile the ack flag from the LATEST entry view, not the closure
-        // copies taken at the top — early-return paths (state.js Kimi
-        // PermissionRequest gate, SessionEnd, SubagentStop on missing
-        // session) bail out before the resolved srcAgentId/srcHost block
-        // runs. The Object.assign(existing, base) ONESHOT branch can also
-        // rebuild the entry midway. Re-fetch + fall back to raw opts so we
-        // never miss either signal.
-        const entry = sessions.get(sessionId);
-        const srcAgentId = (opts && opts.agentId) || (entry && entry.agentId) || null;
-        const srcHost = (opts && opts.host) || (entry && entry.host) || null;
-        reconcileAckFlag(sessionId, srcAgentId, srcHost, event);
-      } catch (err) {
-        // Defensive: must never let a reconciler throw shadow the outer
-        // error chain. The reconciler is one Map lookup + a boolean toggle,
-        // so this should never fire — log if it does so the regression is
-        // visible.
-        console.warn("reconcileAckFlag threw:", err);
-      }
-      const recapSnapshot = emitSessionSnapshot().snapshot;
-      if (recapPendingInput) recordAcceptedRecapEvent(recapPendingInput, recapSnapshot);
-    }
-  }
+  const updateSession = createSessionUpdater({
+    ctx,
+    sessions,
+    codexProcessExitRecovery,
+    codexSessionTurnIds,
+    codexSubagentPresentation,
+    deferredCodexCompletionCues,
+    claudeTranscriptCompletionProbes,
+    kimiPermissionGateLedgers,
+    kimiPermissionHolds,
+    COMPLETION_CANCEL_EVENTS,
+    SESSION_END_EVENTS,
+    SESSION_START_EVENTS,
+    getThemeConfig: getDisplayThemeConfig,
+    getCurrentState: () => currentState,
+    isSettingsPreviewVisual,
+    observeClaudeToolPhase,
+    recordAcceptedRecapEvent,
+    getLastSessionSnapshot,
+    isClaudeElicitationCompletionTool,
+    scheduleClaudeTranscriptCompletionProbe,
+    updateSessionMetadata,
+    isLocalClaudeExecutionSource,
+    endStartupRecovery,
+    cancelCompletionDebounce,
+    cancelClaudeTranscriptCompletionProbe,
+    resolveIncomingAgentId,
+    normalizeSessionAutomationIdentity,
+    cancelCodexExitProbe,
+    evictOldestSessionIfNeeded,
+    mergeSessionProcessMetadata,
+    mergeOrcaPaneKey,
+    mergeHerdrPane,
+    normalizeLocalCodexProfileFields,
+    normalizeGhosttyTerminalId,
+    resolveIncomingSessionTitle,
+    normalizeContextUsage,
+    normalizeContextUsageOrigin,
+    resolveContextUsageUpdate,
+    resolvePidReachable,
+    setState,
+    openKimiPermissionGate,
+    buildKimiGateDetail,
+    startKimiPermissionPoll,
+    emitSessionSnapshot,
+    observeCodexCompaction,
+    normalizeAssistantOutput,
+    normalizeToolName,
+    shouldSuppressDuplicateCompletionVisual,
+    completionVisualForHint,
+    debugSession,
+    scheduleCompletionDebounce,
+    getQwenSelfSubmitWindowMs,
+    isQwenSelfSubmitFilterEnabled,
+    shouldDropAntigravityPostStopToolUse,
+    describeSession,
+    formatStdinDiag,
+    shouldKeepExistingCompletionEventTail,
+    markCompletionTailPresented,
+    isAckPreservingHousekeepingEvent,
+    resolveAwaitingInputSinceStop,
+    hasLivePendingPermissionForSession,
+    updateCodexExitProbe,
+    cleanStaleSessions,
+    resolveDisplayState,
+    getSvgOverride,
+    pickDisplayHint,
+    deleteSessionWithCompletionCleanup,
+    playDeferredCodexCompletionCue,
+    disposeKimiPermissionSession,
+    closeKimiPermissionGate,
+    stopKimiPermissionPoll,
+    schedulePermissionSuspect,
+    cancelPermissionSuspect,
+    getPendingAttentionIds,
+    hasConfirmedPermissionAnimationLock,
+    shouldMuteMiniPostCompletionNotification,
+    getPetPresentationOptions,
+    isPassivePetPresentation,
+    reconcileAckFlag,
+  });
 
   function restoreSessionFromLease(lease) {
     if (!lease || typeof lease !== "object") return false;

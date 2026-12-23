@@ -412,29 +412,36 @@
   const SIZE_UI_DEFAULT = 30;
 
   function buildSizeSliderRow() {
-    const row = document.createElement("div");
-    row.className = "row";
-    row.innerHTML =
-      `<div class="row-text">` +
-      `<span class="row-label"></span>` +
-      `<span class="row-desc"></span>` +
-      `</div>` +
-      `<div class="row-control volume-control size-control">` +
-      `<input type="range" class="volume-slider size-slider" min="${helpers.SIZE_UI_MIN}" max="${helpers.SIZE_UI_MAX}" step="1" />` +
-      `<button type="button" class="volume-readout text-scale-readout size-readout"></button>` +
-      `</div>`;
-    row.querySelector(".row-label").textContent = t("rowSize");
-    row.querySelector(".row-desc").textContent = t("rowSizeDesc");
+    const sliderRow = helpers.buildSliderRow({
+      label: t("rowSize"),
+      description: t("rowSizeDesc"),
+      controlClassName: "volume-control size-control",
+      sliderClassName: "volume-slider size-slider",
+      min: helpers.SIZE_UI_MIN,
+      max: helpers.SIZE_UI_MAX,
+      step: 1,
+      fillCssVar: "--volume-fill",
+      formatFillPct: (ui) => helpers.sizeUiToPct(ui),
+      formatValueText: (ui) => `${ui}%`,
+      readout: {
+        interactive: true,
+        className: "volume-readout text-scale-readout size-readout",
+        title: t("rowSizeResetTitle"),
+        formatText: (ui) => `${ui}%`,
+        formatAriaLabel: (_ui, { text }) => `${t("rowSizeResetTitle")} (${text})`,
+      },
+    });
+    const row = sliderRow.element;
     const warning = document.createElement("span");
     warning.className = "row-desc size-over-max-hint";
+    warning.id = helpers.createSettingsDomId("row-description");
     warning.textContent = t("rowSizeOverMaxHint");
     warning.hidden = true;
-    row.querySelector(".row-text").appendChild(warning);
+    sliderRow.textElement.appendChild(warning);
 
-    const control = row.querySelector(".size-control");
-    const slider = row.querySelector(".size-slider");
-    const readout = row.querySelector(".size-readout");
-    readout.title = t("rowSizeResetTitle");
+    const control = sliderRow.controlElement;
+    const slider = sliderRow.sliderElement;
+    const readout = sliderRow.readoutElement;
 
     let context = null;
     let requestId = 0;
@@ -496,14 +503,21 @@
     }
 
     function applyLocalValue(ui) {
-      const pct = helpers.sizeUiToPct(ui);
-      slider.value = String(ui);
-      slider.style.setProperty("--volume-fill", `${pct}%`);
-      const overMax =
-        !interactionBusy && context && !context.synced && context.overMax && ui === context.ui;
-      readout.textContent = overMax ? "100%+" : `${ui}%`;
-      readout.classList.toggle("over-max", !!overMax);
+      const overMax = !!(
+        !interactionBusy &&
+        context &&
+        !context.synced &&
+        context.overMax &&
+        ui === context.ui
+      );
+      const displayText = overMax ? "100%+" : `${ui}%`;
+      sliderRow.setValue(ui, {
+        valueText: displayText,
+        readoutText: displayText,
+      });
+      readout.classList.toggle("over-max", overMax);
       warning.hidden = !overMax;
+      sliderRow.setDescribedBy(overMax ? [warning.id] : []);
     }
 
     function setDragging(nextDragging, pending = state.transientUiState.size.pending) {
@@ -598,12 +612,6 @@
     });
 
     return row;
-  }
-
-  function _getMountedGeneralSwitch(key) {
-    const meta = state.mountedControls.generalSwitches.get(key);
-    if (!meta || !document.body.contains(meta.element)) return null;
-    return meta;
   }
 
   function getMountedRoamMovementStyle() {

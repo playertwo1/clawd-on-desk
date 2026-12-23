@@ -982,7 +982,7 @@ test("HUD unfocusable click explains why and offers folder only for local non-we
       "WebUI sessions do not have a local terminal window.",
     ]
   );
-  await rows[0].dispatch("click");
+  await byClass(rows[0], "row-main")[0].dispatch("click");
   assert.strictEqual(
     byClass(root, "session-inline-feedback")[0].textContent,
     "This session did not provide terminal window information."
@@ -1040,7 +1040,7 @@ test("HUD preserves folder pending state across snapshot renders", async () => {
 
 test("HUD feedback survives snapshot renders and clears on its timeout", async () => {
   const harness = await loadHud([session("local")]);
-  await byClass(harness.root, "row-unfocusable")[0].dispatch("click");
+  await byClass(byClass(harness.root, "row-unfocusable")[0], "row-main")[0].dispatch("click");
   harness.pushSnapshot();
   assert.strictEqual(
     byClass(harness.root, "session-inline-feedback")[0].textContent,

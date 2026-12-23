@@ -346,6 +346,7 @@ test("a stable event replayed while hydration yields is not double counted", asy
   };
   const identity = { sessionId: "s", dedupeId: "tool-1" };
   assert.equal(writer.append(writer.buildRecord(event, identity)), true);
+  writer.flushSync();
 
   const reader = createRecapJournal({ store, now: () => now, getTimeZone: () => "UTC" });
   let releaseHydration;
@@ -1211,6 +1212,7 @@ test("journal-frozen metric support survives a real restart rebuild", async (t) 
   // the historical support contract frozen on the ticket.
   historical.support.toolCalls = true;
   assert.equal(journal.append(historical), true);
+  journal.flushSync();
 
   const runtime = createRecapRuntime({
     root,
@@ -1345,6 +1347,7 @@ test("issue #1141: a replayed live event defers to the disk copy during hydratio
     metrics: ["activity", "tool-call"],
   };
   assert.equal(writer.append(writer.buildRecord(diskEvent, identity)), true);
+  writer.flushSync();
 
   const reader = createRecapJournal({ store, now: () => now, getTimeZone: () => "UTC" });
   const pause = pausedRetainedJournal(reader);
@@ -1402,6 +1405,7 @@ test("issue #1141: a live replay older than the disk copy is not counted twice",
     metrics: ["activity", "tool-call"],
   };
   assert.equal(writer.append(writer.buildRecord(diskEvent, identity)), true);
+  writer.flushSync();
 
   const reader = createRecapJournal({ store, now: () => now, getTimeZone: () => "UTC" });
   const pause = pausedRetainedJournal(reader);
@@ -1452,6 +1456,7 @@ test("issue #1141: a new day recorded during hydration is counted once", async (
     ),
     true
   );
+  writer.flushSync();
 
   const reader = createRecapJournal({ store, now: () => clock, getTimeZone: () => "UTC" });
   const pause = pausedRetainedJournal(reader);
@@ -1573,6 +1578,7 @@ test("issue #1141: a keyed replay across midnight is counted once", async (t) =>
   };
   const identity = { sessionId: "s", dedupeId: "tool-1" };
   assert.equal(writer.append(writer.buildRecord(event, identity)), true);
+  writer.flushSync();
 
   const reader = createRecapJournal({ store, now: () => clock, getTimeZone: () => "UTC" });
   const pause = pausedRetainedJournal(reader);
@@ -1773,4 +1779,138 @@ test("issue #1141: a live replay before its disk copy is counted once", async (t
   assert.equal(row.hours[8], 0);
   assert.equal(runtime.record(event, identity), false);
   runtime.dispose();
+});
+
+test("runtime clear drops queued and in-flight buffered journal writes with no stale data", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-recap-clear-async-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const now = Date.UTC(2026, 7, 30, 10);
+  const actualStore = createRecapStore({ root, now: () => now, getTimeZone: () => "UTC" });
+  actualStore.initialize();
+
+  let releasePathCheck;
+  let pathCheckStarted;
+  const inFlightStarted = new Promise((resolve) => {
+    pathCheckStarted = resolve;
+  });
+  let blockOnce = true;
+  const store = {
+    ...actualStore,
+    async childPathAsync(...segments) {
+      const resolved = await actualStore.childPathAsync(...segments);
+      if (blockOnce) {
+        blockOnce = false;
+        pathCheckStarted();
+        await new Promise((resolve) => {
+          releasePathCheck = resolve;
+        });
+      }
+      return resolved;
+    },
+  };
+  const journal = createRecapJournal({
+    store,
+    now: () => now,
+    getTimeZone: () => "UTC",
+    flushDelayMs: 5,
+  });
+  const runtime = createRecapRuntime({
+    store,
+    journal,
+    now: () => now,
+    getTimeZone: () => "UTC",
+    setTimeout: () => ({ unref() {} }),
+    clearTimeout: () => {},
+  });
+  runtime.start();
+  await runtime.whenReady();
+
+  assert.equal(
+    runtime.record(
+      {
+        occurredAt: now,
+        agentId: "codex",
+        scope: "local",
+        metrics: ["activity", "tool-call"],
+      },
+      { sessionId: "s1", dedupeId: "stale-before-clear" }
+    ),
+    true
+  );
+
+  const flushPromise = journal.flush();
+  await inFlightStarted;
+
+  assert.equal(runtime.clear(), true);
+  releasePathCheck();
+  await flushPromise;
+  await runtime.whenReady();
+
+  const eventFile = actualStore.childPath("events", "2026-08-30.jsonl");
+  assert.equal(fs.existsSync(eventFile), false, "stale in-flight flush must not write after clear");
+  assert.equal(runtime.query("today").days[0].rows.length, 0);
+  runtime.dispose();
+});
+
+test("runtime dispose flushes buffered journal lines before aggregate flush", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-recap-dispose-flush-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const now = Date.UTC(2026, 7, 30, 10);
+  const store = createRecapStore({ root, now: () => now, getTimeZone: () => "UTC" });
+  store.initialize();
+  const journal = createRecapJournal({
+    store,
+    now: () => now,
+    getTimeZone: () => "UTC",
+    setTimeout: () => ({ unref() {} }),
+    clearTimeout: () => {},
+  });
+  const order = [];
+  const trackedJournal = {
+    ...journal,
+    flushSync() {
+      order.push("journal.flushSync");
+      return journal.flushSync();
+    },
+  };
+  const actualAggregate = createRecapAggregate({ store, flushDelayMs: 100000 });
+  const trackedAggregate = {
+    ...actualAggregate,
+    flush() {
+      order.push("aggregate.flush");
+      return actualAggregate.flush();
+    },
+  };
+  const runtime = createRecapRuntime({
+    store,
+    journal: trackedJournal,
+    aggregate: trackedAggregate,
+    now: () => now,
+    getTimeZone: () => "UTC",
+    setTimeout: () => ({ unref() {} }),
+    clearTimeout: () => {},
+  });
+  runtime.start();
+  await runtime.whenReady();
+  order.length = 0;
+
+  assert.equal(
+    runtime.record(
+      {
+        occurredAt: now,
+        agentId: "claude-code",
+        scope: "local",
+        metrics: ["activity", "tool-call"],
+      },
+      { sessionId: "s1", dedupeId: "dispose-flush-1" }
+    ),
+    true
+  );
+  assert.equal(fs.existsSync(store.childPath("events", "2026-08-30.jsonl")), false);
+
+  runtime.dispose();
+  assert.deepEqual(order, ["journal.flushSync", "aggregate.flush"]);
+  const persisted = journal.readDate("2026-08-30");
+  assert.equal(persisted.length, 1);
+  assert.equal(persisted[0].agentId, "claude-code");
 });

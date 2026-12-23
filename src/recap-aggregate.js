@@ -5,7 +5,7 @@ const { AGENT_METRIC_POLICIES } = require("./recap-metrics");
 const {
   addLocalDays,
   compareLocalDates,
-  describeLocalDay,
+  describeLocalDayCapacities,
   parseLocalDate,
 } = require("./recap-time");
 const { DAILY_RETENTION_DAYS } = require("./recap-store");
@@ -161,15 +161,16 @@ function normalizeDay(localDate, value) {
 // throwaway hydration projection must produce identical days, so both route
 // through this function instead of repeating the support/hour bookkeeping.
 function applyRecordToDay(day, record) {
-  const capacities = describeLocalDay(record.localDate, record.timeZoneId).map(
-    (cell) => cell.minutes
-  );
+  const capacities = describeLocalDayCapacities(record.localDate, record.timeZoneId);
   for (let hour = 0; hour < 24; hour += 1) {
     day.hourCapacities[hour] = Math.max(day.hourCapacities[hour] || 0, capacities[hour] || 0);
   }
   const key = rowKey(record);
-  if (!day.rows[key]) day.rows[key] = createRow(record);
-  const row = day.rows[key];
+  let row = day.rows[key];
+  if (!row) {
+    row = createRow(record);
+    day.rows[key] = row;
+  }
   for (const metric of ["sessionsStarted", "turnsCompleted", "toolCalls"]) {
     if (row.support[metric] !== true || record.support[metric] !== true) {
       row.support[metric] = false;
@@ -314,29 +315,31 @@ function createRecapAggregate(options = {}) {
     flushTimer = null;
   }
 
-  function endBatch(batchOptions = {}) {
+  function endBatch(optionsValue = {}) {
     if (batchDepth > 0) batchDepth -= 1;
     if (batchDepth > 0 || dirtyMonths.size === 0) return;
-    if (batchOptions.flush === true) flush();
-    else if (batchOptions.schedule !== false) scheduleFlush();
+    if (optionsValue.flush === true) flush();
+    else if (optionsValue.schedule !== false) scheduleFlush();
   }
 
   function ensureDay(record) {
     const month = ensureMonth(monthOf(record.localDate));
     let day = month.days[record.localDate];
-    if (!day)
-      day = month.days[record.localDate] = {
+    if (!day) {
+      day = {
         rows: {},
         hourCapacities: Array(24).fill(0),
       };
+      month.days[record.localDate] = day;
+    }
     return { month, day };
   }
 
-  function apply(record, applyOptions = {}) {
+  function apply(record, optionsValue = {}) {
     const { month, day } = ensureDay(record);
     const row = applyRecordToDay(day, record);
     markDirty(month.month);
-    if (applyOptions.flush === true) flush();
+    if (optionsValue.flush === true) flush();
     return row;
   }
 

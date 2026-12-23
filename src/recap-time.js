@@ -2,7 +2,10 @@
 
 const FORMATTERS = new Map();
 const DAY_SHAPES = new Map();
+const DAY_CAPACITIES = new Map();
 const TIME_ZONE_VALIDITY = new Map();
+let lastZonedKey = "";
+let lastZonedParts = null;
 
 function isValidTimeZone(value) {
   if (typeof value !== "string" || !value || value.length > 128) return false;
@@ -45,6 +48,9 @@ function zonedParts(epochMs, timeZone) {
   if (!Number.isSafeInteger(epochMs) || epochMs < 0) {
     throw new TypeError("recap epoch must be a non-negative safe integer");
   }
+  const epochSecond = Math.floor(epochMs / 1000);
+  const cacheKey = `${timeZone}\0${epochSecond}`;
+  if (cacheKey === lastZonedKey && lastZonedParts) return lastZonedParts;
   const values = {};
   for (const part of getFormatter(timeZone).formatToParts(new Date(epochMs))) {
     if (part.type !== "literal") values[part.type] = Number(part.value);
@@ -58,7 +64,10 @@ function zonedParts(epochMs, timeZone) {
   if (![year, month, day, hour, minute, second].every(Number.isInteger)) {
     throw new Error("recap local time could not be resolved");
   }
-  return { year, month, day, hour, minute, second };
+  const result = { year, month, day, hour, minute, second };
+  lastZonedKey = cacheKey;
+  lastZonedParts = result;
+  return result;
 }
 
 function pad2(value) {
@@ -177,13 +186,24 @@ function describeLocalDay(localDate, timeZone = getSystemTimeZone()) {
     });
   });
   DAY_SHAPES.set(key, shape);
+  DAY_CAPACITIES.set(key, Object.freeze(shape.map((cell) => cell.minutes)));
   return shape.map((cell) => ({ ...cell, offsets: cell.offsets.slice() }));
+}
+
+function describeLocalDayCapacities(localDate, timeZone = getSystemTimeZone()) {
+  const zone = isValidTimeZone(timeZone) ? timeZone : "UTC";
+  const key = `${zone}\0${localDate}`;
+  const cached = DAY_CAPACITIES.get(key);
+  if (cached) return cached;
+  describeLocalDay(localDate, zone);
+  return DAY_CAPACITIES.get(key);
 }
 
 module.exports = {
   addLocalDays,
   compareLocalDates,
   describeLocalDay,
+  describeLocalDayCapacities,
   freezeLocalTime,
   getZonedDateTimeParts,
   getSystemTimeZone,

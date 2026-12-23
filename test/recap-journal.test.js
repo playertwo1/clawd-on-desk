@@ -39,6 +39,7 @@ test("journal stores only frozen allowlisted data and irreversible identity keys
     }
   );
   assert.equal(journal.append(record), true);
+  journal.flushSync();
   assert.equal(record.localDate, "2026-08-30");
   assert.equal(record.localHour, 2);
   const disk = fs.readFileSync(store.childPath("events", "2026-08-30.jsonl"), "utf8");
@@ -76,6 +77,7 @@ test("local Codex recap dedupe isolates additional profiles without exposing raw
   );
   assert.equal(journal.append(defaultRecord), false);
   assert.equal(journal.append(companyRecord), false);
+  journal.flushSync();
   const disk = fs.readFileSync(
     store.childPath("events", defaultRecord.localDate + ".jsonl"),
     "utf8"
@@ -97,6 +99,7 @@ test("journal dedupes stable upstream identities and survives a corrupt tail", (
   const first = journal.buildRecord(event, identity);
   assert.equal(journal.append(first), true);
   assert.equal(journal.append(first), false);
+  journal.flushSync();
 
   const filePath = store.childPath("events", first.localDate + ".jsonl");
   fs.appendFileSync(filePath, "{broken-tail");
@@ -473,4 +476,208 @@ test("retained restore holds no file handle across a yield and aborts after rese
   release();
   const result = await loading;
   assert.equal(result.aborted, true);
+});
+
+test("journal.append executes zero synchronous fs calls in steady state", async (t) => {
+  const { journal, store } = fixture(t);
+  const base = Date.UTC(2026, 7, 30, 2);
+  const warmup = journal.buildRecord(
+    {
+      occurredAt: base,
+      agentId: "claude-code",
+      scope: "local",
+      metrics: ["activity", "tool-call"],
+    },
+    { sessionId: "s1", dedupeId: "warmup" }
+  );
+  assert.equal(journal.append(warmup), true);
+  await journal.flush();
+
+  const records = Array.from({ length: 50 }, (_, index) =>
+    journal.buildRecord(
+      {
+        occurredAt: base + index + 1,
+        agentId: "claude-code",
+        scope: "local",
+        metrics: ["activity", "tool-call"],
+      },
+      { sessionId: "s1", dedupeId: `steady-${index}` }
+    )
+  );
+
+  const syncCalls = [];
+  const originals = {};
+  for (const key of Object.keys(fs)) {
+    if (key.endsWith("Sync") && typeof fs[key] === "function") {
+      const orig = fs[key];
+      originals[key] = orig;
+      fs[key] = function spySync(...args) {
+        syncCalls.push(key);
+        return orig.apply(this, args);
+      };
+      if (typeof orig.native === "function") {
+        const origNative = orig.native;
+        fs[key].native = function spySyncNative(...args) {
+          syncCalls.push(`${key}.native`);
+          return origNative.apply(this, args);
+        };
+      }
+    }
+  }
+  try {
+    for (const record of records) {
+      assert.equal(journal.append(record), true);
+    }
+  } finally {
+    for (const [key, orig] of Object.entries(originals)) {
+      fs[key] = orig;
+    }
+  }
+
+  assert.deepEqual(
+    syncCalls,
+    [],
+    `journal.append must not call sync fs APIs: ${syncCalls.join(", ")}`
+  );
+  await journal.flush();
+  assert.equal(journal.readDate(warmup.localDate).length, 51);
+  assert.ok(fs.existsSync(store.childPath("events", `${warmup.localDate}.jsonl`)));
+});
+
+test("async journal flush repairs external corrupt tail without trailing newline", async (t) => {
+  const { journal, store, warnings } = fixture(t);
+  const event = {
+    occurredAt: Date.UTC(2026, 7, 30, 1),
+    agentId: "claude-code",
+    scope: "local",
+    metrics: ["activity", "turn-complete"],
+  };
+  const first = journal.buildRecord(event, { sessionId: "s1", dedupeId: "async-turn-1" });
+  assert.equal(journal.append(first), true);
+  await journal.flush();
+
+  const filePath = store.childPath("events", `${first.localDate}.jsonl`);
+  fs.appendFileSync(filePath, "{broken-async-tail");
+  const second = journal.buildRecord(
+    { ...event, occurredAt: event.occurredAt + 60000 },
+    {
+      sessionId: "s1",
+      dedupeId: "async-turn-2",
+    }
+  );
+  assert.equal(journal.append(second), true);
+  await journal.flush();
+
+  const loaded = journal.readDate(first.localDate);
+  assert.equal(loaded.length, 2);
+  assert.ok(warnings.length >= 1);
+});
+
+test("async and sync journal flushes fail closed with RECAP_UNSAFE_LINK on symlinked events or jsonl", async (t) => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-recap-journal-link-"));
+  t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
+  const outside = path.join(parent, "outside");
+  fs.mkdirSync(outside);
+  const outsideSentinel = path.join(outside, "2026-08-30.jsonl");
+  fs.writeFileSync(outsideSentinel, "sentinel\n");
+
+  const root = path.join(parent, "root");
+  const store = createRecapStore({ root });
+  store.initialize();
+  const journal = createRecapJournal({
+    store,
+    getTimeZone: () => "UTC",
+    setTimeout: () => ({ unref() {} }),
+    clearTimeout: () => {},
+    logWarn: () => {},
+  });
+
+  // Replace events directory with a symlink/junction pointing outside root
+  fs.rmSync(path.join(root, "events"), { recursive: true, force: true });
+  fs.symlinkSync(
+    outside,
+    path.join(root, "events"),
+    process.platform === "win32" ? "junction" : "dir"
+  );
+  const dirRecord = journal.buildRecord({
+    occurredAt: Date.UTC(2026, 7, 30, 5),
+    agentId: "codex",
+    scope: "local",
+    metrics: ["activity"],
+  });
+  assert.equal(journal.append(dirRecord), true);
+  await assert.rejects(
+    () => journal.flush(),
+    (err) => err && err.code === "RECAP_UNSAFE_LINK"
+  );
+  assert.equal(fs.readFileSync(outsideSentinel, "utf8"), "sentinel\n");
+
+  // Restore real events directory and replace ${localDate}.jsonl with a symlink
+  fs.rmSync(path.join(root, "events"), { recursive: true, force: true });
+  fs.mkdirSync(path.join(root, "events"), { recursive: true });
+  const targetJsonl = path.join(root, "events", "2026-08-30.jsonl");
+  let fileSymlinkCreated = false;
+  try {
+    fs.symlinkSync(outsideSentinel, targetJsonl, "file");
+    fileSymlinkCreated = true;
+  } catch (err) {
+    if (process.platform !== "win32" || err.code !== "EPERM") throw err;
+  }
+  if (fileSymlinkCreated) {
+    const fileRecord = journal.buildRecord({
+      occurredAt: Date.UTC(2026, 7, 30, 6),
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity"],
+    });
+    assert.equal(journal.append(fileRecord), true);
+    await assert.rejects(
+      () => journal.flush(),
+      (err) => err && err.code === "RECAP_UNSAFE_LINK"
+    );
+    assert.equal(fs.readFileSync(outsideSentinel, "utf8"), "sentinel\n");
+
+    const syncRecord = journal.buildRecord({
+      occurredAt: Date.UTC(2026, 7, 30, 7),
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity"],
+    });
+    assert.equal(journal.append(syncRecord), true);
+    assert.throws(
+      () => journal.flushSync(),
+      (err) => err && err.code === "RECAP_UNSAFE_LINK"
+    );
+    assert.equal(fs.readFileSync(outsideSentinel, "utf8"), "sentinel\n");
+  }
+});
+
+test("journal bounds pending queue in memory and logs a warning on overflow", (t) => {
+  const { store, warnings } = fixture(t);
+  const journal = createRecapJournal({
+    store,
+    getTimeZone: () => "UTC",
+    maxPendingLines: 3,
+    setTimeout: () => ({ unref() {} }),
+    clearTimeout: () => {},
+    logWarn: (...args) => warnings.push(args),
+  });
+  const base = Date.UTC(2026, 7, 30, 4);
+  for (let index = 0; index < 5; index += 1) {
+    const record = journal.buildRecord(
+      {
+        occurredAt: base + index * 1000,
+        agentId: "codex",
+        scope: "local",
+        metrics: ["activity"],
+      },
+      { sessionId: "s", dedupeId: `bounded-${index}` }
+    );
+    assert.equal(journal.append(record), true);
+  }
+  const loaded = journal.readDate("2026-08-30");
+  assert.equal(loaded.length, 3);
+  assert.equal(loaded[0].occurredAt, base + 2000);
+  assert.equal(loaded[2].occurredAt, base + 4000);
+  assert.equal(warnings.length, 1);
 });

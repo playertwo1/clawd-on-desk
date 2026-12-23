@@ -62,6 +62,12 @@ function comparablePath(value) {
   return process.platform === "win32" ? normalized.toLowerCase() : normalized;
 }
 
+function realpathAsync(target) {
+  return typeof fs.promises.realpath.native === "function"
+    ? fs.promises.realpath.native(target)
+    : fs.promises.realpath(target);
+}
+
 function writeJsonAtomic(filePath, value) {
   ensureDirectory(path.dirname(filePath));
   const tempPath = path.join(
@@ -130,12 +136,12 @@ function createMeta(now = Date.now(), timeZone = getSystemTimeZone()) {
 
 function createRecapStore(options = {}) {
   const root = assertRoot(options.root || DEFAULT_ROOT);
-  const logWarn = options.logWarn || console.warn;
   const getTimeZone = options.getTimeZone || getSystemTimeZone;
   const assertPrivatePathSupported =
     options.assertPrivatePathSupported || assertRecapPrivatePathSupported;
   const hardenPrivateDirectory = options.hardenPrivateDirectory || hardenRecapPrivateDirectory;
   let meta = null;
+  let hmacKey = null;
   let canonicalRoot = null;
   let canonicalRootIdentity = null;
   let hardenedRootIdentity = null;
@@ -150,14 +156,6 @@ function createRecapStore(options = {}) {
       createdLocalTime: value.createdLocalTime ? { ...value.createdLocalTime } : null,
       retention: { ...value.retention },
     };
-  }
-
-  function _warn(message, err) {
-    try {
-      const detail = err && err.message ? err.message : err;
-      if (detail === undefined) logWarn(message);
-      else logWarn(message, detail);
-    } catch {}
   }
 
   function pinRoot() {
@@ -220,6 +218,49 @@ function createRecapStore(options = {}) {
 
   function managedChild(...segments) {
     return assertManagedPath(childPath(root, ...segments));
+  }
+
+  async function assertManagedPathAsync(filePath, optionsValue = {}) {
+    const resolved = path.resolve(filePath);
+    if (resolved !== root && !resolved.startsWith(`${root}${path.sep}`)) {
+      throw new Error("recap managed path escaped its root");
+    }
+    if (!canonicalRoot) return resolved;
+    let rootStat;
+    try {
+      rootStat = await fs.promises.lstat(root, { bigint: true });
+    } catch (err) {
+      if (err && err.code === "ENOENT" && optionsValue.allowMissingRoot === true) return resolved;
+      throw err;
+    }
+    if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) throw unsafeLinkError(root);
+    const currentRoot = await realpathAsync(root);
+    if (comparablePath(currentRoot) !== comparablePath(canonicalRoot)) throw unsafeLinkError(root);
+    if (fileIdentity(rootStat) !== canonicalRootIdentity) throw unsafeLinkError(root);
+
+    const relative = path.relative(root, resolved);
+    if (!relative) return resolved;
+    let lexical = root;
+    let expected = canonicalRoot;
+    for (const segment of relative.split(path.sep)) {
+      lexical = path.join(lexical, segment);
+      expected = path.join(expected, segment);
+      let stat;
+      try {
+        stat = await fs.promises.lstat(lexical);
+      } catch (err) {
+        if (err && err.code === "ENOENT") break;
+        throw err;
+      }
+      if (stat.isSymbolicLink()) throw unsafeLinkError(lexical);
+      const real = await realpathAsync(lexical);
+      if (comparablePath(real) !== comparablePath(expected)) throw unsafeLinkError(lexical);
+    }
+    return resolved;
+  }
+
+  function managedChildAsync(...segments) {
+    return assertManagedPathAsync(childPath(root, ...segments));
   }
 
   function listDirectory(...segments) {
@@ -332,6 +373,7 @@ function createRecapStore(options = {}) {
     }
     if (validMeta(existing)) {
       meta = existing;
+      hmacKey = Buffer.from(meta.hmacSalt, "base64url");
       // Freeze the civil start boundary once. Re-projecting createdAt in the
       // viewer's current zone would move the start date after travel.
       if (!validCreatedLocalTime(meta.createdLocalTime)) {
@@ -374,6 +416,7 @@ function createRecapStore(options = {}) {
         throw new Error("recap identity metadata is unavailable; clear recap data to reset it");
       }
       meta = createMeta(options.now ? options.now() : Date.now(), getTimeZone());
+      hmacKey = Buffer.from(meta.hmacSalt, "base64url");
       writeJsonAtomic(metaPath, meta);
     }
     return copyMeta(meta);
@@ -386,7 +429,7 @@ function createRecapStore(options = {}) {
 
   function hmac(namespace, ...values) {
     if (!meta) initialize();
-    const digest = crypto.createHmac("sha256", Buffer.from(meta.hmacSalt, "base64url"));
+    const digest = crypto.createHmac("sha256", hmacKey);
     digest.update(String(namespace));
     for (const value of values) {
       digest.update("\0");
@@ -460,13 +503,16 @@ function createRecapStore(options = {}) {
       if (err && err.code !== "ENOENT") throw err;
     }
     meta = null;
+    hmacKey = null;
     return initialize();
   }
 
   return Object.freeze({
     root,
     assertManagedPath,
+    assertManagedPathAsync,
     childPath: (...segments) => managedChild(...segments),
+    childPathAsync: (...segments) => managedChildAsync(...segments),
     clear,
     getMeta,
     hmac,

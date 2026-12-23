@@ -158,3 +158,112 @@ test("detectRemoteShell: uname success but unknown OS string falls through to Wi
   assert.equal(r.shell, "windows-cmd");
   assert.equal(calls.length, 2);
 });
+
+test("detectRemoteShell retains decoded stderr on ordinary drain timeout and unregisters child on late close", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const children = [];
+  const tracked = new Set();
+  const runtime = {
+    registerChild: (c) => tracked.add(c),
+    unregisterChild: (c) => tracked.delete(c),
+  };
+  let seenStdio = null;
+  const spawn = (_cmd, _args, opts) => {
+    seenStdio = opts.stdio;
+    const child = makeFakeChild();
+    children.push(child);
+    return child;
+  };
+
+  const pending = detectRemoteShell({
+    profile: { host: "slow" },
+    spawn,
+    buildSshArgs,
+    runtime,
+    deps: { timeoutMs: 20 },
+  });
+
+  // First probe (uname -s) hangs past operation and drain timers with partial stderr.
+  children[0].stderr.emit("data", Buffer.from("ssh banner timeout"));
+  t.mock.timers.tick(20);
+  t.mock.timers.tick(5000);
+  await Promise.resolve();
+  await Promise.resolve();
+
+  assert.deepEqual(seenStdio, ["ignore", "pipe", "pipe"]);
+  assert.ok(tracked.has(children[0]), "first hung child stays registered until late close");
+
+  // Second probe (ver) closes cleanly with non-zero exit.
+  children[1].emit("exit", 1, null);
+  children[1].emit("close", 1, null);
+
+  const result = await pending;
+  assert.equal(result.ok, false);
+  assert.equal(result.shell, "unknown");
+  assert.equal(result.stderr, "ssh banner timeout");
+  assert.equal(tracked.size, 1);
+  assert.ok(tracked.has(children[0]));
+
+  children[0].emit("close", null, "SIGTERM");
+  assert.equal(tracked.size, 0, "late close unregisters retained shell probe child");
+});
+
+test("detectRemoteShell managed timeouts attach TransportUndrainedError and TransportOperationTimeoutError metadata", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+
+  const undrainedChild = makeFakeChild();
+  let invalidated = null;
+  const undrainedPending = detectRemoteShell({
+    profile: { host: "codespace" },
+    buildSshArgs,
+    deps: { timeoutMs: 15 },
+    runtime: {
+      spawnManagedTransportChild: () => undrainedChild,
+      invalidateManagedOperation: (err) => {
+        invalidated = err;
+      },
+    },
+  });
+  const undrainedRejected = assert.rejects(undrainedPending, (err) => {
+    assert.equal(err.name, "TransportUndrainedError");
+    assert.equal(err.code, "transport_drain_timeout");
+    assert.equal(err.timedOut, true);
+    assert.equal(err.drainVerified, false);
+    assert.equal(err.role, "shell-detect");
+    assert.equal(err.tool, "ssh");
+    assert.match(err.message, /Remote shell probe/);
+    return true;
+  });
+  t.mock.timers.tick(15);
+  t.mock.timers.tick(5000);
+  await undrainedRejected;
+  assert.ok(invalidated);
+
+  const drainedChild = makeFakeChild();
+  let settled = null;
+  const drainedPending = detectRemoteShell({
+    profile: { host: "codespace" },
+    buildSshArgs,
+    deps: { timeoutMs: 15 },
+    runtime: {
+      spawnManagedTransportChild: () => drainedChild,
+      settleManagedTimeoutAfterClose: (err) => {
+        settled = err;
+      },
+    },
+  });
+  const drainedRejected = assert.rejects(drainedPending, (err) => {
+    assert.equal(err.name, "TransportOperationTimeoutError");
+    assert.equal(err.code, "transport_operation_timeout");
+    assert.equal(err.timedOut, true);
+    assert.equal(err.drainVerified, true);
+    assert.equal(err.role, "shell-detect");
+    assert.equal(err.tool, "ssh");
+    assert.match(err.message, /Remote shell probe/);
+    return true;
+  });
+  t.mock.timers.tick(15);
+  drainedChild.emit("close", 0, null);
+  await drainedRejected;
+  assert.ok(settled);
+});

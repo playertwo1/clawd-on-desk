@@ -9,15 +9,10 @@
 // and formats all subsequent remote Node invocations with that path.
 
 const childProcess = require("child_process");
-const { prepareSshCommandArguments } = require("./remote-ssh-command");
 const { quoteForPosixShellArg } = require("./remote-ssh-quote");
-const { decodeShellBytes } = require("./remote-ssh-decode");
 const { isWindowsAbsolutePath } = require("./remote-ssh-layout");
-const {
-  REMOTE_NODE_LAUNCH_COMMAND,
-  buildNodeDiscoveryFrame,
-  writeNodeFrameSafely,
-} = require("./remote-ssh-node-launch");
+const { REMOTE_NODE_LAUNCH_COMMAND, buildNodeDiscoveryFrame } = require("./remote-ssh-node-launch");
+const { spawnAndWait: spawnRemoteSsh } = require("./remote-ssh-spawn");
 
 const NODE_PROBE_TIMEOUT_MS = 60000;
 const NODE_PROBE_SENTINEL = "__CLAWD_REMOTE_NODE_PROBE__";
@@ -98,167 +93,13 @@ exit 127
 `;
 
 function spawnAndWait(spawn, command, args, opts = {}) {
-  const {
-    stdin,
-    env,
-    timeoutMs = NODE_PROBE_TIMEOUT_MS,
-    runtime,
-    role = "node-resolve",
-    profile,
-    platform = process.platform,
-  } = opts;
-  return new Promise((resolve, reject) => {
-    let child;
-    const childOptions = {
-      env: { ...process.env, LANG: "C", LC_ALL: "C", ...(env || {}) },
-      stdio: ["pipe", "pipe", "pipe"],
-      windowsHide: true,
-    };
-    try {
-      args = prepareSshCommandArguments(command, args, { profile, platform });
-      child =
-        runtime && typeof runtime.spawnManagedTransportChild === "function"
-          ? runtime.spawnManagedTransportChild({ role, tool: command, args, options: childOptions })
-          : spawn(command, args, childOptions);
-    } catch (err) {
-      reject(err);
-      return;
-    }
-
-    const managed = runtime && typeof runtime.spawnManagedTransportChild === "function";
-    if (!managed && runtime && typeof runtime.registerChild === "function") {
-      runtime.registerChild(child);
-    }
-
-    const stdoutChunks = [];
-    const stderrChunks = [];
-    let done = false;
-    let exitCode = null;
-    let exitSignal = null;
-    let processError = null;
-    let stdinError = null;
-    let timedOut = false;
-    let drainTimer = null;
-    const timer = setTimeout(() => {
-      if (done) return;
-      timedOut = true;
-      if (!managed) {
-        try {
-          child.kill();
-        } catch {}
-      }
-      drainTimer = setTimeout(() => {
-        if (done) return;
-        done = true;
-        const err = Object.assign(new Error("Remote Node probe did not close after timeout"), {
-          code: "transport_drain_timeout",
-          timedOut: true,
-          drainVerified: false,
-          role,
-        });
-        if (managed && runtime && typeof runtime.invalidateManagedOperation === "function") {
-          try {
-            runtime.invalidateManagedOperation(err);
-          } catch {}
-          reject(err);
-          return;
-        }
-        resolve({
-          code: exitCode,
-          signal: exitSignal,
-          stdout: "",
-          stderr: err.message,
-          timedOut: true,
-          drainVerified: false,
-        });
-      }, 5000);
-    }, timeoutMs);
-
-    function finish(payload) {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      if (drainTimer) clearTimeout(drainTimer);
-      if (!managed && runtime && typeof runtime.unregisterChild === "function") {
-        runtime.unregisterChild(child);
-      }
-      resolve(payload);
-    }
-
-    if (child.stdout)
-      child.stdout.on("data", (d) => {
-        stdoutChunks.push(d);
-      });
-    if (child.stderr)
-      child.stderr.on("data", (d) => {
-        stderrChunks.push(d);
-      });
-
-    child.on("error", (err) => {
-      processError = err;
-    });
-    child.on("exit", (code, signal) => {
-      exitCode = code;
-      exitSignal = signal;
-    });
-    child.on("close", (code, signal) => {
-      const stdout = decodeShellBytes(stdoutChunks);
-      const stderr = decodeShellBytes(stderrChunks);
-      if (managed && timedOut) {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        if (drainTimer) clearTimeout(drainTimer);
-        const err = Object.assign(new Error("Remote Node probe exceeded its operation deadline"), {
-          code: "transport_operation_timeout",
-          timedOut: true,
-          drainVerified: true,
-          role,
-        });
-        if (runtime && typeof runtime.settleManagedTimeoutAfterClose === "function") {
-          try {
-            runtime.settleManagedTimeoutAfterClose(err);
-          } catch {}
-        }
-        reject(err);
-        return;
-      }
-      if (managed && runtime && typeof runtime.assertTransportActive === "function") {
-        try {
-          runtime.assertTransportActive();
-        } catch (err) {
-          done = true;
-          clearTimeout(timer);
-          if (drainTimer) clearTimeout(drainTimer);
-          reject(err);
-          return;
-        }
-      }
-      finish({
-        code: stdinError ? -1 : exitCode === null ? code : exitCode,
-        signal: exitSignal === null ? signal : exitSignal,
-        stdout,
-        stderr:
-          stderr ||
-          (stdinError && `${stdinError.code || "stdin_write_failed"}: ${stdinError.message}`) ||
-          (processError && processError.message) ||
-          "",
-        ...(stdinError ? { stdinError: true } : {}),
-        ...(processError ? { spawnError: true } : {}),
-      });
-    });
-    if (child.stdin)
-      writeNodeFrameSafely(child, stdin, {
-        onError: (err) => {
-          if (done) return;
-          stdinError = err;
-          if (!managed) {
-            try {
-              child.kill();
-            } catch {}
-          }
-        },
-      });
+  return spawnRemoteSsh(spawn, command, args, {
+    ...opts,
+    timeoutMs: opts.timeoutMs === undefined ? NODE_PROBE_TIMEOUT_MS : opts.timeoutMs,
+    role: opts.role === undefined ? "node-resolve" : opts.role,
+    resolveOnSpawnError: false,
+    prepareCommand: true,
+    errorLabel: "Remote Node probe",
   });
 }
 
@@ -303,7 +144,7 @@ function isValidRemoteNodeBin(value, platform = "posix") {
     typeof value === "string" &&
     platform === "posix" &&
     value.startsWith("/") &&
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: reject ASCII control characters in remote paths
     !/[\x00-\x1f\x7f]/.test(value)
   );
 }
@@ -552,7 +393,7 @@ function remoteHookPath(scriptName, hooksDir = null) {
     if (
       typeof hooksDir !== "string" ||
       !hooksDir.startsWith("/") ||
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: reject ASCII control characters in remote paths
       /[\x00-\x1f\x7f]/.test(hooksDir)
     ) {
       throw new Error("remoteHookPath: hooksDir must be an absolute POSIX path");

@@ -7,13 +7,25 @@
   // window.__CLAWD_I18N__ before this script runs; resolveStrings() already
   // merged the en fallback, so a plain lookup is enough here (#1299 D).
   var I18N = window.__CLAWD_I18N__ || {};
+  var AGENT_LABELS =
+    window.__CLAWD_AGENT_LABELS__ && typeof window.__CLAWD_AGENT_LABELS__ === "object"
+      ? window.__CLAWD_AGENT_LABELS__
+      : {};
+
+  function resolveAgentLabel(agentName, agentId, fallback) {
+    if (typeof agentName === "string" && agentName.trim()) return agentName.trim();
+    if (typeof agentId === "string" && agentId && Object.hasOwn(AGENT_LABELS, agentId)) {
+      return AGENT_LABELS[agentId];
+    }
+    if (typeof agentId === "string" && agentId.trim()) return agentId.trim();
+    return fallback || "Agent";
+  }
 
   function t(key, vars) {
     var s = I18N[key] || key;
     if (vars) {
       for (var k in vars) {
-        if (Object.prototype.hasOwnProperty.call(vars, k))
-          s = s.split("{" + k + "}").join(String(vars[k]));
+        if (Object.hasOwn(vars, k)) s = s.split("{" + k + "}").join(String(vars[k]));
       }
     }
     return s;
@@ -65,6 +77,21 @@
   var MAX_LOG_LINES = 200;
   var _logBuffer = [];
   var REDUCED_MOTION_STORAGE_KEY = "clawd-reduced-motion";
+  var ALERTS_DISMISSED_KEY = "clawd-alerts-banner-dismissed";
+
+  function readAlertsDismissed() {
+    try {
+      return localStorage.getItem(ALERTS_DISMISSED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  function markAlertsDismissed() {
+    try {
+      localStorage.setItem(ALERTS_DISMISSED_KEY, "1");
+    } catch {}
+  }
 
   function readReducedMotionPref() {
     try {
@@ -172,11 +199,11 @@
     if (_logBuffer.length > MAX_LOG_LINES) _logBuffer.shift();
     var el = document.getElementById("settings-log-content");
     if (el) {
-      let div = document.createElement("div");
+      var div = document.createElement("div");
       div.textContent = line;
       el.appendChild(div);
       el.scrollTop = el.scrollHeight;
-      let toggle = document.getElementById("btn-toggle-log");
+      var toggle = document.getElementById("btn-toggle-log");
       if (toggle) toggle.textContent = t("settingsLogCount", { n: _logBuffer.length });
     }
   }
@@ -196,7 +223,7 @@
     toast.className = "toast " + type + (persist ? " toast-persist" : "");
     toast.textContent = message;
     if (persist) {
-      let close = document.createElement("button");
+      var close = document.createElement("button");
       close.type = "button";
       close.className = "toast-close";
       close.textContent = "✕";
@@ -222,24 +249,46 @@
 
   class NotificationManager {
     constructor() {
-      this.permission = "default";
+      this.permission =
+        "Notification" in window && typeof Notification.permission === "string"
+          ? Notification.permission
+          : "default";
       this.lastStates = new Map();
       this.activePermissionIds = new Set();
       this.pendingPermissionNotifications = new Map();
       this.fallbackPermissionNotifications = new Map();
     }
 
+    getState() {
+      if (!("Notification" in window)) return "unsupported";
+      if (typeof Notification.permission === "string") {
+        this.permission = Notification.permission;
+      }
+      return this.permission || "default";
+    }
+
     requestPermission() {
-      if (!("Notification" in window)) return;
+      if (!("Notification" in window)) return Promise.resolve("unsupported");
       if (Notification.permission === "granted") {
         this.permission = "granted";
-        return;
+        return Promise.resolve("granted");
       }
-      if (Notification.permission !== "denied") {
-        let self = this;
-        Notification.requestPermission().then(function (p) {
-          self.permission = p;
-        });
+      if (Notification.permission === "denied") {
+        this.permission = "denied";
+        return Promise.resolve("denied");
+      }
+      var self = this;
+      try {
+        return Promise.resolve(Notification.requestPermission())
+          .then(function (p) {
+            self.permission = p;
+            return p;
+          })
+          .catch(function () {
+            return self.permission;
+          });
+      } catch {
+        return Promise.resolve(this.permission);
       }
     }
 
@@ -250,7 +299,7 @@
       var s = data.state;
       var config = STATE_CONFIG[s];
       if (!config) return;
-      var label = data.title || data.agentId || "Agent";
+      var label = data.title || resolveAgentLabel(data.agentName, data.agentId, "Agent");
       var stateText = t(config.labelKey);
       if (s === "error" || s === "attention") {
         this._notify(stateText, label + " - " + stateText, s);
@@ -327,9 +376,9 @@
                 if (self.activePermissionIds.has(requestId)) return;
                 if (!reg || typeof reg.getNotifications !== "function") return;
                 return reg.getNotifications({ tag: tag }).then(function (notifications) {
-                  (notifications || []).forEach(function (notification) {
+                  (notifications || []).forEach(function (notif) {
                     try {
-                      notification.close();
+                      notif.close();
                     } catch {}
                   });
                 });
@@ -343,7 +392,7 @@
           )
             return false;
           self.pendingPermissionNotifications.delete(requestId);
-          let notification = new Notification(t("notifyPermissionTitle"), {
+          var notification = new Notification(t("notifyPermissionTitle"), {
             body: t("notifyPermissionBody"),
             tag: tag,
           });
@@ -462,12 +511,12 @@
 
     _prepareCid() {
       try {
-        let cid = localStorage.getItem("clawd-cid-v2");
+        var cid = localStorage.getItem("clawd-cid-v2");
         if (!/^c_[A-Za-z0-9_-]{22}$/.test(cid || "")) {
-          let bytes = new Uint8Array(16);
+          var bytes = new Uint8Array(16);
           window.crypto.getRandomValues(bytes);
-          let binary = "";
-          for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+          var binary = "";
+          for (var i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
           cid =
             "c_" + window.btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
           localStorage.setItem("clawd-cid-v2", cid);
@@ -484,7 +533,7 @@
 
     _readCredential() {
       try {
-        let value = JSON.parse(localStorage.getItem("clawd-cred-v2") || "null");
+        var value = JSON.parse(localStorage.getItem("clawd-cred-v2") || "null");
         if (
           !value ||
           typeof value.host !== "string" ||
@@ -554,17 +603,17 @@
       } else if (this.backupPair !== null) {
         this.rePair(this.backupPair);
       } else {
-        let token = params.get("token");
+        var token = params.get("token");
         if (!token) {
-          let migrated = true;
+          var migrated = true;
           try {
             migrated = localStorage.getItem("clawd-v2-migrated") === "1";
           } catch {}
           if (!migrated) {
             try {
-              let entries = JSON.parse(localStorage.getItem("clawd-history") || "[]");
-              let target = this.config;
-              let entry = entries.find(function (item) {
+              var entries = JSON.parse(localStorage.getItem("clawd-history") || "[]");
+              var target = this.config;
+              var entry = entries.find(function (item) {
                 return item.host === target.host && Number(item.port) === target.port;
               });
               if (entry) token = entry.token;
@@ -581,6 +630,34 @@
       this.authBlocked = false;
       clearTimeout(this.reconnectTimer);
       this._doConnect();
+    }
+
+    reconnectNow() {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+      this.retryCount = 0;
+      this.reconnectDelay = 1000;
+      this.authBlocked = false;
+      this.latestSwitches = 0;
+      this.prevTried = false;
+      var saved = this._readCredential();
+      if (saved) {
+        this.connect(saved);
+        return;
+      }
+      if (this.config && (this.config.token || this.config.pair !== undefined)) {
+        this._doConnect();
+        return;
+      }
+      this.start();
+    }
+
+    showManualPairing() {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+      this._showPairing(t("pairPrompt"));
+      var input = document.getElementById("pair-code");
+      if (input && typeof input.focus === "function") input.focus();
     }
 
     rePair(code) {
@@ -687,7 +764,7 @@
       socket.onmessage = function (event) {
         if (socket !== self.ws) return; // stale socket — ignore
         try {
-          let msg = JSON.parse(event.data);
+          var msg = JSON.parse(event.data);
           if (msg.type === "token_rotate") {
             self._rotate(msg, used);
             return;
@@ -785,9 +862,9 @@
     _snapshot(used, firstSnapshot) {
       if (used.kind === "pair") return;
       if (used.prevAttempt) {
-        let current = this._readCredential();
+        var current = this._readCredential();
         if (this._sameCredential(current, used.prevAttempt)) {
-          let restored = {
+          var restored = {
             host: current.host,
             port: current.port,
             deviceId: current.deviceId,
@@ -805,8 +882,8 @@
         this._setState("connected");
         log("Connected");
         showToast(t("toastConnected"), "success");
-        let persisted = document.querySelectorAll(".toast-persist");
-        for (let i = 0; i < persisted.length; i++) persisted[i].remove();
+        var persisted = document.querySelectorAll(".toast-persist");
+        for (var i = 0; i < persisted.length; i++) persisted[i].remove();
       }
       var saved = this._readCredential();
       if (
@@ -866,7 +943,7 @@
     _setPairSubmitDisabled(disabled) {
       var btn = document.getElementById("pair-submit");
       if (!btn) {
-        let form = document.getElementById("pair-form");
+        var form = document.getElementById("pair-form");
         if (form && form.querySelector) btn = form.querySelector('button[type="submit"]');
       }
       if (!btn) return;
@@ -1001,8 +1078,8 @@
       this.disconnected = false;
       var next = new Map();
       var list = this.feature.enabled && Array.isArray(records) ? records : [];
-      for (let i = 0; i < list.length; i++) {
-        let entry = this._makeEntry(list[i], envelopeTimestamp);
+      for (var i = 0; i < list.length; i++) {
+        var entry = this._makeEntry(list[i], envelopeTimestamp);
         if (entry) next.set(entry.record.requestId, entry);
       }
       this.notifier.syncPermissionIds(Array.from(next.keys()));
@@ -1059,6 +1136,7 @@
         record: {
           requestId: String(record.requestId),
           agentId: String(record.agentId || ""),
+          agentName: String(record.agentName || ""),
           toolName: String(record.toolName || ""),
           summary: String(record.summary || ""),
           folder: String(record.folder || ""),
@@ -1119,7 +1197,7 @@
         html += '<article class="permission-card">';
         html +=
           '<div class="permission-card-header"><span class="permission-agent">' +
-          esc(record.agentId || "AGENT") +
+          esc(resolveAgentLabel(record.agentName, record.agentId, "AGENT")) +
           "</span>";
         html +=
           '<span class="permission-readonly-badge">' + t("permReadonlyBadge") + "</span></div>";
@@ -1147,9 +1225,9 @@
       var self = this;
       var now = monotonicNow();
       var elements = this.container.querySelectorAll(".permission-time[data-permission-id]");
-      for (let i = 0; i < elements.length; i++) {
-        let requestId = elements[i].getAttribute("data-permission-id");
-        let entry = self.records.get(requestId);
+      for (var i = 0; i < elements.length; i++) {
+        var requestId = elements[i].getAttribute("data-permission-id");
+        var entry = self.records.get(requestId);
         if (entry)
           elements[i].textContent = formatWaitingAge(
             entry.ageAtReceipt + Math.max(0, now - entry.receivedAt)
@@ -1191,7 +1269,7 @@
       this.disconnected = false;
       this.sessions.clear();
       for (var sid in sessions) {
-        if (sessions.hasOwnProperty(sid)) this.sessions.set(sid, sessions[sid]);
+        if (Object.hasOwn(sessions, sid)) this.sessions.set(sid, sessions[sid]);
       }
       this.render();
     }
@@ -1202,10 +1280,10 @@
       var existing = this.sessions.get(sessionId) || {};
       var merged = {};
       for (var k in existing) {
-        if (existing.hasOwnProperty(k)) merged[k] = existing[k];
+        if (Object.hasOwn(existing, k)) merged[k] = existing[k];
       }
       for (var k2 in data) {
-        if (data.hasOwnProperty(k2)) merged[k2] = data[k2];
+        if (Object.hasOwn(data, k2)) merged[k2] = data[k2];
       }
       this.sessions.set(sessionId, merged);
       this.render();
@@ -1281,7 +1359,7 @@
           t("sessionsActiveCount", { n: entries.length }) +
           "</div>";
       }
-      for (let i = 0; i < entries.length; i++)
+      for (var i = 0; i < entries.length; i++)
         html += this._renderCard(entries[i][0], entries[i][1]);
       this.container.innerHTML = html;
       this.container.querySelectorAll("button.card-footer").forEach(function (el) {
@@ -1290,7 +1368,7 @@
         });
       });
       if (this._refocusSid) {
-        let refocusSid = this._refocusSid;
+        var refocusSid = this._refocusSid;
         this._refocusSid = null;
         this.container.querySelectorAll("button.card-footer").forEach(function (btn) {
           if (btn.getAttribute("data-sid") === refocusSid && typeof btn.focus === "function")
@@ -1298,14 +1376,14 @@
         });
       }
       if (this._animatingSid) {
-        let animatingSid = this._animatingSid;
+        var animatingSid = this._animatingSid;
         this._animatingSid = null;
         if (this.expandedSet.has(animatingSid)) {
-          let cards = this.container.querySelectorAll(".session-card");
+          var cards = this.container.querySelectorAll(".session-card");
           cards.forEach(function (card) {
             var footer = card.querySelector("button.card-footer");
             if (footer && footer.getAttribute("data-sid") === animatingSid) {
-              let eh = card.querySelector(".event-history");
+              var eh = card.querySelector(".event-history");
               if (eh)
                 requestAnimationFrame(function () {
                   eh.classList.add("show");
@@ -1321,7 +1399,7 @@
       var isExpanded = this.expandedSet.has(sid);
       var events = s.recentEvents || [];
       var stateKey = s.state || "idle";
-      var agentLabel = (s.agentId || "agent").toUpperCase();
+      var agentLabel = resolveAgentLabel(s.agentName, s.agentId, "agent").toUpperCase();
       var sessionTitle = s.title || "";
       var html = '<div class="session-card' + (this.disconnected ? " stale" : "") + '">';
       html += '<div class="card-header"><div class="card-agent"><div class="agent-dot"></div>';
@@ -1348,7 +1426,7 @@
       html += "</div>";
       html += '<div class="card-divider"></div>';
       if (events.length) {
-        let panelId = "events-" + encodeURIComponent(String(sid)).replace(/[^A-Za-z0-9_-]/g, "_");
+        var panelId = "events-" + encodeURIComponent(String(sid)).replace(/[^A-Za-z0-9_-]/g, "_");
         html +=
           '<button type="button" class="card-footer" data-sid="' +
           esc(sid) +
@@ -1386,9 +1464,9 @@
       var idAttr = panelId ? ' id="' + panelId + '"' : "";
       var html =
         '<div class="event-history' + showClass + '"' + idAttr + '><div class="event-timeline">';
-      for (let i = 0; i < events.length; i++) {
-        let ev = events[i];
-        let c = STATE_CONFIG[ev.state] || STATE_CONFIG.idle;
+      for (var i = 0; i < events.length; i++) {
+        var ev = events[i];
+        var c = STATE_CONFIG[ev.state] || STATE_CONFIG.idle;
         html +=
           '<div class="event-row"><div class="event-dot" style="background:' + c.color + '"></div>';
         html += '<div class="event-line" style="background:' + c.color + '"></div>';
@@ -1406,9 +1484,9 @@
 
     _updateRelativeTimes() {
       var els = this.container.querySelectorAll(".event-time[data-ts], .meta-time[data-ts]");
-      for (let i = 0; i < els.length; i++) {
-        let ts = parseInt(els[i].getAttribute("data-ts"), 10);
-        if (!isNaN(ts)) els[i].textContent = formatAgo(ts);
+      for (var i = 0; i < els.length; i++) {
+        var ts = parseInt(els[i].getAttribute("data-ts"), 10);
+        if (!Number.isNaN(ts)) els[i].textContent = formatAgo(ts);
       }
     }
 
@@ -1433,11 +1511,37 @@
     constructor(container) {
       this.container = container;
       this._rendered = false;
+      this._notifier = null;
+      this._actions = null;
+    }
+
+    _notificationStatusLabel(state) {
+      if (state === "granted") return t("alertsStatusEnabled");
+      if (state === "denied") return t("alertsStatusBlocked");
+      if (state === "unsupported") return t("alertsStatusUnsupported");
+      return t("alertsStatusOff");
+    }
+
+    updateNotifications(notifier) {
+      if (notifier) this._notifier = notifier;
+      if (!this._rendered) return;
+      var state =
+        this._notifier && typeof this._notifier.getState === "function"
+          ? this._notifier.getState()
+          : "Notification" in window
+            ? Notification.permission
+            : "unsupported";
+      var statusEl = document.getElementById("settings-notif-status");
+      if (statusEl) statusEl.textContent = this._notificationStatusLabel(state);
+      var enableBtn = document.getElementById("btn-settings-enable-alerts");
+      if (enableBtn && enableBtn.classList) {
+        enableBtn.classList.toggle("hidden", state !== "default");
+      }
     }
 
     updateConnection(connection) {
       if (!this._rendered) {
-        this.render(connection);
+        this.render(connection, this._notifier, this._actions);
         return;
       }
       var st = connection.state;
@@ -1463,14 +1567,18 @@
       if (logToggle) logToggle.textContent = t("settingsLogCount", { n: _logBuffer.length });
     }
 
-    render(connection) {
+    render(connection, notifier, actions) {
+      if (notifier) this._notifier = notifier;
+      if (actions) this._actions = actions;
       if (this._rendered) {
         this.updateConnection(connection);
+        this.updateNotifications(this._notifier);
         return;
       }
+      var self = this;
       var html = "";
 
-      // Connection status
+      // Connection status & recovery actions
       html += '<div class="settings-section">';
       html += '<div class="settings-section-title">' + t("settingsConnection") + "</div>";
       var st = connection.state;
@@ -1484,6 +1592,39 @@
         '">' +
         (connection.config ? esc(connection.config.host) + ":" + connection.config.port : "") +
         "</span>";
+      html += "</div>";
+      html += '<div class="btn-group">';
+      html +=
+        '<button type="button" class="primary-btn" id="btn-settings-reconnect">' +
+        t("settingsReconnect") +
+        "</button>";
+      html +=
+        '<button type="button" class="secondary-btn" id="btn-settings-repair">' +
+        t("settingsRepair") +
+        "</button>";
+      html += "</div>";
+      html += "</div>";
+
+      // Notifications
+      var notifState =
+        this._notifier && typeof this._notifier.getState === "function"
+          ? this._notifier.getState()
+          : "Notification" in window
+            ? Notification.permission
+            : "unsupported";
+      html += '<div class="settings-section">';
+      html += '<div class="settings-section-title">' + t("settingsNotifications") + "</div>";
+      html += '<div class="settings-notif-row">';
+      html +=
+        '<span class="settings-notif-status" id="settings-notif-status">' +
+        esc(this._notificationStatusLabel(notifState)) +
+        "</span>";
+      html +=
+        '<button type="button" class="primary-btn settings-notif-action' +
+        (notifState === "default" ? "" : " hidden") +
+        '" id="btn-settings-enable-alerts">' +
+        t("alertsEnableBtn") +
+        "</button>";
       html += "</div>";
       html += "</div>";
 
@@ -1518,11 +1659,47 @@
       // Render buffered log lines
       var logEl = document.getElementById("settings-log-content");
       if (logEl) {
-        for (let li = 0; li < _logBuffer.length; li++) {
-          let div = document.createElement("div");
+        for (var li = 0; li < _logBuffer.length; li++) {
+          var div = document.createElement("div");
           div.textContent = _logBuffer[li];
           logEl.appendChild(div);
         }
+      }
+
+      // Bind connection recovery buttons
+      var reconnectBtn = document.getElementById("btn-settings-reconnect");
+      if (reconnectBtn) {
+        reconnectBtn.addEventListener("click", function () {
+          if (self._actions && typeof self._actions.onReconnect === "function") {
+            self._actions.onReconnect();
+          } else if (connection && typeof connection.reconnectNow === "function") {
+            connection.reconnectNow();
+          }
+        });
+      }
+      var repairBtn = document.getElementById("btn-settings-repair");
+      if (repairBtn) {
+        repairBtn.addEventListener("click", function () {
+          if (self._actions && typeof self._actions.onRepair === "function") {
+            self._actions.onRepair();
+          } else if (connection && typeof connection.showManualPairing === "function") {
+            connection.showManualPairing();
+          }
+        });
+      }
+
+      // Bind notifications opt-in button
+      var enableAlertsBtn = document.getElementById("btn-settings-enable-alerts");
+      if (enableAlertsBtn) {
+        enableAlertsBtn.addEventListener("click", function () {
+          if (self._actions && typeof self._actions.onEnableAlerts === "function") {
+            self._actions.onEnableAlerts();
+          } else if (self._notifier && typeof self._notifier.requestPermission === "function") {
+            Promise.resolve(self._notifier.requestPermission()).then(function () {
+              self.updateNotifications(self._notifier);
+            });
+          }
+        });
       }
 
       // Bind reduce motion toggle
@@ -1632,7 +1809,85 @@
     }
 
     _renderSettings() {
-      if (this.settingsRenderer) this.settingsRenderer.render(this.connection);
+      var self = this;
+      if (this.settingsRenderer) {
+        this.settingsRenderer.render(this.connection, this.notifier, {
+          onReconnect: function () {
+            self.connection.reconnectNow();
+          },
+          onRepair: function () {
+            self.connection.showManualPairing();
+          },
+          onEnableAlerts: function () {
+            self._handleEnableAlerts();
+          },
+        });
+      }
+    }
+
+    _handleEnableAlerts() {
+      var self = this;
+      Promise.resolve(this.notifier.requestPermission()).then(function () {
+        self._renderAlertsBanner();
+        if (
+          self.settingsRenderer &&
+          typeof self.settingsRenderer.updateNotifications === "function"
+        ) {
+          self.settingsRenderer.updateNotifications(self.notifier);
+        }
+      });
+    }
+
+    _renderAlertsBanner() {
+      var container = document.getElementById("alerts-banner-container");
+      if (!container) return;
+      var notifState =
+        this.notifier && typeof this.notifier.getState === "function"
+          ? this.notifier.getState()
+          : "unsupported";
+      var shouldShow =
+        this.connection.state === "connected" && notifState === "default" && !readAlertsDismissed();
+      if (!shouldShow) {
+        container.classList.add("hidden");
+        container.innerHTML = "";
+        return;
+      }
+      var self = this;
+      container.classList.remove("hidden");
+      container.innerHTML =
+        '<div class="alerts-banner" role="region" aria-label="' +
+        esc(t("settingsNotifications")) +
+        '">' +
+        '<div class="alerts-banner-copy">' +
+        '<div class="alerts-banner-title">' +
+        esc(t("alertsBannerTitle")) +
+        "</div>" +
+        '<div class="alerts-banner-body">' +
+        esc(t("alertsBannerBody")) +
+        "</div>" +
+        "</div>" +
+        '<div class="alerts-banner-actions">' +
+        '<button type="button" class="primary-btn" id="btn-enable-alerts">' +
+        esc(t("alertsEnableBtn")) +
+        "</button>" +
+        '<button type="button" class="secondary-btn" id="btn-dismiss-alerts">' +
+        esc(t("alertsNotNowBtn")) +
+        "</button>" +
+        "</div>" +
+        "</div>";
+      var enableBtn = document.getElementById("btn-enable-alerts");
+      if (enableBtn) {
+        enableBtn.addEventListener("click", function () {
+          self._handleEnableAlerts();
+        });
+      }
+      var dismissBtn = document.getElementById("btn-dismiss-alerts");
+      if (dismissBtn) {
+        dismissBtn.addEventListener("click", function () {
+          markAlertsDismissed();
+          self._renderAlertsBanner();
+        });
+      }
     }
 
     _bindConnection() {
@@ -1640,7 +1895,6 @@
       this.connection.onStateChange = function (state) {
         self._updateConnectionStatus(state);
         if (state === "connected") {
-          self.notifier.requestPermission();
           if (self.renderer && typeof self.renderer.setDisconnected === "function")
             self.renderer.setDisconnected(false);
         } else {
@@ -1655,6 +1909,7 @@
             self.renderer.setLoading(false);
           }
         }
+        self._renderAlertsBanner();
         if (self.activeTab === "settings" && self.settingsRenderer) {
           if (typeof self.settingsRenderer.updateConnection === "function")
             self.settingsRenderer.updateConnection(self.connection);
@@ -1680,8 +1935,8 @@
       this.connection.onMessage = function (msg) {
         if (msg.type === "snapshot") {
           self.renderer.updateFromSnapshot(msg.sessions || {});
-          let features = msg.features;
-          if (features && Object.prototype.hasOwnProperty.call(features, "permissionPreview")) {
+          var features = msg.features;
+          if (features && Object.hasOwn(features, "permissionPreview")) {
             self.permissionBanner.setFeature(features.permissionPreview);
           } else {
             self.permissionBanner.replace({ supported: false, enabled: false }, [], msg.timestamp);
@@ -1693,8 +1948,8 @@
         } else if (msg.type === "session_deleted") {
           self.renderer.removeSession(msg.sessionId);
         } else if (msg.type === "tool_output") {
-          let sid = msg.sessionId;
-          let session = self.renderer.sessions.get(sid);
+          var sid = msg.sessionId;
+          var session = self.renderer.sessions.get(sid);
           if (session) {
             session.lastOutput = {
               toolName: msg.data.toolName,

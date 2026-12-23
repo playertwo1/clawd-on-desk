@@ -951,7 +951,7 @@
     }
   }
 
-  function ensureSafeModalFocus(modal, preferred = null) {
+  function ensureSafeModalFocus(_modal, preferred = null) {
     if (state.modalShell && typeof state.modalShell.ensureFocusWithin === "function") {
       state.modalShell.ensureFocusWithin(preferred);
       return;
@@ -961,7 +961,7 @@
     }
   }
 
-  function focusModalElement(modal, target) {
+  function focusModalElement(_modal, target) {
     if (state.modalShell && typeof state.modalShell.focusTarget === "function") {
       state.modalShell.focusTarget(target);
       return;
@@ -1373,10 +1373,12 @@
   }
 
   function renderSidebarIndicator(sidebar, core) {
-    const item = document.createElement("div");
+    const item = document.createElement("button");
+    item.type = "button";
     item.className = "sidebar-item doctor-indicator";
+    item.setAttribute("aria-haspopup", "dialog");
     item.innerHTML =
-      `<span class="doctor-indicator-dot"></span>` +
+      `<span class="doctor-indicator-dot" aria-hidden="true"></span>` +
       `<span class="sidebar-item-label">${escHtml(core, t(core, "doctorSidebarLabel"))}</span>` +
       `<span class="doctor-indicator-status">${escHtml(core, t(core, "doctorStatusUnknown"))}</span>`;
     item.addEventListener("click", () => runAndOpen(core));

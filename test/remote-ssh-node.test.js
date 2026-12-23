@@ -410,3 +410,91 @@ test("PR #1366 follow-up: jump host Node discovery preserves the cached path, so
   );
   assert.deepEqual(calls[0].child.stdin.writes, []);
 });
+
+test("runRemoteNodeCommand retains decoded output on ordinary drain timeout and unregisters child on late close", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { runRemoteNodeCommand } = require("../src/remote-ssh-node");
+  const child = makeFakeChild();
+  const tracked = new Set();
+  const runtime = {
+    registerChild: (c) => tracked.add(c),
+    unregisterChild: (c) => tracked.delete(c),
+  };
+
+  const pending = runRemoteNodeCommand(() => child, "ssh", ["pi", "probe"], {
+    timeoutMs: 20,
+    runtime,
+  });
+
+  child.stdout.emit("data", Buffer.from("CLAWD_REMOTE_NODE_BIN=/usr/bin/node\n"));
+  child.stderr.emit("data", Buffer.from("slow profile startup"));
+
+  t.mock.timers.tick(20);
+  t.mock.timers.tick(5000);
+  const result = await pending;
+  assert.equal(result.timedOut, true);
+  assert.equal(result.drainVerified, false);
+  assert.equal(result.stdout, "CLAWD_REMOTE_NODE_BIN=/usr/bin/node\n");
+  assert.equal(result.stderr, "slow profile startup");
+  assert.ok(tracked.has(child));
+
+  child.emit("close", null, "SIGTERM");
+  assert.equal(tracked.size, 0);
+});
+
+test("runRemoteNodeCommand managed timeouts attach TransportUndrainedError and TransportOperationTimeoutError metadata", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { runRemoteNodeCommand } = require("../src/remote-ssh-node");
+
+  const undrainedChild = makeFakeChild();
+  let invalidated = null;
+  const undrainedPending = runRemoteNodeCommand(null, "ssh", ["pi", "probe"], {
+    timeoutMs: 15,
+    runtime: {
+      spawnManagedTransportChild: () => undrainedChild,
+      invalidateManagedOperation: (err) => {
+        invalidated = err;
+      },
+    },
+  });
+  const undrainedRejected = assert.rejects(undrainedPending, (err) => {
+    assert.equal(err.name, "TransportUndrainedError");
+    assert.equal(err.code, "transport_drain_timeout");
+    assert.equal(err.timedOut, true);
+    assert.equal(err.drainVerified, false);
+    assert.equal(err.role, "node-resolve");
+    assert.equal(err.tool, "ssh");
+    assert.match(err.message, /Remote Node probe/);
+    return true;
+  });
+  t.mock.timers.tick(15);
+  t.mock.timers.tick(5000);
+  await undrainedRejected;
+  assert.ok(invalidated);
+
+  const drainedChild = makeFakeChild();
+  let settled = null;
+  const drainedPending = runRemoteNodeCommand(null, "ssh", ["pi", "probe"], {
+    timeoutMs: 15,
+    runtime: {
+      spawnManagedTransportChild: () => drainedChild,
+      settleManagedTimeoutAfterClose: (err) => {
+        settled = err;
+      },
+    },
+  });
+  const drainedRejected = assert.rejects(drainedPending, (err) => {
+    assert.equal(err.name, "TransportOperationTimeoutError");
+    assert.equal(err.code, "transport_operation_timeout");
+    assert.equal(err.timedOut, true);
+    assert.equal(err.drainVerified, true);
+    assert.equal(err.role, "node-resolve");
+    assert.equal(err.tool, "ssh");
+    assert.match(err.message, /Remote Node probe/);
+    return true;
+  });
+  t.mock.timers.tick(15);
+  drainedChild.emit("close", 0, null);
+  await drainedRejected;
+  assert.ok(settled);
+});

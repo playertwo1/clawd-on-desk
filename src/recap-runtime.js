@@ -85,7 +85,16 @@ function createRecapRuntime(options = {}) {
       getTimeZone,
       logWarn,
     });
-  const journal = options.journal || createRecapJournal({ store, now, getTimeZone, logWarn });
+  const journal =
+    options.journal ||
+    createRecapJournal({
+      store,
+      now,
+      getTimeZone,
+      setTimeout: setTimer,
+      clearTimeout: clearTimer,
+      logWarn,
+    });
   const aggregate = options.aggregate || createRecapAggregate({ store, logWarn });
   const coverage =
     options.coverage ||
@@ -230,7 +239,7 @@ function createRecapRuntime(options = {}) {
     // from hydrationBuffer.
     const projection = createRecapDayProjection();
     hydrationPromise = journal
-      .forEachRetainedAsync(anchorDate, (item) => projection.apply(item))
+      .forEachRetainedAsync(anchorDate, (recordValue) => projection.apply(recordValue))
       .then(({ dates, truncated, restoredDedupeKeys }) => {
         if (token !== hydrationToken || !initialized || unavailable) return;
         // Retry when this attempt can no longer publish a complete window:
@@ -614,6 +623,7 @@ function createRecapRuntime(options = {}) {
   function flush() {
     if (!initialized || unavailable) return;
     if (started && enabled && !suspended) coverage.tick(now());
+    if (typeof journal.flushSync === "function") journal.flushSync();
     aggregate.flush();
   }
 
@@ -632,12 +642,10 @@ function createRecapRuntime(options = {}) {
     hydrating = false;
     hydrationBuffer = [];
     hydrationOverflow = false;
-    try {
-      journal.resetMemory();
-    } catch {}
     if (initialized) {
       try {
         if (started && enabled && !suspended) coverage.stop(now());
+        if (typeof journal.flushSync === "function") journal.flushSync();
         aggregate.flush();
       } catch (err) {
         warn(
@@ -649,6 +657,9 @@ function createRecapRuntime(options = {}) {
         coverage.resetMemory();
       } catch {}
     }
+    try {
+      journal.resetMemory();
+    } catch {}
     started = false;
   }
 

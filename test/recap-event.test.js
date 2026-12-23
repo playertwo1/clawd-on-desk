@@ -72,4 +72,15 @@ describe("recap canonical event", () => {
     assert.strictEqual(JSON.stringify(sink.snapshot()).includes("raw-secret"), false);
     assert.strictEqual(sink.identitySnapshot()[0].sessionId, "raw-secret");
   });
+
+  it("short-circuits when passed an already-canonical event", () => {
+    const first = createCanonicalRecapEvent({
+      occurredAt: 1788013260000,
+      agentId: "claude-code",
+      scope: "local",
+      metrics: ["activity", "tool-call"],
+    });
+    const second = createCanonicalRecapEvent(first);
+    assert.strictEqual(second, first);
+  });
 });

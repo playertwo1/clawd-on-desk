@@ -258,7 +258,9 @@ function renderRow(
     Object.assign(context, { entry })
   );
   if (wholeRow) return context.row;
-  return context.row.children[0].children.find((child) => child.className.startsWith("title"));
+  return context.row.children[0].children[0].children.find((child) =>
+    child.className.startsWith("title")
+  );
 }
 
 describe("compact HUD fallback suffix", () => {
@@ -275,16 +277,16 @@ describe("compact HUD fallback suffix", () => {
     const build = (overrides) =>
       renderRow({ ...entry, ...overrides }, "", "en", { wholeRow: true, unreadIds: [idA] });
     const bells = (row) =>
-      row.children
+      row.children[0].children
         .flatMap((child) => child.children)
         .filter((child) => child.className === "completion-bell unread-bell");
     const busy = build({});
-    assert.equal(busy.children[0].children[0].className, "dot dot-running");
+    assert.equal(busy.children[0].children[0].children[0].className, "dot dot-running");
     assert.equal(bells(busy).length, 0);
     assert.equal(bells(build({ activeSubagentCount: 0, pendingAttention: true })).length, 0);
     assert.equal(bells(build({ activeSubagentCount: 0, pendingAttention: false })).length, 1);
     assert.equal(
-      build({ badge: "interrupted" }).children[0].children[0].className,
+      build({ badge: "interrupted" }).children[0].children[0].children[0].className,
       "dot dot-interrupted"
     );
   });

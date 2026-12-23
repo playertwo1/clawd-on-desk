@@ -84,9 +84,25 @@ function collectProcessNames(field) {
   return result;
 }
 
+function getAgentName(id) {
+  if (!id) return null;
+  const agent = AGENT_MAP.get(id);
+  return agent && agent.name ? agent.name : null;
+}
+
+function getAgentLabelMap() {
+  const map = {};
+  for (const agent of AGENTS) {
+    if (agent && agent.id && agent.name) map[agent.id] = agent.name;
+  }
+  return map;
+}
+
 module.exports = {
   getAllAgents: () => AGENTS,
   getAgent: (id) => AGENT_MAP.get(id),
+  getAgentName,
+  getAgentLabelMap,
 
   getAllProcessNames: () => collectProcessNames("processNames"),
   getStartupRecoveryProcessNames: () => collectProcessNames("startupRecoveryProcessNames"),

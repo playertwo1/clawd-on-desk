@@ -4,6 +4,7 @@ const METRIC_ORDER = Object.freeze(["activity", "session-start", "turn-complete"
 const METRICS = new Set(METRIC_ORDER);
 const SCOPES = new Set(["local", "wsl", "remote"]);
 const MAX_CANONICAL_EVENT_BYTES = 512;
+const CANONICAL_EVENTS = new WeakSet();
 
 function normalizeMetrics(value) {
   if (!Array.isArray(value)) throw new TypeError("recap metrics must be an array");
@@ -16,7 +17,12 @@ function normalizeMetrics(value) {
   return METRIC_ORDER.filter((metric) => seen.has(metric));
 }
 
+function isCanonicalRecapEvent(value) {
+  return Boolean(value && typeof value === "object" && CANONICAL_EVENTS.has(value));
+}
+
 function createCanonicalRecapEvent(input) {
+  if (isCanonicalRecapEvent(input)) return input;
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new TypeError("recap event must be an object");
   }
@@ -43,6 +49,7 @@ function createCanonicalRecapEvent(input) {
   if (Buffer.byteLength(JSON.stringify(event), "utf8") > MAX_CANONICAL_EVENT_BYTES) {
     throw new TypeError("recap event exceeds size limit");
   }
+  CANONICAL_EVENTS.add(event);
   return event;
 }
 
@@ -50,4 +57,5 @@ module.exports = {
   MAX_CANONICAL_EVENT_BYTES,
   METRIC_ORDER,
   createCanonicalRecapEvent,
+  isCanonicalRecapEvent,
 };
