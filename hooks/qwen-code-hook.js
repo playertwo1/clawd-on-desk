@@ -2,7 +2,6 @@
 // Clawd - Qwen Code lifecycle and permission hook.
 // Registered in ~/.qwen/settings.json by hooks/qwen-code-install.js
 
-const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -17,12 +16,14 @@ const {
   readStdinJson,
   getPlatformConfig,
   applyOrcaPaneKey,
+  applyLocalProcessFields,
 } = require("./shared-process");
+const {
+  normalizeToolUseId,
+  normalizeToolMatchValue,
+  buildToolInputFingerprint,
+} = require("./tool-match");
 
-const TOOL_MATCH_STRING_MAX = 240;
-const TOOL_MATCH_ARRAY_MAX = 16;
-const TOOL_MATCH_OBJECT_KEYS_MAX = 32;
-const TOOL_MATCH_DEPTH_MAX = 6;
 const QWEN_PERMISSION_HTTP_TIMEOUT_MS = 590000;
 const DEFAULT_HOOK_DEBUG_MAX_BYTES = 256 * 1024;
 
@@ -49,40 +50,6 @@ const EVENT_TO_STATE = {
 function normalizeQwenSessionId(value) {
   const raw = value != null && value !== "" ? String(value) : "default";
   return raw.startsWith("qwen-code:") ? raw : `qwen-code:${raw}`;
-}
-
-function normalizeToolUseId(value) {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed || null;
-}
-
-function normalizeToolMatchValue(value, depth = 0) {
-  if (depth > TOOL_MATCH_DEPTH_MAX) return null;
-  if (Array.isArray(value)) {
-    return value
-      .slice(0, TOOL_MATCH_ARRAY_MAX)
-      .map((entry) => normalizeToolMatchValue(entry, depth + 1));
-  }
-  if (value && typeof value === "object") {
-    const out = {};
-    for (const key of Object.keys(value).sort().slice(0, TOOL_MATCH_OBJECT_KEYS_MAX)) {
-      out[key] = normalizeToolMatchValue(value[key], depth + 1);
-    }
-    return out;
-  }
-  if (typeof value === "string") {
-    return value.length > TOOL_MATCH_STRING_MAX
-      ? `${value.slice(0, Math.max(0, TOOL_MATCH_STRING_MAX - 3))}...`
-      : value;
-  }
-  return value;
-}
-
-function buildToolInputFingerprint(toolInput) {
-  if (!toolInput || typeof toolInput !== "object") return null;
-  const normalized = normalizeToolMatchValue(toolInput);
-  return crypto.createHash("sha1").update(JSON.stringify(normalized)).digest("hex");
 }
 
 function resolveHookName(payload, argvEvent) {
@@ -156,17 +123,6 @@ function pidCacheContext(hookName, payload, body) {
   };
 }
 
-function applyLocalProcessFields(body, resolve, ctx) {
-  const { stablePid, agentPid, detectedEditor, pidChain, tmuxSocket, tmuxClient } = resolve(ctx);
-  if (Number.isFinite(stablePid) && stablePid > 0) body.source_pid = Math.floor(stablePid);
-  if (detectedEditor) body.editor = detectedEditor;
-  if (Number.isFinite(agentPid) && agentPid > 0) body.agent_pid = Math.floor(agentPid);
-  if (Array.isArray(pidChain) && pidChain.length) body.pid_chain = pidChain;
-  if (tmuxSocket) body.tmux_socket = tmuxSocket;
-  if (tmuxClient) body.tmux_client = tmuxClient;
-  applyOrcaPaneKey(body);
-}
-
 function maybeAddToolMetadata(body, payload) {
   const toolName =
     typeof payload.tool_name === "string" && payload.tool_name ? payload.tool_name : null;
@@ -209,7 +165,7 @@ function buildStateBody(hookName, payload, resolve, options = {}) {
     applyOrcaPaneKey(body, options.env);
   } else {
     applyWslSourceFields(body);
-    applyLocalProcessFields(body, resolve, pidCacheContext(hookName, payload, body));
+    applyLocalProcessFields(body, resolve(pidCacheContext(hookName, payload, body)));
   }
 
   return body;
@@ -297,7 +253,7 @@ function buildPermissionBody(hookName, payload, resolve, options = {}) {
     applyOrcaPaneKey(body, options.env);
   } else {
     applyWslSourceFields(body);
-    applyLocalProcessFields(body, resolve, pidCacheContext(hookName, payload, body));
+    applyLocalProcessFields(body, resolve(pidCacheContext(hookName, payload, body)));
   }
   return body;
 }

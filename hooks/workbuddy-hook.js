@@ -10,6 +10,7 @@ const {
   getPlatformConfig,
   applyOrcaPaneKey,
 } = require("./shared-process");
+const { extractPromptTitle } = require("./prompt-title");
 
 // WorkBuddy hook event → { state, event } for the Clawd state machine
 const HOOK_MAP = {
@@ -147,9 +148,6 @@ function stdoutForEvent() {
 }
 
 const SESSION_TITLE_MAX = 60;
-// Check the complete fallback line before truncating it (same policy as Claude).
-const PROMPT_TITLE_SECRET_RE =
-  /\b(api[_-]?key|authorization|bearer|password|passwd|private[_-]?key|secret|token)\b|sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|[A-Za-z0-9+/=_-]{32,}/i;
 
 // Derive the session title Clawd shows in the HUD. Without it the HUD falls
 // back to the agent label ("WorkBuddy") and two same-session bubbles can't be
@@ -170,15 +168,12 @@ function deriveSessionTitle(hookName, payload) {
       : rawTitle;
   }
   if (hookName === "UserPromptSubmit" && payload && typeof payload.prompt === "string") {
-    for (const line of payload.prompt.split(/\r?\n/)) {
-      const candidate = line.trim();
-      if (candidate) {
-        if (PROMPT_TITLE_SECRET_RE.test(candidate)) return null;
-        return candidate.length > SESSION_TITLE_MAX
+    return extractPromptTitle(payload.prompt, {
+      normalize: (candidate) =>
+        candidate.length > SESSION_TITLE_MAX
           ? `${candidate.slice(0, SESSION_TITLE_MAX - 1)}\u2026`
-          : candidate;
-      }
-    }
+          : candidate,
+    });
   }
   return null;
 }

@@ -1,7 +1,15 @@
 "use strict";
 
-const crypto = require("crypto");
 const { formatDetail } = require("./bubble-format");
+const {
+  TOOL_MATCH_STRING_MAX,
+  TOOL_MATCH_ARRAY_MAX,
+  TOOL_MATCH_OBJECT_KEYS_MAX,
+  TOOL_MATCH_DEPTH_MAX,
+  normalizeToolUseId: normalizeHookToolUseId,
+  normalizeToolMatchValue,
+  buildToolInputFingerprint,
+} = require("../hooks/tool-match");
 
 // Truncate large string values in objects (recursive) — bubble only needs a preview
 const PREVIEW_MAX = 500;
@@ -14,10 +22,6 @@ const MAX_ELICITATION_HEADER = 48;
 const MAX_ELICITATION_PROMPT = 240;
 const MAX_ELICITATION_OPTION_LABEL = 80;
 const MAX_ELICITATION_OPTION_DESCRIPTION = 160;
-const TOOL_MATCH_STRING_MAX = 240;
-const TOOL_MATCH_ARRAY_MAX = 16;
-const TOOL_MATCH_OBJECT_KEYS_MAX = 32;
-const TOOL_MATCH_DEPTH_MAX = 6;
 const DETAIL_JSON_DEPTH_MAX = 8;
 const DETAIL_JSON_ARRAY_MAX = 64;
 const DETAIL_JSON_OBJECT_KEYS_MAX = 64;
@@ -356,40 +360,6 @@ function prepareElicitationToolInput(toolInput) {
     canAnswer: true,
     reason: null,
   };
-}
-
-function normalizeHookToolUseId(value) {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed || null;
-}
-
-function normalizeToolMatchValue(value, depth = 0) {
-  if (depth > TOOL_MATCH_DEPTH_MAX) return null;
-  if (Array.isArray(value)) {
-    return value
-      .slice(0, TOOL_MATCH_ARRAY_MAX)
-      .map((entry) => normalizeToolMatchValue(entry, depth + 1));
-  }
-  if (value && typeof value === "object") {
-    const out = {};
-    for (const key of Object.keys(value).sort().slice(0, TOOL_MATCH_OBJECT_KEYS_MAX)) {
-      out[key] = normalizeToolMatchValue(value[key], depth + 1);
-    }
-    return out;
-  }
-  if (typeof value === "string") {
-    return value.length > TOOL_MATCH_STRING_MAX
-      ? `${value.slice(0, TOOL_MATCH_STRING_MAX - 1)}…`
-      : value;
-  }
-  return value;
-}
-
-function buildToolInputFingerprint(toolInput) {
-  if (!toolInput || typeof toolInput !== "object") return null;
-  const normalized = normalizeToolMatchValue(toolInput);
-  return crypto.createHash("sha1").update(JSON.stringify(normalized)).digest("hex");
 }
 
 function normalizeCodexPermissionToolInput(rawInput, description) {

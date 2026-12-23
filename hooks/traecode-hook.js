@@ -16,6 +16,11 @@ const {
   applyOrcaPaneKey,
   processAlive,
 } = require("./shared-process");
+const {
+  SESSION_TITLE_CONTROL_RE,
+  SESSION_TITLE_MAX,
+  extractPromptTitle,
+} = require("./prompt-title");
 
 // TraeCode hook event → { state, event } for the Clawd state machine
 const HOOK_MAP = {
@@ -42,13 +47,6 @@ const EVENT_TO_LIFECYCLE = {
 // the user's prompt, mirroring the claude-code hook's extractPromptTitle. The
 // server keeps the first successful title per session (state.js first-wins for
 // traecode), so follow-up prompts never overwrite it.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
-const SESSION_TITLE_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F]+/g;
-const SESSION_TITLE_MAX = 80;
-const PROMPT_TITLE_MAX = 40;
-const PROMPT_TITLE_SECRET_RE =
-  /\b(api[_-]?key|authorization|bearer|password|passwd|private[_-]?key|secret|token)\b|sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|[A-Za-z0-9+/=_-]{32,}/i;
-
 function normalizeTitle(value) {
   if (typeof value !== "string") return null;
   const collapsed = value.replace(SESSION_TITLE_CONTROL_RE, " ").replace(/\s+/g, " ").trim();
@@ -56,27 +54,6 @@ function normalizeTitle(value) {
   return collapsed.length > SESSION_TITLE_MAX
     ? `${collapsed.slice(0, SESSION_TITLE_MAX - 1)}…`
     : collapsed;
-}
-
-function normalizeTitleWithMax(value, maxLen) {
-  const title = normalizeTitle(value);
-  if (!title || title.length <= maxLen) return title;
-  return `${title.slice(0, maxLen - 1)}…`;
-}
-
-function looksSecretishPromptTitle(value) {
-  return typeof value === "string" && PROMPT_TITLE_SECRET_RE.test(value);
-}
-
-function extractPromptTitle(prompt) {
-  if (typeof prompt !== "string") return null;
-  for (const line of prompt.split(/\r?\n/)) {
-    const candidate = line.trim();
-    if (!candidate) continue;
-    if (looksSecretishPromptTitle(candidate)) return null;
-    return normalizeTitleWithMax(candidate, PROMPT_TITLE_MAX);
-  }
-  return null;
 }
 
 // Trae sends no session_title field (verified live against the running IDE),

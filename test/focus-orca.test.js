@@ -263,7 +263,11 @@ describe("orcaPaneKeyFromEnv / applyOrcaPaneKey", () => {
       // pid_chain, not tmux_client: a producer that reports a process chain is one
       // whose sessions can be focus targets, whether or not it ever grew tmux
       // support.
-      if (!/["']?pid_chain["']?\s*[:=]/.test(src)) continue;
+      if (
+        !/["']?pid_chain["']?\s*[:=]/.test(src) &&
+        !/apply(?:Shared)?LocalProcessFields\s*\(/.test(src)
+      )
+        continue;
       // A CALL, not a mention: matching the bare name meant the `applyOrcaPaneKey`
       // in a producer's require destructure satisfied this on its own, so deleting
       // the actual call left an unused import and a green suite — and there is no
@@ -278,16 +282,34 @@ describe("orcaPaneKeyFromEnv / applyOrcaPaneKey", () => {
   it("is copied before every focus-capable producer leaves through its remote branch", () => {
     const fs = require("fs");
     const hooksDir = path.join(__dirname, "..", "hooks");
-    const files = fs
+    const isFocusCapable = (src) =>
+      /["']?pid_chain["']?\s*[:=]/.test(src) || /apply(?:Shared)?LocalProcessFields\s*\(/.test(src);
+    const resolveEffectiveTarget = (entryFile) => {
+      const entrySrc = fs.readFileSync(entryFile, "utf8");
+      const familyMatch = entrySrc.match(
+        /require\(\s*["'](\.\/[^"']*-family-hook(?:\.js)?)["']\s*\)/
+      );
+      if (familyMatch) {
+        const spec = familyMatch[1].endsWith(".js") ? familyMatch[1] : `${familyMatch[1]}.js`;
+        const delegatedFile = path.resolve(path.dirname(entryFile), spec);
+        return {
+          entryFile,
+          targetFile: delegatedFile,
+          src: fs.readFileSync(delegatedFile, "utf8"),
+        };
+      }
+      return { entryFile, targetFile: entryFile, src: entrySrc };
+    };
+    const targets = fs
       .readdirSync(hooksDir)
-      .filter((name) => name.endsWith("-hook.js"))
-      .map((name) => path.join(hooksDir, name))
-      .filter((file) => /["']?pid_chain["']?\s*[:=]/.test(fs.readFileSync(file, "utf8")));
+      .filter((name) => name.endsWith("-hook.js") && !name.endsWith("-family-hook.js"))
+      .map((name) => resolveEffectiveTarget(path.join(hooksDir, name)))
+      .filter(({ src }) => isFocusCapable(src));
     const missing = [];
     let checked = 0;
 
-    for (const file of files) {
-      const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
+    for (const { entryFile, targetFile, src } of targets) {
+      const lines = src.split(/\r?\n/);
       for (let i = 0; i < lines.length; i++) {
         if (
           !/^\s*if \((?:process\.env\.CLAWD_REMOTE|options\.remote|remote)\) \{\s*$/.test(lines[i])
@@ -302,7 +324,11 @@ describe("orcaPaneKeyFromEnv / applyOrcaPaneKey", () => {
         );
         const branch = nearby.slice(0, boundary >= 0 ? boundary + 1 : nearby.length).join("\n");
         if (!/applyOrcaPaneKey\s*\(\s*body\b/.test(branch)) {
-          missing.push(`${path.basename(file)}:${i + 1}`);
+          const label =
+            entryFile === targetFile
+              ? `${path.basename(entryFile)}:${i + 1}`
+              : `${path.basename(entryFile)} -> ${path.basename(targetFile)}:${i + 1}`;
+          missing.push(label);
         }
       }
     }

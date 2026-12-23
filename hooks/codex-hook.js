@@ -2,7 +2,6 @@
 // Clawd — Codex official lifecycle and permission hook.
 // Registered in ~/.codex/hooks.json by hooks/codex-install.js
 
-const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
@@ -26,9 +25,15 @@ const {
   readStdinJson,
   getPlatformConfig,
   applyOrcaPaneKey,
+  applyLocalProcessFields: applySharedLocalProcessFields,
   herdrPaneFromEnv,
   processAlive,
 } = require("./shared-process");
+const {
+  normalizeToolUseId,
+  normalizeToolMatchValue,
+  buildToolInputFingerprint,
+} = require("./tool-match");
 const {
   ROLE_UNKNOWN,
   ROLE_SUBAGENT,
@@ -144,10 +149,6 @@ if (require.main === module) {
   applyWindowsStableSidecarEnv();
 }
 
-const TOOL_MATCH_STRING_MAX = 240;
-const TOOL_MATCH_ARRAY_MAX = 16;
-const TOOL_MATCH_OBJECT_KEYS_MAX = 32;
-const TOOL_MATCH_DEPTH_MAX = 6;
 const CODEX_PERMISSION_TIMEOUT_MS = 590000;
 const CODEX_AUTO_START_TIMEOUT_MS = 10000;
 const SESSION_META_READ_CHUNK_BYTES = 8192;
@@ -190,40 +191,6 @@ function normalizeCodexSessionId(value, transcriptPath = "") {
     transcriptSessionId ||
     (typeof value === "string" && value.trim() ? value.trim() : CODEX_DEFAULT_SESSION_ID);
   return raw.startsWith("codex:") ? raw : `codex:${raw}`;
-}
-
-function normalizeToolUseId(value) {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed || null;
-}
-
-function normalizeToolMatchValue(value, depth = 0) {
-  if (depth > TOOL_MATCH_DEPTH_MAX) return null;
-  if (Array.isArray(value)) {
-    return value
-      .slice(0, TOOL_MATCH_ARRAY_MAX)
-      .map((entry) => normalizeToolMatchValue(entry, depth + 1));
-  }
-  if (value && typeof value === "object") {
-    const out = {};
-    for (const key of Object.keys(value).sort().slice(0, TOOL_MATCH_OBJECT_KEYS_MAX)) {
-      out[key] = normalizeToolMatchValue(value[key], depth + 1);
-    }
-    return out;
-  }
-  if (typeof value === "string") {
-    return value.length > TOOL_MATCH_STRING_MAX
-      ? `${value.slice(0, TOOL_MATCH_STRING_MAX - 1)}…`
-      : value;
-  }
-  return value;
-}
-
-function buildToolInputFingerprint(toolInput) {
-  if (!toolInput || typeof toolInput !== "object") return null;
-  const normalized = normalizeToolMatchValue(toolInput);
-  return crypto.createHash("sha1").update(JSON.stringify(normalized)).digest("hex");
 }
 
 function parseSessionMetaLine(line) {
@@ -426,7 +393,7 @@ function shouldReportForegroundWtHwnd(event) {
   return event === "SessionStart" || event === "UserPromptSubmit";
 }
 
-function applyLocalProcessFields(body, resolve, options = {}) {
+function applyCodexLocalProcessFields(body, resolve, options = {}) {
   // #634: cross-process pid cache via the shared resolver. Lifecycle keys off
   // the state event (permission bodies carry no event → "event"); SessionEnd is
   // "end" so a Windows pid cache entry is cleared with the session, while Stop
@@ -449,16 +416,8 @@ function applyLocalProcessFields(body, resolve, options = {}) {
     cacheable: body.session_id !== "codex:default" && !!body.cwd,
     ...(options.preferAgentPid ? { preferAgentPid: true } : {}),
   });
-  const {
-    stablePid,
-    agentPid,
-    detectedEditor,
-    pidChain,
-    foregroundWtHwnd,
-    tmuxSocket,
-    tmuxClient,
-    headless,
-  } = metadata;
+  const { stablePid, agentPid, foregroundWtHwnd, headless } = metadata;
+  applySharedLocalProcessFields(body, metadata);
   // Desktop's app-server hosts its threads, so its sessions point at the agent.
   // Inside a herdr pane (#1139) the same originator only means the codex
   // inherited CODEX_INTERNAL_ORIGINATOR_OVERRIDE from a Codex Desktop shell that
@@ -467,13 +426,7 @@ function applyLocalProcessFields(body, resolve, options = {}) {
   const preferAgentPid = options.preferAgentPid === true && !herdrPaneFromEnv();
   const sourcePid = preferAgentPid && agentPid ? agentPid : stablePid;
   body.source_pid = sourcePid;
-  if (detectedEditor) body.editor = detectedEditor;
-  if (agentPid) body.agent_pid = agentPid;
   if (agentPid && headless === true) body.headless = true;
-  if (Array.isArray(pidChain) && pidChain.length) body.pid_chain = pidChain;
-  if (tmuxSocket) body.tmux_socket = tmuxSocket;
-  if (tmuxClient) body.tmux_client = tmuxClient;
-  applyOrcaPaneKey(body);
   if (shouldReportForegroundWtHwnd(options.event, foregroundWtHwnd) && foregroundWtHwnd) {
     body.wt_hwnd = String(foregroundWtHwnd);
   }
@@ -591,7 +544,7 @@ function buildPermissionBody(payload, resolve, options = {}) {
     if (options.authoritativeProcessChain === true) {
       applyOrcaPaneKey(body);
     } else {
-      const metadata = applyLocalProcessFields(body, resolve, {
+      const metadata = applyCodexLocalProcessFields(body, resolve, {
         preferAgentPid: shouldPreferCodexAgentPid(payload, sessionMeta, options),
         event,
       });
@@ -678,7 +631,7 @@ function buildStateBody(payload, resolve, options = {}) {
     if (options.authoritativeProcessChain === true) {
       applyOrcaPaneKey(body);
     } else {
-      const metadata = applyLocalProcessFields(body, resolve, {
+      const metadata = applyCodexLocalProcessFields(body, resolve, {
         preferAgentPid: shouldPreferCodexAgentPid(payload, sessionMeta, options),
         event,
       });
@@ -1041,7 +994,7 @@ module.exports = {
   EVENT_TO_STATE,
   applyCodexSessionMetaFields,
   applyWindowsStableSidecarEnv,
-  applyLocalProcessFields,
+  applyLocalProcessFields: applyCodexLocalProcessFields,
   buildCodexNoDecisionOutput,
   buildCodexPermissionOutput,
   buildPermissionBody,

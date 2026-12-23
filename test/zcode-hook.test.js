@@ -402,7 +402,7 @@ describe("ZCode hook PermissionRequest path", () => {
     const huge = "x".repeat(500);
     const normalized = normalizeToolMatchValue({ command: huge });
     assert.strictEqual(normalized.command.length, 240);
-    assert.ok(normalized.command.endsWith("..."));
+    assert.ok(normalized.command.endsWith("\u2026"));
   });
 
   it("fails closed when tool_input exceeds any content budget (long Bash with dangerous tail)", () => {
@@ -450,7 +450,7 @@ describe("ZCode hook PermissionRequest path", () => {
   it("sends within-budget tool_input verbatim and falls back to state on truncation", async () => {
     const exactCommand = "npm test -- --reporter dot";
     let permissionBody = null;
-    const _okResult = await run(
+    await run(
       {
         hook_event_name: "PermissionRequest",
         session_id: "s1",

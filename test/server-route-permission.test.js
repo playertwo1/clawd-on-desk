@@ -1433,27 +1433,56 @@ describe("server-route-permission POST", () => {
   });
 
   it("keeps every permission focus entry carrying the same terminal identity fields", () => {
-    // The test above covers the shared applyTerminalSessionOptions and the Codex
-    // entry. The qwen, copilot and two hermes entries are hand-copied versions of
-    // that same object, so dropping one field from one of them kills Orca tab
-    // focus for that agent without failing any behavioural test. Assert the
-    // replication directly rather than duplicating four whole bubble tests.
-    const lines = fs
-      .readFileSync(path.join(__dirname, "..", "src", "server-route-permission.js"), "utf8")
-      .split("\n");
+    // Focus-capable blocking permission handlers share buildTerminalIdentityFields()
+    // in src/permission-routes/shared.js so dropping a field cannot silently kill
+    // Orca tab or tmux focus for one agent.
+    const { buildTerminalIdentityFields } = require("../src/permission-routes/shared");
 
-    const sites = [];
-    lines.forEach((line, idx) => {
-      if (/tmuxClient: \w+SessionOptions\.tmuxClient \|\| null,/.test(line)) sites.push(idx);
+    assert.deepStrictEqual(
+      buildTerminalIdentityFields({
+        sourcePid: 1234,
+        cwd: "/repo",
+        agentPid: 5678,
+        pidChain: [1234, 5678],
+        tmuxSocket: "/tmp/tmux-1000/work",
+        tmuxClient: "/dev/pts/7",
+        orcaPaneKey: "8ce1fff7-tab:9813824b-leaf",
+      }),
+      {
+        sourcePid: 1234,
+        cwd: "/repo",
+        agentPid: 5678,
+        pidChain: [1234, 5678],
+        tmuxSocket: "/tmp/tmux-1000/work",
+        tmuxClient: "/dev/pts/7",
+        orcaPaneKey: "8ce1fff7-tab:9813824b-leaf",
+      }
+    );
+    assert.deepStrictEqual(buildTerminalIdentityFields({}), {
+      sourcePid: null,
+      cwd: "",
+      agentPid: null,
+      pidChain: null,
+      tmuxSocket: null,
+      tmuxClient: null,
+      orcaPaneKey: null,
     });
-    assert.ok(sites.length >= 5, `expected at least 5 focus-entry sites, found ${sites.length}`);
-    for (const idx of sites) {
-      assert.match(
-        lines.slice(idx + 1, idx + 3).join("\n"),
-        /orcaPaneKey: \w+SessionOptions\.orcaPaneKey \|\| null,/,
-        `focus entry at src/server-route-permission.js:${idx + 1} does not carry orcaPaneKey`
+
+    const handlerFiles = ["codex.js", "qwen-code.js", "zcode.js", "copilot-cli.js", "hermes.js"];
+    let spreadCount = 0;
+    for (const file of handlerFiles) {
+      const content = fs.readFileSync(
+        path.join(__dirname, "..", "src", "permission-routes", file),
+        "utf8"
       );
+      const matches = content.match(/\.\.\.buildTerminalIdentityFields\(/g) || [];
+      assert.ok(
+        matches.length >= 1,
+        `expected src/permission-routes/${file} to spread buildTerminalIdentityFields(...)`
+      );
+      spreadCount += matches.length;
     }
+    assert.ok(spreadCount >= 6, `expected at least 6 focus-entry sites, found ${spreadCount}`);
   });
 
   it("returns no-decision for headless Codex sessions before auto-pilot can allow", async () => {
@@ -3192,7 +3221,7 @@ describe("server-route-permission POST", () => {
     assert.deepStrictEqual(Object.keys(entry.toolInput), ["description"]);
     assert.match(entry.toolInput.description, /^Run the formatter safely /);
     assert.ok(entry.toolInput.description.length <= 500);
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: assert control characters are stripped
     assert.doesNotMatch(entry.toolInput.description, /[\u0000-\u001F\u007F-\u009F]/);
     assert.strictEqual(JSON.stringify(entry.toolInput).includes("must-not-cross"), false);
     assert.deepStrictEqual(entry.suggestions, []);

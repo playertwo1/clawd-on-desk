@@ -209,6 +209,26 @@ function applyOrcaPaneKey(body, env = process.env) {
   return body;
 }
 
+function applyLocalProcessFields(body, pidMeta, options = {}) {
+  if (options.includeOrcaPaneKey !== false) {
+    applyOrcaPaneKey(body, options.env);
+  }
+  if (!pidMeta || typeof pidMeta !== "object") return body;
+  if (Number.isFinite(pidMeta.stablePid) && pidMeta.stablePid > 0) {
+    body.source_pid = Math.floor(pidMeta.stablePid);
+  }
+  if (pidMeta.detectedEditor) body.editor = pidMeta.detectedEditor;
+  if (Number.isFinite(pidMeta.agentPid) && pidMeta.agentPid > 0) {
+    body.agent_pid = Math.floor(pidMeta.agentPid);
+  }
+  if (Array.isArray(pidMeta.pidChain) && pidMeta.pidChain.length) {
+    body.pid_chain = pidMeta.pidChain;
+  }
+  if (pidMeta.tmuxSocket) body.tmux_socket = pidMeta.tmuxSocket;
+  if (pidMeta.tmuxClient) body.tmux_client = pidMeta.tmuxClient;
+  return body;
+}
+
 // Liveness probe with ZERO subprocess spawn: process.kill(pid, 0) is a syscall,
 // not a spawn (so it never risks the WindowsTerminal console flash this whole
 // change exists to avoid). ESRCH => process gone; EPERM => alive but not ours.
@@ -1787,6 +1807,7 @@ module.exports = {
   tmuxSocketFromEnv,
   orcaPaneKeyFromEnv,
   applyOrcaPaneKey,
+  applyLocalProcessFields,
   herdrPaneFromEnv,
   NESTED_TERMINAL_ENV,
   processAlive,

@@ -275,7 +275,7 @@ test("issue #1316: Windows deployment completes eight identity steps using only 
     .identity;
   assert.equal(writtenIdentity.routingNonce, identityTxn.toNonce);
   assert.equal(writtenIdentity.deployedAt, identityTxn.startedAt);
-  for (const call of f.calls.filter((item) => item.frame))
+  for (const call of f.calls.filter((entry) => entry.frame))
     assert.ok(call.frame.code.includes(JSON.stringify(node.execPath)));
   const installs = f.calls
     .filter((call) => call.operation === "runInstaller")
@@ -1440,6 +1440,11 @@ test("DSH remote: cleanup removes assets after a successful owned uninstall", as
   const { BRIDGE_SOURCE_FILES } = require("../hooks/dsh-install");
   const expectedAssets = [
     "dsh-install.js",
+    "dsh-contracts.js",
+    "dsh-discovery.js",
+    "dsh-state.js",
+    "dsh-lifecycle.js",
+    "dsh-remote-deploy.js",
     "dsh-notices.js",
     "dsh-remote-task.js",
     ...BRIDGE_SOURCE_FILES.map((name) => `dsh-clawd-bridge/${name}`),
