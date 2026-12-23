@@ -8,7 +8,7 @@
   --sidebar-active: #ffffff;
   --sidebar-active-text: #0a0a0c;
   --text-primary: #18181b;
-  --text-secondary: #6b6b70;
+  --text-secondary: #52525b;
   --text-tertiary: #66666c;
   --border: rgba(0, 0, 0, 0.08);
   --row-border: rgba(0, 0, 0, 0.06);
@@ -149,6 +149,11 @@ body {
   margin-bottom: 10px;
   border: 1px solid var(--border);
   background: var(--panel-bg);
+}
+.doctor-indicator:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner);
 }
 .doctor-indicator,
 .doctor-modal {

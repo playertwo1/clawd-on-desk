@@ -16,18 +16,24 @@ const {
   applyOrcaPaneKey,
   processAlive,
 } = require("./shared-process");
+const {
+  SESSION_TITLE_CONTROL_RE,
+  SESSION_TITLE_MAX,
+  PROMPT_TITLE_MAX,
+  extractPromptTitle: extractSharedPromptTitle,
+} = require("./prompt-title");
 
 // CodeBuddy hook event → { state, event } for the Clawd state machine
 const HOOK_MAP = {
-  SessionStart:     { state: "idle",         event: "SessionStart" },
-  SessionEnd:       { state: "sleeping",     event: "SessionEnd" },
-  UserPromptSubmit: { state: "thinking",     event: "UserPromptSubmit" },
-  PreToolUse:       { state: "working",      event: "PreToolUse" },
-  PostToolUse:      { state: "working",      event: "PostToolUse" },
-  Stop:             { state: "attention",    event: "Stop" },
+  SessionStart: { state: "idle", event: "SessionStart" },
+  SessionEnd: { state: "sleeping", event: "SessionEnd" },
+  UserPromptSubmit: { state: "thinking", event: "UserPromptSubmit" },
+  PreToolUse: { state: "working", event: "PreToolUse" },
+  PostToolUse: { state: "working", event: "PostToolUse" },
+  Stop: { state: "attention", event: "Stop" },
   // PermissionRequest: handled by HTTP hook (blocking), not this command hook
-  Notification:     { state: "notification", event: "Notification" },
-  PreCompact:       { state: "sweeping",     event: "PreCompact" },
+  Notification: { state: "notification", event: "Notification" },
+  PreCompact: { state: "sweeping", event: "PreCompact" },
 };
 
 // #634: lifecycle for the shared resolver's cross-process pid cache. Stop is
@@ -44,45 +50,22 @@ const EVENT_TO_LIFECYCLE = {
 // Truncation counts Unicode code points and includes the ellipsis in the limit,
 // so it never splits a surrogate pair. An input that already contains an
 // isolated surrogate is passed through as-is; this helper does not repair it.
-const SESSION_TITLE_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F]+/g;
-const SESSION_TITLE_MAX = 80;
-const PROMPT_TITLE_MAX = 40;
-const PROMPT_TITLE_SECRET_RE =
-  /\b(api[_-]?key|authorization|bearer|password|passwd|private[_-]?key|secret|token)\b|sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|[A-Za-z0-9+/=_-]{32,}/i;
-
 function truncateTitle(text, maxLength) {
   const points = Array.from(text);
-  return points.length > maxLength
-    ? `${points.slice(0, maxLength - 1).join("")}\u2026`
-    : text;
+  return points.length > maxLength ? `${points.slice(0, maxLength - 1).join("")}\u2026` : text;
 }
 
 function normalizeTitle(value, maxLength = SESSION_TITLE_MAX) {
   if (typeof value !== "string") return null;
-  const collapsed = value
-    .replace(SESSION_TITLE_CONTROL_RE, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const collapsed = value.replace(SESSION_TITLE_CONTROL_RE, " ").replace(/\s+/g, " ").trim();
   if (!collapsed) return null;
   return truncateTitle(collapsed, maxLength);
 }
 
-function looksSecretishPromptTitle(value) {
-  return typeof value === "string" && PROMPT_TITLE_SECRET_RE.test(value);
-}
-
-function extractPromptTitle(prompt) {
-  if (typeof prompt !== "string") return null;
-  for (const line of prompt.split(/\r?\n/)) {
-    const candidate = line.trim();
-    if (!candidate) continue;
-    // Judge the complete first prompt line before truncation, and never fall
-    // through to the next line once it looks like a secret.
-    if (looksSecretishPromptTitle(candidate)) return null;
-    return normalizeTitle(candidate, PROMPT_TITLE_MAX);
-  }
-  return null;
-}
+const extractCodeBuddyPromptTitle = (prompt) =>
+  extractSharedPromptTitle(prompt, {
+    normalize: (candidate) => normalizeTitle(candidate, PROMPT_TITLE_MAX),
+  });
 
 // Return the title and whether it came from the prompt in the same decision, so
 // the wire marker can never disagree with the chosen title. A native title that
@@ -93,7 +76,7 @@ function resolveSessionTitle(payload, event) {
   const sessionTitle = normalizeTitle(payload.session_title);
   if (sessionTitle) return { title: sessionTitle, fromPrompt: false };
   if (event === "UserPromptSubmit") {
-    const title = extractPromptTitle(payload.prompt);
+    const title = extractCodeBuddyPromptTitle(payload.prompt);
     return { title, fromPrompt: !!title };
   }
   return { title: null, fromPrompt: false };
@@ -103,9 +86,8 @@ function resolveSessionTitle(payload, event) {
 // client: "CodeBuddyIDE" while a bare CLI reports "CLI"; the marker is kept
 // sticky by the state machine so later tool/Stop events keep the focus carrier.
 function attachSessionMetadata(hookName, payload, body) {
-  const codebuddyClient = payload && typeof payload.client === "string"
-    ? payload.client.trim()
-    : "";
+  const codebuddyClient =
+    payload && typeof payload.client === "string" ? payload.client.trim() : "";
   if (codebuddyClient) body.codebuddy_client = codebuddyClient;
   const { title, fromPrompt } = resolveSessionTitle(payload, hookName);
   if (title) {
@@ -122,8 +104,8 @@ const config = getPlatformConfig({
   extraTerminals: { win: ["codebuddy.exe"] },
   extraEditors: {
     win: { "codebuddy.exe": "codebuddy" },
-    mac: { "codebuddy": "codebuddy" },
-    linux: { "codebuddy": "codebuddy" },
+    mac: { codebuddy: "codebuddy" },
+    linux: { codebuddy: "codebuddy" },
   },
   extraEditorPathChecks: [["codebuddy", "codebuddy"]],
 });
@@ -199,7 +181,6 @@ function finish(outLine) {
   process.exit(0);
 }
 
-
 function run() {
   safetyTimer = setTimeout(() => finish("{}"), SAFETY_TIMEOUT_MS);
 
@@ -227,26 +208,28 @@ function run() {
       }
       const runtimeObservation = runtimeContext.observation;
       const serverProcessChainEnabled = !!(
-        !remote
-        && process.platform === "win32"
-        && runtimeObservation
-        && runtimeObservation.agentMode !== "legacy"
-        && processAlive(runtimeObservation.ownerPid)
+        !remote &&
+        process.platform === "win32" &&
+        runtimeObservation &&
+        runtimeObservation.agentMode !== "legacy" &&
+        processAlive(runtimeObservation.ownerPid)
       );
-      const authoritativeProcessChain = serverProcessChainEnabled
-        && runtimeObservation.agentMode === "b1a-authoritative";
+      const authoritativeProcessChain =
+        serverProcessChainEnabled && runtimeObservation.agentMode === "b1a-authoritative";
       if (hookName === "SessionStart" && !remote && !authoritativeProcessChain) resolve();
 
       const sessionId = (payload && payload.session_id) || "default";
       const cwd = (payload && payload.cwd) || "";
 
-      const pidMetadata = authoritativeProcessChain ? {} : resolve({
-          namespace: "codebuddy",
-          sessionId,
-          cacheCwd: cwd,
-          lifecycle: EVENT_TO_LIFECYCLE[hookName] || "event",
-          cacheable: sessionId !== "default" && !!cwd,
-        });
+      const pidMetadata = authoritativeProcessChain
+        ? {}
+        : resolve({
+            namespace: "codebuddy",
+            sessionId,
+            cacheCwd: cwd,
+            lifecycle: EVENT_TO_LIFECYCLE[hookName] || "event",
+            cacheable: sessionId !== "default" && !!cwd,
+          });
       const { stablePid, agentPid, detectedEditor, pidChain, tmuxSocket, tmuxClient } = pidMetadata;
 
       const body = { state, session_id: sessionId, event };
@@ -298,7 +281,7 @@ if (require.main === module) {
 module.exports = {
   CODEBUDDY_AGENT_NAMES,
   normalizeTitle,
-  extractPromptTitle,
+  extractPromptTitle: extractCodeBuddyPromptTitle,
   resolveSessionTitle,
   attachSessionMetadata,
   SESSION_TITLE_MAX,

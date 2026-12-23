@@ -4,19 +4,25 @@
 // WorkBuddy uses Claude Code-compatible hook format with identical event names.
 
 const { postStateToRunningServer, readHostPrefix } = require("./server-config");
-const { createPidResolver, readStdinJson, getPlatformConfig, applyOrcaPaneKey } = require("./shared-process");
+const {
+  createPidResolver,
+  readStdinJson,
+  getPlatformConfig,
+  applyOrcaPaneKey,
+} = require("./shared-process");
+const { extractPromptTitle } = require("./prompt-title");
 
 // WorkBuddy hook event → { state, event } for the Clawd state machine
 const HOOK_MAP = {
-  SessionStart:     { state: "idle",         event: "SessionStart" },
-  SessionEnd:       { state: "sleeping",     event: "SessionEnd" },
-  UserPromptSubmit: { state: "thinking",     event: "UserPromptSubmit" },
-  PreToolUse:       { state: "working",      event: "PreToolUse" },
-  PostToolUse:      { state: "working",      event: "PostToolUse" },
-  Stop:             { state: "attention",    event: "Stop" },
+  SessionStart: { state: "idle", event: "SessionStart" },
+  SessionEnd: { state: "sleeping", event: "SessionEnd" },
+  UserPromptSubmit: { state: "thinking", event: "UserPromptSubmit" },
+  PreToolUse: { state: "working", event: "PreToolUse" },
+  PostToolUse: { state: "working", event: "PostToolUse" },
+  Stop: { state: "attention", event: "Stop" },
   // Permission prompts arrive as Notification; WorkBuddy owns approval natively.
-  Notification:     { state: "notification", event: "Notification" },
-  PreCompact:       { state: "sweeping",     event: "PreCompact" },
+  Notification: { state: "notification", event: "Notification" },
+  PreCompact: { state: "sweeping", event: "PreCompact" },
 };
 
 // A completed turn (Stop) is not the end of a WorkBuddy conversation.
@@ -41,8 +47,8 @@ function getWorkBuddyPlatformConfig(factory = getPlatformConfig) {
     extraTerminals: { win: ["workbuddy.exe"] },
     extraEditors: {
       win: { "workbuddy.exe": "workbuddy" },
-      mac: { "workbuddy": "workbuddy" },
-      linux: { "workbuddy": "workbuddy" },
+      mac: { workbuddy: "workbuddy" },
+      linux: { workbuddy: "workbuddy" },
     },
     extraEditorPathChecks: [["workbuddy", "workbuddy"]],
   });
@@ -72,7 +78,9 @@ const WORKBUDDY_AGENT_NAMES = Object.freeze({
 // connector server, or another Electron app can never become agent_pid. Legacy
 // WorkBuddy.app remains supported.
 function isWorkBuddyCliCommand(commandLine) {
-  const normalized = String(commandLine || "").replace(/\\/g, "/").toLowerCase();
+  const normalized = String(commandLine || "")
+    .replace(/\\/g, "/")
+    .toLowerCase();
   const bundleNames = ["workbuddy ai.app", "workbuddy.app"];
   const isBundledTaskRunner = bundleNames.some((bundleName) => {
     const executable = `/${bundleName}/contents/macos/electron`;
@@ -82,9 +90,11 @@ function isWorkBuddyCliCommand(commandLine) {
     const cliAt = Math.max(normalized.indexOf(packedCli), normalized.indexOf(unpackedCli));
     return executableAt >= 0 && cliAt > executableAt;
   });
-  return isBundledTaskRunner
-    && /\s--serve(?:\s|$)/.test(normalized)
-    && /\s--session-id(?:[=\s]|$)/.test(normalized);
+  return (
+    isBundledTaskRunner &&
+    /\s--serve(?:\s|$)/.test(normalized) &&
+    /\s--session-id(?:[=\s]|$)/.test(normalized)
+  );
 }
 
 // Windows WorkBuddy 5.6.x runs each turn in a short-lived, prewarmed host
@@ -98,7 +108,9 @@ function isWorkBuddyCliCommand(commandLine) {
 // is deliberately "not the main process": no agent_pid is better than crediting
 // the per-turn host.
 function isWorkBuddyMainProcessCommand(commandLine) {
-  const normalized = String(commandLine || "").replace(/\\/g, "/").toLowerCase();
+  const normalized = String(commandLine || "")
+    .replace(/\\/g, "/")
+    .toLowerCase();
   if (!normalized.trim()) return false;
   if (normalized.includes("app.asar")) return false;
   // Chromium role switches can arrive as a bare argument or as a whole quoted
@@ -113,9 +125,7 @@ function isWorkBuddyMainProcessCommand(commandLine) {
 function getWorkBuddyPidResolverOptions(platformConfig, platform = process.platform) {
   return {
     agentNames: WORKBUDDY_AGENT_NAMES,
-    agentCmdlineCheck: platform === "win32"
-      ? isWorkBuddyMainProcessCommand
-      : isWorkBuddyCliCommand,
+    agentCmdlineCheck: platform === "win32" ? isWorkBuddyMainProcessCommand : isWorkBuddyCliCommand,
     // Replaces DEFAULT_AGENT_CMDLINE_NAMES. On macOS `electron` is the CLI host
     // name; on Windows every WorkBuddy role is the same `workbuddy.exe`, so the
     // command-line predicate (not the name) picks out the main process.
@@ -138,8 +148,6 @@ function stdoutForEvent() {
 }
 
 const SESSION_TITLE_MAX = 60;
-// Check the complete fallback line before truncating it (same policy as Claude).
-const PROMPT_TITLE_SECRET_RE = /\b(api[_-]?key|authorization|bearer|password|passwd|private[_-]?key|secret|token)\b|sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|[A-Za-z0-9+/=_-]{32,}/i;
 
 // Derive the session title Clawd shows in the HUD. Without it the HUD falls
 // back to the agent label ("WorkBuddy") and two same-session bubbles can't be
@@ -160,15 +168,12 @@ function deriveSessionTitle(hookName, payload) {
       : rawTitle;
   }
   if (hookName === "UserPromptSubmit" && payload && typeof payload.prompt === "string") {
-    for (const line of payload.prompt.split(/\r?\n/)) {
-      const candidate = line.trim();
-      if (candidate) {
-        if (PROMPT_TITLE_SECRET_RE.test(candidate)) return null;
-        return candidate.length > SESSION_TITLE_MAX
+    return extractPromptTitle(payload.prompt, {
+      normalize: (candidate) =>
+        candidate.length > SESSION_TITLE_MAX
           ? `${candidate.slice(0, SESSION_TITLE_MAX - 1)}\u2026`
-          : candidate;
-      }
-    }
+          : candidate,
+    });
   }
   return null;
 }
@@ -230,7 +235,10 @@ function run() {
       // Only WorkBuddy's own lifecycle notifications are swallowed here (see
       // IGNORED_NOTIFICATION_TYPES); real permission/input prompts and untyped
       // legacy notifications still follow the native-control path below.
-      if (hookName === "Notification" && IGNORED_NOTIFICATION_TYPES.has(payload.notification_type)) {
+      if (
+        hookName === "Notification" &&
+        IGNORED_NOTIFICATION_TYPES.has(payload.notification_type)
+      ) {
         finish(outLine);
         return;
       }
@@ -245,7 +253,9 @@ function run() {
       // placeholder session is ever produced.
       const rawSessionId = payload && payload.session_id;
       const sessionId =
-        rawSessionId != null && String(rawSessionId).trim() !== "" ? String(rawSessionId).trim() : "";
+        rawSessionId != null && String(rawSessionId).trim() !== ""
+          ? String(rawSessionId).trim()
+          : "";
       if (!sessionId) {
         finish(outLine);
         return;
@@ -275,8 +285,9 @@ function run() {
       if (sessionTitle) {
         body.session_title = sessionTitle;
         // A later prompt must not overwrite a native or explicitly named chat.
-        body.session_title_from_prompt = !(typeof payload.session_title === "string"
-          && payload.session_title.trim());
+        body.session_title_from_prompt = !(
+          typeof payload.session_title === "string" && payload.session_title.trim()
+        );
       }
       if (typeof payload.transcript_path === "string" && payload.transcript_path.trim()) {
         body.transcript_path = payload.transcript_path.trim();

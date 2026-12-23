@@ -77,22 +77,35 @@ function createRecapRuntime(options = {}) {
   const clearTimer = options.clearTimeout || clearTimeout;
   const logWarn = options.logWarn || console.warn;
   const onChanged = typeof options.onRecorded === "function" ? options.onRecorded : null;
-  const store = options.store || createRecapStore({
-    root: options.root || DEFAULT_ROOT,
-    now,
-    getTimeZone,
-    logWarn,
-  });
-  const journal = options.journal || createRecapJournal({ store, now, getTimeZone, logWarn });
+  const store =
+    options.store ||
+    createRecapStore({
+      root: options.root || DEFAULT_ROOT,
+      now,
+      getTimeZone,
+      logWarn,
+    });
+  const journal =
+    options.journal ||
+    createRecapJournal({
+      store,
+      now,
+      getTimeZone,
+      setTimeout: setTimer,
+      clearTimeout: clearTimer,
+      logWarn,
+    });
   const aggregate = options.aggregate || createRecapAggregate({ store, logWarn });
-  const coverage = options.coverage || createRecapCoverage({
-    store,
-    now,
-    getTimeZone,
-    setTimeout: setTimer,
-    clearTimeout: clearTimer,
-    logWarn,
-  });
+  const coverage =
+    options.coverage ||
+    createRecapCoverage({
+      store,
+      now,
+      getTimeZone,
+      setTimeout: setTimer,
+      clearTimeout: clearTimer,
+      logWarn,
+    });
   const powerMonitor = options.powerMonitor || null;
   let initialized = false;
   let started = false;
@@ -125,8 +138,11 @@ function createRecapRuntime(options = {}) {
 
   function notifyChanged() {
     if (!onChanged) return;
-    try { onChanged(); }
-    catch (err) { warn("Clawd: recap change notification failed", err); }
+    try {
+      onChanged();
+    } catch (err) {
+      warn("Clawd: recap change notification failed", err);
+    }
   }
 
   function currentLocalDate() {
@@ -134,9 +150,7 @@ function createRecapRuntime(options = {}) {
   }
 
   function resolveEnabledIntent() {
-    return explicitEnabledIntent === null
-      ? getEnabled() !== false
-      : explicitEnabledIntent;
+    return explicitEnabledIntent === null ? getEnabled() !== false : explicitEnabledIntent;
   }
 
   function prune() {
@@ -168,10 +182,8 @@ function createRecapRuntime(options = {}) {
 
   function scheduleStorageRetry(error) {
     if (!isTransientRecapPrivateAclError(error) || storageRetryTimer) return;
-    const delay = STORAGE_RETRY_DELAYS_MS[Math.min(
-      storageRetryAttempt,
-      STORAGE_RETRY_DELAYS_MS.length - 1
-    )];
+    const delay =
+      STORAGE_RETRY_DELAYS_MS[Math.min(storageRetryAttempt, STORAGE_RETRY_DELAYS_MS.length - 1)];
     storageRetryAttempt += 1;
     const generation = storageRetryGeneration;
     storageRetryTimer = setTimer(() => {
@@ -182,7 +194,8 @@ function createRecapRuntime(options = {}) {
       if (!initialize()) return;
       activateAfterStorageRecovery();
     }, delay);
-    if (storageRetryTimer && typeof storageRetryTimer.unref === "function") storageRetryTimer.unref();
+    if (storageRetryTimer && typeof storageRetryTimer.unref === "function")
+      storageRetryTimer.unref();
   }
 
   function initialize() {
@@ -199,8 +212,12 @@ function createRecapRuntime(options = {}) {
       unavailable = true;
       unavailableCode = err && typeof err.code === "string" ? err.code : "storage-error";
       enabled = false;
-      try { aggregate.resetMemory(); } catch {}
-      try { coverage.resetMemory(); } catch {}
+      try {
+        aggregate.resetMemory();
+      } catch {}
+      try {
+        coverage.resetMemory();
+      } catch {}
       if (!isTransientRecapPrivateAclError(err) || storageRetryAttempt === 0) {
         warn("Clawd: local recap storage is unavailable; recording is paused", unavailableCode);
       }
@@ -222,7 +239,7 @@ function createRecapRuntime(options = {}) {
     // from hydrationBuffer.
     const projection = createRecapDayProjection();
     hydrationPromise = journal
-      .forEachRetainedAsync(anchorDate, (record) => projection.apply(record))
+      .forEachRetainedAsync(anchorDate, (recordValue) => projection.apply(recordValue))
       .then(({ dates, truncated, restoredDedupeKeys }) => {
         if (token !== hydrationToken || !initialized || unavailable) return;
         // Retry when this attempt can no longer publish a complete window:
@@ -243,10 +260,17 @@ function createRecapRuntime(options = {}) {
         if (truncated) {
           hydrating = false;
           hydrationBuffer = [];
-          try { aggregate.flush(); } catch (err) {
-            warn("Clawd: recap aggregate privacy migration flush failed", err && err.code ? err.code : "storage-error");
+          try {
+            aggregate.flush();
+          } catch (err) {
+            warn(
+              "Clawd: recap aggregate privacy migration flush failed",
+              err && err.code ? err.code : "storage-error"
+            );
           }
-          warn("Clawd: recap journal reconciliation skipped because retained history exceeded its safety bound");
+          warn(
+            "Clawd: recap journal reconciliation skipped because retained history exceeded its safety bound"
+          );
           return;
         }
 
@@ -273,17 +297,23 @@ function createRecapRuntime(options = {}) {
             // replay is dated earlier, in which case the restart counts it on
             // that earlier date instead. The total is the same either way, and
             // that rare combination does not justify a retractable projection.
-            if (recordValue.dedupeKeyHash && restoredDedupeKeys.has(recordValue.dedupeKeyHash)) continue;
+            if (recordValue.dedupeKeyHash && restoredDedupeKeys.has(recordValue.dedupeKeyHash))
+              continue;
             aggregate.apply(recordValue);
           }
         } catch (err) {
           // Never leave a half-swapped aggregate in memory or on disk.
-          try { aggregate.endBatch({ schedule: false }); } catch {}
+          try {
+            aggregate.endBatch({ schedule: false });
+          } catch {}
           try {
             aggregate.resetMemory();
             aggregate.load();
           } catch {}
-          warn("Clawd: recap journal reconciliation failed", err && err.code ? err.code : "storage-error");
+          warn(
+            "Clawd: recap journal reconciliation failed",
+            err && err.code ? err.code : "storage-error"
+          );
           return;
         }
         try {
@@ -292,7 +322,10 @@ function createRecapRuntime(options = {}) {
           // The replacement is complete in memory. Keep dirty months intact so
           // a later lifecycle flush can retry instead of discarding the journal
           // projection and serving an empty/stale cache until restart.
-          warn("Clawd: recap aggregate reconciliation flush failed", err && err.code ? err.code : "storage-error");
+          warn(
+            "Clawd: recap aggregate reconciliation flush failed",
+            err && err.code ? err.code : "storage-error"
+          );
         }
       })
       .catch((err) => {
@@ -300,10 +333,18 @@ function createRecapRuntime(options = {}) {
         hydrating = false;
         hydrationBuffer = [];
         hydrationOverflow = false;
-        try { aggregate.flush(); } catch (flushErr) {
-          warn("Clawd: recap aggregate privacy migration flush failed", flushErr && flushErr.code ? flushErr.code : "storage-error");
+        try {
+          aggregate.flush();
+        } catch (flushErr) {
+          warn(
+            "Clawd: recap aggregate privacy migration flush failed",
+            flushErr && flushErr.code ? flushErr.code : "storage-error"
+          );
         }
-        warn("Clawd: recap journal reconciliation failed", err && err.code ? err.code : "storage-error");
+        warn(
+          "Clawd: recap journal reconciliation failed",
+          err && err.code ? err.code : "storage-error"
+        );
       });
     return hydrationPromise;
   }
@@ -321,16 +362,19 @@ function createRecapRuntime(options = {}) {
   function scheduleMidnight() {
     if (!started) return;
     if (midnightTimer) clearTimer(midnightTimer);
-    midnightTimer = setTimer(() => {
-      midnightTimer = null;
-      try {
-        if (enabled && !suspended) coverage.tick(now());
-        prune();
-      } catch (err) {
-        warn("Clawd: recap midnight rollover failed", err);
-      }
-      scheduleMidnight();
-    }, nextLocalMidnightDelay(now(), getTimeZone()));
+    midnightTimer = setTimer(
+      () => {
+        midnightTimer = null;
+        try {
+          if (enabled && !suspended) coverage.tick(now());
+          prune();
+        } catch (err) {
+          warn("Clawd: recap midnight rollover failed", err);
+        }
+        scheduleMidnight();
+      },
+      nextLocalMidnightDelay(now(), getTimeZone())
+    );
     if (midnightTimer && typeof midnightTimer.unref === "function") midnightTimer.unref();
   }
 
@@ -403,9 +447,10 @@ function createRecapRuntime(options = {}) {
     const anchorDate = currentLocalDate();
     const oldestAcceptedDate = addLocalDays(anchorDate, -13);
     if (
-      compareLocalDates(recordValue.localDate, oldestAcceptedDate) < 0
-      || compareLocalDates(recordValue.localDate, anchorDate) > 0
-    ) return false;
+      compareLocalDates(recordValue.localDate, oldestAcceptedDate) < 0 ||
+      compareLocalDates(recordValue.localDate, anchorDate) > 0
+    )
+      return false;
     // Journal first: a process loss can be rebuilt. Updating the monthly cache
     // without a durable event would permanently overcount after restart.
     if (!journal.append(recordValue)) return false;
@@ -422,7 +467,9 @@ function createRecapRuntime(options = {}) {
     const queryNow = now();
     const queryTime = freezeLocalTime(queryNow, getTimeZone());
     const queryParts = getZonedDateTimeParts(queryNow, queryTime.timeZoneId);
-    const currentHourShape = describeLocalDay(queryTime.localDate, queryTime.timeZoneId)[queryTime.localHour];
+    const currentHourShape = describeLocalDay(queryTime.localDate, queryTime.timeZoneId)[
+      queryTime.localHour
+    ];
     const currentHourElapsedMinutes = elapsedMinutesInCurrentLocalHour(
       queryNow,
       queryTime.timeZoneId,
@@ -452,24 +499,27 @@ function createRecapRuntime(options = {}) {
     const recordingStarted = meta.createdLocalTime || null;
     const days = aggregateDays.map((day) => {
       const coverageValue = coverageByDate.get(day.localDate);
-      const hasPersistedShape = day.hourCapacities.some(Boolean)
-        || Boolean(coverageValue && coverageValue.hourCapacities.some(Boolean));
+      const hasPersistedShape =
+        day.hourCapacities.some(Boolean) ||
+        Boolean(coverageValue && coverageValue.hourCapacities.some(Boolean));
       // A closed day that has no recorded activity or coverage carries no
       // timezone provenance by design. Treat it as an ordinary civil day
       // instead of doing 400 expensive timezone scans (or inventing history
       // from today's zone). Any observed day already persisted its real
       // 0/60/120-minute capacities; the live day is resolved exactly here.
-      const defaultCapacities = day.localDate === queryTime.localDate
-        ? describeLocalDay(day.localDate, queryTime.timeZoneId).map((cell) => cell.minutes)
-        : hasPersistedShape
-          ? Array(24).fill(0)
-          : Array(24).fill(60);
+      const defaultCapacities =
+        day.localDate === queryTime.localDate
+          ? describeLocalDay(day.localDate, queryTime.timeZoneId).map((cell) => cell.minutes)
+          : hasPersistedShape
+            ? Array(24).fill(0)
+            : Array(24).fill(60);
       const hourCapacities = defaultCapacities.map((minutes, hour) =>
         Math.max(
           minutes,
           day.hourCapacities[hour] || 0,
           coverageValue ? coverageValue.hourCapacities[hour] || 0 : 0
-        ));
+        )
+      );
       const normalizedCoverage = coverageValue || {
         localDate: day.localDate,
         coverageMinutes: Array(24).fill(0),
@@ -493,16 +543,19 @@ function createRecapRuntime(options = {}) {
     const startedParts = recordingStarted
       ? getZonedDateTimeParts(meta.createdAt, recordingStarted.timeZoneId)
       : null;
-    const startedHourShape = recordingStarted && startedParts
-      ? describeLocalDay(recordingStarted.localDate, recordingStarted.timeZoneId)[recordingStarted.localHour]
-      : null;
+    const startedHourShape =
+      recordingStarted && startedParts
+        ? describeLocalDay(recordingStarted.localDate, recordingStarted.timeZoneId)[
+            recordingStarted.localHour
+          ]
+        : null;
     const recordingStartedHourElapsedMinutes = startedHourShape
       ? elapsedMinutesInCurrentLocalHour(
-        meta.createdAt,
-        recordingStarted.timeZoneId,
-        startedParts,
-        startedHourShape.minutes
-      )
+          meta.createdAt,
+          recordingStarted.timeZoneId,
+          startedParts,
+          startedHourShape.minutes
+        )
       : null;
     return {
       schemaVersion: 1,
@@ -535,13 +588,21 @@ function createRecapRuntime(options = {}) {
     hydrating = false;
     hydrationBuffer = [];
     hydrationOverflow = false;
-    try { coverage.resetMemory(); } catch {}
-    try { aggregate.resetMemory(); } catch {}
-    try { journal.resetMemory(); } catch {}
+    try {
+      coverage.resetMemory();
+    } catch {}
+    try {
+      aggregate.resetMemory();
+    } catch {}
+    try {
+      journal.resetMemory();
+    } catch {}
     initialized = false;
     unavailable = false;
     unavailableCode = null;
-    try { store.clear(); } catch (err) {
+    try {
+      store.clear();
+    } catch (err) {
       unavailable = true;
       unavailableCode = err && err.code ? err.code : "storage-error";
       enabled = false;
@@ -562,6 +623,7 @@ function createRecapRuntime(options = {}) {
   function flush() {
     if (!initialized || unavailable) return;
     if (started && enabled && !suspended) coverage.tick(now());
+    if (typeof journal.flushSync === "function") journal.flushSync();
     aggregate.flush();
   }
 
@@ -580,16 +642,24 @@ function createRecapRuntime(options = {}) {
     hydrating = false;
     hydrationBuffer = [];
     hydrationOverflow = false;
-    try { journal.resetMemory(); } catch {}
     if (initialized) {
       try {
         if (started && enabled && !suspended) coverage.stop(now());
+        if (typeof journal.flushSync === "function") journal.flushSync();
         aggregate.flush();
       } catch (err) {
-        warn("Clawd: local recap shutdown flush failed", err && err.code ? err.code : "storage-error");
+        warn(
+          "Clawd: local recap shutdown flush failed",
+          err && err.code ? err.code : "storage-error"
+        );
       }
-      try { coverage.resetMemory(); } catch {}
+      try {
+        coverage.resetMemory();
+      } catch {}
     }
+    try {
+      journal.resetMemory();
+    } catch {}
     started = false;
   }
 

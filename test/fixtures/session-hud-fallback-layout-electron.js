@@ -233,8 +233,10 @@ async function main() {
                 right: rect(".right"), row: row.getBoundingClientRect().toJSON(),
                 contentRight: row.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(row).paddingRight)
                   * Number.parseFloat(getComputedStyle(document.documentElement).zoom),
-                chips: [...row.querySelectorAll(".state-chip, .usage-chip, .completion-bell, .focus-unavailable, .open-folder-button")]
+                chips: [...row.querySelectorAll(".state-chip, .usage-chip, .completion-bell, .focus-unavailable")]
                   .map(chip => chip.getBoundingClientRect().toJSON()),
+                openFolderButtons: [...row.querySelectorAll(".open-folder-button")]
+                  .map(btn => btn.getBoundingClientRect().toJSON()),
                 stateChips: [...row.querySelectorAll(".state-chip")]
                   .map(chip => chip.getBoundingClientRect().toJSON()),
                 pin: document.querySelector(".pin-btn").getBoundingClientRect().toJSON(),
@@ -324,6 +326,22 @@ async function main() {
                     chip.bottom > row.pin.top
                   ),
                   "a mandatory chip overlaps the pin"
+                );
+              }
+              for (const btn of row.openFolderButtons) {
+                const priorRight = row.right ? row.right.right : row.left.right;
+                assert.ok(
+                  btn.left >= priorRight - 0.5 && btn.right <= row.contentRight + 0.5,
+                  "open-folder button is clipped or overlaps row content"
+                );
+                assert.ok(
+                  !(
+                    btn.left < row.pin.right &&
+                    btn.right > row.pin.left &&
+                    btn.top < row.pin.bottom &&
+                    btn.bottom > row.pin.top
+                  ),
+                  "open-folder button overlaps the pin"
                 );
               }
               // The state chip sits inside .right, which is pinned right of the

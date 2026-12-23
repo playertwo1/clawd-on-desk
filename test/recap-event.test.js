@@ -2,14 +2,8 @@
 
 const { describe, it } = require("node:test");
 const assert = require("node:assert");
-const {
-  MAX_CANONICAL_EVENT_BYTES,
-  createCanonicalRecapEvent,
-} = require("../src/recap-event");
-const {
-  createMemoryRecapSink,
-  recordCanonicalRecapEvent,
-} = require("../src/recap-sink");
+const { MAX_CANONICAL_EVENT_BYTES, createCanonicalRecapEvent } = require("../src/recap-event");
+const { createMemoryRecapSink, recordCanonicalRecapEvent } = require("../src/recap-sink");
 
 describe("recap canonical event", () => {
   it("copies only the public allowlist and canonicalizes metrics", () => {
@@ -33,39 +27,60 @@ describe("recap canonical event", () => {
   });
 
   it("rejects unknown metrics, invalid timestamps and missing activity", () => {
-    assert.throws(() => createCanonicalRecapEvent({
-      occurredAt: 1,
-      agentId: "claude-code",
-      scope: "local",
-      metrics: ["activity", "token"],
-    }));
-    assert.throws(() => createCanonicalRecapEvent({
-      occurredAt: -1,
-      agentId: "claude-code",
-      scope: "local",
-      metrics: ["activity"],
-    }));
-    assert.throws(() => createCanonicalRecapEvent({
-      occurredAt: 1,
-      agentId: "claude-code",
-      scope: "local",
-      metrics: ["tool-call"],
-    }));
+    assert.throws(() =>
+      createCanonicalRecapEvent({
+        occurredAt: 1,
+        agentId: "claude-code",
+        scope: "local",
+        metrics: ["activity", "token"],
+      })
+    );
+    assert.throws(() =>
+      createCanonicalRecapEvent({
+        occurredAt: -1,
+        agentId: "claude-code",
+        scope: "local",
+        metrics: ["activity"],
+      })
+    );
+    assert.throws(() =>
+      createCanonicalRecapEvent({
+        occurredAt: 1,
+        agentId: "claude-code",
+        scope: "local",
+        metrics: ["tool-call"],
+      })
+    );
   });
 
   it("keeps raw identities in the ephemeral sink side-channel", () => {
     const sink = createMemoryRecapSink({ captureEphemeralIdentity: true });
-    recordCanonicalRecapEvent(sink, {
+    recordCanonicalRecapEvent(
+      sink,
+      {
+        occurredAt: 1788013260000,
+        agentId: "claude-code",
+        scope: "local",
+        metrics: ["activity", "session-start"],
+      },
+      {
+        scopeId: "local",
+        sessionId: "raw-secret",
+        dedupeId: "session-start:raw-secret",
+      }
+    );
+    assert.strictEqual(JSON.stringify(sink.snapshot()).includes("raw-secret"), false);
+    assert.strictEqual(sink.identitySnapshot()[0].sessionId, "raw-secret");
+  });
+
+  it("short-circuits when passed an already-canonical event", () => {
+    const first = createCanonicalRecapEvent({
       occurredAt: 1788013260000,
       agentId: "claude-code",
       scope: "local",
-      metrics: ["activity", "session-start"],
-    }, {
-      scopeId: "local",
-      sessionId: "raw-secret",
-      dedupeId: "session-start:raw-secret",
+      metrics: ["activity", "tool-call"],
     });
-    assert.strictEqual(JSON.stringify(sink.snapshot()).includes("raw-secret"), false);
-    assert.strictEqual(sink.identitySnapshot()[0].sessionId, "raw-secret");
+    const second = createCanonicalRecapEvent(first);
+    assert.strictEqual(second, first);
   });
 });
