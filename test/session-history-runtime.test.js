@@ -5,7 +5,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { createSessionHistoryRuntime, RESUME_CONFIRMATION_MS } = require("../src/session-history-runtime");
+const {
+  createSessionHistoryRuntime,
+  RESUME_CONFIRMATION_MS,
+} = require("../src/session-history-runtime");
 const { recordSessionHistoryFromStateBody } = require("../hooks/session-history");
 const { launchClaudeSession } = require("../src/launch-claude");
 
@@ -16,7 +19,10 @@ describe("session history resume owner", () => {
     return createSessionHistoryRuntime({
       getSessions: () => sessions,
       isAgentEnabled: () => enabled,
-      launchClaudeSession: (...args) => { launches.push(args); return launcher(...args); },
+      launchClaudeSession: (...args) => {
+        launches.push(args);
+        return launcher(...args);
+      },
       now: () => clock,
       historyOptions: {
         historyDir: path.join(root, "history"),
@@ -31,23 +37,39 @@ describe("session history resume owner", () => {
     enabled = true;
     sessions = new Map();
     launches = [];
-    const recorded = recordSessionHistoryFromStateBody({
-      agent_id: identity.agentId,
-      session_id: identity.sessionId,
-      event: "UserPromptSubmit", state: "working", cwd: root },
-    { historyDir: path.join(root, "history"), eventAt: clock, env: {} });
+    const recorded = recordSessionHistoryFromStateBody(
+      {
+        agent_id: identity.agentId,
+        session_id: identity.sessionId,
+        event: "UserPromptSubmit",
+        state: "working",
+        cwd: root,
+      },
+      { historyDir: path.join(root, "history"), eventAt: clock, env: {} }
+    );
     payload = { agentId: identity.agentId, historyKey: recorded.record.historyKey };
     runtime = makeRuntime();
   });
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
   it("propagates the real launcher's all-terminals-failed result", async () => {
-    runtime = makeRuntime((mode, cwd, id, profile) => launchClaudeSession(mode, cwd, id, {
-      platform: () => "win32", findClaudeCmd: async () => "claude",
-      tryLaunch: async () => ({ ok: false, error: new Error("ENOENT") }),
-    }, profile));
+    runtime = makeRuntime((mode, cwd, id, profile) =>
+      launchClaudeSession(
+        mode,
+        cwd,
+        id,
+        {
+          platform: () => "win32",
+          findClaudeCmd: async () => "claude",
+          tryLaunch: async () => ({ ok: false, error: new Error("ENOENT") }),
+        },
+        profile
+      )
+    );
     assert.deepEqual(await runtime.resume(payload), {
-      status: "error", reason: "launch-failed", message: "ENOENT",
+      status: "error",
+      reason: "launch-failed",
+      message: "ENOENT",
     });
     assert.equal((await runtime.getHistory())[0].resumePending, false);
     await runtime.resume(payload);
@@ -57,10 +79,14 @@ describe("session history resume owner", () => {
   it("coalesces concurrent requests, retains submission across page reloads, then observes live state", async () => {
     let finish;
     let launched;
-    const launchedPromise = new Promise((resolve) => { launched = resolve; });
+    const launchedPromise = new Promise((resolve) => {
+      launched = resolve;
+    });
     runtime = makeRuntime(() => {
       launched();
-      return new Promise((resolve) => { finish = resolve; });
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
     });
     const first = runtime.resume(payload);
     const second = runtime.resume(payload);
@@ -73,7 +99,11 @@ describe("session history resume owner", () => {
     assert.deepEqual(await second, result);
     assert.deepEqual(await runtime.resume(payload), result);
     assert.equal(launches.length, 1);
-    assert.equal((await runtime.getHistory())[0].resumePending, true, "a new Dashboard sees main's pending state");
+    assert.equal(
+      (await runtime.getHistory())[0].resumePending,
+      true,
+      "a new Dashboard sees main's pending state"
+    );
     sessions.set("live", {
       agentId: identity.agentId,
       rawSessionId: identity.sessionId,
@@ -106,22 +136,43 @@ describe("session history resume owner", () => {
   });
 
   it("does not confuse a remote, WSL or other-agent raw ID with local Claude", async () => {
-    for (const extra of [{ profileId: "ssh-one" }, { host: "server" },
-      { wslDistro: "Ubuntu" }, { agentId: "codex" }]) {
-      sessions.set("other", { agentId: "claude-code", rawSessionId: identity.sessionId,
-        profileId: "local", ...extra });
+    for (const extra of [
+      { profileId: "ssh-one" },
+      { host: "server" },
+      { wslDistro: "Ubuntu" },
+      { agentId: "codex" },
+    ]) {
+      sessions.set("other", {
+        agentId: "claude-code",
+        rawSessionId: identity.sessionId,
+        profileId: "local",
+        ...extra,
+      });
       assert.equal((await runtime.getHistory()).length, 1);
     }
   });
 
   it("refuses absent targets, foreign agents and missing project folders", async () => {
-    assert.equal((await runtime.resume({ ...payload, historyKey: "0".repeat(32) })).reason, "unresolvable");
-    assert.equal((await runtime.resume({ ...payload, agentId: "codex" })).reason, "agent-unavailable");
+    assert.equal(
+      (await runtime.resume({ ...payload, historyKey: "0".repeat(32) })).reason,
+      "unresolvable"
+    );
+    assert.equal(
+      (await runtime.resume({ ...payload, agentId: "codex" })).reason,
+      "agent-unavailable"
+    );
     const project = path.join(root, "project");
     fs.mkdirSync(project);
-    recordSessionHistoryFromStateBody({ agent_id: identity.agentId, session_id: identity.sessionId,
-      event: "PreToolUse", state: "working", cwd: project },
-    { historyDir: path.join(root, "history"), eventAt: clock + 1, env: {} });
+    recordSessionHistoryFromStateBody(
+      {
+        agent_id: identity.agentId,
+        session_id: identity.sessionId,
+        event: "PreToolUse",
+        state: "working",
+        cwd: project,
+      },
+      { historyDir: path.join(root, "history"), eventAt: clock + 1, env: {} }
+    );
     fs.rmdirSync(project);
     assert.equal((await runtime.resume(payload)).reason, "unresolvable");
     assert.equal(launches.length, 0);
@@ -129,17 +180,20 @@ describe("session history resume owner", () => {
 
   it("serializes identical raw session ids across Claude profiles because live identity cannot distinguish them", async () => {
     const customConfigDir = path.join(root, "custom-claude");
-    const custom = recordSessionHistoryFromStateBody({
-      agent_id: identity.agentId,
-      session_id: identity.sessionId,
-      event: "UserPromptSubmit",
-      state: "working",
-      cwd: root,
-    }, {
-      historyDir: path.join(root, "history"),
-      eventAt: clock + 1,
-      env: { CLAUDE_CONFIG_DIR: customConfigDir },
-    });
+    const custom = recordSessionHistoryFromStateBody(
+      {
+        agent_id: identity.agentId,
+        session_id: identity.sessionId,
+        event: "UserPromptSubmit",
+        state: "working",
+        cwd: root,
+      },
+      {
+        historyDir: path.join(root, "history"),
+        eventAt: clock + 1,
+        env: { CLAUDE_CONFIG_DIR: customConfigDir },
+      }
+    );
     const rows = await runtime.getHistory();
     assert.equal(rows.length, 2);
     const customPayload = { agentId: identity.agentId, historyKey: custom.record.historyKey };
@@ -161,7 +215,10 @@ describe("session history resume owner", () => {
         ? { kind: "custom", configDir: customConfigDir }
         : { kind: "default", configDir: null }
     );
-    assert.deepEqual((await runtime.getHistory()).map((row) => row.resumePending), [true, true]);
+    assert.deepEqual(
+      (await runtime.getHistory()).map((row) => row.resumePending),
+      [true, true]
+    );
   });
 
   it("coalesces concurrent getHistory() calls and excludes sessions that become live mid-flight", async (t) => {
@@ -170,13 +227,17 @@ describe("session history resume owner", () => {
     let historyReads = 0;
     let releaseRead;
     let readStarted;
-    const readStartedPromise = new Promise((resolve) => { readStarted = resolve; });
+    const readStartedPromise = new Promise((resolve) => {
+      readStarted = resolve;
+    });
 
     t.mock.method(fs.promises, "readdir", async (dir, ...args) => {
       if (path.resolve(String(dir)) === historyDir) {
         historyReads += 1;
         readStarted();
-        await new Promise((resolve) => { releaseRead = resolve; });
+        await new Promise((resolve) => {
+          releaseRead = resolve;
+        });
       }
       return realReaddir(dir, ...args);
     });
@@ -211,14 +272,18 @@ describe("session history resume owner", () => {
     let historyReads = 0;
     let releaseFirstRead;
     let firstReadStarted;
-    const firstReadStartedPromise = new Promise((resolve) => { firstReadStarted = resolve; });
+    const firstReadStartedPromise = new Promise((resolve) => {
+      firstReadStarted = resolve;
+    });
 
     t.mock.method(fs.promises, "readdir", async (dir, ...args) => {
       if (path.resolve(String(dir)) === historyDir) {
         historyReads += 1;
         if (historyReads === 1) {
           firstReadStarted();
-          await new Promise((resolve) => { releaseFirstRead = resolve; });
+          await new Promise((resolve) => {
+            releaseFirstRead = resolve;
+          });
         }
       }
       return realReaddir(dir, ...args);
