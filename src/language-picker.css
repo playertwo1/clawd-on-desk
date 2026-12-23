@@ -140,17 +140,23 @@
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .language-picker-option.selected {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-text, #ad4321);
   font-weight: 600;
 }
 .language-picker-option.selected::before {
-  background: var(--accent);
+  background: var(--accent-text, #ad4321);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 @media (prefers-color-scheme: dark) {
   .language-picker-menu {
     box-shadow: 0 14px 34px rgba(0, 0, 0, 0.36), 0 3px 8px rgba(0, 0, 0, 0.22);
+  }
+  .language-picker-option.selected {
+    color: #f09a7a;
+  }
+  .language-picker-option.selected::before {
+    background: #f09a7a;
   }
 }
 @media (prefers-reduced-motion: reduce) {

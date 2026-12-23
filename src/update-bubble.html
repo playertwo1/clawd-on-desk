@@ -5,6 +5,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
 <title>Clawd Software Update</title>
 <link rel="stylesheet" href="a11y-base.css">
+<link rel="stylesheet" href="focus-tokens.css">
+<link rel="stylesheet" href="theme-tokens.css">
+<link rel="stylesheet" href="bubble-tokens.css">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body {
@@ -115,7 +118,7 @@ body { padding: 6px; }
   box-shadow: 0 6px 22px rgba(153, 27, 27, 0.2), var(--card-inset, none);
 }
 .card[data-mode="error"] .title {
-  color: #d15a5a;
+  color: var(--danger-text);
   font-weight: 700;
 }
 .card.visible {
@@ -154,11 +157,11 @@ body { padding: 6px; }
   text-transform: uppercase;
   background: #52525b;
 }
-.pill[data-mode="checking"] { background: #5a9eab; }
-.pill[data-mode="available"] { background: #5b8dd9; }
-.pill[data-mode="downloading"] { background: #d97757; }
-.pill[data-mode="ready"] { background: #5a9e6f; }
-.pill[data-mode="error"] { background: #d15a5a; }
+.pill[data-mode="checking"] { background: var(--pill-teal); color: var(--pill-text); }
+.pill[data-mode="available"] { background: var(--pill-blue); color: var(--pill-text); }
+.pill[data-mode="downloading"] { background: var(--pill-orange); color: var(--pill-text); }
+.pill[data-mode="ready"] { background: var(--pill-green); color: var(--pill-text); }
+.pill[data-mode="error"] { background: var(--pill-danger); color: var(--pill-text); }
 
 .message {
   font-size: 13px;
@@ -234,11 +237,11 @@ body { padding: 6px; }
 .btn:active:not(:disabled) { transform: scale(0.96); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-primary {
-  background: #d97757;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .btn-primary:hover:not(:disabled) {
-  background: var(--primary-hover-bg);
+  background: var(--accent-hover);
 }
 .btn-secondary {
   background: var(--deny-bg);

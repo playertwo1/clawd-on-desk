@@ -199,47 +199,48 @@
     let sliderMax = TEXT_SCALE_UI_MAX;
     let sliderStep = TEXT_SCALE_UI_STEP;
 
-    const row = document.createElement("div");
-    row.className = "row";
-    row.innerHTML =
-      `<div class="row-text">` +
-      `<span class="row-label"></span>` +
-      `<span class="row-desc"></span>` +
-      `</div>` +
-      `<div class="row-control volume-control text-scale-control">` +
-      `<input type="range" class="volume-slider text-scale-slider"` +
-      ` min="${sliderMin}" max="${sliderMax}" step="${sliderStep}" />` +
-      `<button type="button" class="volume-readout text-scale-readout"></button>` +
-      `</div>`;
-    row.querySelector(".row-label").textContent = t("rowTextScale");
-    row.querySelector(".row-desc").textContent = t("rowTextScaleDesc");
-
-    const slider = row.querySelector(".text-scale-slider");
-    const readout = row.querySelector(".text-scale-readout");
-    const control = row.querySelector(".text-scale-control");
-    readout.title = t("textScaleResetTitle");
+    const sliderRow = helpers.buildSliderRow({
+      label: t("rowTextScale"),
+      description: t("rowTextScaleDesc"),
+      controlClassName: "volume-control text-scale-control",
+      sliderClassName: "volume-slider text-scale-slider",
+      min: sliderMin,
+      max: sliderMax,
+      step: sliderStep,
+      value: TEXT_SCALE_UI_DEFAULT,
+      fillCssVar: "--volume-fill",
+      formatValueText: (pct) => `${pct}%`,
+      readout: {
+        interactive: true,
+        className: "volume-readout text-scale-readout",
+        title: t("textScaleResetTitle"),
+        formatText: (pct) => `${pct}%`,
+        formatAriaLabel: (_pct, { text }) => `${t("textScaleResetTitle")} (${text})`,
+      },
+    });
+    const row = sliderRow.element;
+    const slider = sliderRow.sliderElement;
+    const readout = sliderRow.readoutElement;
+    const control = sliderRow.controlElement;
 
     function applySliderBounds(context) {
       if (!context || typeof context !== "object") return;
       const nextMin = Number(context.min);
       const nextMax = Number(context.max);
       const nextStep = Number(context.step);
+      const nextBounds = {};
       if (Number.isFinite(nextMin) && Number.isFinite(nextMax) && nextMax > nextMin) {
         sliderMin = Math.round(nextMin);
         sliderMax = Math.round(nextMax);
-        slider.min = String(sliderMin);
-        slider.max = String(sliderMax);
-        if (typeof slider.setAttribute === "function") {
-          slider.setAttribute("min", String(sliderMin));
-          slider.setAttribute("max", String(sliderMax));
-        }
+        nextBounds.min = sliderMin;
+        nextBounds.max = sliderMax;
       }
       if (Number.isFinite(nextStep) && nextStep > 0) {
         sliderStep = Math.round(nextStep);
-        slider.step = String(sliderStep);
-        if (typeof slider.setAttribute === "function") {
-          slider.setAttribute("step", String(sliderStep));
-        }
+        nextBounds.step = sliderStep;
+      }
+      if (Object.keys(nextBounds).length > 0) {
+        sliderRow.setBounds(nextBounds);
       }
     }
 
@@ -260,11 +261,7 @@
     }
 
     function paint(pct) {
-      slider.value = String(pct);
-      const span = sliderMax - sliderMin;
-      const fill = span > 0 ? ((pct - sliderMin) / span) * 100 : 0;
-      slider.style.setProperty("--volume-fill", `${fill}%`);
-      readout.textContent = `${pct}%`;
+      sliderRow.setValue(pct);
     }
 
     function snapTextScalePct(raw) {

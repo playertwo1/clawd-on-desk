@@ -106,6 +106,19 @@ core.ops.installRenderHooks({
   content: renderContent,
 });
 
+let bootstrapApplied = false;
+let pendingRequestedTab = null;
+
+function isSelectableSidebarTab(tab) {
+  if (typeof tab !== "string" || !tab) return false;
+  const entry = SIDEBAR_TABS.find((item) => item.id === tab);
+  if (!entry || entry.available !== true) return false;
+  if (core && core.tabs && Object.keys(core.tabs).length > 0) {
+    return Boolean(core.tabs[tab]);
+  }
+  return true;
+}
+
 globalThis.ClawdSettingsTabGeneral.init(core);
 globalThis.ClawdSettingsTabPet.init(core);
 globalThis.ClawdSettingsTabNotifications.init(core);
@@ -129,10 +142,14 @@ if (globalThis.ClawdSettingsTabMobile) globalThis.ClawdSettingsTabMobile.init(co
 
 core.ops.restoreNavigationState();
 function selectRequestedTab(tab) {
-  if (tab === "recap" || tab === "sessions") {
-    core.ops.selectTab(tab, { persist: false });
+  if (!isSelectableSidebarTab(tab)) return false;
+  if (!bootstrapApplied) {
+    pendingRequestedTab = tab;
   }
+  core.ops.selectTab(tab, { persist: false });
+  return true;
 }
+core.ops.selectRequestedTab = selectRequestedTab;
 if (window.settingsAPI && typeof window.settingsAPI.onRequestedTab === "function") {
   window.settingsAPI.onRequestedTab(selectRequestedTab);
 }
@@ -345,7 +362,13 @@ function loadSettingsBootstrap() {
       core.runtime.petMouthAccessoryOptions = Array.isArray(petMouthAccessoryOptions)
         ? petMouthAccessoryOptions
         : [];
+      bootstrapApplied = true;
       core.ops.applyBootstrap(snapshot);
+      if (pendingRequestedTab && isSelectableSidebarTab(pendingRequestedTab)) {
+        const requested = pendingRequestedTab;
+        pendingRequestedTab = null;
+        core.ops.selectTab(requested, { persist: false });
+      }
       return true;
     })
     .catch((err) => {

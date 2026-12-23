@@ -8,9 +8,15 @@ const test = require("node:test");
 const { i18n, SUPPORTED_LANGS } = require("../src/i18n");
 
 class FakeClassList {
-  constructor(element) { this.element = element; }
-  _set() { return new Set(this.element.className.split(/\s+/).filter(Boolean)); }
-  _commit(set) { this.element.className = [...set].join(" "); }
+  constructor(element) {
+    this.element = element;
+  }
+  _set() {
+    return new Set(this.element.className.split(/\s+/).filter(Boolean));
+  }
+  _commit(set) {
+    this.element.className = [...set].join(" ");
+  }
   add(...names) {
     const set = this._set();
     for (const name of names) set.add(name);
@@ -29,7 +35,9 @@ class FakeClassList {
     this._commit(set);
     return shouldAdd;
   }
-  contains(name) { return this._set().has(name); }
+  contains(name) {
+    return this._set().has(name);
+  }
 }
 
 class FakeElement {
@@ -47,7 +55,11 @@ class FakeElement {
     this.disabled = false;
     this.style = {};
   }
-  appendChild(child) { child.parentNode = this; this.children.push(child); return child; }
+  appendChild(child) {
+    child.parentNode = this;
+    this.children.push(child);
+    return child;
+  }
   replaceChildren(...children) {
     const document = this.ownerDocument;
     if (document && document.activeElement !== this && this.contains(document.activeElement)) {
@@ -57,10 +69,18 @@ class FakeElement {
     this.children = children;
     for (const child of children) child.parentNode = this;
   }
-  setAttribute(name, value) { this.attributes[name] = String(value); }
-  getAttribute(name) { return this.attributes[name] ?? null; }
-  hasAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attributes, name); }
-  removeAttribute(name) { delete this.attributes[name]; }
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+  }
+  getAttribute(name) {
+    return this.attributes[name] ?? null;
+  }
+  hasAttribute(name) {
+    return Object.prototype.hasOwnProperty.call(this.attributes, name);
+  }
+  removeAttribute(name) {
+    delete this.attributes[name];
+  }
   addEventListener(name, listener) {
     if (!this.listeners.has(name)) this.listeners.set(name, []);
     this.listeners.get(name).push(listener);
@@ -73,7 +93,9 @@ class FakeElement {
     if (!selector.startsWith(".")) return null;
     return byClass(this, selector.slice(1))[0] || null;
   }
-  contains(target) { return target === this || descendants(this).includes(target); }
+  contains(target) {
+    return target === this || descendants(this).includes(target);
+  }
   closest(selector) {
     if (!selector.startsWith(".")) return null;
     const className = selector.slice(1);
@@ -85,7 +107,9 @@ class FakeElement {
     return null;
   }
   replaceWith() {}
-  focus() { if (this.ownerDocument) this.ownerDocument.activeElement = this; }
+  focus() {
+    if (this.ownerDocument) this.ownerDocument.activeElement = this;
+  }
   select() {}
 }
 
@@ -124,8 +148,9 @@ function descendants(root) {
 }
 
 function byClass(root, className) {
-  return descendants(root).filter((element) =>
-    element.classList && element.classList.contains(className));
+  return descendants(root).filter(
+    (element) => element.classList && element.classList.contains(className)
+  );
 }
 
 async function flush() {
@@ -143,8 +168,10 @@ function translations() {
     dashboardOpenFolder: "Open Folder",
     sessionFocusUnavailableRemote: "Remote sessions cannot focus a terminal on this computer.",
     sessionFocusUnavailableWebui: "WebUI sessions do not have a local terminal window.",
-    sessionFocusUnavailableMissingTerminalInfo: "This session did not provide terminal window information.",
-    sessionFocusUnavailableCodexProfile: "Switch to this profile in Codex before opening the session.",
+    sessionFocusUnavailableMissingTerminalInfo:
+      "This session did not provide terminal window information.",
+    sessionFocusUnavailableCodexProfile:
+      "Switch to this profile in Codex before opening the session.",
     sessionOpenFolderFailed: "Could not open folder: {reason}",
     sessionOpenFolderUnavailable: "This folder is no longer available.",
     sessionJustNow: "now",
@@ -159,7 +186,8 @@ function translations() {
     sessionAutomationAutoTools: "Auto-allow tools",
     sessionAutomationUnavailableValue: "Unavailable",
     sessionAutomationUnavailable: "Per-session settings unavailable.",
-    sessionAutomationUnavailableCodexDesktop: "Codex Desktop does not support per-session permission settings yet.",
+    sessionAutomationUnavailableCodexDesktop:
+      "Codex Desktop does not support per-session permission settings yet.",
     sessionAutomationChangeFailed: "Could not update session automation.",
     sessionAutomationOrphansTitle: "Ended or hidden sessions",
     sessionAutomationOrphansHint: "These overrides remain active until revoked.",
@@ -205,12 +233,7 @@ async function loadDashboard(
   kimiOptions = {},
   runtimeOptions = {}
 ) {
-  const document = createDocument([
-    "title",
-    "count",
-    "content",
-    "quotaSummary",
-  ]);
+  const document = createDocument(["title", "count", "content", "quotaSummary"]);
   const counters = {
     createdElements: 0,
     createdTextNodes: 0,
@@ -235,12 +258,17 @@ async function loadDashboard(
   };
 
   let currentNow = Number.isFinite(runtimeOptions.now) ? runtimeOptions.now : null;
-  const ContextDate = currentNow !== null
-    ? class extends Date {
-      constructor(...args) { super(...(args.length ? args : [currentNow])); }
-      static now() { return currentNow; }
-    }
-    : Date;
+  const ContextDate =
+    currentNow !== null
+      ? class extends Date {
+          constructor(...args) {
+            super(...(args.length ? args : [currentNow]));
+          }
+          static now() {
+            return currentNow;
+          }
+        }
+      : Date;
   const trackedJSON = {
     parse: JSON.parse,
     stringify: (...args) => {
@@ -256,7 +284,9 @@ async function loadDashboard(
   let snapshotListener = null;
   const api = {
     onLangChange: () => {},
-    onSessionSnapshot: (listener) => { snapshotListener = listener; },
+    onSessionSnapshot: (listener) => {
+      snapshotListener = listener;
+    },
     getI18n: async () => ({ lang: "en", translations: translations() }),
     getSnapshot: async () => ({
       sessions,
@@ -282,38 +312,59 @@ async function loadDashboard(
         ? automationResult("clear", payload)
         : automationResult;
     },
-    getKimiQuotaStatus: async () => kimiOptions.status || {
-      status: "ok",
-      configured: false,
-      decryptable: false,
-      collectionEnabled: false,
-      agentEnabled: true,
-    },
+    getKimiQuotaStatus: async () =>
+      kimiOptions.status || {
+        status: "ok",
+        configured: false,
+        decryptable: false,
+        collectionEnabled: false,
+        agentEnabled: true,
+      },
     refreshKimiQuota: async () => {
       kimiRefreshCalls.push(true);
       return kimiOptions.refreshResult || { status: "ok" };
     },
   };
   if (runtimeOptions.history !== undefined) {
-    api.getSessionHistory = async () => (
-      typeof runtimeOptions.history === "function" ? runtimeOptions.history() : runtimeOptions.history
-    );
-    api.resumeSession = async () => (
+    api.getSessionHistory = async () =>
+      typeof runtimeOptions.history === "function"
+        ? runtimeOptions.history()
+        : runtimeOptions.history;
+    api.resumeSession = async () =>
       typeof runtimeOptions.resumeResult === "function"
         ? runtimeOptions.resumeResult()
-        : (runtimeOptions.resumeResult || { status: "submitted", retryAt: ContextDate.now() + 30_000 })
-    );
+        : runtimeOptions.resumeResult || {
+            status: "submitted",
+            retryAt: ContextDate.now() + 30_000,
+          };
   }
   const context = vm.createContext({
-    window: { dashboardAPI: api }, document, console, Intl, Date: ContextDate, JSON: trackedJSON,
-    setInterval: (callback) => { renderInterval = callback; return 1; },
+    window: { dashboardAPI: api },
+    document,
+    console,
+    Intl,
+    Date: ContextDate,
+    JSON: trackedJSON,
+    setInterval: (callback) => {
+      renderInterval = callback;
+      return 1;
+    },
     setTimeout,
     clearTimeout,
     requestAnimationFrame: (cb) => cb(),
   });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "session-focus-unavailable.js"), "utf8"), context);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "language-picker.js"), "utf8"), context);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "dashboard-renderer.js"), "utf8"), context);
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "src", "session-focus-unavailable.js"), "utf8"),
+    context
+  );
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "src", "language-picker.js"), "utf8"),
+    context
+  );
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "src", "dashboard-renderer.js"), "utf8"),
+    context
+  );
   await flush();
   return {
     root: contentEl,
@@ -333,7 +384,9 @@ async function loadDashboard(
       currentNow += ms;
       return currentNow;
     },
-    tickRender: () => { if (renderInterval) renderInterval(); },
+    tickRender: () => {
+      if (renderInterval) renderInterval();
+    },
     pushSnapshot: (nextSnapshot) => {
       if (snapshotListener) snapshotListener(nextSnapshot);
     },
@@ -348,7 +401,9 @@ async function loadHud(sessions, openResult = { status: "ok" }) {
   let feedbackTimeout = null;
   const api = {
     onLangChange: () => {},
-    onSessionSnapshot: (listener) => { snapshotListener = listener; },
+    onSessionSnapshot: (listener) => {
+      snapshotListener = listener;
+    },
     getI18n: async () => ({ lang: "en", translations: translations() }),
     openSessionFolder: async (...args) => {
       openCalls.push(args);
@@ -360,23 +415,41 @@ async function loadHud(sessions, openResult = { status: "ok" }) {
     setPinned: () => {},
   };
   const context = vm.createContext({
-    window: { sessionHudAPI: api }, document, console, Date,
+    window: { sessionHudAPI: api },
+    document,
+    console,
+    Date,
     setInterval: () => 0,
-    setTimeout: (callback) => { feedbackTimeout = callback; return 1; },
-    clearTimeout: () => { feedbackTimeout = null; },
+    setTimeout: (callback) => {
+      feedbackTimeout = callback;
+      return 1;
+    },
+    clearTimeout: () => {
+      feedbackTimeout = null;
+    },
   });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "session-focus-unavailable.js"), "utf8"), context);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "session-hud-tagged-fallback.js"), "utf8"), context);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "session-hud-renderer.js"), "utf8"), context);
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "src", "session-focus-unavailable.js"), "utf8"),
+    context
+  );
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "src", "session-hud-tagged-fallback.js"), "utf8"),
+    context
+  );
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "src", "session-hud-renderer.js"), "utf8"),
+    context
+  );
   await flush();
   snapshotListener({ sessions, orderedIds: sessions.map((entry) => entry.id) });
   return {
     root: document.elements.get("hud"),
     openCalls,
-    pushSnapshot: (nextSessions = sessions) => snapshotListener({
-      sessions: nextSessions,
-      orderedIds: nextSessions.map((entry) => entry.id),
-    }),
+    pushSnapshot: (nextSessions = sessions) =>
+      snapshotListener({
+        sessions: nextSessions,
+        orderedIds: nextSessions.map((entry) => entry.id),
+      }),
     expireFeedback: async () => {
       const callback = feedbackTimeout;
       feedbackTimeout = null;
@@ -393,18 +466,27 @@ test("Dashboard renders local/remote/webui reasons and only local folder action"
     session("webui", { platform: "webui" }),
   ]);
   assert.strictEqual(byClass(root, "card-unfocusable").length, 3);
-  assert.deepStrictEqual(byClass(root, "focus-unavailable-reason").map((el) => el.textContent), [
-    "This session did not provide terminal window information.",
-    "Remote sessions cannot focus a terminal on this computer.",
-    "WebUI sessions do not have a local terminal window.",
-  ]);
+  assert.deepStrictEqual(
+    byClass(root, "focus-unavailable-reason").map((el) => el.textContent),
+    [
+      "This session did not provide terminal window information.",
+      "Remote sessions cannot focus a terminal on this computer.",
+      "WebUI sessions do not have a local terminal window.",
+    ]
+  );
 
   const cards = byClass(root, "card");
-  const jumpButtons = (card) => descendants(card)
-    .filter((el) => el.tagName === "BUTTON" && el.textContent === "Jump");
-  assert.deepStrictEqual(jumpButtons(cards[0]).map((button) => button.disabled), [true]);
+  const jumpButtons = (card) =>
+    descendants(card).filter((el) => el.tagName === "BUTTON" && el.textContent === "Jump");
+  assert.deepStrictEqual(
+    jumpButtons(cards[0]).map((button) => button.disabled),
+    [true]
+  );
   assert.deepStrictEqual(jumpButtons(cards[1]), []);
-  assert.deepStrictEqual(jumpButtons(cards[2]).map((button) => button.disabled), [true]);
+  assert.deepStrictEqual(
+    jumpButtons(cards[2]).map((button) => button.disabled),
+    [true]
+  );
   assert.strictEqual(byClass(root, "open-folder-button").length, 1);
 });
 
@@ -416,7 +498,10 @@ test("HUD and Dashboard render context usage with a percentage alone", async () 
   assert.equal(chip?.title, "37%");
 
   const dashboard = await loadDashboard(rows);
-  assert.deepEqual(byClass(dashboard.root, "context-usage-row").map((row) => row.textContent), ["Context usage: 37%"]);
+  assert.deepEqual(
+    byClass(dashboard.root, "context-usage-row").map((row) => row.textContent),
+    ["Context usage: 37%"]
+  );
 });
 
 test("Dashboard labels a DSH desktop target as opening the app, not the terminal", async () => {
@@ -426,8 +511,9 @@ test("Dashboard labels a DSH desktop target as opening the app, not the terminal
       focusTarget: { type: "dsh-desktop", url: "dsh://open" },
     }),
   ]);
-  const openButtons = descendants(root)
-    .filter((el) => el.tagName === "BUTTON" && el.textContent === "Open DeepSeek Harness");
+  const openButtons = descendants(root).filter(
+    (el) => el.tagName === "BUTTON" && el.textContent === "Open DeepSeek Harness"
+  );
   assert.strictEqual(openButtons.length, 1);
   assert.strictEqual(openButtons[0].disabled, false);
   assert.strictEqual(
@@ -480,29 +566,37 @@ test("Dashboard renders no Kimi quota section or refresh for a disconnected key"
 });
 
 test("Dashboard quota bars apply the same warn and hot boundaries as Orbit", async () => {
-  const dashboard = await loadDashboard([], { status: "ok" }, {
-    accountQuota: [{
-      host: null,
-      claudeQuota: {
-        lastSeenAt: Date.now(),
-        group: {
-          claudeFiveHour: { usedPercent: 59 },
-          claudeWeekly: { usedPercent: 60 },
+  const dashboard = await loadDashboard(
+    [],
+    { status: "ok" },
+    {
+      accountQuota: [
+        {
+          host: null,
+          claudeQuota: {
+            lastSeenAt: Date.now(),
+            group: {
+              claudeFiveHour: { usedPercent: 59 },
+              claudeWeekly: { usedPercent: 60 },
+            },
+          },
+          codexQuota: {
+            lastSeenAt: Date.now(),
+            group: {
+              codexFiveHour: { usedPercent: 85 },
+              codexWeekly: { usedPercent: 86 },
+            },
+          },
         },
-      },
-      codexQuota: {
-        lastSeenAt: Date.now(),
-        group: {
-          codexFiveHour: { usedPercent: 85 },
-          codexWeekly: { usedPercent: 86 },
-        },
-      },
-    }],
-  });
+      ],
+    }
+  );
 
   const classesByWidth = new Map(
-    byClass(dashboard.quotaSummary, "quota-bar-fill")
-      .map((fill) => [fill.style.width, fill.className])
+    byClass(dashboard.quotaSummary, "quota-bar-fill").map((fill) => [
+      fill.style.width,
+      fill.className,
+    ])
   );
   assert.match(classesByWidth.get("59%"), /\bsev-ok\b/);
   assert.match(classesByWidth.get("60%"), /\bsev-warn\b/);
@@ -536,7 +630,10 @@ test("Dashboard keeps curated labels for built-in agents", async () => {
 });
 
 test("Dashboard folder click sends only id and exposes open failure", async () => {
-  const { root, openCalls } = await loadDashboard([session("local")], { status: "error", message: "denied" });
+  const { root, openCalls } = await loadDashboard([session("local")], {
+    status: "error",
+    message: "denied",
+  });
   await byClass(root, "open-folder-button")[0].dispatch("click");
   assert.deepStrictEqual(openCalls, [["local"]]);
   const feedback = byClass(root, "session-action-feedback")[0];
@@ -547,7 +644,9 @@ test("Dashboard folder click sends only id and exposes open failure", async () =
 
 test("Dashboard preserves folder pending and failure state across interval renders", async () => {
   let resolveOpen;
-  const pendingResult = new Promise((resolve) => { resolveOpen = resolve; });
+  const pendingResult = new Promise((resolve) => {
+    resolveOpen = resolve;
+  });
   const { root, openCalls, tickRender } = await loadDashboard(
     [session("local")],
     () => pendingResult
@@ -598,10 +697,12 @@ test("Dashboard session automation sends only sessionId/mode and exact grantId",
   assert.strictEqual(byClass(pickers[1], "language-picker-option").length, 2);
   assert.strictEqual(byClass(root, "session-automation-readonly").length, 1);
 
-  const askOption = byClass(pickers[0], "language-picker-option")
-    .find((option) => option.textContent === "Always ask");
-  const inheritOption = byClass(pickers[1], "language-picker-option")
-    .find((option) => option.textContent === "Follow global");
+  const askOption = byClass(pickers[0], "language-picker-option").find(
+    (option) => option.textContent === "Always ask"
+  );
+  const inheritOption = byClass(pickers[1], "language-picker-option").find(
+    (option) => option.textContent === "Follow global"
+  );
   await askOption.dispatch("click");
   await flush();
   await inheritOption.dispatch("click");
@@ -622,8 +723,9 @@ test("Dashboard refreshes a closed focused automation picker before an immediate
   const harness = await loadDashboard([initial]);
   const firstPicker = byClass(harness.root, "session-automation-picker")[0];
   const firstTrigger = byClass(firstPicker, "language-picker-trigger")[0];
-  const autoToolsOption = byClass(firstPicker, "language-picker-option")
-    .find((option) => option.textContent === "Auto-allow tools");
+  const autoToolsOption = byClass(firstPicker, "language-picker-option").find(
+    (option) => option.textContent === "Auto-allow tools"
+  );
 
   await firstTrigger.dispatch("click");
   await autoToolsOption.dispatch("click");
@@ -642,9 +744,14 @@ test("Dashboard refreshes a closed focused automation picker before an immediate
 
   const refreshedPicker = byClass(harness.root, "session-automation-picker")[0];
   const refreshedTrigger = byClass(refreshedPicker, "language-picker-trigger")[0];
-  assert.strictEqual(harness.document.activeElement, refreshedTrigger, "snapshot refresh retains focus on the current control");
-  const inheritOption = byClass(refreshedPicker, "language-picker-option")
-    .find((option) => option.textContent === "Follow global");
+  assert.strictEqual(
+    harness.document.activeElement,
+    refreshedTrigger,
+    "snapshot refresh retains focus on the current control"
+  );
+  const inheritOption = byClass(refreshedPicker, "language-picker-option").find(
+    (option) => option.textContent === "Follow global"
+  );
   await refreshedTrigger.dispatch("click");
   await inheritOption.dispatch("click");
   await flush();
@@ -668,10 +775,7 @@ test("Dashboard renders unsupported Codex Desktop automation as an explained rea
   ]);
 
   assert.strictEqual(byClass(root, "session-automation-picker").length, 0);
-  assert.strictEqual(
-    byClass(root, "session-automation-readonly")[0].textContent,
-    "Unavailable"
-  );
+  assert.strictEqual(byClass(root, "session-automation-readonly")[0].textContent, "Unavailable");
   assert.strictEqual(
     byClass(root, "session-automation-unavailable")[0].textContent,
     "Codex Desktop does not support per-session permission settings yet."
@@ -695,10 +799,18 @@ test("Dashboard preserves a closed picker focus across ticks and snapshots witho
   });
   const rebuilt = byClass(harness.root, "language-picker-trigger")[0];
   assert.notStrictEqual(rebuilt, trigger, "snapshot updates rebuild the card tree");
-  assert.strictEqual(harness.document.activeElement, rebuilt, "focus restores onto the rebuilt trigger");
+  assert.strictEqual(
+    harness.document.activeElement,
+    rebuilt,
+    "focus restores onto the rebuilt trigger"
+  );
   harness.pushSnapshot({ sessions: [], groups: [] });
   assert.strictEqual(byClass(harness.root, "session-automation-picker").length, 0);
-  assert.strictEqual(harness.document.activeElement, harness.document.body, "a removed session cannot regain focus");
+  assert.strictEqual(
+    harness.document.activeElement,
+    harness.document.body,
+    "a removed session cannot regain focus"
+  );
 });
 
 test("Dashboard releases the menu refresh guard after keyboard focus moves outside", async () => {
@@ -712,48 +824,80 @@ test("Dashboard releases the menu refresh guard after keyboard focus moves outsi
   const outside = byClass(harness.root, "actions")[0].children[0];
   outside.focus();
   const newer = session("new", { agentId: "codex" });
-  harness.pushSnapshot({ sessions: [configured, newer], groups: [{ host: "", ids: [configured.id, newer.id] }] });
+  harness.pushSnapshot({
+    sessions: [configured, newer],
+    groups: [{ host: "", ids: [configured.id, newer.id] }],
+  });
   assert.strictEqual(byClass(harness.root, "card").length, 2);
   assert.strictEqual(picker.classList.contains("open"), false);
 });
 
 test("Dashboard hides unsupported non-Codex rows while retaining exact grant revocation", async () => {
   const sessions = ["pi", "qoder", "zcode", "deepseek-harness", "claude-code"].map((agentId) =>
-    session(agentId, { agentId, canConfigureSessionAutomation: false }));
+    session(agentId, { agentId, canConfigureSessionAutomation: false })
+  );
   const harness = await loadDashboard(sessions);
   assert.strictEqual(byClass(harness.root, "session-automation-row").length, 0);
-  const retained = session("retained", { agentId: "pi", canConfigureSessionAutomation: false,
-    sessionAutomationMode: "auto-tools", sessionAutomationGrantId: "retained-grant" });
+  const retained = session("retained", {
+    agentId: "pi",
+    canConfigureSessionAutomation: false,
+    sessionAutomationMode: "auto-tools",
+    sessionAutomationGrantId: "retained-grant",
+  });
   harness.pushSnapshot({ sessions: [retained], groups: [{ host: "", ids: [retained.id] }] });
   const picker = byClass(harness.root, "session-automation-picker")[0];
-  await byClass(picker, "language-picker-option").find(option => option.textContent === "Follow global").dispatch("click");
+  await byClass(picker, "language-picker-option")
+    .find((option) => option.textContent === "Follow global")
+    .dispatch("click");
   await flush();
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.automationCalls)), [["clear", { grantId: "retained-grant" }]]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(harness.automationCalls)), [
+    ["clear", { grantId: "retained-grant" }],
+  ]);
 });
 
 test("Dashboard labels only known Desktop originators as Codex Desktop", async () => {
   const { isCodexDesktopOriginator } = require("../hooks/codex-originator");
-  for (const originator of ["codex desktop", " CODEX_WORK_DESKTOP ", "codex_vscode", "codex-exec", "unknown", null]) {
-    const harness = await loadDashboard([session("unsupported", { agentId: "codex",
-      canConfigureSessionAutomation: false, codexOriginator: originator,
-      sessionAutomationDisabledReason: "unsupported-codex-session-source" })]);
-    assert.strictEqual(byClass(harness.root, "session-automation-unavailable")[0].textContent,
+  for (const originator of [
+    "codex desktop",
+    " CODEX_WORK_DESKTOP ",
+    "codex_vscode",
+    "codex-exec",
+    "unknown",
+    null,
+  ]) {
+    const harness = await loadDashboard([
+      session("unsupported", {
+        agentId: "codex",
+        canConfigureSessionAutomation: false,
+        codexOriginator: originator,
+        sessionAutomationDisabledReason: "unsupported-codex-session-source",
+      }),
+    ]);
+    assert.strictEqual(
+      byClass(harness.root, "session-automation-unavailable")[0].textContent,
       isCodexDesktopOriginator(originator)
         ? translations().sessionAutomationUnavailableCodexDesktop
-        : translations().sessionAutomationUnavailable);
+        : translations().sessionAutomationUnavailable
+    );
   }
 });
 
 test("Dashboard renders and revokes an orphan grant by exact grantId", async () => {
-  const { root, automationCalls } = await loadDashboard([], { status: "ok" }, {
-    sessionAutomationOrphans: [{
-      agentId: "claude-code",
-      sessionId: "ended",
-      mode: "auto-tools",
-      displayLabel: "Ended project",
-      sessionAutomationGrantId: "grant-orphan",
-    }],
-  });
+  const { root, automationCalls } = await loadDashboard(
+    [],
+    { status: "ok" },
+    {
+      sessionAutomationOrphans: [
+        {
+          agentId: "claude-code",
+          sessionId: "ended",
+          mode: "auto-tools",
+          displayLabel: "Ended project",
+          sessionAutomationGrantId: "grant-orphan",
+        },
+      ],
+    }
+  );
 
   assert.strictEqual(byClass(root, "automation-orphan-card").length, 1);
   assert.strictEqual(byClass(root, "automation-orphan-title")[0].textContent, "Ended project");
@@ -776,8 +920,9 @@ test("Dashboard keeps session automation failure feedback visible across ticks a
     { status: "full" }
   );
   const picker = byClass(root, "session-automation-picker")[0];
-  const autoToolsOption = byClass(picker, "language-picker-option")
-    .find((option) => option.textContent === "Auto-allow tools");
+  const autoToolsOption = byClass(picker, "language-picker-option").find(
+    (option) => option.textContent === "Auto-allow tools"
+  );
   await autoToolsOption.dispatch("click");
   await flush();
 
@@ -799,7 +944,10 @@ test("Dashboard keeps session automation failure feedback visible across ticks a
   });
   const refreshedPicker = byClass(root, "session-automation-picker")[0];
   assert.notStrictEqual(refreshedPicker, picker);
-  assert.strictEqual(byClass(refreshedPicker, "language-picker-value")[0].textContent, "Follow global");
+  assert.strictEqual(
+    byClass(refreshedPicker, "language-picker-value")[0].textContent,
+    "Follow global"
+  );
   assert.strictEqual(
     byClass(root, "session-automation-feedback")[0].textContent,
     "Could not update session automation."
@@ -807,13 +955,15 @@ test("Dashboard keeps session automation failure feedback visible across ticks a
 });
 
 test("completed temporary chat preference changes HUD rows while Dashboard keeps the same sessions", async () => {
-  const rows = [session("active", { state: "working" }),
-    session("completed-temporary", { badge: "done", hudHiddenByPreference: true })];
+  const rows = [
+    session("active", { state: "working" }),
+    session("completed-temporary", { badge: "done", hudHiddenByPreference: true }),
+  ];
   const hud = await loadHud(rows);
   assert.strictEqual(byClass(hud.root, "row").length, 1);
   const dashboard = await loadDashboard(rows);
   assert.strictEqual(byClass(dashboard.root, "card").length, 2);
-  hud.pushSnapshot(rows.map(row => ({ ...row, hudHiddenByPreference: false })));
+  hud.pushSnapshot(rows.map((row) => ({ ...row, hudHiddenByPreference: false })));
   assert.strictEqual(byClass(hud.root, "row").length, 2);
 });
 
@@ -824,12 +974,15 @@ test("HUD unfocusable click explains why and offers folder only for local non-we
     session("webui", { platform: "webui" }),
   ]);
   const rows = byClass(root, "row-unfocusable");
-  assert.deepStrictEqual(rows.map((row) => row.title), [
-    "This session did not provide terminal window information.",
-    "Remote sessions cannot focus a terminal on this computer.",
-    "WebUI sessions do not have a local terminal window.",
-  ]);
-  await rows[0].dispatch("click");
+  assert.deepStrictEqual(
+    rows.map((row) => row.title),
+    [
+      "This session did not provide terminal window information.",
+      "Remote sessions cannot focus a terminal on this computer.",
+      "WebUI sessions do not have a local terminal window.",
+    ]
+  );
+  await byClass(rows[0], "row-main")[0].dispatch("click");
   assert.strictEqual(
     byClass(root, "session-inline-feedback")[0].textContent,
     "This session did not provide terminal window information."
@@ -848,20 +1001,27 @@ test("HUD labels additional Codex profiles and keeps their cards display-only", 
     }),
   ]);
   assert.strictEqual(byClass(root, "title")[0].textContent, "Company · Build");
-  assert.strictEqual(byClass(root, "row-unfocusable")[0].title,
-    "Switch to this profile in Codex before opening the session.");
+  assert.strictEqual(
+    byClass(root, "row-unfocusable")[0].title,
+    "Switch to this profile in Codex before opening the session."
+  );
 });
 
 test("HUD folder click sends only id and exposes open failure", async () => {
   const { root, openCalls } = await loadHud([session("local")], { status: "not-available" });
   await byClass(root, "open-folder-button")[0].dispatch("click");
   assert.deepStrictEqual(openCalls, [["local"]]);
-  assert.strictEqual(byClass(root, "session-inline-feedback")[0].textContent, "This folder is no longer available.");
+  assert.strictEqual(
+    byClass(root, "session-inline-feedback")[0].textContent,
+    "This folder is no longer available."
+  );
 });
 
 test("HUD preserves folder pending state across snapshot renders", async () => {
   let resolveOpen;
-  const pendingResult = new Promise((resolve) => { resolveOpen = resolve; });
+  const pendingResult = new Promise((resolve) => {
+    resolveOpen = resolve;
+  });
   const harness = await loadHud([session("local")], () => pendingResult);
 
   const clickPromise = byClass(harness.root, "open-folder-button")[0].dispatch("click");
@@ -880,7 +1040,7 @@ test("HUD preserves folder pending state across snapshot renders", async () => {
 
 test("HUD feedback survives snapshot renders and clears on its timeout", async () => {
   const harness = await loadHud([session("local")]);
-  await byClass(harness.root, "row-unfocusable")[0].dispatch("click");
+  await byClass(byClass(harness.root, "row-unfocusable")[0], "row-main")[0].dispatch("click");
   harness.pushSnapshot();
   assert.strictEqual(
     byClass(harness.root, "session-inline-feedback")[0].textContent,
@@ -951,20 +1111,22 @@ test("Dashboard 1-second tick updates elapsed labels in place without rebuilding
     canConfigureSessionAutomation: true,
     lastEvent: { labelKey: "sessionEventToolUse", at: startNow - 8_000 },
   });
-  const history = [{
-    agentId: "claude-code",
-    sessionId: "hist-12345678",
-    historyKey: "h".repeat(32),
-    cwd: "/Users/dev/project",
-    title: "Previous task",
-    lastState: "working",
-    firstSeenAt: startNow - 600_000,
-    lastEventAt: startNow - 15_000,
-    endedAt: null,
-    interrupted: false,
-    transcriptPresent: true,
-    group: "confirmed",
-  }];
+  const history = [
+    {
+      agentId: "claude-code",
+      sessionId: "hist-12345678",
+      historyKey: "h".repeat(32),
+      cwd: "/Users/dev/project",
+      title: "Previous task",
+      lastState: "working",
+      firstSeenAt: startNow - 600_000,
+      lastEventAt: startNow - 15_000,
+      endedAt: null,
+      interrupted: false,
+      transcriptPresent: true,
+      group: "confirmed",
+    },
+  ];
   const harness = await loadDashboard(
     [liveSession],
     { status: "ok" },
@@ -991,12 +1153,32 @@ test("Dashboard 1-second tick updates elapsed labels in place without rebuilding
   harness.advanceNow(5_000);
   harness.tickRender();
 
-  assert.strictEqual(byClass(harness.root, "card")[0], liveCard, "live card DOM node must not be replaced");
-  assert.strictEqual(byClass(harness.root, "session-history-card")[0], historyCard, "history card DOM node must not be replaced");
-  assert.strictEqual(byClass(harness.root, "session-automation-picker")[0], picker, "automation picker must not be disposed");
-  assert.strictEqual(harness.counters.createdElements, 0, "idle tick must create zero DOM elements");
+  assert.strictEqual(
+    byClass(harness.root, "card")[0],
+    liveCard,
+    "live card DOM node must not be replaced"
+  );
+  assert.strictEqual(
+    byClass(harness.root, "session-history-card")[0],
+    historyCard,
+    "history card DOM node must not be replaced"
+  );
+  assert.strictEqual(
+    byClass(harness.root, "session-automation-picker")[0],
+    picker,
+    "automation picker must not be disposed"
+  );
+  assert.strictEqual(
+    harness.counters.createdElements,
+    0,
+    "idle tick must create zero DOM elements"
+  );
   assert.strictEqual(harness.counters.createdTextNodes, 0, "idle tick must create zero text nodes");
-  assert.strictEqual(harness.counters.replaceChildrenCalls, 0, "idle tick must not call contentEl.replaceChildren");
+  assert.strictEqual(
+    harness.counters.replaceChildrenCalls,
+    0,
+    "idle tick must not call contentEl.replaceChildren"
+  );
 
   assert.strictEqual(stateElapsed.textContent, "Working 15s");
   assert.strictEqual(updatedElapsed.textContent, "11s");
@@ -1064,15 +1246,17 @@ test("Dashboard 1-second tick refreshes quota summary only on minute boundaries"
     [session("quota-live", { updatedAt: startNow })],
     { status: "ok" },
     {
-      accountQuota: [{
-        sourceKey: "local",
-        claudeQuota: {
-          lastSeenAt: startNow,
-          group: {
-            claudeFiveHour: { usedPercent: 45, resetAt: startNow + 125_000, windowMinutes: 300 },
+      accountQuota: [
+        {
+          sourceKey: "local",
+          claudeQuota: {
+            lastSeenAt: startNow,
+            group: {
+              claudeFiveHour: { usedPercent: 45, resetAt: startNow + 125_000, windowMinutes: 300 },
+            },
           },
         },
-      }],
+      ],
     },
     { status: "applied" },
     {},
@@ -1081,14 +1265,21 @@ test("Dashboard 1-second tick refreshes quota summary only on minute boundaries"
 
   const initialSection = byClass(harness.quotaSummary, "quota-section")[0];
   assert.ok(initialSection);
-  assert.strictEqual(byClass(harness.quotaSummary, "quota-percent")[0].textContent, "45% · Resets in 2m");
+  assert.strictEqual(
+    byClass(harness.quotaSummary, "quota-percent")[0].textContent,
+    "45% · Resets in 2m"
+  );
 
   // Same minute: no JSON.stringify and no quota DOM rebuild
   harness.resetCounters();
   harness.advanceNow(30_000);
   harness.tickRender();
 
-  assert.strictEqual(harness.counters.jsonStringifyCalls, 0, "must avoid JSON.stringify within the same minute");
+  assert.strictEqual(
+    harness.counters.jsonStringifyCalls,
+    0,
+    "must avoid JSON.stringify within the same minute"
+  );
   assert.strictEqual(byClass(harness.quotaSummary, "quota-section")[0], initialSection);
 
   // Next minute: countdown refreshes
@@ -1096,7 +1287,10 @@ test("Dashboard 1-second tick refreshes quota summary only on minute boundaries"
   harness.tickRender();
 
   assert.strictEqual(harness.counters.jsonStringifyCalls, 1);
-  assert.strictEqual(byClass(harness.quotaSummary, "quota-percent")[0].textContent, "45% · Resets in 1m");
+  assert.strictEqual(
+    byClass(harness.quotaSummary, "quota-percent")[0].textContent,
+    "45% · Resets in 1m"
+  );
 
   // Past resetAt on a subsequent minute: expired bucket resets to 0%
   harness.advanceNow(120_000);
@@ -1107,20 +1301,22 @@ test("Dashboard 1-second tick refreshes quota summary only on minute boundaries"
 
 test("Dashboard 1-second tick clears expired folder feedback and re-enables timed-out history resume", async () => {
   const startNow = 1_760_000_040_000;
-  const history = [{
-    agentId: "claude-code",
-    sessionId: "hist-timeout",
-    historyKey: "t".repeat(32),
-    cwd: "/Users/dev/project",
-    title: "Resume me",
-    lastState: "working",
-    firstSeenAt: startNow - 600_000,
-    lastEventAt: startNow - 60_000,
-    endedAt: null,
-    interrupted: true,
-    transcriptPresent: true,
-    group: "confirmed",
-  }];
+  const history = [
+    {
+      agentId: "claude-code",
+      sessionId: "hist-timeout",
+      historyKey: "t".repeat(32),
+      cwd: "/Users/dev/project",
+      title: "Resume me",
+      lastState: "working",
+      firstSeenAt: startNow - 600_000,
+      lastEventAt: startNow - 60_000,
+      endedAt: null,
+      interrupted: true,
+      transcriptPresent: true,
+      group: "confirmed",
+    },
+  ];
   const harness = await loadDashboard(
     [session("local-folder", { updatedAt: startNow })],
     { status: "error", message: "missing dir" },
@@ -1139,7 +1335,10 @@ test("Dashboard 1-second tick clears expired folder feedback and re-enables time
   await byClass(harness.root, "session-history-resume")[0].dispatch("click");
   await flush();
 
-  assert.strictEqual(byClass(harness.root, "session-action-feedback")[0].textContent, "Could not open folder: missing dir");
+  assert.strictEqual(
+    byClass(harness.root, "session-action-feedback")[0].textContent,
+    "Could not open folder: missing dir"
+  );
   assert.strictEqual(byClass(harness.root, "session-history-resume")[0].disabled, true);
 
   // Before either deadline expires: tick stays in-place
@@ -1147,7 +1346,10 @@ test("Dashboard 1-second tick clears expired folder feedback and re-enables time
   harness.advanceNow(2_000);
   harness.tickRender();
   assert.strictEqual(harness.counters.replaceChildrenCalls, 0);
-  assert.strictEqual(byClass(harness.root, "session-action-feedback")[0].textContent, "Could not open folder: missing dir");
+  assert.strictEqual(
+    byClass(harness.root, "session-action-feedback")[0].textContent,
+    "Could not open folder: missing dir"
+  );
 
   // Past SESSION_FOLDER_FEEDBACK_MS (4000ms): folder feedback clears
   harness.advanceNow(2_000);

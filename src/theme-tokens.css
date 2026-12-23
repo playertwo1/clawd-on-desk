@@ -1,0 +1,51 @@
+/* Shared WCAG 2.2 AA semantic color tokens for Electron desktop windows (SC 1.4.3, G18, F24).
+ * Verified >= 4.5:1 text contrast across light and dark desktop surfaces, with
+ * system keyword fallbacks under @media (forced-colors: active). */
+:root {
+  --text-secondary: #52525b;
+  --text-tertiary: #63636b;
+  --accent: #d97757;
+  --accent-hover: #c4684a;
+  --on-accent: #111318;
+  --accent-text: #ad4321;
+  --danger-text: #b91c1c;
+  --pill-text: #ffffff;
+  --pill-orange: #b04623;
+  --pill-blue: #2e62b5;
+  --pill-purple: #6656ad;
+  --pill-green: #2e7346;
+  --pill-teal: #2a717d;
+  --pill-pink: #9e476e;
+  --pill-indigo: #1d4ed8;
+  --pill-danger: #b91c1c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text-secondary: #a1a1aa;
+    --text-tertiary: #94949e;
+    --accent-text: #d97757;
+    --danger-text: #f87171;
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --text-secondary: CanvasText;
+    --text-tertiary: CanvasText;
+    --accent: Highlight;
+    --accent-hover: Highlight;
+    --on-accent: HighlightText;
+    --accent-text: Highlight;
+    --danger-text: CanvasText;
+    --pill-text: ButtonText;
+    --pill-orange: ButtonFace;
+    --pill-blue: ButtonFace;
+    --pill-purple: ButtonFace;
+    --pill-green: ButtonFace;
+    --pill-teal: ButtonFace;
+    --pill-pink: ButtonFace;
+    --pill-indigo: ButtonFace;
+    --pill-danger: ButtonFace;
+  }
+}

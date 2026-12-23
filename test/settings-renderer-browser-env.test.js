@@ -746,6 +746,10 @@ function loadSharedChoiceHelpersForTest(document) {
     buildSegmentedRadio: core.helpers.buildSegmentedRadio,
     registerMountedDisposable: core.helpers.registerMountedDisposable,
     showSettingsDialog: core.helpers.showSettingsDialog,
+    buildSlider: core.helpers.buildSlider,
+    buildSliderRow: core.helpers.buildSliderRow,
+    buildFormField: core.helpers.buildFormField,
+    createSettingsDomId: core.helpers.createSettingsDomId,
   };
 }
 
@@ -1504,6 +1508,15 @@ function loadRemoteSshTabForTest({
   );
 
   const core = context.ClawdSettingsCore;
+  core.helpers.showSettingsConfirmModal = async (options) => {
+    const confirmed = await confirm(options);
+    if (!confirmed) return "cancel";
+    if (typeof confirmed === "string") return confirmed;
+    const danger = (options && options.actions ? options.actions : []).find(
+      (action) => action && action.tone === "danger"
+    );
+    return danger ? danger.id : "confirm";
+  };
   core.state.snapshot = snapshot || { lang: "en", remoteSsh: { profiles: [] } };
   core.state.activeTab = "remote-ssh";
   context.ClawdSettingsTabRemoteSsh.init(core);
@@ -4975,6 +4988,7 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(originalDelete.disabled, false);
 
     originalDelete.dispatchEvent({ type: "click" });
+    await new Promise((resolve) => setImmediate(resolve));
     assert.deepStrictEqual(harness.cleanupCalls, [profile.id]);
     assert.strictEqual(confirmCalls, 1);
 
@@ -11136,7 +11150,7 @@ describe("settings renderer browser environment", () => {
     const enabled = loadPermissionsTabForTest({
       subtab: "lan",
       snapshot: { mobilePreviewEnabled: true, mobilePermissionPreviewEnabled: false },
-      confirm: () => confirmResult,
+      showConfirmModal: () => Promise.resolve(confirmResult ? "reset" : "cancel"),
     });
     await Promise.resolve();
     await Promise.resolve();
@@ -11185,7 +11199,7 @@ describe("settings renderer browser environment", () => {
     confirmResult = true;
     refresh.dispatchEvent({ type: "click" });
     reset.dispatchEvent({ type: "click" });
-    await Promise.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
     assert.equal(
       enabled.commands.some((call) => call.name === "refreshMobilePairCode"),
       true
@@ -13019,7 +13033,9 @@ describe("settings renderer browser environment", () => {
       )
     );
     assert.ok(
-      /\.language-picker-option\.selected\s*\{[\s\S]*color:\s*var\(--accent\);/.test(pickerCss)
+      /\.language-picker-option\.selected\s*\{[\s\S]*color:\s*var\(--accent-text,\s*#ad4321\);/.test(
+        pickerCss
+      )
     );
     assert.ok(
       /@media \(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*\.language-picker-menu/.test(pickerCss)
@@ -14064,13 +14080,13 @@ describe("settings renderer browser environment", () => {
     );
     assert.match(
       animSource,
-      /const range = document\.createElement\("input"\);[\s\S]*range\.type = "range";/,
-      "Range remains a documented P2 exception"
+      /helpers\.buildSlider\(\{/,
+      "Animation Override timing sliders route through the shared buildSlider helper"
     );
     assert.match(
       animSource,
-      /const number = document\.createElement\("input"\);[\s\S]*number\.type = "number";/,
-      "the number input paired with Range remains in the Range contract"
+      /helpers\.buildFormField\(\{[\s\S]*type:\s*"number",/,
+      "the number input paired with Range routes through the shared buildFormField helper"
     );
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     assert.match(
@@ -15608,7 +15624,7 @@ describe("settings renderer browser environment", () => {
       "utf8"
     );
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
-    assert.ok(notificationsSource.includes('row.className = "row volume-slider-row"'));
+    assert.ok(notificationsSource.includes('className: "volume-slider-row"'));
     assert.match(
       css,
       /\.sound-section \.section-rows,\s*\.quota-ring-section \.section-rows\s*\{\s*container-type:\s*inline-size;/s
@@ -20043,6 +20059,7 @@ describe("settings renderer browser environment", () => {
       for (let i = 0; i < 12; i++) await Promise.resolve();
     };
     const harness = loadAgentsTabForTest({
+      confirmAction: "forget",
       snapshot: {
         deepseekBalanceCollectionEnabled: false,
         agents: { "deepseek-harness": { integrationInstalled: true, enabled: true } },
@@ -21134,7 +21151,8 @@ describe("settings renderer browser environment", () => {
   it("confirms before uninstalling an agent integration", () => {
     const agentsSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
     const i18nSource = fs.readFileSync(path.join(SRC_DIR, "settings-i18n.js"), "utf8");
-    assert.ok(agentsSource.includes('window.confirm(t("agentIntegrationUninstallConfirm"))'));
+    assert.ok(agentsSource.includes('detail: t("agentIntegrationUninstallConfirm")'));
+    assert.ok(agentsSource.includes("helpers.showSettingsConfirmModal({"));
     assert.ok(i18nSource.includes("agentIntegrationUninstallConfirm"));
   });
 

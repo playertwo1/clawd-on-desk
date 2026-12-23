@@ -18,26 +18,68 @@ const DEFAULT_SERVER_PORT = 23333;
 const SERVER_PORTS = [23333, 23334, 23335, 23336, 23337];
 const RUNTIME_CONFIG_PATH = path.join(os.homedir(), ".clawd", "runtime.json");
 const HTTP_TIMEOUT_MS = 150;
-const PROCESS_METADATA_TTL_MS = 2000;
+const ANCESTRY_RETRY_COOLDOWN_MS = 30000;
+const TMUX_CLIENT_REFRESH_INTERVAL_MS = 5000;
+const WINDOWS_SNAPSHOT_TIMEOUT_MS = 3000;
+const UNIX_SNAPSHOT_TIMEOUT_MS = 1000;
+const SNAPSHOT_MAX_BUFFER = 8 * 1024 * 1024;
+const TMUX_CLIENT_TIMEOUT_MS = 500;
 
 const TERMINAL_NAMES_WIN = [
-  "windowsterminal.exe", "cmd.exe", "powershell.exe", "pwsh.exe",
-  "code.exe", "alacritty.exe", "wezterm-gui.exe", "mintty.exe",
-  "conemu64.exe", "conemu.exe", "hyper.exe", "tabby.exe",
-  "antigravity.exe", "warp.exe", "iterm.exe", "ghostty.exe",
+  "windowsterminal.exe",
+  "cmd.exe",
+  "powershell.exe",
+  "pwsh.exe",
+  "code.exe",
+  "alacritty.exe",
+  "wezterm-gui.exe",
+  "mintty.exe",
+  "conemu64.exe",
+  "conemu.exe",
+  "hyper.exe",
+  "tabby.exe",
+  "antigravity.exe",
+  "warp.exe",
+  "iterm.exe",
+  "ghostty.exe",
 ];
 const TERMINAL_NAMES_MAC = [
-  "terminal", "iterm2", "alacritty", "wezterm-gui", "kitty",
-  "hyper", "tabby", "warp", "ghostty",
+  "terminal",
+  "iterm2",
+  "alacritty",
+  "wezterm-gui",
+  "kitty",
+  "hyper",
+  "tabby",
+  "warp",
+  "ghostty",
 ];
 const TERMINAL_NAMES_LINUX = [
-  "gnome-terminal", "kgx", "konsole", "xfce4-terminal", "tilix",
-  "alacritty", "wezterm", "wezterm-gui", "kitty", "ghostty",
-  "xterm", "lxterminal", "terminator", "tabby", "hyper", "warp",
+  "gnome-terminal",
+  "kgx",
+  "konsole",
+  "xfce4-terminal",
+  "tilix",
+  "alacritty",
+  "wezterm",
+  "wezterm-gui",
+  "kitty",
+  "ghostty",
+  "xterm",
+  "lxterminal",
+  "terminator",
+  "tabby",
+  "hyper",
+  "warp",
   "t3code",
 ];
 
-const SYSTEM_BOUNDARY_WIN = new Set(["explorer.exe", "services.exe", "winlogon.exe", "svchost.exe"]);
+const SYSTEM_BOUNDARY_WIN = new Set([
+  "explorer.exe",
+  "services.exe",
+  "winlogon.exe",
+  "svchost.exe",
+]);
 const SYSTEM_BOUNDARY_MAC = new Set(["launchd", "init", "systemd"]);
 const SYSTEM_BOUNDARY_LINUX = new Set(["systemd", "init"]);
 
@@ -82,10 +124,18 @@ function getPlatformProcessConfig() {
   };
 }
 
-let processMetadataCache = null;
+// Immutable process ancestry is cached for the lifetime of the host process once
+// a non-empty pidChain is resolved (no TTL expiry, matching hooks/pid-cache.js).
+let ancestryCache = null;
+let ancestryRefreshInFlight = false;
+let ancestryRetryAfterMs = 0;
+
+let tmuxClientCache = { pane: null, value: undefined, refreshedAt: 0 };
+let tmuxClientRefreshInFlight = false;
 
 function normalizePort(value) {
-  if (typeof value !== "number" && (typeof value !== "string" || !/^[1-9][0-9]{0,4}$/.test(value))) return null;
+  if (typeof value !== "number" && (typeof value !== "string" || !/^[1-9][0-9]{0,4}$/.test(value)))
+    return null;
   const port = Number(value);
   return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : null;
 }
@@ -184,79 +234,99 @@ function detectEditor(name, editorByProcess) {
   return undefined;
 }
 
-function getWindowsProcessSnapshot() {
+function parseWindowsProcessSnapshot(raw) {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return new Map();
+  let parsed;
   try {
-    const raw = childProcess.execFileSync(
-      "powershell.exe",
-      [
-        "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command",
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return new Map();
+  }
+  const list = Array.isArray(parsed) ? parsed : [parsed];
+  const map = new Map();
+  for (const proc of list) {
+    if (!proc || typeof proc !== "object") continue;
+    const pid = Number(proc.ProcessId);
+    if (!Number.isFinite(pid) || pid <= 0) continue;
+    const rawName = typeof proc.Name === "string" ? proc.Name : "";
+    const ppid = Number(proc.ParentProcessId) || 0;
+    if (!rawName) continue;
+    map.set(pid, { rawName, name: normalizeProcessName(rawName), ppid: Math.floor(ppid) });
+  }
+  return map;
+}
+
+function parseUnixProcessSnapshot(raw) {
+  const map = new Map();
+  for (const line of String(raw || "").split("\n")) {
+    const match = line.match(/^\s*(\d+)\s+(\d+)\s+(.+?)\s*$/);
+    if (!match) continue;
+    const pid = Number(match[1]);
+    const ppid = Number(match[2]);
+    if (!Number.isFinite(pid) || pid <= 0 || !Number.isFinite(ppid)) continue;
+    const rawName = match[3].trim();
+    if (!rawName) continue;
+    map.set(pid, { rawName, name: normalizeProcessName(rawName), ppid: Math.floor(ppid) });
+  }
+  return map;
+}
+
+function getProcessSnapshotCommand() {
+  if (process.platform === "win32") {
+    return {
+      file: "powershell.exe",
+      args: [
+        "-NoProfile",
+        "-NonInteractive",
+        "-WindowStyle",
+        "Hidden",
+        "-Command",
         "Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name | ConvertTo-Json -Compress",
       ],
-      { encoding: "utf8", timeout: 3000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }
-    );
-    const trimmed = (raw || "").trim();
-    if (!trimmed) return new Map();
-    const parsed = JSON.parse(trimmed);
-    const list = Array.isArray(parsed) ? parsed : [parsed];
-    const map = new Map();
-    for (const proc of list) {
-      const pid = Number(proc && proc.ProcessId);
-      if (!Number.isFinite(pid)) continue;
-      const rawName = typeof proc.Name === "string" ? proc.Name : "";
-      const ppid = Number(proc.ParentProcessId) || 0;
-      if (!rawName) continue;
-      map.set(pid, { rawName, name: normalizeProcessName(rawName), ppid: Math.floor(ppid) });
-    }
-    return map;
+      options: {
+        encoding: "utf8",
+        timeout: WINDOWS_SNAPSHOT_TIMEOUT_MS,
+        windowsHide: true,
+        maxBuffer: SNAPSHOT_MAX_BUFFER,
+      },
+      parse: parseWindowsProcessSnapshot,
+    };
+  }
+  return {
+    file: "ps",
+    args: ["-A", "-o", "pid=,ppid=,comm="],
+    options: {
+      encoding: "utf8",
+      timeout: UNIX_SNAPSHOT_TIMEOUT_MS,
+      windowsHide: true,
+      maxBuffer: SNAPSHOT_MAX_BUFFER,
+    },
+    parse: parseUnixProcessSnapshot,
+  };
+}
+
+function getProcessSnapshotSync() {
+  const { file, args, options, parse } = getProcessSnapshotCommand();
+  try {
+    const raw = childProcess.execFileSync(file, args, options);
+    return parse(raw);
   } catch {
     return new Map();
   }
 }
 
-function getUnixProcessInfo(pid) {
-  try {
-    const raw = childProcess.execFileSync(
-      "ps",
-      ["-o", "ppid=", "-o", "comm=", "-p", String(pid)],
-      { encoding: "utf8", timeout: 1000, windowsHide: true }
-    ).trim();
-    if (!raw) return null;
-    const match = raw.match(/^(\d+)\s+(.+)$/);
-    if (!match) return null;
-    const ppid = Number(match[1]);
-    if (!Number.isFinite(ppid) || ppid <= 0) return null;
-    const rawName = match[2].trim();
-    return { pid, ppid: Math.floor(ppid), name: normalizeProcessName(rawName), rawName };
-  } catch {
-    return null;
-  }
-}
-
-function getProcessMetadata(core) {
-  const now = Date.now();
-  if (processMetadataCache && now - processMetadataCache.at < PROCESS_METADATA_TTL_MS) {
-    return processMetadataCache.value;
-  }
-
+function buildAncestryFromSnapshot(snapshot) {
   const pidChain = [];
   const entries = [];
   let editor;
   let pid = process.pid;
   const { terminalNames, systemBoundary, editorByProcess } = getPlatformProcessConfig();
-  const isWin = process.platform === "win32";
-  const winSnapshot = isWin ? getWindowsProcessSnapshot() : null;
 
   for (let depth = 0; depth < 12; depth++) {
-    let info;
-    if (isWin) {
-      const snap = winSnapshot.get(pid);
-      info = snap && snap.ppid > 0
-        ? { pid, ppid: snap.ppid, name: snap.name, rawName: snap.rawName }
-        : null;
-    } else {
-      info = getUnixProcessInfo(pid);
-    }
-    if (!info) break;
+    const snap = snapshot.get(pid);
+    if (!snap || snap.ppid <= 0) break;
+    const info = { pid, ppid: snap.ppid, name: snap.name, rawName: snap.rawName };
     pidChain.push(info.pid);
 
     const editorName = detectEditor(info.rawName || info.name, editorByProcess);
@@ -272,58 +342,171 @@ function getProcessMetadata(core) {
     if (!info.ppid || info.ppid === pid) break;
     pid = info.ppid;
   }
+
+  return { pidChain, entries, editor };
+}
+
+function refreshAncestryAsync() {
+  if (ancestryCache || ancestryRefreshInFlight) return;
+  if (ancestryRetryAfterMs > 0 && Date.now() < ancestryRetryAfterMs) return;
+
+  ancestryRefreshInFlight = true;
+  const { file, args, options, parse } = getProcessSnapshotCommand();
+  try {
+    childProcess.execFile(file, args, options, (err, stdout) => {
+      ancestryRefreshInFlight = false;
+      // Ignore stale async results if a valid ancestry cache is already latched.
+      if (ancestryCache) return;
+      if (!err) {
+        const ancestry = buildAncestryFromSnapshot(parse(stdout));
+        if (ancestry.pidChain.length > 0) {
+          ancestryCache = ancestry;
+          ancestryRetryAfterMs = 0;
+          return;
+        }
+      }
+      ancestryRetryAfterMs = Date.now() + ANCESTRY_RETRY_COOLDOWN_MS;
+    });
+  } catch {
+    ancestryRefreshInFlight = false;
+    if (!ancestryCache) {
+      ancestryRetryAfterMs = Date.now() + ANCESTRY_RETRY_COOLDOWN_MS;
+    }
+  }
+}
+
+function readTmuxSocket() {
+  if (!process.env.TMUX) return undefined;
+  const socketPath = process.env.TMUX.split(",")[0];
+  if (
+    socketPath &&
+    socketPath.startsWith("/") &&
+    socketPath.length <= 4096 &&
+    !/[\0\r\n]/.test(socketPath)
+  ) {
+    return socketPath;
+  }
+  return undefined;
+}
+
+function parseTmuxClient(raw) {
+  const target = String(raw || "")
+    .split("\n")
+    .map((s) => s.trim())
+    .find(Boolean);
+  if (target && target.length <= 256 && !target.startsWith("-") && /^[\w./:-]+$/.test(target)) {
+    return target;
+  }
+  return undefined;
+}
+
+function refreshTmuxClientAsync(pane) {
+  if (!pane || tmuxClientRefreshInFlight) return;
+  tmuxClientRefreshInFlight = true;
+  try {
+    childProcess.execFile(
+      "tmux",
+      ["list-clients", "-t", pane, "-F", "#{client_tty}"],
+      { encoding: "utf8", timeout: TMUX_CLIENT_TIMEOUT_MS, windowsHide: true },
+      (err, stdout) => {
+        tmuxClientRefreshInFlight = false;
+        if (process.env.TMUX_PANE !== pane) return;
+        const prevValue = tmuxClientCache.pane === pane ? tmuxClientCache.value : undefined;
+        tmuxClientCache = {
+          pane,
+          value: err ? prevValue : parseTmuxClient(stdout),
+          refreshedAt: Date.now(),
+        };
+      }
+    );
+  } catch {
+    tmuxClientRefreshInFlight = false;
+    if (process.env.TMUX_PANE === pane) {
+      const prevValue = tmuxClientCache.pane === pane ? tmuxClientCache.value : undefined;
+      tmuxClientCache = { pane, value: prevValue, refreshedAt: Date.now() };
+    }
+  }
+}
+
+function getTmuxClient(now) {
+  if (!process.env.TMUX || !process.env.TMUX_PANE) return undefined;
+  const pane = process.env.TMUX_PANE;
+  if (tmuxClientCache.pane !== pane) {
+    tmuxClientCache = { pane, value: undefined, refreshedAt: 0 };
+  }
+  if (
+    !tmuxClientRefreshInFlight &&
+    (tmuxClientCache.refreshedAt === 0 ||
+      now - tmuxClientCache.refreshedAt >= TMUX_CLIENT_REFRESH_INTERVAL_MS)
+  ) {
+    refreshTmuxClientAsync(pane);
+  }
+  return tmuxClientCache.value;
+}
+
+function warmProcessMetadataAsync() {
+  refreshAncestryAsync();
+  if (process.env.TMUX && process.env.TMUX_PANE) {
+    refreshTmuxClientAsync(process.env.TMUX_PANE);
+  }
+}
+
+function getProcessMetadata(core) {
+  const now = Date.now();
+  let ancestry = ancestryCache;
+
+  if (!ancestry) {
+    if (ancestryRetryAfterMs === 0) {
+      const resolved = buildAncestryFromSnapshot(getProcessSnapshotSync());
+      if (resolved.pidChain.length > 0) {
+        ancestryCache = resolved;
+        ancestry = resolved;
+      } else {
+        ancestryRetryAfterMs = now + ANCESTRY_RETRY_COOLDOWN_MS;
+      }
+    } else if (now >= ancestryRetryAfterMs) {
+      refreshAncestryAsync();
+    }
+  }
+
+  const entries = ancestry ? ancestry.entries : [];
   // The installer stages this runtime before the core, so an older core may still be loaded.
+  // biome-ignore format: preserve source regex contract in pi-extension-core.test.js and omp-extension-core.test.js
   const sourcePid = core && typeof core.pickSourcePid === "function"
     ? core.pickSourcePid(entries, process.platform)
     : entries.find((entry) => entry.isTerminal || entry.isEditor)?.pid ?? 0;
 
-  let tmuxSocket;
-  let tmuxClient;
-  if (process.env.TMUX) {
-    const socketPath = process.env.TMUX.split(",")[0];
-    if (socketPath && socketPath.startsWith("/") && socketPath.length <= 4096 && !/[\0\r\n]/.test(socketPath)) {
-      tmuxSocket = socketPath;
-    }
-    if (process.env.TMUX_PANE) {
-      try {
-        const raw = childProcess.execFileSync(
-          "tmux",
-          ["list-clients", "-t", process.env.TMUX_PANE, "-F", "#{client_tty}"],
-          { encoding: "utf8", timeout: 500 }
-        );
-        const target = String(raw || "").split("\n").map((s) => s.trim()).find(Boolean);
-        if (target && target.length <= 256 && !target.startsWith("-") && /^[\w./:-]+$/.test(target)) {
-          tmuxClient = target;
-        }
-      } catch {}
-    }
-  }
-
-  const value = {
+  return {
     cwd: process.cwd(),
     sourcePid: sourcePid || undefined,
-    pidChain: pidChain.length > 0 ? pidChain : [process.pid],
-    editor,
-    tmuxSocket,
-    tmuxClient,
+    pidChain: ancestry && ancestry.pidChain.length > 0 ? ancestry.pidChain.slice() : [process.pid],
+    editor: ancestry ? ancestry.editor : undefined,
+    tmuxSocket: readTmuxSocket(),
+    tmuxClient: getTmuxClient(now),
   };
-  processMetadataCache = { at: now, value };
-  return value;
 }
 
 function attachExtension(agentApi, core) {
   core.attach(agentApi, {
     shouldReport: (ctx) => core.shouldReport(ctx),
-    buildPayload: ({ state, event, nativeEvent, ctx }) => core.buildPayload({
-      state,
-      event,
-      nativeEvent,
-      ctx,
-      metadata: getProcessMetadata(core),
-      agentPid: process.pid,
-    }),
+    buildPayload: ({ state, event, nativeEvent, ctx }) =>
+      core.buildPayload({
+        state,
+        event,
+        nativeEvent,
+        ctx,
+        metadata: getProcessMetadata(core),
+        agentPid: process.pid,
+      }),
     postState,
   });
+  if (
+    !core ||
+    typeof core.parseMode !== "function" ||
+    core.parseMode(process.argv) === "interactive"
+  ) {
+    warmProcessMetadataAsync();
+  }
 }
 
 const api = {

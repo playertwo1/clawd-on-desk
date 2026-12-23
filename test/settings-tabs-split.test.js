@@ -2416,17 +2416,19 @@ describe("settings tab split", () => {
     sessions.requestedCallback("sessions");
     sessions.requestedCallback("recap");
     sessions.requestedCallback("agents");
+    sessions.requestedCallback("unknown-tab");
     assert.deepEqual(sessions.selected, [
       ["sessions", { persist: false }],
       ["sessions", { persist: false }],
       ["recap", { persist: false }],
+      ["agents", { persist: false }],
     ]);
 
     const recap = run("recap");
     assert.deepEqual(recap.selected, [["recap", { persist: false }]]);
 
-    const agents = run("agents");
-    assert.deepEqual(agents.selected, []);
+    const unknown = run("unknown-tab");
+    assert.deepEqual(unknown.selected, []);
   });
 
   it("saves the sound toggle optimistically and rolls back noop / failure / rejection", async () => {

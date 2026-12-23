@@ -35,7 +35,11 @@
 
   const shortcutActions = window.ClawdShortcutActions || {};
   const languagePickerApi = window.ClawdLanguagePicker || {};
+  const bootstrapShell = window.ClawdBootstrapShell || null;
   let languagePickerControl = null;
+  let bootstrapInFlight = false;
+  let bootstrapRequestId = 0;
+  let hasLoadedState = false;
 
   // Native language names — never translated, so a user who can't read the
   // current UI language can still find their own.
@@ -245,6 +249,10 @@
 
     agentNotice = null;
     for (const id of ids) busy.add(id);
+    const busyAnnouncer = window.ClawdLiveAnnouncer;
+    if (busyAnnouncer && typeof busyAnnouncer.announce === "function") {
+      busyAnnouncer.announce(i18n("tutorialWorking", "Working…"), { priority: "polite" });
+    }
     render();
 
     let ok = 0;
@@ -258,18 +266,38 @@
             kind === "cleanup"
               ? api.uninstallAgent
                 ? await api.uninstallAgent(id)
-                : { status: "error", message: "uninstall not wired" }
+                : {
+                    status: "error",
+                    message: i18n(
+                      "tutorialAgentsUnavailable",
+                      "This action is currently unavailable."
+                    ),
+                  }
               : api.installAgent
                 ? await api.installAgent(id)
-                : { status: "error", message: "install not wired" };
+                : {
+                    status: "error",
+                    message: i18n(
+                      "tutorialAgentsUnavailable",
+                      "This action is currently unavailable."
+                    ),
+                  };
         } catch (err) {
-          result = { status: "error", message: err && err.message };
+          console.warn("tutorial agent batch failed:", err);
+          result = {
+            status: "error",
+            message: i18n("tutorialUnknownError", "Something went wrong. Please try again."),
+          };
         }
         if (result && result.status === "ok") {
           ok++;
         } else {
           failed++;
-          if (!firstError) firstError = (result && result.message) || "unknown error";
+          if (!firstError) {
+            firstError =
+              (result && result.message) ||
+              i18n("tutorialUnknownError", "Something went wrong. Please try again.");
+          }
         }
       }
       if (failed > 0) {
@@ -749,18 +777,34 @@
     );
   }
 
+  function announceShortcutStatus(text, priority) {
+    if (!text) return;
+    const announcer = window.ClawdLiveAnnouncer;
+    if (announcer && typeof announcer.announce === "function") {
+      announcer.announce(text, { priority: priority === "assertive" ? "assertive" : "polite" });
+    }
+  }
+
   function beginShortcutRecording(actionId) {
     if (shortcutSavingActionId) return;
     shortcutRecordingActionId = actionId;
     shortcutRecordingPartial = [];
     shortcutRecordingError = "";
     shortcutFeedback = null;
+    announceShortcutStatus(
+      i18n("shortcutPressPrompt", "Press new shortcut… Esc to cancel"),
+      "polite"
+    );
     render({ focusKey: "shortcut:" + actionId + ":change" });
   }
 
   async function handleShortcutCommit(actionId, accelerator) {
     if (!api.registerShortcut) {
-      shortcutRecordingError = "tutorial shortcut API unavailable";
+      shortcutRecordingError = i18n(
+        "tutorialShortcutUnavailable",
+        "Shortcuts cannot be changed right now."
+      );
+      announceShortcutStatus(shortcutRecordingError, "assertive");
       render({ focusKey: "shortcut:" + actionId + ":row" });
       return;
     }
@@ -770,19 +814,27 @@
     try {
       const result = await api.registerShortcut({ actionId, accelerator });
       if (result && result.status === "ok") {
+        const savedText = i18n("shortcutToastSaved", "Saved.");
         shortcutFeedback = {
           actionId,
           tone: "ok",
-          text: i18n("shortcutToastSaved", "Saved."),
+          text: savedText,
         };
         shortcutRecordingActionId = null;
         shortcutRecordingPartial = [];
         shortcutRecordingError = "";
+        announceShortcutStatus(savedText, "polite");
         return;
       }
       shortcutRecordingError = translateShortcutError(result && result.message);
+      announceShortcutStatus(shortcutRecordingError, "assertive");
     } catch (err) {
-      shortcutRecordingError = (err && err.message) || "unknown error";
+      console.warn("tutorial shortcut commit failed:", err);
+      shortcutRecordingError = i18n(
+        "tutorialUnknownError",
+        "Something went wrong. Please try again."
+      );
+      announceShortcutStatus(shortcutRecordingError, "assertive");
     } finally {
       shortcutSavingActionId = null;
       render({
@@ -799,7 +851,11 @@
     event.stopPropagation();
     if (shortcutSavingActionId) return;
     if (!shortcutActions.buildAcceleratorFromEvent) {
-      shortcutRecordingError = "shortcut recorder unavailable";
+      shortcutRecordingError = i18n(
+        "tutorialShortcutUnavailable",
+        "Shortcuts cannot be changed right now."
+      );
+      announceShortcutStatus(shortcutRecordingError, "assertive");
       render();
       return;
     }
@@ -818,6 +874,7 @@
     if (built.action === "reject") {
       shortcutRecordingPartial = [];
       shortcutRecordingError = translateShortcutError(built.reason);
+      announceShortcutStatus(shortcutRecordingError, "assertive");
       render();
       return;
     }
@@ -834,24 +891,31 @@
     try {
       const result = await api.resetShortcut({ actionId });
       if (result && result.status === "ok") {
+        const savedText = i18n("shortcutToastSaved", "Saved.");
         shortcutFeedback = {
           actionId,
           tone: "ok",
-          text: i18n("shortcutToastSaved", "Saved."),
+          text: savedText,
         };
+        announceShortcutStatus(savedText, "polite");
       } else {
+        const errText = translateShortcutError(result && result.message);
         shortcutFeedback = {
           actionId,
           tone: "error",
-          text: translateShortcutError(result && result.message),
+          text: errText,
         };
+        announceShortcutStatus(errText, "assertive");
       }
     } catch (err) {
+      console.warn("tutorial shortcut reset failed:", err);
+      const errText = i18n("tutorialUnknownError", "Something went wrong. Please try again.");
       shortcutFeedback = {
         actionId,
         tone: "error",
-        text: (err && err.message) || "unknown error",
+        text: errText,
       };
+      announceShortcutStatus(errText, "assertive");
     } finally {
       shortcutSavingActionId = null;
       render({ focusKey: "shortcut:" + actionId + ":reset" });
@@ -1360,6 +1424,11 @@
     document.title = i18n("tutorialWindowTitle", "Welcome to Clawd on Desk");
     renderSteps();
     const body = document.getElementById("body");
+    if (bootstrapShell && typeof bootstrapShell.clearLoading === "function") {
+      bootstrapShell.clearLoading(body);
+    } else if (body && typeof body.removeAttribute === "function") {
+      body.removeAttribute("aria-busy");
+    }
     body.className = "body step-" + STEPS[step];
     body.textContent = "";
     body.appendChild((BODY_RENDERERS[STEPS[step]] || renderWelcome)());
@@ -1389,7 +1458,70 @@
     }
   }
 
+  function clearChromeForBootstrap() {
+    const steps = document.getElementById("steps");
+    if (steps) steps.textContent = "";
+    const footer = document.getElementById("footer");
+    if (footer) footer.textContent = "";
+  }
+
+  function renderBootstrapLoading() {
+    clearChromeForBootstrap();
+    const body = document.getElementById("body");
+    if (!body) return;
+    body.className = "body";
+    if (bootstrapShell && typeof bootstrapShell.renderLoading === "function") {
+      bootstrapShell.renderLoading(body, {
+        variant: "tutorial",
+        t: (key) => i18n(key, ""),
+        srHeading: i18n("tutorialWindowTitle", "Getting started"),
+      });
+    } else if (typeof body.setAttribute === "function") {
+      body.setAttribute("aria-busy", "true");
+    }
+  }
+
+  function renderBootstrapError(err) {
+    clearChromeForBootstrap();
+    const body = document.getElementById("body");
+    if (!body) return;
+    body.className = "body";
+    if (bootstrapShell && typeof bootstrapShell.renderError === "function") {
+      bootstrapShell.renderError(body, {
+        variant: "tutorial",
+        t: (key) => i18n(key, ""),
+        srHeading: i18n("tutorialWindowTitle", "Getting started"),
+        error: err,
+        onRetry: () => loadInitialState(),
+      });
+    } else {
+      if (typeof body.removeAttribute === "function") body.removeAttribute("aria-busy");
+      body.textContent = err && err.message ? err.message : String(err);
+    }
+  }
+
+  async function loadInitialState() {
+    if (bootstrapInFlight || hasLoadedState) return;
+    bootstrapInFlight = true;
+    const requestId = ++bootstrapRequestId;
+    renderBootstrapLoading();
+    try {
+      const nextState = await api.getState();
+      if (requestId !== bootstrapRequestId || hasLoadedState) return;
+      bootstrapInFlight = false;
+      adopt(nextState);
+    } catch (err) {
+      if (requestId !== bootstrapRequestId || hasLoadedState) return;
+      bootstrapInFlight = false;
+      renderBootstrapError(err);
+    }
+  }
+
   function adopt(s) {
+    if (!s || typeof s !== "object") return;
+    hasLoadedState = true;
+    bootstrapInFlight = false;
+    bootstrapRequestId += 1;
     STATE = normalizeState(s);
     reconcileSelection("install", STATE.agents.install);
     reconcileSelection("cleanup", STATE.agents.cleanup);
@@ -1413,10 +1545,7 @@
 
   if (api.onState) api.onState((s) => adopt(s));
   if (api.getState) {
-    api
-      .getState()
-      .then((s) => adopt(s))
-      .catch(() => render());
+    void loadInitialState();
   } else {
     render();
   }

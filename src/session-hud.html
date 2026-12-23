@@ -5,6 +5,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: file:;">
 <title>Session HUD</title>
 <link rel="stylesheet" href="a11y-base.css">
+<link rel="stylesheet" href="focus-tokens.css">
+<link rel="stylesheet" href="theme-tokens.css">
 <style>
 * { box-sizing: border-box; }
 
@@ -12,7 +14,7 @@
   --hud-bg: rgba(255, 255, 255, 0.88);
   --hud-border: rgba(0, 0, 0, 0.12);
   --text: #242427;
-  --text-muted: #6b6b70;
+  --text-muted: var(--text-secondary, #52525b);
   --shadow: rgba(0, 0, 0, 0.16);
   --running: #16a34a;
   --done: #2563eb;
@@ -25,7 +27,7 @@
     --hud-bg: rgba(32, 32, 36, 0.88);
     --hud-border: rgba(255, 255, 255, 0.12);
     --text: #f4f4f5;
-    --text-muted: #a1a1aa;
+    --text-muted: var(--text-secondary, #a1a1aa);
     --shadow: rgba(0, 0, 0, 0.34);
     --done: #60a5fa;
     --idle: #71717a;
@@ -96,6 +98,14 @@ body { padding: 2px 3px 8px; }
   color: #f59e0b;
 }
 
+.pin-btn:focus-visible,
+.open-folder-button:focus-visible,
+.hud-retry-btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner);
+}
+
 @media (prefers-color-scheme: dark) {
   .pin-btn:hover {
     background: rgba(255, 255, 255, 0.10);
@@ -108,14 +118,54 @@ body { padding: 2px 3px 8px; }
   flex: 0 0 28px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 0 10px;
   cursor: pointer;
   transition: background 80ms ease;
 }
 
+button.row-folded {
+  appearance: none;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.row-main {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  height: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 4px;
+}
+
 .row-unfocusable {
   cursor: default;
+}
+
+.row-unfocusable .row-main {
+  cursor: default;
+}
+
+.row-main:focus-visible,
+button.row-folded:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 calc(var(--focus-ring-width) + 1px) var(--focus-ring-inner);
 }
 
 /* Plan progress is a bottom overlay, never a flex chip stealing title width.
@@ -232,7 +282,8 @@ body { padding: 2px 3px 8px; }
   font-weight: 500;
 }
 
-.row.row-tagged-fallback { gap: 4px; }
+.row.row-tagged-fallback,
+.row.row-tagged-fallback .row-main { gap: 4px; }
 /* The tag must survive the squeeze, but the *label* is what gives way.
    Giving .left a min-content floor reserved the widest possible
    label+tag pair; paired with .right's own min-content floor the two
@@ -297,13 +348,13 @@ body { padding: 2px 3px 8px; }
   border-radius: 3px;
   white-space: nowrap;
 }
-.chip-thinking { background: rgba(99, 102, 241, 0.13); color: #6366f1; }
-.chip-working { background: rgba(22, 163, 74, 0.13); color: #16a34a; }
-.chip-juggling { background: rgba(245, 158, 11, 0.15); color: #b45309; }
-.chip-sweeping { background: rgba(107, 114, 128, 0.13); color: #52525b; }
-.chip-notification { background: rgba(245, 158, 11, 0.15); color: #b45309; }
-.chip-worktree { background: rgba(59, 130, 246, 0.13); color: #2563eb; }
-.chip-interrupted { background: rgba(239, 68, 68, 0.10); color: #dc2626; }
+.chip-thinking { background: rgba(99, 102, 241, 0.13); color: #4338ca; }
+.chip-working { background: rgba(22, 163, 74, 0.13); color: #146c32; }
+.chip-juggling { background: rgba(245, 158, 11, 0.15); color: #92400e; }
+.chip-sweeping { background: rgba(107, 114, 128, 0.13); color: #3f3f46; }
+.chip-notification { background: rgba(245, 158, 11, 0.15); color: #92400e; }
+.chip-worktree { background: rgba(59, 130, 246, 0.13); color: #1d4ed8; }
+.chip-interrupted { background: rgba(239, 68, 68, 0.10); color: #b91c1c; }
 
 .usage-chip {
   flex: 0 0 auto;
@@ -326,14 +377,14 @@ body { padding: 2px 3px 8px; }
   overflow: hidden;
   text-overflow: ellipsis;
   background: rgba(222, 136, 109, 0.18);
-  color: #b85a3e;
+  color: #9a3412;
 }
 @media (prefers-color-scheme: dark) {
   .profile-chip { background: rgba(222, 136, 109, 0.24); color: #f0a58c; }
 }
-.usage-neutral { background: rgba(107, 114, 128, 0.13); color: #52525b; }
-.usage-warm { background: rgba(245, 158, 11, 0.15); color: #b45309; }
-.usage-hot { background: rgba(239, 68, 68, 0.10); color: #dc2626; }
+.usage-neutral { background: rgba(107, 114, 128, 0.13); color: #3f3f46; }
+.usage-warm { background: rgba(245, 158, 11, 0.15); color: #92400e; }
+.usage-hot { background: rgba(239, 68, 68, 0.10); color: #b91c1c; }
 
 @media (prefers-color-scheme: dark) {
   .chip-thinking { background: rgba(99, 102, 241, 0.20); color: #818cf8; }
@@ -390,6 +441,39 @@ body { padding: 2px 3px 8px; }
 
 .open-folder-button:disabled { opacity: 0.55; }
 
+.hud-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  min-height: 28px;
+  font-size: 11px;
+  color: var(--text);
+}
+
+.hud-error-message {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-retry-btn {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 5px;
+  padding: 3px 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hud-retry-btn:hover { background: var(--accent-hover); }
+
 @keyframes bell-ring {
   0%   { transform: rotate(0deg); }
   10%  { transform: rotate(12deg); }
@@ -432,6 +516,7 @@ body { padding: 2px 3px 8px; }
     <div id="hud" class="hud"></div>
   </main>
   <script src="./document-lang.js"></script>
+  <script src="./live-announcer.js"></script>
   <script src="./session-focus-unavailable.js"></script>
   <script src="./session-hud-tagged-fallback.js"></script>
   <script src="./status-indicator.js"></script>
