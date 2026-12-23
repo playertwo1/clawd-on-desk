@@ -7,18 +7,24 @@ const { describe, it } = require("node:test");
 const initServer = require("../src/server");
 const { makeSessionKey } = require("../src/session-key");
 
-const localSessionKey = (rawSessionId) => makeSessionKey({
-  profileId: "local",
-  rawSessionId,
-});
+const localSessionKey = (rawSessionId) =>
+  makeSessionKey({
+    profileId: "local",
+    rawSessionId,
+  });
 
 function makeFakeHttp() {
   let capturedHandler = null;
   function createHttpServer(handler) {
     capturedHandler = handler;
     const server = new EventEmitter();
-    server.listen = function (port) { this.boundPort = port; this.emit("listening"); };
-    server.address = function () { return { port: this.boundPort }; };
+    server.listen = function (port) {
+      this.boundPort = port;
+      this.emit("listening");
+    };
+    server.address = function () {
+      return { port: this.boundPort };
+    };
     server.close = function () {};
     return server;
   }
@@ -224,7 +230,7 @@ describe("Qwen Code /permission path", () => {
     assert.strictEqual(entry.profileId, "local");
     assert.strictEqual(entry.rawSessionId, "qwen-code:s1");
     assert.deepStrictEqual(entry.suggestions, []);
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(entry, "familyAlwaysCandidates"), false);
+    assert.strictEqual(Object.hasOwn(entry, "familyAlwaysCandidates"), false);
     assert.strictEqual(entry.toolInputFingerprint, "abc123");
     assert.strictEqual(entry.toolUseId, "tool-1");
     assert.strictEqual(entry.model, "qwen3-coder-plus");

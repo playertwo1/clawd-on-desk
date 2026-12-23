@@ -16,8 +16,41 @@ const { CODEX_LOCAL_WORKING_STALE_FLOOR_MS: SUBAGENT_TTL_MS } = require("./state
 const TITLE_POLL_MS = 2000;
 const IDLE_POLL_MS = 10000;
 const MAX_SESSIONS = 256;
+const MAX_BATCH_IDS = 250;
 const MAX_DB_TITLE_BYTES = 4096;
 const MAX_SNAPSHOT_BYTES = 65536;
+
+const ROW_SCHEMA_TIERS = [
+  {
+    degraded: false,
+    singleSql:
+      "SELECT CASE WHEN title IS NULL OR length(CAST(title AS BLOB)) <= ? THEN title ELSE NULL END AS title, " +
+      "extra_json, archived, deleted_at, updated_at FROM chat_sessions WHERE session_id = ?",
+    batchSelect:
+      "SELECT session_id, CASE WHEN title IS NULL OR length(CAST(title AS BLOB)) <= ? THEN title ELSE NULL END AS title, " +
+      "extra_json, archived, deleted_at, updated_at FROM chat_sessions WHERE session_id IN ",
+  },
+  {
+    degraded: true,
+    singleSql:
+      "SELECT CASE WHEN title IS NULL OR length(CAST(title AS BLOB)) <= ? THEN title ELSE NULL END AS title, " +
+      "extra_json FROM chat_sessions WHERE session_id = ?",
+    batchSelect:
+      "SELECT session_id, CASE WHEN title IS NULL OR length(CAST(title AS BLOB)) <= ? THEN title ELSE NULL END AS title, " +
+      "extra_json FROM chat_sessions WHERE session_id IN ",
+  },
+  {
+    degraded: true,
+    singleSql:
+      "SELECT CASE WHEN title IS NULL OR length(CAST(title AS BLOB)) <= ? THEN title ELSE NULL END AS title " +
+      "FROM chat_sessions WHERE session_id = ?",
+    batchSelect:
+      "SELECT session_id, CASE WHEN title IS NULL OR length(CAST(title AS BLOB)) <= ? THEN title ELSE NULL END AS title " +
+      "FROM chat_sessions WHERE session_id IN ",
+  },
+];
+
+const dbSchemaTierCache = new WeakMap();
 
 function qoderDesktopDataDirs(options = {}) {
   const home = options.homeDir || os.homedir();
@@ -27,10 +60,7 @@ function qoderDesktopDataDirs(options = {}) {
   if (platform === "win32") root = env.APPDATA || path.join(home, "AppData", "Roaming");
   else if (platform === "darwin") root = path.join(home, "Library", "Application Support");
   else root = env.XDG_CONFIG_HOME || path.join(home, ".config");
-  return [
-    path.join(root, "com.qoder.app.stable"),
-    path.join(root, "com.qodercn.app.stable"),
-  ];
+  return [path.join(root, "com.qoder.app.stable"), path.join(root, "com.qodercn.app.stable")];
 }
 
 function openReadOnlyDatabase(filePath) {
@@ -39,47 +69,65 @@ function openReadOnlyDatabase(filePath) {
 }
 
 function isLocalQoderSession(session) {
-  return !!session && session.agentId === "qoder"
-    && (!session.profileId || session.profileId === "local")
-    && !session.host && !session.wslDistro
-    && String(session.platform || "").trim().toLowerCase() !== "wsl";
+  return (
+    !!session &&
+    session.agentId === "qoder" &&
+    (!session.profileId || session.profileId === "local") &&
+    !session.host &&
+    !session.wslDistro &&
+    String(session.platform || "")
+      .trim()
+      .toLowerCase() !== "wsl"
+  );
 }
 
 // Schema-tolerant row read: full columns, then minimal, then title-only.
 // Older/future Qoder schemas missing lifecycle columns degrade instead of
-// losing the title entirely.
+// losing the title entirely. A valid empty result returns null immediately
+// without falling through to degraded queries.
 function readRow(db, raw) {
-  try {
-    const row = db.prepare(
-      "SELECT CASE WHEN title IS NULL OR length(CAST(title AS BLOB)) <= ? THEN title ELSE NULL END AS title, "
-      + "extra_json, archived, deleted_at, updated_at FROM chat_sessions WHERE session_id = ?",
-    ).get(MAX_DB_TITLE_BYTES, raw);
-    if (row) return { row, degraded: false };
-  } catch {}
-  try {
-    const row = db.prepare(
-      "SELECT CASE WHEN title IS NULL OR length(CAST(title AS BLOB)) <= ? THEN title ELSE NULL END AS title, "
-      + "extra_json FROM chat_sessions WHERE session_id = ?",
-    ).get(MAX_DB_TITLE_BYTES, raw);
-    if (row) return { row, degraded: true };
-  } catch {}
-  try {
-    const row = db.prepare(
-      "SELECT CASE WHEN title IS NULL OR length(CAST(title AS BLOB)) <= ? THEN title ELSE NULL END AS title "
-      + "FROM chat_sessions WHERE session_id = ?",
-    ).get(MAX_DB_TITLE_BYTES, raw);
-    if (row) return { row, degraded: true };
-  } catch {}
+  const startTier = dbSchemaTierCache.get(db) ?? 0;
+  for (let tier = startTier; tier < ROW_SCHEMA_TIERS.length; tier++) {
+    try {
+      const row = db.prepare(ROW_SCHEMA_TIERS[tier].singleSql).get(MAX_DB_TITLE_BYTES, raw);
+      dbSchemaTierCache.set(db, tier);
+      return row ? { row, degraded: ROW_SCHEMA_TIERS[tier].degraded } : null;
+    } catch {}
+  }
   return null;
 }
 
-function readContextUsage(db, raw) {
+function readRowsBatch(db, rawSessionIds) {
+  const rows = new Map();
+  let degraded = false;
+  if (!rawSessionIds || !rawSessionIds.length) return { rows, degraded };
+  for (let offset = 0; offset < rawSessionIds.length; offset += MAX_BATCH_IDS) {
+    const chunk = rawSessionIds.slice(offset, offset + MAX_BATCH_IDS);
+    const placeholders = `(${chunk.map(() => "?").join(", ")})`;
+    const startTier = dbSchemaTierCache.get(db) ?? 0;
+    for (let tier = startTier; tier < ROW_SCHEMA_TIERS.length; tier++) {
+      try {
+        const resultRows = db
+          .prepare(`${ROW_SCHEMA_TIERS[tier].batchSelect}${placeholders}`)
+          .all(MAX_DB_TITLE_BYTES, ...chunk);
+        dbSchemaTierCache.set(db, tier);
+        degraded = degraded || ROW_SCHEMA_TIERS[tier].degraded;
+        for (const row of resultRows) {
+          if (row && typeof row.session_id === "string") {
+            rows.set(row.session_id, row);
+          }
+        }
+        break;
+      } catch {}
+    }
+  }
+  return { rows, degraded };
+}
+
+function parseContextUsageSnapshot(snapshotJson) {
+  if (!snapshotJson) return null;
   try {
-    const usageRow = db.prepare(
-      "SELECT substr(snapshot_json, 1, ?) AS snapshot_json FROM chat_session_context_usage WHERE session_id = ?",
-    ).get(MAX_SNAPSHOT_BYTES, raw);
-    if (!usageRow || !usageRow.snapshot_json) return null;
-    const snapshot = JSON.parse(usageRow.snapshot_json);
+    const snapshot = JSON.parse(snapshotJson);
     const fraction = snapshot?.percentage;
     if (!Number.isFinite(fraction)) return null;
     const usage = {
@@ -98,6 +146,83 @@ function readContextUsage(db, raw) {
   } catch {
     return null;
   }
+}
+
+function readContextUsage(db, raw) {
+  try {
+    const usageRow = db
+      .prepare(
+        "SELECT substr(snapshot_json, 1, ?) AS snapshot_json FROM chat_session_context_usage WHERE session_id = ?"
+      )
+      .get(MAX_SNAPSHOT_BYTES, raw);
+    return parseContextUsageSnapshot(usageRow && usageRow.snapshot_json);
+  } catch {
+    return null;
+  }
+}
+
+function readContextUsageBatch(db, rawSessionIds) {
+  const usages = new Map();
+  if (!rawSessionIds || !rawSessionIds.length) return usages;
+  for (let offset = 0; offset < rawSessionIds.length; offset += MAX_BATCH_IDS) {
+    const chunk = rawSessionIds.slice(offset, offset + MAX_BATCH_IDS);
+    const placeholders = `(${chunk.map(() => "?").join(", ")})`;
+    try {
+      const resultRows = db
+        .prepare(
+          `SELECT session_id, substr(snapshot_json, 1, ?) AS snapshot_json FROM chat_session_context_usage WHERE session_id IN ${placeholders}`
+        )
+        .all(MAX_SNAPSHOT_BYTES, ...chunk);
+      for (const usageRow of resultRows) {
+        if (!usageRow || typeof usageRow.session_id !== "string") continue;
+        const usage = parseContextUsageSnapshot(usageRow.snapshot_json);
+        if (usage) usages.set(usageRow.session_id, usage);
+      }
+    } catch {
+      return usages;
+    }
+  }
+  return usages;
+}
+
+function buildSessionCandidate(row, contextUsage, dir) {
+  let delegated = false;
+  let parentSessionId = null;
+  try {
+    const extra = JSON.parse(row.extra_json || "{}");
+    const parent = extra && extra.delegationParent && extra.delegationParent.sessionId;
+    if (parent) {
+      delegated = true;
+      parentSessionId = String(parent);
+    }
+  } catch {}
+  const deleted = row.deleted_at !== null && row.deleted_at !== undefined;
+  const archived = row.archived === 1 || row.archived === true;
+  return {
+    title: deleted ? null : normalizeSessionTitle(row.title),
+    delegated,
+    parentSessionId,
+    archived,
+    deleted,
+    contextUsage,
+    updatedAt: Number(row.updated_at) || 0,
+    home: dir,
+  };
+}
+
+function isCandidateSuppressed(candidate) {
+  return !!(candidate.archived || candidate.deleted || candidate.delegated);
+}
+
+function pickBetterCandidate(best, candidate) {
+  if (!best) return candidate;
+  const bestSuppressed = isCandidateSuppressed(best);
+  const candidateSuppressed = isCandidateSuppressed(candidate);
+  if (bestSuppressed && !candidateSuppressed) return candidate;
+  if (bestSuppressed === candidateSuppressed && candidate.updatedAt > best.updatedAt) {
+    return candidate;
+  }
+  return best;
 }
 
 function openSessionDatabase(dir, openDatabase) {
@@ -119,7 +244,6 @@ function readQoderDesktopSession(input, options = {}) {
   const openDatabase = options.openDatabase || openReadOnlyDatabase;
   const handles = options.handles || null;
   let best = null;
-  let bestSuppressed = false;
   for (const dir of dirs) {
     if (handles && !handles.has(dir)) handles.set(dir, openSessionDatabase(dir, openDatabase));
     const db = handles ? handles.get(dir) : openSessionDatabase(dir, openDatabase);
@@ -131,41 +255,63 @@ function readQoderDesktopSession(input, options = {}) {
       if (degraded && typeof options.debugLog === "function") {
         options.debugLog(`qoder-desktop schema degraded dir=${dir}`);
       }
-      let delegated = false;
-      let parentSessionId = null;
-      try {
-        const extra = JSON.parse(row.extra_json || "{}");
-        const parent = extra && extra.delegationParent && extra.delegationParent.sessionId;
-        if (parent) {
-          delegated = true;
-          parentSessionId = String(parent);
-        }
-      } catch {}
-      const deleted = row.deleted_at !== null && row.deleted_at !== undefined;
-      const archived = row.archived === 1 || row.archived === true;
-      const candidate = {
-        title: deleted ? null : normalizeSessionTitle(row.title),
-        delegated,
-        parentSessionId,
-        archived,
-        deleted,
-        contextUsage: readContextUsage(db, raw),
-        updatedAt: Number(row.updated_at) || 0,
-        home: dir,
-      };
-      const suppressed = archived || deleted || delegated;
-      if (!best || (bestSuppressed && !suppressed)
-        || (bestSuppressed === suppressed && candidate.updatedAt > best.updatedAt)) {
-        best = candidate;
-        bestSuppressed = suppressed;
+      const candidate = buildSessionCandidate(row, readContextUsage(db, raw), dir);
+      best = pickBetterCandidate(best, candidate);
+    } catch {
+      continue;
+    } finally {
+      if (!handles) {
+        try {
+          db.close();
+        } catch {}
+      }
+    }
+  }
+  return best;
+}
+
+function readQoderDesktopSessionsBatch(rawSessionIds, options = {}) {
+  const bestById = new Map();
+  const uniqueIds = [];
+  const seen = new Set();
+  for (const rawId of rawSessionIds || []) {
+    const normalized = normalizeQoderSessionId(rawId);
+    if (!normalized || seen.has(normalized)) continue;
+    seen.add(normalized);
+    uniqueIds.push(normalized);
+  }
+  if (!uniqueIds.length) return bestById;
+
+  const dirs = options.dataDirs || qoderDesktopDataDirs(options);
+  const openDatabase = options.openDatabase || openReadOnlyDatabase;
+  const handles = options.handles || null;
+  for (const dir of dirs) {
+    if (handles && !handles.has(dir)) handles.set(dir, openSessionDatabase(dir, openDatabase));
+    const db = handles ? handles.get(dir) : openSessionDatabase(dir, openDatabase);
+    if (!db) continue;
+    try {
+      const { rows, degraded } = readRowsBatch(db, uniqueIds);
+      if (degraded && typeof options.debugLog === "function") {
+        options.debugLog(`qoder-desktop schema degraded dir=${dir}`);
+      }
+      if (!rows.size) continue;
+      const matchedIds = [...rows.keys()];
+      const usages = readContextUsageBatch(db, matchedIds);
+      for (const [raw, row] of rows) {
+        const candidate = buildSessionCandidate(row, usages.get(raw) ?? null, dir);
+        bestById.set(raw, pickBetterCandidate(bestById.get(raw) ?? null, candidate));
       }
     } catch {
       continue;
     } finally {
-      if (!handles) { try { db.close(); } catch {} }
+      if (!handles) {
+        try {
+          db.close();
+        } catch {}
+      }
     }
   }
-  return best;
+  return bestById;
 }
 
 function createQoderDesktopTitleTracker(options = {}) {
@@ -175,7 +321,9 @@ function createQoderDesktopTitleTracker(options = {}) {
   const onRetired = typeof options.onRetired === "function" ? options.onRetired : () => {};
   const jsonl = options.jsonl || null;
   const readerOptions = options.readerOptions || {};
-  const readSession = readerOptions.readSession || readQoderDesktopSession;
+  const customReadSession =
+    typeof readerOptions.readSession === "function" ? readerOptions.readSession : null;
+  const readSession = customReadSession || readQoderDesktopSession;
   const debugLog = typeof options.debugLog === "function" ? options.debugLog : null;
   const pollMs = options.pollMs || TITLE_POLL_MS;
   const idlePollMs = options.idlePollMs || IDLE_POLL_MS;
@@ -191,12 +339,7 @@ function createQoderDesktopTitleTracker(options = {}) {
     if (map.size > MAX_SESSIONS) map.delete(map.keys().next().value);
   }
 
-  function queryMeta(raw, handles = null) {
-    let meta = null;
-    try {
-      meta = readSession({ rawSessionId: raw }, { ...readerOptions, handles, debugLog });
-    } catch { meta = null; }
-    const readAt = now();
+  function recordMeta(raw, meta, readAt) {
     const cached = metaCache.get(raw);
     // Keep the original timestamp so failed rechecks cannot extend the window.
     if (meta === null && cached?.meta && readAt - cached.readAt < pollMs) return cached;
@@ -208,6 +351,58 @@ function createQoderDesktopTitleTracker(options = {}) {
       delegationParents.delete(raw);
     }
     return reading;
+  }
+
+  function queryMeta(raw, handles = null) {
+    let meta = null;
+    try {
+      meta = readSession({ rawSessionId: raw }, { ...readerOptions, handles, debugLog });
+    } catch {
+      meta = null;
+    }
+    return recordMeta(raw, meta, now());
+  }
+
+  function queryMetaBatch(rawSessionIds) {
+    const readings = new Map();
+    const uniqueIds = [];
+    const seen = new Set();
+    for (const raw of rawSessionIds || []) {
+      if (!raw || seen.has(raw)) continue;
+      seen.add(raw);
+      uniqueIds.push(raw);
+    }
+    if (!uniqueIds.length) return readings;
+
+    if (!customReadSession) {
+      let batch = null;
+      try {
+        batch = readQoderDesktopSessionsBatch(uniqueIds, { ...readerOptions, debugLog });
+      } catch {
+        batch = new Map();
+      }
+      const readAt = now();
+      for (const raw of uniqueIds) {
+        readings.set(raw, recordMeta(raw, batch.get(raw) ?? null, readAt));
+      }
+      return readings;
+    }
+
+    const handles = new Map();
+    try {
+      for (const raw of uniqueIds) {
+        readings.set(raw, queryMeta(raw, handles));
+      }
+    } finally {
+      for (const db of handles.values()) {
+        if (db) {
+          try {
+            db.close();
+          } catch {}
+        }
+      }
+    }
+    return readings;
   }
 
   function finishEventMeta(raw, reading, terminal) {
@@ -240,7 +435,9 @@ function createQoderDesktopTitleTracker(options = {}) {
 
   function ensureTimer() {
     if (timer) return;
-    timer = setInterval(() => { void poll(); }, pollMs);
+    timer = setInterval(() => {
+      void poll();
+    }, pollMs);
     timer.unref?.();
   }
 
@@ -277,18 +474,23 @@ function createQoderDesktopTitleTracker(options = {}) {
       let title = meta?.title;
       if (!title && jsonl && entry.transcriptPath) {
         title = await jsonl.resolve({
-          event: "Stop", sessionId: entry.rawSessionId, transcriptPath: entry.transcriptPath,
+          event: "Stop",
+          sessionId: entry.rawSessionId,
+          transcriptPath: entry.transcriptPath,
         });
       }
       // An asynchronous fallback must still belong to the same lifecycle.
       if (entries.get(entry.sessionId) !== entry || getSession(entry.sessionId) !== live) return;
       if (title) updateTitle(entry.sessionId, title);
       if (meta?.contextUsage) updateContextUsage(entry.sessionId, meta.contextUsage);
-    } catch {} // Metadata discovery never breaks state delivery.
-    finally { entry.pending = false; }
+    } catch {
+    } finally {
+      // Metadata discovery never breaks state delivery.
+      entry.pending = false;
+    }
   }
 
-  // One connection per edition per poll cycle instead of per session.
+  // One connection and batched query per edition per poll cycle.
   async function poll() {
     const due = [];
     for (const entry of entries.values()) {
@@ -304,21 +506,15 @@ function createQoderDesktopTitleTracker(options = {}) {
     }
     if (!due.length) return;
 
-    const handles = new Map();
-    try {
-      const pending = [];
-      for (const entry of due) {
-        const live = getSession(entry.sessionId);
-        if (live && entries.get(entry.sessionId) === entry) {
-          pending.push(applyReading(entry, live, queryMeta(entry.rawSessionId, handles)));
-        }
-      }
-      await Promise.all(pending);
-    } finally {
-      for (const db of handles.values()) {
-        if (db) { try { db.close(); } catch {} }
+    const readings = queryMetaBatch(due.map((entry) => entry.rawSessionId));
+    const pending = [];
+    for (const entry of due) {
+      const live = getSession(entry.sessionId);
+      if (live && entries.get(entry.sessionId) === entry) {
+        pending.push(applyReading(entry, live, readings.get(entry.rawSessionId)));
       }
     }
+    await Promise.all(pending);
   }
 
   function track(input) {
@@ -341,12 +537,27 @@ function createQoderDesktopTitleTracker(options = {}) {
 
   // Startup reconciliation for rows restored before this observer existed.
   function sweep(sessions) {
+    const candidates = [];
+    const neededRawIds = [];
     for (const session of sessions || []) {
       if (!session || !session.sessionId || !session.rawSessionId) continue;
-      track({
+      const rawSessionId = normalizeQoderSessionId(session.rawSessionId);
+      if (!rawSessionId || !getSession(session.sessionId)) continue;
+      const previous = entries.get(session.sessionId);
+      if (previous?.rawSessionId === rawSessionId) continue;
+      candidates.push({
         sessionId: session.sessionId,
-        rawSessionId: session.rawSessionId,
+        rawSessionId,
         transcriptPath: session.transcriptPath,
+      });
+      neededRawIds.push(rawSessionId);
+    }
+    if (!candidates.length) return;
+    const readings = queryMetaBatch(neededRawIds);
+    for (const candidate of candidates) {
+      track({
+        ...candidate,
+        reading: readings.get(candidate.rawSessionId),
       });
     }
   }
@@ -395,7 +606,8 @@ function createQoderSubagentPresentation(sessions, now = Date.now) {
   function update(parentId, input = {}) {
     const expired = prune();
     const childId = typeof input.childId === "string" && input.childId ? input.childId : null;
-    if (!childId || parentId === childId || !isLocalQoderParent(sessions.get(parentId))) return expired;
+    if (!childId || parentId === childId || !isLocalQoderParent(sessions.get(parentId)))
+      return expired;
     if (!["start", "activity", "stop"].includes(input.phase)) return expired;
     const children = parents.get(parentId);
     if (input.phase === "stop") {
@@ -425,7 +637,11 @@ function createQoderSubagentPresentation(sessions, now = Date.now) {
         ...parent,
         state: "juggling",
         displayHint: null,
-        subagentTracker: { confirmedIds: new Set(children.keys()), legacyFloor: false, recoveredFloor: false },
+        subagentTracker: {
+          confirmedIds: new Set(children.keys()),
+          legacyFloor: false,
+          recoveredFloor: false,
+        },
       });
     }
     return projected;
@@ -439,9 +655,18 @@ function createQoderSubagentPresentation(sessions, now = Date.now) {
       return changed;
     },
     project,
-    count: (id) => { prune(); return parents.get(id)?.size || 0; },
-    has: (id) => { prune(); return !!parents.get(id)?.size; },
-    hasAny: () => { prune(); return parents.size > 0; },
+    count: (id) => {
+      prune();
+      return parents.get(id)?.size || 0;
+    },
+    has: (id) => {
+      prune();
+      return !!parents.get(id)?.size;
+    },
+    hasAny: () => {
+      prune();
+      return parents.size > 0;
+    },
     delete: (id) => parents.delete(id),
     clear() {
       const changed = parents.size > 0 || expirationChanged;
@@ -454,10 +679,12 @@ function createQoderSubagentPresentation(sessions, now = Date.now) {
 
 module.exports = {
   TITLE_POLL_MS,
+  MAX_BATCH_IDS,
   MAX_DB_TITLE_BYTES,
   qoderDesktopDataDirs,
   isLocalQoderSession,
   readQoderDesktopSession,
+  readQoderDesktopSessionsBatch,
   createQoderDesktopTitleTracker,
   createQoderSubagentPresentation,
 };

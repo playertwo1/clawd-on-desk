@@ -14,12 +14,7 @@ const MAX_BODY_BYTES = 64 * 1024;
 const DEFAULT_TIMEOUT_MS = 8_000;
 const DECIMAL_RE = /^(?:0|[1-9]\d*)(?:\.\d+)?$/;
 const SAFE_ERROR_CODE_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
-const SAFE_TIME_UNITS = new Set([
-  "MINUTE",
-  "HOUR",
-  "TIME_UNIT_MINUTE",
-  "TIME_UNIT_HOUR",
-]);
+const SAFE_TIME_UNITS = new Set(["MINUTE", "HOUR", "TIME_UNIT_MINUTE", "TIME_UNIT_HOUR"]);
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -66,15 +61,14 @@ function sanitizeQuotaCandidate(value) {
   };
   const knownFields = new Set(["used", "remaining", "limit", "resetTime"]);
   for (const field of ["used", "remaining", "limit"]) {
-    if (Object.prototype.hasOwnProperty.call(value, field)) {
+    if (Object.hasOwn(value, field)) {
       result.fields[field] = sanitizeDecimal(value[field]);
     }
   }
-  if (Object.prototype.hasOwnProperty.call(value, "resetTime")) {
+  if (Object.hasOwn(value, "resetTime")) {
     result.fields.resetTime = sanitizeResetTime(value.resetTime);
   }
-  result.unknownFieldCount = Object.keys(value)
-    .filter((field) => !knownFields.has(field)).length;
+  result.unknownFieldCount = Object.keys(value).filter((field) => !knownFields.has(field)).length;
   return result;
 }
 
@@ -82,17 +76,19 @@ function sanitizeWindow(value) {
   if (!isPlainObject(value)) return { type: valueType(value) };
   const result = {
     type: "object",
-    unknownFieldCount: Object.keys(value)
-      .filter((field) => field !== "duration" && field !== "timeUnit").length,
+    unknownFieldCount: Object.keys(value).filter(
+      (field) => field !== "duration" && field !== "timeUnit"
+    ).length,
   };
-  if (Object.prototype.hasOwnProperty.call(value, "duration")) {
+  if (Object.hasOwn(value, "duration")) {
     result.duration = sanitizeDecimal(value.duration);
   }
-  if (Object.prototype.hasOwnProperty.call(value, "timeUnit")) {
+  if (Object.hasOwn(value, "timeUnit")) {
     const timeUnit = value.timeUnit;
-    result.timeUnit = typeof timeUnit === "string" && SAFE_TIME_UNITS.has(timeUnit)
-      ? { type: "string", value: timeUnit }
-      : { type: valueType(timeUnit), recognized: false };
+    result.timeUnit =
+      typeof timeUnit === "string" && SAFE_TIME_UNITS.has(timeUnit)
+        ? { type: "string", value: timeUnit }
+        : { type: valueType(timeUnit), recognized: false };
   }
   return result;
 }
@@ -102,13 +98,12 @@ function sanitizeLimitItem(value) {
   const knownFields = new Set(["window", "detail"]);
   const result = {
     type: "object",
-    unknownFieldCount: Object.keys(value)
-      .filter((field) => !knownFields.has(field)).length,
+    unknownFieldCount: Object.keys(value).filter((field) => !knownFields.has(field)).length,
   };
-  if (Object.prototype.hasOwnProperty.call(value, "window")) {
+  if (Object.hasOwn(value, "window")) {
     result.window = sanitizeWindow(value.window);
   }
-  if (Object.prototype.hasOwnProperty.call(value, "detail")) {
+  if (Object.hasOwn(value, "detail")) {
     result.detail = sanitizeQuotaCandidate(value.detail);
   }
   return result;
@@ -119,14 +114,13 @@ function sanitizeSuccessBody(value) {
   const knownFields = new Set(["usage", "limits", "boosterWallet", "totalQuota"]);
   const result = {
     rootType: "object",
-    unknownTopLevelFieldCount: Object.keys(value)
-      .filter((field) => !knownFields.has(field)).length,
+    unknownTopLevelFieldCount: Object.keys(value).filter((field) => !knownFields.has(field)).length,
   };
 
-  if (Object.prototype.hasOwnProperty.call(value, "usage")) {
+  if (Object.hasOwn(value, "usage")) {
     result.usage = sanitizeQuotaCandidate(value.usage);
   }
-  if (Object.prototype.hasOwnProperty.call(value, "limits")) {
+  if (Object.hasOwn(value, "limits")) {
     result.limits = Array.isArray(value.limits)
       ? {
           type: "array",
@@ -136,10 +130,10 @@ function sanitizeSuccessBody(value) {
         }
       : { type: valueType(value.limits) };
   }
-  if (Object.prototype.hasOwnProperty.call(value, "boosterWallet")) {
+  if (Object.hasOwn(value, "boosterWallet")) {
     result.boosterWallet = { present: true, type: valueType(value.boosterWallet) };
   }
-  if (Object.prototype.hasOwnProperty.call(value, "totalQuota")) {
+  if (Object.hasOwn(value, "totalQuota")) {
     result.totalQuota = { present: true, type: valueType(value.totalQuota) };
   }
   return result;
@@ -147,17 +141,15 @@ function sanitizeSuccessBody(value) {
 
 function sanitizeErrorBody(value, forbiddenValues = []) {
   if (!isPlainObject(value)) return null;
-  const candidates = [
-    value.code,
-    isPlainObject(value.error) ? value.error.code : undefined,
-  ];
-  const code = candidates.find((candidate) => (
-    typeof candidate === "string"
-      && SAFE_ERROR_CODE_RE.test(candidate)
-      && !forbiddenValues.some((forbidden) => (
-        typeof forbidden === "string" && forbidden && candidate.includes(forbidden)
-      ))
-  ));
+  const candidates = [value.code, isPlainObject(value.error) ? value.error.code : undefined];
+  const code = candidates.find(
+    (candidate) =>
+      typeof candidate === "string" &&
+      SAFE_ERROR_CODE_RE.test(candidate) &&
+      !forbiddenValues.some(
+        (forbidden) => typeof forbidden === "string" && forbidden && candidate.includes(forbidden)
+      )
+  );
   return code ? { code } : null;
 }
 
@@ -213,10 +205,14 @@ function requestUsage({
   maxBodyBytes = MAX_BODY_BYTES,
 } = {}) {
   if (typeof apiKey !== "string" || !apiKey) {
-    return Promise.reject(Object.assign(new Error("missing credential"), { code: "MISSING_CREDENTIAL" }));
+    return Promise.reject(
+      Object.assign(new Error("missing credential"), { code: "MISSING_CREDENTIAL" })
+    );
   }
   if (endpoint !== ENDPOINT) {
-    return Promise.reject(Object.assign(new Error("endpoint override rejected"), { code: "FIXED_ENDPOINT_REQUIRED" }));
+    return Promise.reject(
+      Object.assign(new Error("endpoint override rejected"), { code: "FIXED_ENDPOINT_REQUIRED" })
+    );
   }
 
   return new Promise((resolve, reject) => {
@@ -232,46 +228,50 @@ function requestUsage({
       resolve(value);
     };
 
-    const req = request(endpoint, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-        Authorization: `Bearer ${apiKey}`,
-        "User-Agent": USER_AGENT,
+    const req = request(
+      endpoint,
+      {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${apiKey}`,
+          "User-Agent": USER_AGENT,
+        },
+        agent: false,
       },
-      agent: false,
-    }, (res) => {
-      const chunks = [];
-      let size = 0;
-      res.on("data", (chunk) => {
-        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-        size += buffer.length;
-        if (size > maxBodyBytes) {
-          const error = Object.assign(new Error("response body too large"), {
-            code: "ERR_BODY_TOO_LARGE",
-          });
-          finishReject(error);
-          req.destroy(error);
-          return;
-        }
-        chunks.push(buffer);
-      });
-      res.on("end", () => {
-        const body = Buffer.concat(chunks).toString("utf8");
-        const parsed = parseJson(body);
-        const statusCode = Number(res.statusCode) || 0;
-        const retryAfter = sanitizeRetryAfter(res.headers["retry-after"]);
-        const contentType = sanitizeContentType(res.headers["content-type"]);
-        finishResolve({
-          statusCode,
-          bodyByteLength: size,
-          contentType,
-          retryAfter,
-          parsed,
+      (res) => {
+        const chunks = [];
+        let size = 0;
+        res.on("data", (chunk) => {
+          const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          size += buffer.length;
+          if (size > maxBodyBytes) {
+            const error = Object.assign(new Error("response body too large"), {
+              code: "ERR_BODY_TOO_LARGE",
+            });
+            finishReject(error);
+            req.destroy(error);
+            return;
+          }
+          chunks.push(buffer);
         });
-      });
-      res.on("error", finishReject);
-    });
+        res.on("end", () => {
+          const body = Buffer.concat(chunks).toString("utf8");
+          const parsed = parseJson(body);
+          const statusCode = Number(res.statusCode) || 0;
+          const retryAfter = sanitizeRetryAfter(res.headers["retry-after"]);
+          const contentType = sanitizeContentType(res.headers["content-type"]);
+          finishResolve({
+            statusCode,
+            bodyByteLength: size,
+            contentType,
+            retryAfter,
+            parsed,
+          });
+        });
+        res.on("error", finishReject);
+      }
+    );
     req.setTimeout(timeoutMs, () => {
       req.destroy(Object.assign(new Error("request timed out"), { code: "ETIMEDOUT" }));
     });
@@ -354,9 +354,11 @@ function parseArgs(argv) {
   if (!Number.isInteger(options.samples) || options.samples < 1 || options.samples > 3) {
     throw new Error("--samples must be an integer from 1 to 3");
   }
-  if (!Number.isInteger(options.intervalSeconds)
-      || options.intervalSeconds < 5
-      || options.intervalSeconds > 600) {
+  if (
+    !Number.isInteger(options.intervalSeconds) ||
+    options.intervalSeconds < 5 ||
+    options.intervalSeconds > 600
+  ) {
     throw new Error("--interval-seconds must be an integer from 5 to 600");
   }
   return options;
@@ -411,7 +413,9 @@ async function main(argv = process.argv.slice(2)) {
     return 0;
   }
   if (!options.keyStdin || !options.quietWindowConfirmed) {
-    process.stderr.write(`Both --key-stdin and --quiet-window-confirmed are required.\n${usage()}\n`);
+    process.stderr.write(
+      `Both --key-stdin and --quiet-window-confirmed are required.\n${usage()}\n`
+    );
     return 2;
   }
 
@@ -423,10 +427,9 @@ async function main(argv = process.argv.slice(2)) {
       samples: options.samples,
       intervalMs: options.intervalSeconds * 1000,
     });
-    const outputPath = path.resolve(options.outputPath || path.join(
-      os.tmpdir(),
-      `clawd-kimi-quota-phase0-${Date.now()}.json`,
-    ));
+    const outputPath = path.resolve(
+      options.outputPath || path.join(os.tmpdir(), `clawd-kimi-quota-phase0-${Date.now()}.json`)
+    );
     fs.writeFileSync(outputPath, `${JSON.stringify(report, null, 2)}\n`, {
       encoding: "utf8",
       mode: 0o600,

@@ -2354,10 +2354,7 @@ describe("hook commands", () => {
     assert.strictEqual(r.status, "ok");
     assert.deepStrictEqual(calls, ["stop", "uninstall"]);
     assert.deepStrictEqual(r.commit, { manageClaudeHooksAutomatically: false });
-    assert.strictEqual(
-      Object.prototype.hasOwnProperty.call(r.commit, "autoStartWithClaude"),
-      false
-    );
+    assert.strictEqual(Object.hasOwn(r.commit, "autoStartWithClaude"), false);
   });
 
   it("uninstallHooks restores watcher on uninstall failure when management was enabled", async () => {

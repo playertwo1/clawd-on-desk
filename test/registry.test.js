@@ -41,7 +41,10 @@ describe("Agent Registry", () => {
 
   it("should look up agents by ID", () => {
     assert.strictEqual(registry.getAgent("claude-code").name, "Claude Code");
-    assert.strictEqual(registry.getAgent("deepseek-harness").name, "DeepSeek Harness (experimental)");
+    assert.strictEqual(
+      registry.getAgent("deepseek-harness").name,
+      "DeepSeek Harness (experimental)"
+    );
     assert.strictEqual(registry.getAgent("codex").name, "Codex CLI");
     assert.strictEqual(registry.getAgent("copilot-cli").name, "Copilot CLI");
     assert.strictEqual(registry.getAgent("gemini-cli").name, "Gemini CLI");
@@ -102,10 +105,21 @@ describe("Agent Registry", () => {
     assert.deepStrictEqual(codewhale.processNames.win, ["codewhale.exe"]);
 
     const qoder = registry.getAgent("qoder");
-    assert.deepStrictEqual(qoder.processNames.win, ["qoder.exe", "qodercli.exe", "qoder-cli.exe", "qoder cn.exe", "qodercn.exe", "qoderclicn.exe"]);
+    assert.deepStrictEqual(qoder.processNames.win, [
+      "qoder.exe",
+      "qodercli.exe",
+      "qoder-cli.exe",
+      "qoder cn.exe",
+      "qodercn.exe",
+      "qoderclicn.exe",
+    ]);
 
     const reasonix = registry.getAgent("reasonix");
-    assert.deepStrictEqual(reasonix.processNames.win, ["reasonix.exe", "reasonix-desktop.exe", "reasonix-cli.exe"]);
+    assert.deepStrictEqual(reasonix.processNames.win, [
+      "reasonix.exe",
+      "reasonix-desktop.exe",
+      "reasonix-cli.exe",
+    ]);
 
     const qoderwork = registry.getAgent("qoderwork");
     assert.deepStrictEqual(qoderwork.processNames.win, ["QoderWork.exe"]);
@@ -125,7 +139,12 @@ describe("Agent Registry", () => {
     assert.deepStrictEqual(grok.processNames.mac, ["grok"]);
 
     const traecode = registry.getAgent("traecode");
-    assert.deepStrictEqual(traecode.processNames.win, ["Trae CN.exe", "trae cn.exe", "TraeCN.exe", "traecn.exe"]);
+    assert.deepStrictEqual(traecode.processNames.win, [
+      "Trae CN.exe",
+      "trae cn.exe",
+      "TraeCN.exe",
+      "traecn.exe",
+    ]);
     assert.deepStrictEqual(traecode.processNames.mac, ["Trae", "trae"]);
     assert.deepStrictEqual(traecode.processNames.linux, ["trae", "Trae"]);
 
@@ -173,7 +192,14 @@ describe("Agent Registry", () => {
     assert.deepStrictEqual(codewhale.processNames.linux, ["codewhale"]);
 
     const qoder = registry.getAgent("qoder");
-    assert.deepStrictEqual(qoder.processNames.linux, ["qoder", "qodercli", "qoder-cli", "qoder cn", "qodercn", "qoderclicn"]);
+    assert.deepStrictEqual(qoder.processNames.linux, [
+      "qoder",
+      "qodercli",
+      "qoder-cli",
+      "qoder cn",
+      "qodercn",
+      "qoderclicn",
+    ]);
 
     const reasonix = registry.getAgent("reasonix");
     assert.deepStrictEqual(reasonix.processNames.linux, ["reasonix", "reasonix-desktop"]);
@@ -205,6 +231,7 @@ describe("Agent Registry", () => {
   it("should aggregate all process names", () => {
     const all = registry.getAllProcessNames();
     assert.ok(all.length >= 5);
+    // biome-ignore lint/correctness/noUnusedVariables: pre-existing
     const names = all.map((p) => p.name);
     // Should contain at least one entry per agent (platform-dependent)
     const agentIds = [...new Set(all.map((p) => p.agentId))];
@@ -225,7 +252,7 @@ describe("Agent Registry", () => {
   it("requires every agent to declare an explicit startup recovery surface", () => {
     for (const agent of registry.getAllAgents()) {
       assert.ok(
-        Object.prototype.hasOwnProperty.call(agent, "startupRecoveryProcessNames"),
+        Object.hasOwn(agent, "startupRecoveryProcessNames"),
         `${agent.id} must explicitly declare startupRecoveryProcessNames`
       );
       for (const platform of ["win", "mac", "linux"]) {
@@ -260,42 +287,51 @@ describe("Agent Registry", () => {
   });
 
   it("keeps ambiguous GUI and POSIX process names out of startup recovery", () => {
-    assert.deepStrictEqual(
-      registry.getAgent("cursor-agent").startupRecoveryProcessNames,
-      { win: [], mac: [], linux: [] }
-    );
-    assert.deepStrictEqual(
-      registry.getAgent("qoderwork").startupRecoveryProcessNames,
-      { win: [], mac: [], linux: [] }
-    );
-    assert.deepStrictEqual(
-      registry.getAgent("qwenwork").startupRecoveryProcessNames,
-      { win: [], mac: [], linux: [] }
-    );
-    assert.deepStrictEqual(
-      registry.getAgent("workbuddy").startupRecoveryProcessNames,
-      { win: [], mac: [], linux: [] }
-    );
-    assert.deepStrictEqual(
-      registry.getAgent("traecode").startupRecoveryProcessNames,
-      { win: [], mac: [], linux: [] }
-    );
-    assert.deepStrictEqual(
-      registry.getAgent("minimax").startupRecoveryProcessNames,
-      { win: [], mac: [], linux: [] }
-    );
-    assert.deepStrictEqual(
-      registry.getAgent("pi").startupRecoveryProcessNames,
-      { win: ["pi.exe"], mac: [], linux: [] }
-    );
-    assert.deepStrictEqual(
-      registry.getAgent("qoder").startupRecoveryProcessNames.win,
-      ["qodercli.exe", "qoder-cli.exe", "qoderclicn.exe"]
-    );
-    assert.deepStrictEqual(
-      registry.getAgent("reasonix").startupRecoveryProcessNames,
-      { win: ["reasonix.exe", "reasonix-cli.exe"], mac: ["reasonix"], linux: ["reasonix"] }
-    );
+    assert.deepStrictEqual(registry.getAgent("cursor-agent").startupRecoveryProcessNames, {
+      win: [],
+      mac: [],
+      linux: [],
+    });
+    assert.deepStrictEqual(registry.getAgent("qoderwork").startupRecoveryProcessNames, {
+      win: [],
+      mac: [],
+      linux: [],
+    });
+    assert.deepStrictEqual(registry.getAgent("qwenwork").startupRecoveryProcessNames, {
+      win: [],
+      mac: [],
+      linux: [],
+    });
+    assert.deepStrictEqual(registry.getAgent("workbuddy").startupRecoveryProcessNames, {
+      win: [],
+      mac: [],
+      linux: [],
+    });
+    assert.deepStrictEqual(registry.getAgent("traecode").startupRecoveryProcessNames, {
+      win: [],
+      mac: [],
+      linux: [],
+    });
+    assert.deepStrictEqual(registry.getAgent("minimax").startupRecoveryProcessNames, {
+      win: [],
+      mac: [],
+      linux: [],
+    });
+    assert.deepStrictEqual(registry.getAgent("pi").startupRecoveryProcessNames, {
+      win: ["pi.exe"],
+      mac: [],
+      linux: [],
+    });
+    assert.deepStrictEqual(registry.getAgent("qoder").startupRecoveryProcessNames.win, [
+      "qodercli.exe",
+      "qoder-cli.exe",
+      "qoderclicn.exe",
+    ]);
+    assert.deepStrictEqual(registry.getAgent("reasonix").startupRecoveryProcessNames, {
+      win: ["reasonix.exe", "reasonix-cli.exe"],
+      mac: ["reasonix"],
+      linux: ["reasonix"],
+    });
   });
 
   it("should have correct capabilities", () => {

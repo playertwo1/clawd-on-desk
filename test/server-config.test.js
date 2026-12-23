@@ -53,15 +53,24 @@ describe("Codex auto-start gate", () => {
     const calls = [];
     const fakeFs = {
       mkdirSync() {},
-      writeFileSync(tmpPath) { calls.push(["write", tmpPath]); },
-      renameSync() { throw new Error("rename failed"); },
-      unlinkSync(tmpPath) { calls.push(["unlink", tmpPath]); },
+      writeFileSync(tmpPath) {
+        calls.push(["write", tmpPath]);
+      },
+      renameSync() {
+        throw new Error("rename failed");
+      },
+      unlinkSync(tmpPath) {
+        calls.push(["unlink", tmpPath]);
+      },
     };
 
-    assert.strictEqual(serverConfig.writeCodexAutoStartGate(true, {
-      gatePath: file,
-      fs: fakeFs,
-    }), false);
+    assert.strictEqual(
+      serverConfig.writeCodexAutoStartGate(true, {
+        gatePath: file,
+        fs: fakeFs,
+      }),
+      false
+    );
     assert.strictEqual(calls.length, 2);
     assert.strictEqual(calls[0][0], "write");
     assert.deepStrictEqual(calls[1], ["unlink", calls[0][1]]);
@@ -70,35 +79,44 @@ describe("Codex auto-start gate", () => {
 
 describe("native WSL detection", () => {
   it("uses WSL_DISTRO_NAME for a Linux hook process", () => {
-    assert.strictEqual(serverConfig.detectWslDistro({
-      platform: "linux",
-      env: { WSL_DISTRO_NAME: "Ubuntu-24.04" },
-      fs: {
-        readFileSync() {
-          throw new Error("/proc/version should not be needed");
+    assert.strictEqual(
+      serverConfig.detectWslDistro({
+        platform: "linux",
+        env: { WSL_DISTRO_NAME: "Ubuntu-24.04" },
+        fs: {
+          readFileSync() {
+            throw new Error("/proc/version should not be needed");
+          },
         },
-      },
-    }), "Ubuntu-24.04");
+      }),
+      "Ubuntu-24.04"
+    );
   });
 
   it("falls back to /proc/version without the env signal", () => {
-    assert.strictEqual(serverConfig.detectWslDistro({
-      platform: "linux",
-      env: {},
-      fs: {
-        readFileSync(filePath) {
-          assert.strictEqual(filePath, "/proc/version");
-          return "Linux version 6.6.87.2-microsoft-standard-WSL2";
+    assert.strictEqual(
+      serverConfig.detectWslDistro({
+        platform: "linux",
+        env: {},
+        fs: {
+          readFileSync(filePath) {
+            assert.strictEqual(filePath, "/proc/version");
+            return "Linux version 6.6.87.2-microsoft-standard-WSL2";
+          },
         },
-      },
-    }), "wsl");
+      }),
+      "wsl"
+    );
   });
 
   it("does not classify Windows node interop as native WSL", () => {
-    assert.strictEqual(serverConfig.detectWslDistro({
-      platform: "win32",
-      env: { WSL_DISTRO_NAME: "Ubuntu-24.04" },
-    }), null);
+    assert.strictEqual(
+      serverConfig.detectWslDistro({
+        platform: "win32",
+        env: { WSL_DISTRO_NAME: "Ubuntu-24.04" },
+      }),
+      null
+    );
   });
 });
 
@@ -122,7 +140,10 @@ describe("runtime.json identity (#681)", () => {
     it("ok for a well-formed file with app + port + ownerPid", () => {
       const file = writeRuntime({ app: "clawd-on-desk", port: 23334, ownerPid: 4242 });
       assert.deepStrictEqual(serverConfig.readRuntimeIdentity({ runtimeConfigPath: file }), {
-        ok: true, reason: null, port: 23334, ownerPid: 4242,
+        ok: true,
+        reason: null,
+        port: 23334,
+        ownerPid: 4242,
       });
     });
 
@@ -158,7 +179,11 @@ describe("runtime.json identity (#681)", () => {
     it("accepts a numeric-string port — normalizePort has always coerced, and the writer is ours", () => {
       const file = writeRuntime({ app: "clawd-on-desk", port: "23333", ownerPid: 4242 });
       const r = serverConfig.readRuntimeIdentity({ runtimeConfigPath: file });
-      assert.strictEqual(r.ok, true, "documenting existing normalizePort behavior, not endorsing new writers");
+      assert.strictEqual(
+        r.ok,
+        true,
+        "documenting existing normalizePort behavior, not endorsing new writers"
+      );
       assert.strictEqual(r.port, 23333, "and it is normalized to a number");
     });
 
@@ -205,16 +230,19 @@ describe("runtime.json identity (#681)", () => {
           reasonix: "legacy",
         },
       });
-      assert.deepStrictEqual(serverConfig.readWindowsProcessChainObservation("cursor-agent", {
-        runtimeConfigPath: file,
-      }), {
-        port: 23335,
-        ownerPid: 4242,
-        version: 1,
-        instanceGeneration: "instance_abc-123",
-        agentId: "cursor-agent",
-        agentMode: "b1a-authoritative",
-      });
+      assert.deepStrictEqual(
+        serverConfig.readWindowsProcessChainObservation("cursor-agent", {
+          runtimeConfigPath: file,
+        }),
+        {
+          port: 23335,
+          ownerPid: 4242,
+          version: 1,
+          instanceGeneration: "instance_abc-123",
+          agentId: "cursor-agent",
+          agentMode: "b1a-authoritative",
+        }
+      );
     });
 
     it("treats missing or malformed capability data as legacy", () => {
@@ -224,11 +252,14 @@ describe("runtime.json identity (#681)", () => {
         { version: 1, instanceGeneration: "bad value", agents: { codex: "shadow" } },
       ]) {
         const file = writeRuntime({
-          app: "clawd-on-desk", port: 23333, ownerPid: 4242,
+          app: "clawd-on-desk",
+          port: 23333,
+          ownerPid: 4242,
           ...(capability ? { windowsProcessChain: capability } : {}),
         });
         assert.strictEqual(
-          serverConfig.readWindowsProcessChainObservation("codex", { runtimeConfigPath: file }).agentMode,
+          serverConfig.readWindowsProcessChainObservation("codex", { runtimeConfigPath: file })
+            .agentMode,
           "legacy"
         );
       }
@@ -238,8 +269,11 @@ describe("runtime.json identity (#681)", () => {
   describe("readRuntimePort — stays permissive so POSTs keep routing", () => {
     it("returns the port for a legacy file with no ownerPid", () => {
       const file = writeRuntime({ app: "clawd-on-desk", port: 23336 });
-      assert.strictEqual(serverConfig.readRuntimePort({ runtimeConfigPath: file }), 23336,
-        "a legacy runtime must keep routing state/permission POSTs even though the gate fail-closes");
+      assert.strictEqual(
+        serverConfig.readRuntimePort({ runtimeConfigPath: file }),
+        23336,
+        "a legacy runtime must keep routing state/permission POSTs even though the gate fail-closes"
+      );
     });
 
     it("returns the port when ownerPid is present", () => {
@@ -260,13 +294,21 @@ describe("runtime.json identity (#681)", () => {
   describe("writeRuntimeConfig — boolean contract, never throws (#681)", () => {
     it("writes app + port + ownerPid and round-trips through readRuntimeIdentity", () => {
       const file = path.join(makeTempHome(), "nested", "runtime.json");
-      assert.strictEqual(serverConfig.writeRuntimeConfig(23335, { runtimeConfigPath: file, ownerPid: 777 }), true);
+      assert.strictEqual(
+        serverConfig.writeRuntimeConfig(23335, { runtimeConfigPath: file, ownerPid: 777 }),
+        true
+      );
 
       assert.deepStrictEqual(JSON.parse(fs.readFileSync(file, "utf8")), {
-        app: "clawd-on-desk", port: 23335, ownerPid: 777,
+        app: "clawd-on-desk",
+        port: 23335,
+        ownerPid: 777,
       });
       assert.deepStrictEqual(serverConfig.readRuntimeIdentity({ runtimeConfigPath: file }), {
-        ok: true, reason: null, port: 23335, ownerPid: 777,
+        ok: true,
+        reason: null,
+        port: 23335,
+        ownerPid: 777,
       });
     });
 
@@ -276,7 +318,9 @@ describe("runtime.json identity (#681)", () => {
       assert.strictEqual(JSON.parse(fs.readFileSync(file, "utf8")).ownerPid, process.pid);
     });
 
-    it("writes an owner-only runtime identity on POSIX", { skip: process.platform === "win32" }, () => {
+    it("writes an owner-only runtime identity on POSIX", {
+      skip: process.platform === "win32",
+    }, () => {
       const file = path.join(makeTempHome(), "runtime.json");
       assert.strictEqual(serverConfig.writeRuntimeConfig(23333, { runtimeConfigPath: file }), true);
       assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600);
@@ -284,27 +328,33 @@ describe("runtime.json identity (#681)", () => {
 
     it("round-trips a valid Windows process-chain capability and drops an invalid one", () => {
       const validFile = path.join(makeTempHome(), "valid", "runtime.json");
-      assert.strictEqual(serverConfig.writeRuntimeConfig(23333, {
-        runtimeConfigPath: validFile,
-        ownerPid: 777,
-        windowsProcessChain: {
-          version: 1,
-          instanceGeneration: "generation-1",
-          agents: { codex: "shadow" },
-        },
-      }), true);
+      assert.strictEqual(
+        serverConfig.writeRuntimeConfig(23333, {
+          runtimeConfigPath: validFile,
+          ownerPid: 777,
+          windowsProcessChain: {
+            version: 1,
+            instanceGeneration: "generation-1",
+            agents: { codex: "shadow" },
+          },
+        }),
+        true
+      );
       assert.strictEqual(
         JSON.parse(fs.readFileSync(validFile, "utf8")).windowsProcessChain.agents.codex,
         "shadow"
       );
 
       const invalidFile = path.join(makeTempHome(), "invalid", "runtime.json");
-      assert.strictEqual(serverConfig.writeRuntimeConfig(23333, {
-        runtimeConfigPath: invalidFile,
-        windowsProcessChain: { version: 1, instanceGeneration: "", agents: {} },
-      }), true);
       assert.strictEqual(
-        Object.prototype.hasOwnProperty.call(JSON.parse(fs.readFileSync(invalidFile, "utf8")), "windowsProcessChain"),
+        serverConfig.writeRuntimeConfig(23333, {
+          runtimeConfigPath: invalidFile,
+          windowsProcessChain: { version: 1, instanceGeneration: "", agents: {} },
+        }),
+        true
+      );
+      assert.strictEqual(
+        Object.hasOwn(JSON.parse(fs.readFileSync(invalidFile, "utf8")), "windowsProcessChain"),
         false
       );
     });
@@ -320,7 +370,9 @@ describe("runtime.json identity (#681)", () => {
         result = serverConfig.writeRuntimeConfig(23333, {
           runtimeConfigPath: path.join(makeTempHome(), "runtime.json"),
           fs: {
-            mkdirSync: () => { throw eacces; },
+            mkdirSync: () => {
+              throw eacces;
+            },
             writeFileSync: () => assert.fail("must not reach writeFileSync"),
             renameSync: () => assert.fail("must not reach renameSync"),
             unlinkSync: () => {},
@@ -337,9 +389,15 @@ describe("runtime.json identity (#681)", () => {
         runtimeConfigPath: path.join(makeTempHome(), "runtime.json"),
         fs: {
           mkdirSync: () => {},
-          writeFileSync: (p) => { written.push(p); },
-          renameSync: () => { throw Object.assign(new Error("EPERM"), { code: "EPERM" }); },
-          unlinkSync: (p) => { unlinked.push(p); },
+          writeFileSync: (p) => {
+            written.push(p);
+          },
+          renameSync: () => {
+            throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+          },
+          unlinkSync: (p) => {
+            unlinked.push(p);
+          },
         },
       });
       assert.strictEqual(result, false);
@@ -354,9 +412,13 @@ describe("runtime.json identity (#681)", () => {
           runtimeConfigPath: path.join(makeTempHome(), "runtime.json"),
           fs: {
             mkdirSync: () => {},
-            writeFileSync: () => { throw new Error("ENOSPC"); },
+            writeFileSync: () => {
+              throw new Error("ENOSPC");
+            },
             renameSync: () => {},
-            unlinkSync: () => { throw new Error("cleanup also failed"); },
+            unlinkSync: () => {
+              throw new Error("cleanup also failed");
+            },
           },
         });
       });
@@ -390,15 +452,18 @@ describe("server-config helpers", () => {
       runtimeObservation: observation,
       legacyCacheSource: "fresh",
     };
-    assert.deepStrictEqual(serverConfig.buildWindowsProcessChainHeaders(23334, {
-      platform: "win32",
-      remote: false,
-      windowsProcessChain: request,
-    }), {
-      "X-Clawd-Hook-Pid": "4242",
-      "X-Clawd-Process-Instance": "generation-1",
-      "X-Clawd-Legacy-Process-Cache": "fresh",
-    });
+    assert.deepStrictEqual(
+      serverConfig.buildWindowsProcessChainHeaders(23334, {
+        platform: "win32",
+        remote: false,
+        windowsProcessChain: request,
+      }),
+      {
+        "X-Clawd-Hook-Pid": "4242",
+        "X-Clawd-Process-Instance": "generation-1",
+        "X-Clawd-Legacy-Process-Cache": "fresh",
+      }
+    );
     for (const options of [
       { platform: "win32", remote: false, windowsProcessChain: request, port: 23335 },
       { platform: "linux", remote: false, windowsProcessChain: request, port: 23334 },
@@ -434,7 +499,7 @@ describe("server-config helpers", () => {
         err.code = "ENOENT";
         throw err;
       },
-      truncated: () => "{\"version\":2",
+      truncated: () => '{"version":2',
       "field-missing": () => JSON.stringify({ ...valid, routingNonce: undefined }),
       "version-unknown": () => JSON.stringify({ ...valid, version: 99 }),
       unreadable: () => {
@@ -471,16 +536,20 @@ describe("server-config helpers", () => {
         assert.deepStrictEqual(
           ports,
           [],
-          `${predicateName} + ${badName} must fail closed instead of scanning`,
+          `${predicateName} + ${badName} must fail closed instead of scanning`
         );
       }
     }
 
-    assert.deepStrictEqual(serverConfig.getPortCandidates(undefined, {
-      env: { CLAWD_REMOTE: "1" },
-      existsSync: () => false,
-      runtimePort: null,
-    }), serverConfig.SERVER_PORTS, "ordinary WSL/remote timeout mode remains legacy-compatible");
+    assert.deepStrictEqual(
+      serverConfig.getPortCandidates(undefined, {
+        env: { CLAWD_REMOTE: "1" },
+        existsSync: () => false,
+        runtimePort: null,
+      }),
+      serverConfig.SERVER_PORTS,
+      "ordinary WSL/remote timeout mode remains legacy-compatible"
+    );
   });
 
   it("pins a valid secure identity to one exact port", () => {
@@ -495,43 +564,49 @@ describe("server-config helpers", () => {
       routingNonce: "b".repeat(32),
       deployedAt: 12345,
     };
-    assert.deepStrictEqual(serverConfig.getPortCandidates(undefined, {
-      sshSecure: true,
-      remoteIdentity: identity,
-      runtimePort: 23333,
-    }), [23336]);
+    assert.deepStrictEqual(
+      serverConfig.getPortCandidates(undefined, {
+        sshSecure: true,
+        remoteIdentity: identity,
+        runtimePort: 23333,
+      }),
+      [23336]
+    );
   });
 
   it("writes a bounded 0600 secure transport diagnostic without secret-shaped input", () => {
     const dir = makeTempHome();
     const logPath = path.join(dir, "nested", "remote-last-error.log");
     const firstAt = 1_800_000_000_000;
-    assert.strictEqual(serverConfig.recordSecureTransportFailure(
-      "state-delivery-failed",
-      { remoteLastLogPath: logPath, now: () => firstAt },
-    ), true);
+    assert.strictEqual(
+      serverConfig.recordSecureTransportFailure("state-delivery-failed", {
+        remoteLastLogPath: logPath,
+        now: () => firstAt,
+      }),
+      true
+    );
     assert.match(fs.readFileSync(logPath, "utf8"), /state-delivery-failed/);
     if (process.platform !== "win32") {
       assert.strictEqual(fs.statSync(logPath).mode & 0o777, 0o600);
     }
     fs.utimesSync(logPath, firstAt / 1000, firstAt / 1000);
 
-    assert.strictEqual(serverConfig.recordSecureTransportFailure(
-      "permission-delivery-failed",
-      {
+    assert.strictEqual(
+      serverConfig.recordSecureTransportFailure("permission-delivery-failed", {
         remoteLastLogPath: logPath,
         now: () => firstAt + serverConfig.REMOTE_FAILURE_LOG_INTERVAL_MS - 1,
-      },
-    ), false);
+      }),
+      false
+    );
     assert.doesNotMatch(fs.readFileSync(logPath, "utf8"), /permission-delivery-failed/);
 
-    assert.strictEqual(serverConfig.recordSecureTransportFailure(
-      `nonce-${"a".repeat(32)}`,
-      {
+    assert.strictEqual(
+      serverConfig.recordSecureTransportFailure(`nonce-${"a".repeat(32)}`, {
         remoteLastLogPath: logPath,
         now: () => firstAt + serverConfig.REMOTE_FAILURE_LOG_INTERVAL_MS,
-      },
-    ), true);
+      }),
+      true
+    );
     const after = fs.readFileSync(logPath, "utf8");
     assert.match(after, /transport-failed/);
     assert.doesNotMatch(after, /a{32}/);
@@ -552,7 +627,10 @@ describe("server-config helpers", () => {
     const runtimeDir = path.join(makeTempHome(), ".clawd");
     fs.mkdirSync(runtimeDir, { recursive: true });
     const runtimePath = path.join(runtimeDir, "runtime.json");
-    fs.writeFileSync(runtimePath, JSON.stringify({ app: "clawd-on-desk", port: 23333, ownerPid: process.pid }));
+    fs.writeFileSync(
+      runtimePath,
+      JSON.stringify({ app: "clawd-on-desk", port: 23333, ownerPid: process.pid })
+    );
 
     assert.strictEqual(serverConfig.clearRuntimeConfig(runtimePath), true);
     assert.strictEqual(fs.existsSync(runtimePath), false);
@@ -568,10 +646,17 @@ describe("server-config helpers", () => {
     const runtimeDir = path.join(makeTempHome(), ".clawd");
     fs.mkdirSync(runtimeDir, { recursive: true });
     const runtimePath = path.join(runtimeDir, "runtime.json");
-    fs.writeFileSync(runtimePath, JSON.stringify({ app: "clawd-on-desk", port: 23334, ownerPid: process.pid + 1 }));
+    fs.writeFileSync(
+      runtimePath,
+      JSON.stringify({ app: "clawd-on-desk", port: 23334, ownerPid: process.pid + 1 })
+    );
 
     assert.strictEqual(serverConfig.clearRuntimeConfig(runtimePath), false);
-    assert.strictEqual(fs.existsSync(runtimePath), true, "the survivor's identity must stay on disk");
+    assert.strictEqual(
+      fs.existsSync(runtimePath),
+      true,
+      "the survivor's identity must stay on disk"
+    );
   });
 
   it("clearRuntimeConfig still removes a corrupt runtime.json (residue, not identity)", () => {
@@ -601,27 +686,32 @@ describe("server-config helpers", () => {
         destroy() {},
       };
 
-      serverConfig.probePort(23337, 100, (ok) => {
-        try {
-          assert.strictEqual(ok, true);
-          resolve();
-        } catch (err) {
-          reject(err);
-        }
-      }, {
-        httpGet(_options, onResponse) {
-          const res = {
-            headers: { "x-clawd-server": "clawd-on-desk" },
-            setEncoding() {},
-            on(event, handler) {
-              if (event === "data") handler("");
-              if (event === "end") handler();
-            },
-          };
-          onResponse(res);
-          return req;
+      serverConfig.probePort(
+        23337,
+        100,
+        (ok) => {
+          try {
+            assert.strictEqual(ok, true);
+            resolve();
+          } catch (err) {
+            reject(err);
+          }
         },
-      });
+        {
+          httpGet(_options, onResponse) {
+            const res = {
+              headers: { "x-clawd-server": "clawd-on-desk" },
+              setEncoding() {},
+              on(event, handler) {
+                if (event === "data") handler("");
+                if (event === "end") handler();
+              },
+            };
+            onResponse(res);
+            return req;
+          },
+        }
+      );
     });
   });
 
@@ -643,7 +733,9 @@ describe("server-config helpers", () => {
           if (candidate === "C:\\Program Files\\nodejs\\node.exe") return;
           throw new Error("ENOENT");
         },
-        execFileSync() { throw new Error("where.exe should not run when execPath is node.exe"); },
+        execFileSync() {
+          throw new Error("where.exe should not run when execPath is node.exe");
+        },
       });
       assert.strictEqual(result, "C:\\Program Files\\nodejs\\node.exe");
     });
@@ -658,7 +750,9 @@ describe("server-config helpers", () => {
           if (candidate === wherePath) return;
           throw new Error("ENOENT");
         },
-        execFileSync() { return `${wherePath}\r\n`; },
+        execFileSync() {
+          return `${wherePath}\r\n`;
+        },
       });
       assert.strictEqual(result, wherePath);
     });
@@ -674,7 +768,9 @@ describe("server-config helpers", () => {
           if (candidate === realNode) return;
           throw new Error("ENOENT");
         },
-        execFileSync() { return `${shim}\r\n${realNode}\r\n`; },
+        execFileSync() {
+          return `${shim}\r\n${realNode}\r\n`;
+        },
       });
       assert.strictEqual(result, realNode);
     });
@@ -690,7 +786,9 @@ describe("server-config helpers", () => {
           if (candidate === "C:\\Program Files\\nodejs\\node.exe") return;
           throw new Error("ENOENT");
         },
-        execFileSync() { throw new Error("where.exe not found"); },
+        execFileSync() {
+          throw new Error("where.exe not found");
+        },
       });
       assert.strictEqual(result, "C:\\Program Files\\nodejs\\node.exe");
       assert.ok(probed.includes("C:\\Program Files\\nodejs\\node.exe"));
@@ -706,7 +804,9 @@ describe("server-config helpers", () => {
           if (candidate === realScoop) return;
           throw new Error("ENOENT");
         },
-        execFileSync() { throw new Error("where failed"); },
+        execFileSync() {
+          throw new Error("where failed");
+        },
       });
       assert.strictEqual(result, realScoop);
     });
@@ -723,7 +823,9 @@ describe("server-config helpers", () => {
           if (candidate === clawdExe) return;
           throw new Error("ENOENT");
         },
-        execFileSync() { return ""; },
+        execFileSync() {
+          return "";
+        },
       });
       assert.strictEqual(result, null);
     });
@@ -734,14 +836,19 @@ describe("server-config helpers", () => {
         platform: "win32",
         env: WIN_ENV,
         execPath: "C:\\Program Files\\Clawd on Desk\\Clawd on Desk.exe",
-        accessSync() { throw new Error("ENOENT"); },
+        accessSync() {
+          throw new Error("ENOENT");
+        },
         execFileSync(cmd, args) {
           calls.push({ cmd, args });
           throw new Error("not found");
         },
       });
       const lowered = calls.map((c) => String(c.cmd).toLowerCase());
-      assert.ok(lowered.every((c) => !c.includes("powershell")), "PowerShell should not be spawned");
+      assert.ok(
+        lowered.every((c) => !c.includes("powershell")),
+        "PowerShell should not be spawned"
+      );
     });
 
     it("returns null when every detection step fails", () => {
@@ -749,15 +856,22 @@ describe("server-config helpers", () => {
         platform: "win32",
         env: WIN_ENV,
         execPath: "C:\\Program Files\\Clawd on Desk\\Clawd on Desk.exe",
-        accessSync() { throw new Error("ENOENT"); },
-        execFileSync() { throw new Error("where failed"); },
+        accessSync() {
+          throw new Error("ENOENT");
+        },
+        execFileSync() {
+          throw new Error("where failed");
+        },
       });
       assert.strictEqual(result, null);
     });
 
     it("validateWindowsNodeCandidate rejects Clawd, Electron, scoop shims, and non-node basenames", () => {
       const v = serverConfig.validateWindowsNodeCandidate;
-      assert.strictEqual(v("C:\\Program Files\\nodejs\\node.exe"), "C:\\Program Files\\nodejs\\node.exe");
+      assert.strictEqual(
+        v("C:\\Program Files\\nodejs\\node.exe"),
+        "C:\\Program Files\\nodejs\\node.exe"
+      );
       assert.strictEqual(v("C:\\Program Files\\Clawd on Desk\\Clawd on Desk.exe"), null);
       assert.strictEqual(v("C:\\Windows\\System32\\Electron.exe"), null);
       assert.strictEqual(v("C:\\Users\\tester\\scoop\\shims\\node.exe"), null);
@@ -774,7 +888,10 @@ describe("server-config helpers", () => {
       // a Windows host. Force the win32 path semantics by using path.win32.*
       // everywhere — this assertion fails on Linux/macOS if anyone reverts.
       const v = serverConfig.validateWindowsNodeCandidate;
-      assert.strictEqual(v("C:\\Program Files\\nodejs\\node.exe"), "C:\\Program Files\\nodejs\\node.exe");
+      assert.strictEqual(
+        v("C:\\Program Files\\nodejs\\node.exe"),
+        "C:\\Program Files\\nodejs\\node.exe"
+      );
       assert.strictEqual(v("\\\\fileserver\\share\\node.exe"), "\\\\fileserver\\share\\node.exe");
     });
 
@@ -786,7 +903,9 @@ describe("server-config helpers", () => {
         platform: "win32",
         env: { ProgramFiles: "C:\\Program Files" },
         execPath: "C:\\Program Files\\Clawd on Desk\\Clawd on Desk.exe",
-        execFileSync() { throw new Error("where failed"); },
+        execFileSync() {
+          throw new Error("where failed");
+        },
         accessSync(candidate) {
           assert.ok(candidate.includes("\\"), `expected backslash in ${candidate}`);
           assert.ok(!candidate.includes("/"), `expected no forward slash in ${candidate}`);
@@ -809,7 +928,9 @@ describe("server-config helpers", () => {
           if (candidate === realNode) return;
           throw new Error("ENOENT");
         },
-        async execFile() { throw new Error("where should not run when execPath wins"); },
+        async execFile() {
+          throw new Error("where should not run when execPath wins");
+        },
       });
       assert.strictEqual(fromExecPath, realNode);
 
@@ -821,7 +942,9 @@ describe("server-config helpers", () => {
           if (candidate === realNode) return;
           throw new Error("ENOENT");
         },
-        async execFile() { return { stdout: `${shim}\r\n${realNode}\r\n` }; },
+        async execFile() {
+          return { stdout: `${shim}\r\n${realNode}\r\n` };
+        },
       });
       assert.strictEqual(fromWhere, realNode);
 
@@ -833,7 +956,9 @@ describe("server-config helpers", () => {
           if (candidate === realNode) return;
           throw new Error("ENOENT");
         },
-        async execFile() { throw new Error("where failed"); },
+        async execFile() {
+          throw new Error("where failed");
+        },
       });
       assert.strictEqual(fromCommon, realNode);
 
@@ -841,8 +966,12 @@ describe("server-config helpers", () => {
         platform: "win32",
         env: WIN_ENV,
         execPath: "C:\\Program Files\\Clawd on Desk\\Clawd on Desk.exe",
-        async access() { throw new Error("ENOENT"); },
-        async execFile() { throw new Error("where failed"); },
+        async access() {
+          throw new Error("ENOENT");
+        },
+        async execFile() {
+          throw new Error("where failed");
+        },
       });
       assert.strictEqual(none, null);
     });
@@ -901,9 +1030,9 @@ describe("server-config helpers", () => {
       execFileSync(shell, args) {
         if (shell === "/bin/zsh") {
           // Simulates Oh My Zsh / Powerlevel10k / neofetch output before `which node`
-          return "[oh-my-zsh] Would you like to check for updates? [Y/n]\n" +
-                 "\n" +
-                 `${nodePath}\n`;
+          return (
+            "[oh-my-zsh] Would you like to check for updates? [Y/n]\n" + "\n" + `${nodePath}\n`
+          );
         }
         throw new Error("not found");
       },
@@ -972,9 +1101,14 @@ describe("server-config helpers", () => {
         if (candidate === nodePath) return;
         throw new Error("ENOENT");
       },
-      readdirSync() { throw new Error("ENOENT"); },
+      readdirSync() {
+        throw new Error("ENOENT");
+      },
       execFileSync(shell, args) {
-        assert.deepStrictEqual(args, ["-lic", "command -v node 2>/dev/null; which node 2>/dev/null; true"]);
+        assert.deepStrictEqual(args, [
+          "-lic",
+          "command -v node 2>/dev/null; which node 2>/dev/null; true",
+        ]);
         if (shell === "/bin/zsh") return `node\n${nodePath}\n`;
         throw new Error("not found");
       },
@@ -996,9 +1130,14 @@ describe("server-config helpers", () => {
         if (candidate === nodePath) return;
         throw new Error("ENOENT");
       },
-      readdirSync() { throw new Error("ENOENT"); },
+      readdirSync() {
+        throw new Error("ENOENT");
+      },
       execFileSync(shell, args) {
-        assert.deepStrictEqual(args, ["-lic", "command -v node 2>/dev/null; which node 2>/dev/null; true"]);
+        assert.deepStrictEqual(args, [
+          "-lic",
+          "command -v node 2>/dev/null; which node 2>/dev/null; true",
+        ]);
         if (shell === "/bin/zsh") return `${nodePath}\n${functionBodyLine}\n`;
         throw new Error("not found");
       },
@@ -1026,8 +1165,12 @@ describe("server-config helpers", () => {
       platform: "darwin",
       isElectron: true,
       homeDir: "/Users/tester",
-      accessSync() { throw new Error("ENOENT"); },
-      execFileSync() { throw new Error("not found"); },
+      accessSync() {
+        throw new Error("ENOENT");
+      },
+      execFileSync() {
+        throw new Error("not found");
+      },
     });
     assert.strictEqual(result, null);
   });
@@ -1066,7 +1209,10 @@ describe("server-config helpers", () => {
         throw new Error("ENOENT");
       },
       async execFile(shell, args) {
-        assert.deepStrictEqual(args, ["-lic", "command -v node 2>/dev/null; which node 2>/dev/null; true"]);
+        assert.deepStrictEqual(args, [
+          "-lic",
+          "command -v node 2>/dev/null; which node 2>/dev/null; true",
+        ]);
         if (shell === "/bin/zsh") {
           return {
             stdout: `[oh-my-zsh]\n${nodePath}\n`,
@@ -1299,18 +1445,26 @@ describe("server-config helpers", () => {
       );
     });
   });
-
 });
 
 it("issue #1316: remote runtime accepts nonempty env or an independent argv flag", () => {
   const { isRemoteHookRuntime } = serverConfig;
   for (const value of ["1", "true", "yes", "0", "false", "FALSE"]) {
-    assert.strictEqual(isRemoteHookRuntime({ env: { CLAWD_REMOTE: value }, argv: ["node", "hook"] }), true);
+    assert.strictEqual(
+      isRemoteHookRuntime({ env: { CLAWD_REMOTE: value }, argv: ["node", "hook"] }),
+      true
+    );
   }
   for (const value of [undefined, ""]) {
-    assert.strictEqual(isRemoteHookRuntime({ env: { CLAWD_REMOTE: value }, argv: ["node", "hook"] }), false);
+    assert.strictEqual(
+      isRemoteHookRuntime({ env: { CLAWD_REMOTE: value }, argv: ["node", "hook"] }),
+      false
+    );
   }
-  assert.strictEqual(isRemoteHookRuntime({ env: {}, argv: ["node", "hook", "Stop", "--clawd-ssh-remote"] }), true);
+  assert.strictEqual(
+    isRemoteHookRuntime({ env: {}, argv: ["node", "hook", "Stop", "--clawd-ssh-remote"] }),
+    true
+  );
   for (const arg of ["Stop --clawd-ssh-remote", "--clawd-ssh-remote=yes", "x--clawd-ssh-remote"]) {
     assert.strictEqual(isRemoteHookRuntime({ env: {}, argv: ["node", "hook", arg] }), false);
   }
@@ -1321,20 +1475,36 @@ it("issue #1316: remote flag overwrites inherited paths and derives the log from
   const dir = makeTempHome();
   const scriptDir = path.join(dir, "hooks");
   const env = {
-    CLAWD_REMOTE: "0", CLAWD_SSH_REMOTE: "0", CLAWD_REMOTE_IDENTITY_PATH: "foreign-identity",
-    CLAWD_SSH_SECURE_MARKER_PATH: "foreign-marker", CLAWD_HOST_PREFIX_PATH: "foreign-host",
-    CLAWD_REMOTE_LAST_LOG_PATH: "foreign-log", OTHER: "preserved",
+    CLAWD_REMOTE: "0",
+    CLAWD_SSH_REMOTE: "0",
+    CLAWD_REMOTE_IDENTITY_PATH: "foreign-identity",
+    CLAWD_SSH_SECURE_MARKER_PATH: "foreign-marker",
+    CLAWD_HOST_PREFIX_PATH: "foreign-host",
+    CLAWD_REMOTE_LAST_LOG_PATH: "foreign-log",
+    OTHER: "preserved",
   };
   const original = { ...env };
-  serverConfig.applySshRemoteFlag({ argv: ["node", "hook", "Stop --clawd-ssh-remote"], env, scriptDir, homedir: dir });
+  serverConfig.applySshRemoteFlag({
+    argv: ["node", "hook", "Stop --clawd-ssh-remote"],
+    env,
+    scriptDir,
+    homedir: dir,
+  });
   assert.deepStrictEqual(env, original);
-  serverConfig.applySshRemoteFlag({ argv: ["node", "hook", "Stop", "--clawd-ssh-remote"], env, scriptDir, homedir: dir });
+  serverConfig.applySshRemoteFlag({
+    argv: ["node", "hook", "Stop", "--clawd-ssh-remote"],
+    env,
+    scriptDir,
+    homedir: dir,
+  });
   assert.deepStrictEqual(env, {
-    CLAWD_REMOTE: "1", CLAWD_SSH_REMOTE: "1",
+    CLAWD_REMOTE: "1",
+    CLAWD_SSH_REMOTE: "1",
     CLAWD_REMOTE_IDENTITY_PATH: path.join(scriptDir, "clawd-remote.json"),
     CLAWD_SSH_SECURE_MARKER_PATH: path.join(scriptDir, "clawd-ssh-secure-v1"),
     CLAWD_HOST_PREFIX_PATH: path.join(scriptDir, "clawd-host-prefix"),
-    CLAWD_REMOTE_LAST_LOG_PATH: path.join(dir, ".clawd", "remote-last-error.log"), OTHER: "preserved",
+    CLAWD_REMOTE_LAST_LOG_PATH: path.join(dir, ".clawd", "remote-last-error.log"),
+    OTHER: "preserved",
   });
   assert.strictEqual(serverConfig.isSshSecureMode({ env }), true);
   assert.deepStrictEqual(serverConfig.getPortCandidates(23333, { env }), []);

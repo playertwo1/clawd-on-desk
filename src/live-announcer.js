@@ -70,32 +70,37 @@
   }
 
   function createLiveAnnouncer(options = {}) {
-    const doc = Object.prototype.hasOwnProperty.call(options, "doc")
+    const doc = Object.hasOwn(options, "doc")
       ? options.doc
-      : (typeof document !== "undefined" ? document : null);
-    const delayMs = Number.isFinite(options.delayMs) && options.delayMs >= 0
-      ? options.delayMs
-      : DEFAULT_REPEAT_DELAY_MS;
+      : typeof document !== "undefined"
+        ? document
+        : null;
+    const delayMs =
+      Number.isFinite(options.delayMs) && options.delayMs >= 0
+        ? options.delayMs
+        : DEFAULT_REPEAT_DELAY_MS;
 
-    const scheduleFn = typeof options.schedule === "function"
-      ? options.schedule
-      : (cb) => {
-          if (typeof requestAnimationFrame === "function") {
-            return { kind: "raf", id: requestAnimationFrame(cb) };
-          }
-          return { kind: "timeout", id: setTimeout(cb, delayMs) };
-        };
+    const scheduleFn =
+      typeof options.schedule === "function"
+        ? options.schedule
+        : (cb) => {
+            if (typeof requestAnimationFrame === "function") {
+              return { kind: "raf", id: requestAnimationFrame(cb) };
+            }
+            return { kind: "timeout", id: setTimeout(cb, delayMs) };
+          };
 
-    const cancelScheduleFn = typeof options.cancelSchedule === "function"
-      ? options.cancelSchedule
-      : (handle) => {
-          if (!handle) return;
-          if (handle.kind === "raf" && typeof cancelAnimationFrame === "function") {
-            cancelAnimationFrame(handle.id);
-          } else if (handle.kind === "timeout") {
-            clearTimeout(handle.id);
-          }
-        };
+    const cancelScheduleFn =
+      typeof options.cancelSchedule === "function"
+        ? options.cancelSchedule
+        : (handle) => {
+            if (!handle) return;
+            if (handle.kind === "raf" && typeof cancelAnimationFrame === "function") {
+              cancelAnimationFrame(handle.id);
+            } else if (handle.kind === "timeout") {
+              clearTimeout(handle.id);
+            }
+          };
 
     const regions = { polite: null, assertive: null };
     const pending = { polite: null, assertive: null };

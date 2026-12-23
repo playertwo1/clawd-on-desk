@@ -166,8 +166,8 @@
     if (!card || !card.id || !patch || typeof patch !== "object") return null;
     const touchesTiming = !!(
       patch.transition ||
-      Object.prototype.hasOwnProperty.call(patch, "autoReturnMs") ||
-      Object.prototype.hasOwnProperty.call(patch, "durationMs")
+      Object.hasOwn(patch, "autoReturnMs") ||
+      Object.hasOwn(patch, "durationMs")
     );
     if (!touchesTiming) return null;
     const edits = getPendingAnimationOverrideEdits();
@@ -231,7 +231,7 @@
   }
 
   function hasTransitionOverride(entry) {
-    return !!(entry && Object.prototype.hasOwnProperty.call(entry, "transition"));
+    return !!(entry && Object.hasOwn(entry, "transition"));
   }
 
   function wideHitboxResetVisible(card) {
@@ -284,12 +284,8 @@
             ),
           }
         : {}),
-      ...(Object.prototype.hasOwnProperty.call(pending, "autoReturnMs")
-        ? { autoReturnMs: pending.autoReturnMs }
-        : {}),
-      ...(Object.prototype.hasOwnProperty.call(pending, "durationMs")
-        ? { durationMs: pending.durationMs }
-        : {}),
+      ...(Object.hasOwn(pending, "autoReturnMs") ? { autoReturnMs: pending.autoReturnMs } : {}),
+      ...(Object.hasOwn(pending, "durationMs") ? { durationMs: pending.durationMs } : {}),
     };
   }
 
@@ -316,16 +312,10 @@
       if (card.transition.in !== pending.transition.in) return false;
       if (card.transition.out !== pending.transition.out) return false;
     }
-    if (
-      Object.prototype.hasOwnProperty.call(pending, "autoReturnMs") &&
-      card.autoReturnMs !== pending.autoReturnMs
-    ) {
+    if (Object.hasOwn(pending, "autoReturnMs") && card.autoReturnMs !== pending.autoReturnMs) {
       return false;
     }
-    if (
-      Object.prototype.hasOwnProperty.call(pending, "durationMs") &&
-      card.durationMs !== pending.durationMs
-    ) {
+    if (Object.hasOwn(pending, "durationMs") && card.durationMs !== pending.durationMs) {
       return false;
     }
     return true;
@@ -451,7 +441,7 @@
     const bKeys = Object.keys(b);
     if (aKeys.length !== bKeys.length) return false;
     for (const key of aKeys) {
-      if (!Object.prototype.hasOwnProperty.call(b, key)) return false;
+      if (!Object.hasOwn(b, key)) return false;
       if (!plainObjectsEqual(a[key], b[key])) return false;
     }
     return true;
@@ -601,10 +591,7 @@
   function applyPendingEditToThemeOverrides(themeMap, pending) {
     let entry = null;
     const transitionClearsDefault = pendingTransitionMatchesThemeDefault(pending);
-    if (
-      (pending.transition && !transitionClearsDefault) ||
-      Object.prototype.hasOwnProperty.call(pending, "durationMs")
-    ) {
+    if ((pending.transition && !transitionClearsDefault) || Object.hasOwn(pending, "durationMs")) {
       entry = ensureThemeOverrideEntry(themeMap, pending);
       if (!entry) return false;
     }
@@ -616,13 +603,13 @@
         entry.transition = { ...pending.transition };
       }
     }
-    if (Object.prototype.hasOwnProperty.call(pending, "autoReturnMs")) {
+    if (Object.hasOwn(pending, "autoReturnMs")) {
       if (pending.slotType !== "state" || !pending.stateKey) return false;
       themeMap.timings = themeMap.timings || {};
       themeMap.timings.autoReturn = themeMap.timings.autoReturn || {};
       themeMap.timings.autoReturn[pending.stateKey] = pending.autoReturnMs;
     }
-    if (Object.prototype.hasOwnProperty.call(pending, "durationMs")) {
+    if (Object.hasOwn(pending, "durationMs")) {
       if (pending.slotType !== "idleAnimation" && pending.slotType !== "reaction") return false;
       entry.durationMs = pending.durationMs;
     }
@@ -863,10 +850,7 @@
     // #509: an idleVisual-only broadcast leaves the option list unchanged —
     // patch the cached selection and re-sync the mounted picker instead of a
     // full re-render (which would flicker the optimistic label away).
-    if (
-      Object.keys(changes).length === 1 &&
-      Object.prototype.hasOwnProperty.call(changes, "idleVisual")
-    ) {
+    if (Object.keys(changes).length === 1 && Object.hasOwn(changes, "idleVisual")) {
       const info =
         runtime.animationOverridesData && runtime.animationOverridesData.idleDefaultVisual;
       if (info) {
@@ -880,12 +864,9 @@
       }
       return true;
     }
-    if (!Object.prototype.hasOwnProperty.call(changes, "themeOverrides")) return false;
+    if (!Object.hasOwn(changes, "themeOverrides")) return false;
     if (Object.keys(changes).length !== 1) return false;
-    if (
-      Object.prototype.hasOwnProperty.call(changes, "theme") ||
-      Object.prototype.hasOwnProperty.call(changes, "themeVariant")
-    ) {
+    if (Object.hasOwn(changes, "theme") || Object.hasOwn(changes, "themeVariant")) {
       return false;
     }
     if (runtime.assetPicker.state) return false;
@@ -1646,10 +1627,10 @@
   function isCardOverridden(card) {
     const themeId = getCurrentOverrideThemeId();
     if (!themeId) return false;
-    const hasTransitionFlag = Object.prototype.hasOwnProperty.call(card, "hasTransitionOverride");
-    const hasAutoReturnFlag = Object.prototype.hasOwnProperty.call(card, "hasAutoReturnOverride");
-    const hasDurationFlag = Object.prototype.hasOwnProperty.call(card, "hasDurationOverride");
-    const hasWideHitboxFlag = Object.prototype.hasOwnProperty.call(card, "wideHitboxOverridden");
+    const hasTransitionFlag = Object.hasOwn(card, "hasTransitionOverride");
+    const hasAutoReturnFlag = Object.hasOwn(card, "hasAutoReturnOverride");
+    const hasDurationFlag = Object.hasOwn(card, "hasDurationOverride");
+    const hasWideHitboxFlag = Object.hasOwn(card, "wideHitboxOverridden");
     const cardFlagOverride = !!(
       (hasTransitionFlag && card.hasTransitionOverride) ||
       (hasAutoReturnFlag && card.hasAutoReturnOverride) ||
@@ -1676,9 +1657,7 @@
       return !!(
         hasMaterialEntryOverride(entry) ||
         (hasTransitionFlag ? card.hasTransitionOverride : hasTransitionOverride(entry)) ||
-        (hasDurationFlag
-          ? card.hasDurationOverride
-          : entry && Object.prototype.hasOwnProperty.call(entry, "durationMs"))
+        (hasDurationFlag ? card.hasDurationOverride : entry && Object.hasOwn(entry, "durationMs"))
       );
     }
     if (card.slotType === "reaction") {
@@ -1686,9 +1665,7 @@
       return !!(
         hasMaterialEntryOverride(entry) ||
         (hasTransitionFlag ? card.hasTransitionOverride : hasTransitionOverride(entry)) ||
-        (hasDurationFlag
-          ? card.hasDurationOverride
-          : entry && Object.prototype.hasOwnProperty.call(entry, "durationMs"))
+        (hasDurationFlag ? card.hasDurationOverride : entry && Object.hasOwn(entry, "durationMs"))
       );
     }
     const entry = map.states && map.states[card.stateKey];
@@ -1698,17 +1675,13 @@
     if (
       hasAutoReturnFlag
         ? card.hasAutoReturnOverride
-        : autoReturn && Object.prototype.hasOwnProperty.call(autoReturn, card.stateKey)
+        : autoReturn && Object.hasOwn(autoReturn, card.stateKey)
     ) {
       return true;
     }
     const wideHitbox = map.hitbox && map.hitbox.wide;
     if (hasWideHitboxFlag) return !!card.wideHitboxOverridden;
-    return !!(
-      card.currentFile &&
-      wideHitbox &&
-      Object.prototype.hasOwnProperty.call(wideHitbox, card.currentFile)
-    );
+    return !!(card.currentFile && wideHitbox && Object.hasOwn(wideHitbox, card.currentFile));
   }
 
   function buildAnimOverrideRow(card) {

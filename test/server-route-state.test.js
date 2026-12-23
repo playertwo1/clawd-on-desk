@@ -30,10 +30,11 @@ const initState = require("../src/state");
 const themeLoader = require("../src/theme-loader");
 themeLoader.init(path.join(__dirname, "..", "src"));
 const metadataContractTheme = themeLoader.loadTheme("clawd");
-const localSessionKey = (rawSessionId) => makeSessionKey({
-  profileId: "local",
-  rawSessionId,
-});
+const localSessionKey = (rawSessionId) =>
+  makeSessionKey({
+    profileId: "local",
+    rawSessionId,
+  });
 
 function makePlanPermission(rawSessionId) {
   return {
@@ -85,7 +86,11 @@ function makeMetadataStateRuntime(overrides = {}) {
     buildContextMenu: () => {},
     buildTrayMenu: () => {},
     pendingPermissions: [],
-    processKill: () => { const err = new Error("dead"); err.code = "ESRCH"; throw err; },
+    processKill: () => {
+      const err = new Error("dead");
+      err.code = "ESRCH";
+      throw err;
+    },
     getCursorScreenPoint: () => ({ x: 0, y: 0 }),
     ...overrides,
   };
@@ -103,8 +108,10 @@ function seedMetadataSession(api, sessionId) {
 
 function makeClaudePhaseStateRuntime(overrides = {}) {
   return makeMetadataStateRuntime({
-    theme: { ...metadataContractTheme,
-      timings: { ...metadataContractTheme.timings, minDisplay: {} } },
+    theme: {
+      ...metadataContractTheme,
+      timings: { ...metadataContractTheme.timings, minDisplay: {} },
+    },
     ...overrides,
   });
 }
@@ -158,9 +165,13 @@ function callStatePost(body, overrides = {}) {
       setState: (...args) => calls.setState.push(args),
       updateSession: (...args) => calls.updateSession.push(args),
       updateAccountQuota: (...args) => calls.updateAccountQuota.push(args),
-      resolvePermissionEntry: (perm, behavior, message) => calls.resolved.push({ perm, behavior, message }),
+      resolvePermissionEntry: (perm, behavior, message) =>
+        calls.resolved.push({ perm, behavior, message }),
       permLog: (message) => calls.logs.push(message),
-      showCodexUserInputBubble: (input) => { calls.userInputShown.push(input); return true; },
+      showCodexUserInputBubble: (input) => {
+        calls.userInputShown.push(input);
+        return true;
+      },
       clearCodexUserInputBubbles: (...args) => calls.userInputCleared.push(args),
       handleTestResult: (...args) => calls.testResults.push(args),
       ...overrides.ctx,
@@ -170,7 +181,8 @@ function callStatePost(body, overrides = {}) {
       createRequestHookRecorder: (identity, data, route) => {
         calls.recorder.push({ identity, data, route });
         return {
-          acceptedUnlessDnd: (dropForDnd) => calls.recorder.push({ outcome: dropForDnd ? "dnd" : "accepted" }),
+          acceptedUnlessDnd: (dropForDnd) =>
+            calls.recorder.push({ outcome: dropForDnd ? "dnd" : "accepted" }),
           droppedByDisabled: () => calls.recorder.push({ outcome: "disabled" }),
           droppedByDnd: () => calls.recorder.push({ outcome: "dnd" }),
           droppedInvalidAgent: () => calls.recorder.push({ outcome: "invalid-agent" }),
@@ -188,8 +200,14 @@ function callStatePost(body, overrides = {}) {
 describe("internally derived execution hint", () => {
   it("normalizes inbound executing before theme validation for any agent", async () => {
     for (const agent_id of ["claude-code", "codex"]) {
-      const result = await callStatePost(JSON.stringify({ state: "executing", event: "PostToolUse",
-        agent_id, session_id: "raw-executing" }));
+      const result = await callStatePost(
+        JSON.stringify({
+          state: "executing",
+          event: "PostToolUse",
+          agent_id,
+          session_id: "raw-executing",
+        })
+      );
       assert.equal(result.calls.updateSession[0][1], "working");
     }
   });
@@ -197,22 +215,37 @@ describe("internally derived execution hint", () => {
 
 describe("Claude desktop entrypoint (issue #1365)", () => {
   it("issue #1365: forwards a valid claude_entrypoint only for claude-code", async () => {
-    const valid = await callStatePost(JSON.stringify({
-      state: "idle", event: "Stop", agent_id: "claude-code", session_id: "entrypoint-forward",
-      claude_entrypoint: "claude-desktop",
-    }));
+    const valid = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        event: "Stop",
+        agent_id: "claude-code",
+        session_id: "entrypoint-forward",
+        claude_entrypoint: "claude-desktop",
+      })
+    );
     assert.strictEqual(valid.calls.updateSession[0][3].claudeEntrypoint, "claude-desktop");
 
-    const invalid = await callStatePost(JSON.stringify({
-      state: "idle", event: "Stop", agent_id: "claude-code", session_id: "entrypoint-forward",
-      claude_entrypoint: "not a token",
-    }));
+    const invalid = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        event: "Stop",
+        agent_id: "claude-code",
+        session_id: "entrypoint-forward",
+        claude_entrypoint: "not a token",
+      })
+    );
     assert.strictEqual(invalid.calls.updateSession[0][3].claudeEntrypoint, undefined);
 
-    const foreign = await callStatePost(JSON.stringify({
-      state: "idle", event: "Stop", agent_id: "codex", session_id: "entrypoint-forward",
-      claude_entrypoint: "claude-desktop",
-    }));
+    const foreign = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        event: "Stop",
+        agent_id: "codex",
+        session_id: "entrypoint-forward",
+        claude_entrypoint: "claude-desktop",
+      })
+    );
     assert.strictEqual(foreign.calls.updateSession[0][3].claudeEntrypoint, undefined);
   });
 
@@ -220,9 +253,17 @@ describe("Claude desktop entrypoint (issue #1365)", () => {
     const api = makeMetadataStateRuntime({ processKill: () => true });
     const rawId = "claude-entrypoint-persist";
     const sid = localSessionKey(rawId);
-    const post = (extra) => callStatePost(JSON.stringify({
-      state: "idle", event: "Stop", agent_id: "claude-code", session_id: rawId, ...extra,
-    }), { ctx: { sessions: api.sessions, updateSession: api.updateSession } });
+    const post = (extra) =>
+      callStatePost(
+        JSON.stringify({
+          state: "idle",
+          event: "Stop",
+          agent_id: "claude-code",
+          session_id: rawId,
+          ...extra,
+        }),
+        { ctx: { sessions: api.sessions, updateSession: api.updateSession } }
+      );
     try {
       await post({ claude_entrypoint: "claude-desktop" });
       assert.strictEqual(api.sessions.get(sid).claudeEntrypoint, "claude-desktop");
@@ -245,10 +286,16 @@ describe("Claude desktop entrypoint (issue #1365)", () => {
     const rawId = "claude-entrypoint-foreign";
     const sid = localSessionKey(rawId);
     try {
-      await callStatePost(JSON.stringify({
-        state: "idle", event: "Stop", agent_id: "codex", session_id: rawId,
-        claude_entrypoint: "claude-desktop",
-      }), { ctx: { sessions: api.sessions, updateSession: api.updateSession } });
+      await callStatePost(
+        JSON.stringify({
+          state: "idle",
+          event: "Stop",
+          agent_id: "codex",
+          session_id: rawId,
+          claude_entrypoint: "claude-desktop",
+        }),
+        { ctx: { sessions: api.sessions, updateSession: api.updateSession } }
+      );
       assert.strictEqual(api.sessions.get(sid).claudeEntrypoint, null);
     } finally {
       api.cleanup();
@@ -258,11 +305,18 @@ describe("Claude desktop entrypoint (issue #1365)", () => {
 
 describe("Codex official plan progress", () => {
   const raw = "codex:official-plan";
-  const body = (extra = {}) => JSON.stringify({
-    state: "working", event: "PostToolUse", agent_id: "codex", hook_source: "codex-official",
-    session_id: raw, turn_id: "turn-A", tool_name: "update_plan",
-    plan_progress: { completed: 1, total: 3, percent: 999, steps: ["private"] }, ...extra,
-  });
+  const body = (extra = {}) =>
+    JSON.stringify({
+      state: "working",
+      event: "PostToolUse",
+      agent_id: "codex",
+      hook_source: "codex-official",
+      session_id: raw,
+      turn_id: "turn-A",
+      tool_name: "update_plan",
+      plan_progress: { completed: 1, total: 3, percent: 999, steps: ["private"] },
+      ...extra,
+    });
 
   it("accepts completed local plan calls as turn-scoped official metadata", async () => {
     const result = await callStatePost(body());
@@ -276,18 +330,35 @@ describe("Codex official plan progress", () => {
   });
 
   it("rejects plans from unrelated tools, lifecycle events, remote/WSL, child and wrong-owner rows", async () => {
-    for (const extra of [{ agent_id: "claude-code" }, { hook_source: "unverified" },
-      { event: "PreToolUse" }, { event: "PermissionRequest" }, { tool_name: "Bash" },
-      { turn_id: undefined }, { headless: true }, { host: "remote" },
-      { wsl_distro: "Ubuntu" }, { wsl_sourced: true }, { metadata_only: true }]) {
+    for (const extra of [
+      { agent_id: "claude-code" },
+      { hook_source: "unverified" },
+      { event: "PreToolUse" },
+      { event: "PermissionRequest" },
+      { tool_name: "Bash" },
+      { turn_id: undefined },
+      { headless: true },
+      { host: "remote" },
+      { wsl_distro: "Ubuntu" },
+      { wsl_sourced: true },
+      { metadata_only: true },
+    ]) {
       const res = await callStatePost(body(extra));
       assert.equal(res.calls.updateSession[0]?.[3].planProgress, undefined, JSON.stringify(extra));
     }
-    const remote = await callStatePost(body(), { options: { remoteProfile: { profileId: "remote-one", displayHost: "remote" } } });
+    const remote = await callStatePost(body(), {
+      options: { remoteProfile: { profileId: "remote-one", displayHost: "remote" } },
+    });
     assert.equal(remote.calls.updateSession[0]?.[3].planProgress, undefined);
-    for (const stored of [{ agentId: "claude-code" }, { agentId: "codex", host: "remote" },
-      { agentId: "codex", wslDistro: "Ubuntu" }, { agentId: "codex", headless: true }]) {
-      const res = await callStatePost(body(), { ctx: { sessions: new Map([[localSessionKey(raw), stored]]) } });
+    for (const stored of [
+      { agentId: "claude-code" },
+      { agentId: "codex", host: "remote" },
+      { agentId: "codex", wslDistro: "Ubuntu" },
+      { agentId: "codex", headless: true },
+    ]) {
+      const res = await callStatePost(body(), {
+        ctx: { sessions: new Map([[localSessionKey(raw), stored]]) },
+      });
       assert.equal(res.calls.updateSession[0]?.[3].planProgress, undefined, JSON.stringify(stored));
     }
   });
@@ -295,27 +366,54 @@ describe("Codex official plan progress", () => {
 
 describe("OpenCode serve attach metadata", () => {
   const raw = "opencode:ses_attach123";
-  const body = (extra = {}) => JSON.stringify({
-    state: "working", event: "PreToolUse", agent_id: "opencode", hook_source: "opencode-plugin",
-    session_id: raw, cwd: "C:\\project", opencode_attach_url: "http://0.0.0.0:4096/", ...extra,
-  });
+  const body = (extra = {}) =>
+    JSON.stringify({
+      state: "working",
+      event: "PreToolUse",
+      agent_id: "opencode",
+      hook_source: "opencode-plugin",
+      session_id: raw,
+      cwd: "C:\\project",
+      opencode_attach_url: "http://0.0.0.0:4096/",
+      ...extra,
+    });
 
   it("accepts only local root v1 plugin metadata and normalizes wildcard listeners", async () => {
     const result = await callStatePost(body());
-    assert.strictEqual(result.calls.updateSession[0][3].opencodeAttachUrl, "http://127.0.0.1:4096/");
-    for (const extra of [{agent_id:"mimocode"},{hook_source:"opencode-plugin-v2"},{hook_source:"unverified"},
-      {host:"remote"},{wsl_distro:"Ubuntu"},{headless:true}]) {
+    assert.strictEqual(
+      result.calls.updateSession[0][3].opencodeAttachUrl,
+      "http://127.0.0.1:4096/"
+    );
+    for (const extra of [
+      { agent_id: "mimocode" },
+      { hook_source: "opencode-plugin-v2" },
+      { hook_source: "unverified" },
+      { host: "remote" },
+      { wsl_distro: "Ubuntu" },
+      { headless: true },
+    ]) {
       const res = await callStatePost(body(extra));
-      assert.strictEqual(res.calls.updateSession[0]?.[3].opencodeAttachUrl, undefined, JSON.stringify(extra));
+      assert.strictEqual(
+        res.calls.updateSession[0]?.[3].opencodeAttachUrl,
+        undefined,
+        JSON.stringify(extra)
+      );
     }
-    const res = await callStatePost(body(), {options:{remoteProfile:{profileId:"remote-one",displayHost:"remote"}}});
+    const res = await callStatePost(body(), {
+      options: { remoteProfile: { profileId: "remote-one", displayHost: "remote" } },
+    });
     assert.strictEqual(res.calls.updateSession[0][3].opencodeAttachUrl, undefined);
   });
 
   it("uses explicit null to clear malformed or no-longer-serve targets", async () => {
-    for (const value of [null,"http://u:secret@localhost:4096/","http://opencode.local","javascript:alert(1)"]) {
-      const res = await callStatePost(body({opencode_attach_url:value}));
-      assert.strictEqual(res.calls.updateSession[0][3].opencodeAttachUrl,null);
+    for (const value of [
+      null,
+      "http://u:secret@localhost:4096/",
+      "http://opencode.local",
+      "javascript:alert(1)",
+    ]) {
+      const res = await callStatePost(body({ opencode_attach_url: value }));
+      assert.strictEqual(res.calls.updateSession[0][3].opencodeAttachUrl, null);
     }
   });
 
@@ -323,21 +421,46 @@ describe("OpenCode serve attach metadata", () => {
     const api = makeMetadataStateRuntime();
     const sid = localSessionKey(raw);
     try {
-      api.updateSession(sid,"working","PreToolUse",{agentId:"opencode",profileId:"local",rawSessionId:raw,
-        cwd:"C:\\project",hookSource:"opencode-plugin"});
+      api.updateSession(sid, "working", "PreToolUse", {
+        agentId: "opencode",
+        profileId: "local",
+        rawSessionId: raw,
+        cwd: "C:\\project",
+        hookSource: "opencode-plugin",
+      });
       const original = api.sessions.get(sid);
-      const events = JSON.stringify(original.recentEvents), at = original.updatedAt;
-      await callStatePost(body({metadata_only:true}), {ctx:{updateSessionMetadata:api.updateSessionMetadata}});
-      assert.strictEqual(original.opencodeAttachUrl,"http://127.0.0.1:4096/");
-      assert.strictEqual(original.opencodeAttachSource,"opencode-plugin");
-      assert.strictEqual(original.updatedAt,at);
-      assert.strictEqual(JSON.stringify(original.recentEvents),events);
-      await callStatePost(body({metadata_only:true,opencode_attach_url:null}), {ctx:{updateSessionMetadata:api.updateSessionMetadata}});
-      assert.strictEqual(original.opencodeAttachUrl,null);
-      assert.strictEqual(api.updateSessionMetadata("missing",{opencodeAttachUrl:"http://localhost:4096/",opencodeAttachSource:"opencode-plugin"}),false);
-      original.agentId="claude-code";
-      assert.strictEqual(api.updateSessionMetadata(sid,{expectedAgentId:"opencode",opencodeAttachUrl:"http://localhost:4096/",opencodeAttachSource:"opencode-plugin"}),false);
-    } finally { api.cleanup(); }
+      const events = JSON.stringify(original.recentEvents),
+        at = original.updatedAt;
+      await callStatePost(body({ metadata_only: true }), {
+        ctx: { updateSessionMetadata: api.updateSessionMetadata },
+      });
+      assert.strictEqual(original.opencodeAttachUrl, "http://127.0.0.1:4096/");
+      assert.strictEqual(original.opencodeAttachSource, "opencode-plugin");
+      assert.strictEqual(original.updatedAt, at);
+      assert.strictEqual(JSON.stringify(original.recentEvents), events);
+      await callStatePost(body({ metadata_only: true, opencode_attach_url: null }), {
+        ctx: { updateSessionMetadata: api.updateSessionMetadata },
+      });
+      assert.strictEqual(original.opencodeAttachUrl, null);
+      assert.strictEqual(
+        api.updateSessionMetadata("missing", {
+          opencodeAttachUrl: "http://localhost:4096/",
+          opencodeAttachSource: "opencode-plugin",
+        }),
+        false
+      );
+      original.agentId = "claude-code";
+      assert.strictEqual(
+        api.updateSessionMetadata(sid, {
+          expectedAgentId: "opencode",
+          opencodeAttachUrl: "http://localhost:4096/",
+          opencodeAttachSource: "opencode-plugin",
+        }),
+        false
+      );
+    } finally {
+      api.cleanup();
+    }
   });
 });
 
@@ -397,20 +520,40 @@ describe("server-route-state Codex ambient-suggestion marker", () => {
 
 describe("server-route-state Codex title refresh marker", () => {
   const titleRaw = "codex:00000000-0000-4000-8000-000000000024";
-  const titleBody = (extra = {}) => JSON.stringify({
-    state: "thinking", event: "UserPromptSubmit", agent_id: "codex", hook_source: "codex-official",
-    session_id: titleRaw, codex_internal_thread: "title_refresh", source_pid: 42, ...extra,
-  });
+  const titleBody = (extra = {}) =>
+    JSON.stringify({
+      state: "thinking",
+      event: "UserPromptSubmit",
+      agent_id: "codex",
+      hook_source: "codex-official",
+      session_id: titleRaw,
+      codex_internal_thread: "title_refresh",
+      source_pid: 42,
+      ...extra,
+    });
 
   it("passes only the exact local official title refresh marker", async () => {
     const result = await callStatePost(titleBody());
     assert.strictEqual(result.statusCode, 200);
     assert.strictEqual(result.calls.updateSession.length, 1);
     assert.strictEqual(result.calls.updateSession[0][3].codexInternalThread, "title_refresh");
-    for (const value of ["future_title_job", "title_refresh ", "TITLE_REFRESH", "", null, true, {}, ["title_refresh"]]) {
+    for (const value of [
+      "future_title_job",
+      "title_refresh ",
+      "TITLE_REFRESH",
+      "",
+      null,
+      true,
+      {},
+      ["title_refresh"],
+    ]) {
       const response = await callStatePost(titleBody({ codex_internal_thread: value }));
       assert.strictEqual(response.calls.updateSession.length, 1);
-      assert.strictEqual(response.calls.updateSession[0][3].codexInternalThread, undefined, JSON.stringify(value));
+      assert.strictEqual(
+        response.calls.updateSession[0][3].codexInternalThread,
+        undefined,
+        JSON.stringify(value)
+      );
     }
   });
 
@@ -422,12 +565,20 @@ describe("server-route-state Codex title refresh marker", () => {
       { name: "wsl-distro", fields: { wsl_distro: "Ubuntu" } },
       { name: "wsl-host", fields: { host: "wsl:Ubuntu" } },
       { name: "host", fields: { host: "remote-host" } },
-      { name: "remote-profile", fields: {}, options: { remoteProfile: { profileId: "ssh-work", displayHost: "workbox" } } },
+      {
+        name: "remote-profile",
+        fields: {},
+        options: { remoteProfile: { profileId: "ssh-work", displayHost: "workbox" } },
+      },
     ];
     for (const entry of cases) {
       const response = await callStatePost(titleBody(entry.fields), { options: entry.options });
       assert.strictEqual(response.calls.updateSession.length, 1, entry.name);
-      assert.strictEqual(response.calls.updateSession[0][3].codexInternalThread, undefined, entry.name);
+      assert.strictEqual(
+        response.calls.updateSession[0][3].codexInternalThread,
+        undefined,
+        entry.name
+      );
     }
   });
 
@@ -438,11 +589,23 @@ describe("server-route-state Codex title refresh marker", () => {
       updateSession: (...args) => state.updateSession(...args),
     });
     const ctx = { sessions: state.sessions, updateSession: runtime.updateSessionFromServer };
-    const send = (raw, event, phase, extra = {}) => callStatePost(JSON.stringify({
-      state: phase, event, agent_id: "codex", hook_source: "codex-official", session_id: raw,
-      turn_id: `turn-${raw}`, cwd: "C:\\same-project", source_pid: 42, agent_pid: 84,
-      codex_originator: "codex_work_desktop", ...extra,
-    }), { ctx });
+    const send = (raw, event, phase, extra = {}) =>
+      callStatePost(
+        JSON.stringify({
+          state: phase,
+          event,
+          agent_id: "codex",
+          hook_source: "codex-official",
+          session_id: raw,
+          turn_id: `turn-${raw}`,
+          cwd: "C:\\same-project",
+          source_pid: 42,
+          agent_pid: 84,
+          codex_originator: "codex_work_desktop",
+          ...extra,
+        }),
+        { ctx }
+      );
     try {
       const peers = ["codex:route-real-a", "codex:route-real-b", "codex:route-real-c"];
       for (const raw of peers) {
@@ -450,23 +613,38 @@ describe("server-route-state Codex title refresh marker", () => {
         await send(raw, "PreToolUse", "working");
       }
       const before = peers.map((raw) => JSON.stringify(state.sessions.get(localSessionKey(raw))));
-      await send(titleRaw, "UserPromptSubmit", "thinking", { codex_internal_thread: "title_refresh" });
-      for (const [event, phase] of [["Stop", "idle"], ["Interrupt", "idle"]]) {
+      await send(titleRaw, "UserPromptSubmit", "thinking", {
+        codex_internal_thread: "title_refresh",
+      });
+      for (const [event, phase] of [
+        ["Stop", "idle"],
+        ["Interrupt", "idle"],
+      ]) {
         const response = await send(titleRaw, event, phase);
         assert.strictEqual(response.statusCode, 200);
         assert.strictEqual(state.sessions.has(localSessionKey(titleRaw)), false, event);
       }
-      peers.forEach((raw, index) => assert.strictEqual(JSON.stringify(state.sessions.get(localSessionKey(raw))), before[index]));
+      // biome-ignore lint/suspicious/useIterableCallbackReturn: pre-existing
+      peers.forEach((raw, index) =>
+        assert.strictEqual(JSON.stringify(state.sessions.get(localSessionKey(raw))), before[index])
+      );
       const snapshot = state.buildSessionSnapshot();
       assert.strictEqual(snapshot.hudTotalNonIdle, 3);
       assert.ok(snapshot.sessions.every((row) => !row.hiddenFromHud && row.state === "working"));
 
       await send(titleRaw, "SessionEnd", "sleeping");
-      await send(titleRaw, "UserPromptSubmit", "thinking", { turn_id: "ordinary-user-after-teardown" });
+      await send(titleRaw, "UserPromptSubmit", "thinking", {
+        turn_id: "ordinary-user-after-teardown",
+      });
       assert.strictEqual(state.sessions.get(localSessionKey(titleRaw)).state, "thinking");
-      assert.strictEqual(state.sessions.size, 4, "a later genuine user conversation keeps its own identity");
+      assert.strictEqual(
+        state.sessions.size,
+        4,
+        "a later genuine user conversation keeps its own identity"
+      );
     } finally {
-      runtime.cleanup(); state.cleanup();
+      runtime.cleanup();
+      state.cleanup();
     }
   });
 });
@@ -476,9 +654,12 @@ describe("server-route-state POST", () => {
     const home = path.join(os.tmpdir(), "clawd-codex-state-profiles");
     const defaultHome = path.join(home, ".codex");
     const companyHome = path.join(home, "company-codex");
-    const profiles = normalizeCodexProfileConfig({
-      profiles: [{ id: "company", label: "Company", home: companyHome }],
-    }, { home, env: {} });
+    const profiles = normalizeCodexProfileConfig(
+      {
+        profiles: [{ id: "company", label: "Company", home: companyHome }],
+      },
+      { home, env: {} }
+    );
     const rawSessionId = "codex:shared-state-id";
     const base = {
       agent_id: "codex",
@@ -488,10 +669,13 @@ describe("server-route-state POST", () => {
       state: "thinking",
       transcript_path: path.join(companyHome, "sessions", "rollout.jsonl"),
     };
-    const personal = await callStatePost(JSON.stringify({
-      ...base,
-      transcript_path: path.join(defaultHome, "sessions", "rollout.jsonl"),
-    }), { ctx: { getCodexProfiles: () => profiles } });
+    const personal = await callStatePost(
+      JSON.stringify({
+        ...base,
+        transcript_path: path.join(defaultHome, "sessions", "rollout.jsonl"),
+      }),
+      { ctx: { getCodexProfiles: () => profiles } }
+    );
     assert.equal(personal.statusCode, 200);
     assert.equal(personal.calls.updateSession[0][0], localSessionKey(rawSessionId));
     assert.equal(Object.hasOwn(personal.calls.updateSession[0][3], "codexProfileId"), false);
@@ -507,7 +691,9 @@ describe("server-route-state POST", () => {
     assert.equal(company.calls.updateSession[0][3].rawSessionId, rawSessionId);
 
     for (const [configured, transcript] of [
-      [profiles, undefined], [profiles.slice(0, 1), undefined], [profiles.slice(0, 1), "relative.jsonl"],
+      [profiles, undefined],
+      [profiles.slice(0, 1), undefined],
+      [profiles.slice(0, 1), "relative.jsonl"],
     ]) {
       const result = await callStatePost(JSON.stringify({ ...base, transcript_path: transcript }), {
         ctx: { getCodexProfiles: () => configured },
@@ -520,21 +706,32 @@ describe("server-route-state POST", () => {
 
   it("PR #1196 follow-up: a transcript-less Desktop side chat reaches state with two local profiles", async (t) => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-codex-side-chat-"));
-    const profiles = normalizeCodexProfileConfig({
-      profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
-    }, { home, env: {} });
+    const profiles = normalizeCodexProfileConfig(
+      {
+        profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
+      },
+      { home, env: {} }
+    );
     const api = makeMetadataStateRuntime();
     const runtime = createAgentRuntimeMain({
       codexProfiles: profiles,
       getStateRuntime: () => api,
       updateSession: api.updateSession,
     });
-    t.after(() => { runtime.cleanup(); api.cleanup(); fs.rmSync(home, { recursive: true, force: true }); });
+    t.after(() => {
+      runtime.cleanup();
+      api.cleanup();
+      fs.rmSync(home, { recursive: true, force: true });
+    });
     const rawSessionId = "codex:aaaaaaaa-1111-4111-8111-111111111111";
     const body = {
-      agent_id: "codex", session_id: rawSessionId, hook_source: "codex-official",
-      event: "UserPromptSubmit", state: "thinking",
-      codex_originator: "Codex Desktop", codex_client_ephemeral: true,
+      agent_id: "codex",
+      session_id: rawSessionId,
+      hook_source: "codex-official",
+      event: "UserPromptSubmit",
+      state: "thinking",
+      codex_originator: "Codex Desktop",
+      codex_client_ephemeral: true,
     };
     const ctx = {
       getCodexProfiles: runtime.getCodexProfiles,
@@ -548,11 +745,14 @@ describe("server-route-state POST", () => {
     assert.equal(session.codexClientEphemeral, true);
     assert.equal(Object.hasOwn(session, "codexProfileId"), false);
 
-    const extra = await callStatePost(JSON.stringify({
-      ...body,
-      codex_client_ephemeral: undefined,
-      transcript_path: path.join(profiles[1].home, "sessions", "rollout.jsonl"),
-    }), { ctx });
+    const extra = await callStatePost(
+      JSON.stringify({
+        ...body,
+        codex_client_ephemeral: undefined,
+        transcript_path: path.join(profiles[1].home, "sessions", "rollout.jsonl"),
+      }),
+      { ctx }
+    );
     assert.equal(extra.statusCode, 200);
     const companyId = codexProfileIdentity(rawSessionId, profiles[1]).sessionId;
     assert.equal(api.sessions.get(companyId)?.codexProfileId, "company");
@@ -562,82 +762,168 @@ describe("server-route-state POST", () => {
   it("rejects a parsed old-turn compaction after HTTP hooks start a newer Codex turn", async () => {
     const CodexLogMonitor = require("../agents/codex-log-monitor");
     const codexConfig = require("../agents/codex");
-    class ManualCodexLogMonitor extends CodexLogMonitor { start() {} }
+    class ManualCodexLogMonitor extends CodexLogMonitor {
+      start() {}
+    }
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-codex-delayed-compaction-"));
     const fileName = "rollout-2026-03-25T15-10-51-019d23d4-f1a9-7633-b9c7-758327137228.jsonl";
     const filePath = path.join(dir, fileName);
-    const rawId = "codex:019d23d4-f1a9-7633-b9c7-758327137228", sid = localSessionKey(rawId);
-    const changes = [], sounds = [];
+    const rawId = "codex:019d23d4-f1a9-7633-b9c7-758327137228",
+      sid = localSessionKey(rawId);
+    const changes = [],
+      sounds = [];
     const api = makeMetadataStateRuntime({
-      theme: { ...metadataContractTheme, timings: { ...metadataContractTheme.timings, minDisplay: {} } },
-      sendToRenderer: (...args) => changes.push(args), playSound: name => sounds.push(name), processKill: () => true,
+      theme: {
+        ...metadataContractTheme,
+        timings: { ...metadataContractTheme.timings, minDisplay: {} },
+      },
+      sendToRenderer: (...args) => changes.push(args),
+      playSound: (name) => sounds.push(name),
+      processKill: () => true,
     });
     const runtime = createAgentRuntimeMain({
       loadCodexLogMonitor: () => ManualCodexLogMonitor,
-      loadCodexAgent: () => ({ ...codexConfig, logConfig: { ...codexConfig.logConfig, sessionDir: dir } }),
-      getStateRuntime: () => api, updateSession: (...args) => api.updateSession(...args),
+      loadCodexAgent: () => ({
+        ...codexConfig,
+        logConfig: { ...codexConfig.logConfig, sessionDir: dir },
+      }),
+      getStateRuntime: () => api,
+      updateSession: (...args) => api.updateSession(...args),
     });
-    const post = (event, state, turnId) => callStatePost(JSON.stringify({
-      agent_id: "codex", session_id: rawId, hook_source: "codex-official", event, state, turn_id: turnId,
-    }), { ctx: { sessions: api.sessions, updateSession: (...args) => runtime.updateSessionFromServer(...args) } });
-    const appendCompaction = turnId => fs.appendFileSync(filePath, JSON.stringify({ type: "event_msg",
-      payload: { type: "item_completed", turn_id: turnId, item: { type: "ContextCompaction", id: "compact-item" } },
-    }) + "\n");
+    const post = (event, state, turnId) =>
+      callStatePost(
+        JSON.stringify({
+          agent_id: "codex",
+          session_id: rawId,
+          hook_source: "codex-official",
+          event,
+          state,
+          turn_id: turnId,
+        }),
+        {
+          ctx: {
+            sessions: api.sessions,
+            updateSession: (...args) => runtime.updateSessionFromServer(...args),
+          },
+        }
+      );
+    const appendCompaction = (turnId) =>
+      fs.appendFileSync(
+        filePath,
+        JSON.stringify({
+          type: "event_msg",
+          payload: {
+            type: "item_completed",
+            turn_id: turnId,
+            item: { type: "ContextCompaction", id: "compact-item" },
+          },
+        }) + "\n"
+      );
     try {
       await post("UserPromptSubmit", "thinking", "old-turn");
       await post("Stop", "idle", "old-turn");
       const monitor = runtime.startCodexLogMonitor();
       monitor._findCodexWriterPid = () => null;
-      fs.writeFileSync(filePath, JSON.stringify({ type: "event_msg", payload: { type: "task_started", turn_id: "old-turn" } }) + "\n");
-      monitor._pollFile(filePath, fileName);
+      fs.writeFileSync(
+        filePath,
+        JSON.stringify({
+          type: "event_msg",
+          payload: { type: "task_started", turn_id: "old-turn" },
+        }) + "\n"
+      );
+      await monitor._pollFile(filePath, fileName);
       await post("UserPromptSubmit", "thinking", "new-turn");
       await post("PreToolUse", "working", "new-turn");
       const before = JSON.stringify(api.buildSessionSnapshot());
-      changes.length = 0; sounds.length = 0;
+      changes.length = 0;
+      sounds.length = 0;
       appendCompaction("old-turn");
-      monitor._pollFile(filePath, fileName);
+      await monitor._pollFile(filePath, fileName);
       assert.equal(api.sessions.get(sid).state, "working");
       assert.equal(JSON.stringify(api.buildSessionSnapshot()), before);
       assert.deepEqual(changes, []);
       assert.deepEqual(sounds, []);
       appendCompaction("new-turn");
-      monitor._pollFile(filePath, fileName);
+      await monitor._pollFile(filePath, fileName);
       assert.equal(api.getCurrentState(), "sweeping", "current-turn compaction must still pass");
     } finally {
-      runtime.cleanup(); api.cleanup(); fs.rmSync(dir, { recursive: true, force: true });
+      runtime.cleanup();
+      api.cleanup();
+      fs.rmSync(dir, { recursive: true, force: true });
     }
   });
   it("backfills queued terminal-before-Pre accounting without consuming a newer plan approval", async () => {
-    const sink = createMemoryRecapSink(), sounds = [], pendingPermissions = [];
-    const api = makeClaudePhaseStateRuntime({ recapSink: sink, playSound: name => sounds.push(name), pendingPermissions });
-    const rawId = "queued-stop-before-pre", sid = localSessionKey(rawId);
-    const post = (name, extra = {}) => callStatePost(JSON.stringify(buildStateBody(name,
-      { session_id: rawId, prompt_id: "queued", ...extra }, () => ({ pid: null }))), { ctx: {
-      sessions: api.sessions, pendingPermissions,
-      observeClaudeToolPhase: api.observeClaudeToolPhase, updateSession: api.updateSession,
-    } });
+    const sink = createMemoryRecapSink(),
+      sounds = [],
+      pendingPermissions = [];
+    const api = makeClaudePhaseStateRuntime({
+      recapSink: sink,
+      playSound: (name) => sounds.push(name),
+      pendingPermissions,
+    });
+    const rawId = "queued-stop-before-pre",
+      // biome-ignore lint/correctness/noUnusedVariables: pre-existing
+      sid = localSessionKey(rawId);
+    const post = (name, extra = {}) =>
+      callStatePost(
+        JSON.stringify(
+          buildStateBody(name, { session_id: rawId, prompt_id: "queued", ...extra }, () => ({
+            pid: null,
+          }))
+        ),
+        {
+          ctx: {
+            sessions: api.sessions,
+            pendingPermissions,
+            observeClaudeToolPhase: api.observeClaudeToolPhase,
+            updateSession: api.updateSession,
+          },
+        }
+      );
     try {
-      await post("UserPromptSubmit", { prompt_id: "original" }); await post("Stop", { prompt_id: "original" });
+      await post("UserPromptSubmit", { prompt_id: "original" });
+      await post("Stop", { prompt_id: "original" });
       await post("PostToolBatch", { tool_calls: [{ tool_use_id: "late-agent" }] });
       await post("Stop", { last_assistant_message: "fixture answer" });
       await post("UserPromptSubmit", { prompt_id: "new" });
-      const pending = makePlanPermission(rawId); pendingPermissions.push(pending);
-      const before = JSON.stringify(api.buildSessionSnapshot()), soundCount = sounds.length;
+      const pending = makePlanPermission(rawId);
+      pendingPermissions.push(pending);
+      const before = JSON.stringify(api.buildSessionSnapshot()),
+        soundCount = sounds.length;
       const result = await post("PreToolUse", { tool_use_id: "late-agent", tool_name: "Read" });
       await post("PreToolUse", { tool_use_id: "late-agent", tool_name: "Read" });
-      assert.equal(sink.snapshot().filter(event => event.metrics.includes("tool-call")).length, 1);
+      assert.equal(
+        sink.snapshot().filter((event) => event.metrics.includes("tool-call")).length,
+        1
+      );
       assert.equal(JSON.stringify(api.buildSessionSnapshot()), before);
-      assert.equal(sounds.length, soundCount); assert.equal(result.calls.resolved.length, 0);
+      assert.equal(sounds.length, soundCount);
+      assert.equal(result.calls.resolved.length, 0);
       assert.strictEqual(pendingPermissions[0], pending);
-    } finally { api.cleanup(); }
+    } finally {
+      api.cleanup();
+    }
   });
 
   it("does not revive completed native child activity through a late synthetic hook", async () => {
-    const api = makeClaudePhaseStateRuntime(), rawId = "native-stop-late-agent", sid = localSessionKey(rawId);
-    const post = (name, extra = {}) => callStatePost(JSON.stringify(buildStateBody(name,
-      { session_id: rawId, prompt_id: "same", ...extra }, () => ({ pid: null }))), { ctx: {
-      sessions: api.sessions, observeClaudeToolPhase: api.observeClaudeToolPhase, updateSession: api.updateSession,
-    } });
+    const api = makeClaudePhaseStateRuntime(),
+      rawId = "native-stop-late-agent",
+      sid = localSessionKey(rawId);
+    const post = (name, extra = {}) =>
+      callStatePost(
+        JSON.stringify(
+          buildStateBody(name, { session_id: rawId, prompt_id: "same", ...extra }, () => ({
+            pid: null,
+          }))
+        ),
+        {
+          ctx: {
+            sessions: api.sessions,
+            observeClaudeToolPhase: api.observeClaudeToolPhase,
+            updateSession: api.updateSession,
+          },
+        }
+      );
     try {
       await post("UserPromptSubmit");
       await post("PostToolBatch", { tool_calls: [{ tool_use_id: "agent-tool" }] });
@@ -649,25 +935,48 @@ describe("server-route-state POST", () => {
       assert.equal(api.sessions.get(sid).state, "thinking");
       assert.equal(api.sessions.get(sid).subagentTracker.legacyFloor, false);
       assert.equal(JSON.stringify(api.buildSessionSnapshot()), before);
-    } finally { api.cleanup(); }
+    } finally {
+      api.cleanup();
+    }
   });
 
   it("does not consume Claude phase evidence for disabled, metadata-only or invalid-state requests", async () => {
-    const base = { agent_id: "claude-code", session_id: "batch-session", state: "thinking",
-      event: "UserPromptSubmit", prompt_id: "prompt-1" };
-    for (const [body, disabled] of [[base, true], [{ ...base, metadata_only: true }, false],
-      [{ ...base, state: "unknown-state" }, false]]) {
+    const base = {
+      agent_id: "claude-code",
+      session_id: "batch-session",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      prompt_id: "prompt-1",
+    };
+    for (const [body, disabled] of [
+      [base, true],
+      [{ ...base, metadata_only: true }, false],
+      [{ ...base, state: "unknown-state" }, false],
+    ]) {
       let observed = 0;
-      await callStatePost(JSON.stringify(body), { ctx: {
-        isAgentEnabled: () => !disabled,
-        observeClaudeToolPhase: () => { observed++; return { accept: true }; },
-      } });
+      await callStatePost(JSON.stringify(body), {
+        ctx: {
+          isAgentEnabled: () => !disabled,
+          observeClaudeToolPhase: () => {
+            observed++;
+            return { accept: true };
+          },
+        },
+      });
       assert.equal(observed, 0);
     }
   });
   it("passes only validated Claude prompt and batch identities to the state arbiter", async () => {
-    const res = await callStatePost(JSON.stringify({ agent_id: "claude-code", session_id: "batch-session",
-      state: "thinking", event: "PostToolBatch", prompt_id: "prompt-1", tool_use_ids: ["tool-1"] }));
+    const res = await callStatePost(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "batch-session",
+        state: "thinking",
+        event: "PostToolBatch",
+        prompt_id: "prompt-1",
+        tool_use_ids: ["tool-1"],
+      })
+    );
     assert.equal(res.statusCode, 200);
     assert.equal(res.calls.updateSession.length, 1);
     assert.equal(res.calls.updateSession[0][3].claudePromptId, "prompt-1");
@@ -676,10 +985,23 @@ describe("server-route-state POST", () => {
   });
 
   it("drops malformed, foreign, child, and decorative batch events before state mutation", async () => {
-    const base = { agent_id: "claude-code", session_id: "batch-session", state: "thinking",
-      event: "PostToolBatch", prompt_id: "prompt-1", tool_use_ids: ["tool-1"] };
-    for (const extra of [{ prompt_id: null }, { tool_use_ids: [] }, { tool_use_ids: ["tool-1", "tool-1"] },
-      { agent_id: "codex" }, { subagent_id: "child-1" }, { svg: "x.svg" }, { state: "working" }]) {
+    const base = {
+      agent_id: "claude-code",
+      session_id: "batch-session",
+      state: "thinking",
+      event: "PostToolBatch",
+      prompt_id: "prompt-1",
+      tool_use_ids: ["tool-1"],
+    };
+    for (const extra of [
+      { prompt_id: null },
+      { tool_use_ids: [] },
+      { tool_use_ids: ["tool-1", "tool-1"] },
+      { agent_id: "codex" },
+      { subagent_id: "child-1" },
+      { svg: "x.svg" },
+      { state: "working" },
+    ]) {
       const res = await callStatePost(JSON.stringify({ ...base, ...extra }));
       assert.equal(res.statusCode, 204, JSON.stringify(extra));
       assert.equal(res.calls.updateSession.length, 0);
@@ -690,9 +1012,17 @@ describe("server-route-state POST", () => {
 
   it("keeps an outstanding Claude permission when the batch phase arrives", async () => {
     const pending = makePlanPermission("batch-session");
-    const res = await callStatePost(JSON.stringify({ agent_id: "claude-code", session_id: "batch-session",
-      state: "thinking", event: "PostToolBatch", prompt_id: "prompt-1", tool_use_ids: ["tool-1"] }),
-    { ctx: { pendingPermissions: [pending] } });
+    const res = await callStatePost(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "batch-session",
+        state: "thinking",
+        event: "PostToolBatch",
+        prompt_id: "prompt-1",
+        tool_use_ids: ["tool-1"],
+      }),
+      { ctx: { pendingPermissions: [pending] } }
+    );
     assert.equal(res.statusCode, 204);
     assert.equal(res.calls.updateSession.length, 0);
     assert.equal(res.calls.resolved.length, 0);
@@ -702,115 +1032,255 @@ describe("server-route-state POST", () => {
     const api = makeMetadataStateRuntime();
     const sid = localSessionKey("batch-session");
     try {
-      api.updateSession(sid, "thinking", "UserPromptSubmit", { agentId: "claude-code", claudePromptId: "old-prompt" });
-      api.updateSession(sid, "thinking", "UserPromptSubmit", { agentId: "claude-code", claudePromptId: "new-prompt" });
+      api.updateSession(sid, "thinking", "UserPromptSubmit", {
+        agentId: "claude-code",
+        claudePromptId: "old-prompt",
+      });
+      api.updateSession(sid, "thinking", "UserPromptSubmit", {
+        agentId: "claude-code",
+        claudePromptId: "new-prompt",
+      });
       const pending = makePlanPermission("batch-session");
-      const res = await callStatePost(JSON.stringify({ agent_id: "claude-code", session_id: "batch-session",
-        state: "attention", event: "Stop", prompt_id: "old-prompt" }), { ctx: {
-          pendingPermissions: [pending], observeClaudeToolPhase: api.observeClaudeToolPhase,
-          updateSession: api.updateSession,
-        } });
+      const res = await callStatePost(
+        JSON.stringify({
+          agent_id: "claude-code",
+          session_id: "batch-session",
+          state: "attention",
+          event: "Stop",
+          prompt_id: "old-prompt",
+        }),
+        {
+          ctx: {
+            pendingPermissions: [pending],
+            observeClaudeToolPhase: api.observeClaudeToolPhase,
+            updateSession: api.updateSession,
+          },
+        }
+      );
       assert.equal(res.statusCode, 200);
       assert.equal(res.calls.resolved.length, 0);
       assert.equal(api.sessions.get(sid).state, "thinking");
-    } finally { api.cleanup(); }
+    } finally {
+      api.cleanup();
+    }
   });
   it("cleans only the exact retired Claude tool request while preserving a newer plan", async () => {
     const api = makeClaudePhaseStateRuntime();
     const sid = localSessionKey("retired-tool-cleanup");
     try {
-      api.updateSession(sid, "thinking", "UserPromptSubmit", { agentId: "claude-code", claudePromptId: "old" });
-      api.updateSession(sid, "working", "PreToolUse", { agentId: "claude-code", claudePromptId: "old", toolUseId: "old-tool" });
-      api.updateSession(sid, "thinking", "UserPromptSubmit", { agentId: "claude-code", claudePromptId: "new" });
-      const oldRequest = { res: {}, sessionId: sid, agentId: "claude-code", toolUseId: "old-tool", toolName: "Read" };
-      const newPlan = makePlanPermission("retired-tool-cleanup");
-      const res = await callStatePost(JSON.stringify({ agent_id: "claude-code", session_id: "retired-tool-cleanup",
-        state: "working", event: "PostToolUse", prompt_id: "old", tool_use_id: "old-tool", tool_name: "Read" }), {
-        ctx: { sessions: api.sessions, pendingPermissions: [oldRequest, newPlan],
-          observeClaudeToolPhase: api.observeClaudeToolPhase, updateSession: api.updateSession },
+      api.updateSession(sid, "thinking", "UserPromptSubmit", {
+        agentId: "claude-code",
+        claudePromptId: "old",
       });
+      api.updateSession(sid, "working", "PreToolUse", {
+        agentId: "claude-code",
+        claudePromptId: "old",
+        toolUseId: "old-tool",
+      });
+      api.updateSession(sid, "thinking", "UserPromptSubmit", {
+        agentId: "claude-code",
+        claudePromptId: "new",
+      });
+      const oldRequest = {
+        res: {},
+        sessionId: sid,
+        agentId: "claude-code",
+        toolUseId: "old-tool",
+        toolName: "Read",
+      };
+      const newPlan = makePlanPermission("retired-tool-cleanup");
+      const res = await callStatePost(
+        JSON.stringify({
+          agent_id: "claude-code",
+          session_id: "retired-tool-cleanup",
+          state: "working",
+          event: "PostToolUse",
+          prompt_id: "old",
+          tool_use_id: "old-tool",
+          tool_name: "Read",
+        }),
+        {
+          ctx: {
+            sessions: api.sessions,
+            pendingPermissions: [oldRequest, newPlan],
+            observeClaudeToolPhase: api.observeClaudeToolPhase,
+            updateSession: api.updateSession,
+          },
+        }
+      );
       assert.equal(res.calls.resolved.length, 1);
       assert.strictEqual(res.calls.resolved[0].perm, oldRequest);
       assert.equal(api.sessions.get(sid).state, "thinking");
-    } finally { api.cleanup(); }
+    } finally {
+      api.cleanup();
+    }
   });
 
   it("cannot bypass retired Claude phase protection with a decorative SVG", async () => {
     const api = makeClaudePhaseStateRuntime();
     const sid = localSessionKey("retired-decorative");
     try {
-      api.updateSession(sid, "thinking", "UserPromptSubmit", { agentId: "claude-code", claudePromptId: "old" });
-      api.updateSession(sid, "thinking", "UserPromptSubmit", { agentId: "claude-code", claudePromptId: "new" });
-      const res = await callStatePost(JSON.stringify({ agent_id: "claude-code", session_id: "retired-decorative",
-        state: "working", event: "PreToolUse", prompt_id: "old", svg: "x.svg", model: "metadata-model" }), {
-        ctx: { sessions: api.sessions, observeClaudeToolPhase: api.observeClaudeToolPhase, updateSession: api.updateSession },
+      api.updateSession(sid, "thinking", "UserPromptSubmit", {
+        agentId: "claude-code",
+        claudePromptId: "old",
       });
+      api.updateSession(sid, "thinking", "UserPromptSubmit", {
+        agentId: "claude-code",
+        claudePromptId: "new",
+      });
+      const res = await callStatePost(
+        JSON.stringify({
+          agent_id: "claude-code",
+          session_id: "retired-decorative",
+          state: "working",
+          event: "PreToolUse",
+          prompt_id: "old",
+          svg: "x.svg",
+          model: "metadata-model",
+        }),
+        {
+          ctx: {
+            sessions: api.sessions,
+            observeClaudeToolPhase: api.observeClaudeToolPhase,
+            updateSession: api.updateSession,
+          },
+        }
+      );
       assert.equal(res.calls.setState.length, 0);
       assert.equal(api.sessions.get(sid).state, "thinking");
       assert.equal(api.sessions.get(sid).model, "metadata-model");
-    } finally { api.cleanup(); }
+    } finally {
+      api.cleanup();
+    }
   });
 
   it("does not match a retired Claude result to a newer request by repeated input fingerprint", async () => {
     const api = makeClaudePhaseStateRuntime();
     const sid = localSessionKey("retired-fingerprint");
     try {
-      api.updateSession(sid, "thinking", "UserPromptSubmit", { agentId: "claude-code", claudePromptId: "old" });
-      api.updateSession(sid, "working", "PreToolUse", { agentId: "claude-code", claudePromptId: "old", toolUseId: "old-tool" });
-      api.updateSession(sid, "thinking", "UserPromptSubmit", { agentId: "claude-code", claudePromptId: "new" });
-      const newerRequest = { res: {}, sessionId: sid, agentId: "claude-code", toolName: "Bash",
-        toolInputFingerprint: "repeated-input" };
-      const res = await callStatePost(JSON.stringify({ agent_id: "claude-code", session_id: "retired-fingerprint",
-        state: "working", event: "PostToolUse", prompt_id: "old", tool_use_id: "old-tool",
-        tool_name: "Bash", tool_input_fingerprint: "repeated-input" }), { ctx: {
-        sessions: api.sessions, pendingPermissions: [newerRequest],
-        observeClaudeToolPhase: api.observeClaudeToolPhase, updateSession: api.updateSession,
-      } });
+      api.updateSession(sid, "thinking", "UserPromptSubmit", {
+        agentId: "claude-code",
+        claudePromptId: "old",
+      });
+      api.updateSession(sid, "working", "PreToolUse", {
+        agentId: "claude-code",
+        claudePromptId: "old",
+        toolUseId: "old-tool",
+      });
+      api.updateSession(sid, "thinking", "UserPromptSubmit", {
+        agentId: "claude-code",
+        claudePromptId: "new",
+      });
+      const newerRequest = {
+        res: {},
+        sessionId: sid,
+        agentId: "claude-code",
+        toolName: "Bash",
+        toolInputFingerprint: "repeated-input",
+      };
+      const res = await callStatePost(
+        JSON.stringify({
+          agent_id: "claude-code",
+          session_id: "retired-fingerprint",
+          state: "working",
+          event: "PostToolUse",
+          prompt_id: "old",
+          tool_use_id: "old-tool",
+          tool_name: "Bash",
+          tool_input_fingerprint: "repeated-input",
+        }),
+        {
+          ctx: {
+            sessions: api.sessions,
+            pendingPermissions: [newerRequest],
+            observeClaudeToolPhase: api.observeClaudeToolPhase,
+            updateSession: api.updateSession,
+          },
+        }
+      );
       assert.equal(res.calls.resolved.length, 0);
       assert.equal(api.sessions.get(sid).state, "thinking");
-    } finally { api.cleanup(); }
+    } finally {
+      api.cleanup();
+    }
   });
 
   it("does not promote a retired Claude prompt fallback into a formal metadata title", async () => {
     const api = makeClaudePhaseStateRuntime();
     const sid = localSessionKey("retired-prompt-title");
     try {
-      api.updateSession(sid, "thinking", "UserPromptSubmit", { agentId: "claude-code", claudePromptId: "old" });
       api.updateSession(sid, "thinking", "UserPromptSubmit", {
-        agentId: "claude-code", claudePromptId: "new", sessionTitle: "formal chat name",
+        agentId: "claude-code",
+        claudePromptId: "old",
       });
-      const res = await callStatePost(JSON.stringify(buildStateBody("UserPromptSubmit",
-        { session_id: "retired-prompt-title", prompt_id: "old", prompt: "late fallback text" },
-        () => ({ pid: null }))), { ctx: {
-        sessions: api.sessions, observeClaudeToolPhase: api.observeClaudeToolPhase, updateSession: api.updateSession,
-      } });
+      api.updateSession(sid, "thinking", "UserPromptSubmit", {
+        agentId: "claude-code",
+        claudePromptId: "new",
+        sessionTitle: "formal chat name",
+      });
+      const res = await callStatePost(
+        JSON.stringify(
+          buildStateBody(
+            "UserPromptSubmit",
+            { session_id: "retired-prompt-title", prompt_id: "old", prompt: "late fallback text" },
+            () => ({ pid: null })
+          )
+        ),
+        {
+          ctx: {
+            sessions: api.sessions,
+            observeClaudeToolPhase: api.observeClaudeToolPhase,
+            updateSession: api.updateSession,
+          },
+        }
+      );
       assert.equal(res.statusCode, 200);
       assert.equal(api.sessions.get(sid).sessionTitle, "formal chat name");
       assert.equal(api.sessions.get(sid).sessionTitleFromPrompt, false);
       assert.equal(api.sessions.get(sid).state, "thinking");
-    } finally { api.cleanup(); }
+    } finally {
+      api.cleanup();
+    }
   });
 
   for (const foreignEvent of ["PreToolUse", "PostToolUse", "Stop"]) {
     it(`still completes the open Claude prompt after unseen ${foreignEvent} through /state`, async () => {
       const sounds = [];
-      const api = makeClaudePhaseStateRuntime({ playSound: name => sounds.push(name) });
-      const rawId = "unseen-prompt-arrival", sid = localSessionKey(rawId);
-      const post = (name, extra = {}) => callStatePost(JSON.stringify(buildStateBody(name,
-        { session_id: rawId, prompt_id: "open", ...extra }, () => ({ pid: null }))), { ctx: {
-        sessions: api.sessions, observeClaudeToolPhase: api.observeClaudeToolPhase, updateSession: api.updateSession,
-      } });
+      const api = makeClaudePhaseStateRuntime({ playSound: (name) => sounds.push(name) });
+      const rawId = "unseen-prompt-arrival",
+        sid = localSessionKey(rawId);
+      const post = (name, extra = {}) =>
+        callStatePost(
+          JSON.stringify(
+            buildStateBody(name, { session_id: rawId, prompt_id: "open", ...extra }, () => ({
+              pid: null,
+            }))
+          ),
+          {
+            ctx: {
+              sessions: api.sessions,
+              observeClaudeToolPhase: api.observeClaudeToolPhase,
+              updateSession: api.updateSession,
+            },
+          }
+        );
       try {
         await post("UserPromptSubmit");
         await post("PreToolUse", { tool_name: "Read", tool_use_id: "open-tool" });
-        await post(foreignEvent, { prompt_id: "unseen", tool_name: "Read", tool_use_id: "unseen-tool" });
+        await post(foreignEvent, {
+          prompt_id: "unseen",
+          tool_name: "Read",
+          tool_use_id: "unseen-tool",
+        });
         await post("PostToolUse", { tool_name: "Read", tool_use_id: "open-tool" });
         sounds.length = 0;
         await post("Stop");
         assert.equal(api.sessions.get(sid).state, "idle");
         assert.equal(api.deriveSessionBadge(api.sessions.get(sid)), "done");
         assert.deepEqual(sounds, ["complete"]);
-      } finally { api.cleanup(); }
+      } finally {
+        api.cleanup();
+      }
     });
   }
 
@@ -819,20 +1289,44 @@ describe("server-route-state POST", () => {
       it(`recovers a reordered Claude ${multi ? "parallel" : "single-tool"} batch via ${tail} through /state`, async () => {
         const pendingPermissions = [];
         const api = makeClaudePhaseStateRuntime({ pendingPermissions });
-        const rawId = "reordered-claude-batch", sid = localSessionKey(rawId);
-        const post = (name, extra = {}) => callStatePost(JSON.stringify(buildStateBody(name,
-          { session_id: rawId, prompt_id: "open", ...extra }, () => ({ pid: null }))), { ctx: {
-          sessions: api.sessions, pendingPermissions,
-          observeClaudeToolPhase: api.observeClaudeToolPhase, updateSession: api.updateSession,
-        } });
+        const rawId = "reordered-claude-batch",
+          sid = localSessionKey(rawId);
+        const post = (name, extra = {}) =>
+          callStatePost(
+            JSON.stringify(
+              buildStateBody(name, { session_id: rawId, prompt_id: "open", ...extra }, () => ({
+                pid: null,
+              }))
+            ),
+            {
+              ctx: {
+                sessions: api.sessions,
+                pendingPermissions,
+                observeClaudeToolPhase: api.observeClaudeToolPhase,
+                updateSession: api.updateSession,
+              },
+            }
+          );
         try {
           await post("UserPromptSubmit");
           if (multi) await post("PreToolUse", { tool_use_id: "slow-tool", tool_name: "Read" });
           const toolIds = multi ? ["slow-tool", "fast-tool"] : ["fast-tool"];
-          await post("PostToolBatch", { tool_calls: toolIds.map(tool_use_id => ({ tool_use_id })) });
-          if (tail === "PostToolUseFailure") pendingPermissions.push({ res: {}, sessionId: sid,
-            agentId: "claude-code", toolUseId: "fast-tool", toolName: "Bash" });
-          const response = await post(tail, { tool_use_id: "fast-tool", tool_name: "Bash", error: "fixture failure" });
+          await post("PostToolBatch", {
+            tool_calls: toolIds.map((tool_use_id) => ({ tool_use_id })),
+          });
+          if (tail === "PostToolUseFailure")
+            pendingPermissions.push({
+              res: {},
+              sessionId: sid,
+              agentId: "claude-code",
+              toolUseId: "fast-tool",
+              toolName: "Bash",
+            });
+          const response = await post(tail, {
+            tool_use_id: "fast-tool",
+            tool_name: "Bash",
+            error: "fixture failure",
+          });
           assert.equal(api.sessions.get(sid).state, "thinking");
           if (tail === "PostToolUseFailure") {
             assert.equal(api.getCurrentState(), "error");
@@ -845,7 +1339,9 @@ describe("server-route-state POST", () => {
           await post("PreToolUse", { tool_use_id: "next-tool", tool_name: "Read" });
           await post("PostToolBatch", { tool_calls: [{ tool_use_id: "next-tool" }] });
           assert.equal(api.sessions.get(sid).state, "thinking");
-        } finally { api.cleanup(); }
+        } finally {
+          api.cleanup();
+        }
       });
     }
   }
@@ -855,38 +1351,71 @@ describe("server-route-state POST", () => {
     const rawId = "queued-claude-turn";
     const sid = localSessionKey(rawId);
     const post = (name, extra = {}) => {
-      const body = buildStateBody(name, { session_id: rawId, prompt_id: "original", ...extra },
-        () => ({ pid: null }));
+      const body = buildStateBody(
+        name,
+        { session_id: rawId, prompt_id: "original", ...extra },
+        () => ({ pid: null })
+      );
       assert.ok(body);
-      return callStatePost(JSON.stringify(body), { ctx: {
-        sessions: api.sessions, observeClaudeToolPhase: api.observeClaudeToolPhase, updateSession: api.updateSession,
-      } });
+      return callStatePost(JSON.stringify(body), {
+        ctx: {
+          sessions: api.sessions,
+          observeClaudeToolPhase: api.observeClaudeToolPhase,
+          updateSession: api.updateSession,
+        },
+      });
     };
     try {
       await post("UserPromptSubmit");
       await post("UserPromptSubmit");
       await post("Stop");
-      const start = await post("PreToolUse", { prompt_id: "queued", tool_name: "Read", tool_use_id: "queued-tool" });
+      const start = await post("PreToolUse", {
+        prompt_id: "queued",
+        tool_name: "Read",
+        tool_use_id: "queued-tool",
+      });
       assert.equal(start.statusCode, 200);
       assert.equal(api.sessions.get(sid).state, "executing");
-      await post("PostToolUse", { prompt_id: "queued", tool_name: "Read", tool_use_id: "queued-tool" });
-      await post("PostToolBatch", { prompt_id: "queued", tool_calls: [{ tool_use_id: "queued-tool" }] });
+      await post("PostToolUse", {
+        prompt_id: "queued",
+        tool_name: "Read",
+        tool_use_id: "queued-tool",
+      });
+      await post("PostToolBatch", {
+        prompt_id: "queued",
+        tool_calls: [{ tool_use_id: "queued-tool" }],
+      });
       assert.equal(api.sessions.get(sid).state, "thinking");
       await post("Stop", { prompt_id: "queued" });
       await post("SessionEnd", { prompt_id: "queued" });
       assert.equal(api.sessions.has(sid), false);
-    } finally { api.cleanup(); }
+    } finally {
+      api.cleanup();
+    }
   });
 
   it("retains a queued first batch ahead of its tool through the real hook and HTTP path", async () => {
-    const sink = createMemoryRecapSink(), pendingPermissions = [];
+    const sink = createMemoryRecapSink(),
+      pendingPermissions = [];
     const api = makeClaudePhaseStateRuntime({ recapSink: sink, pendingPermissions });
-    const rawId = "queued-batch-before-pre", sid = localSessionKey(rawId);
-    const post = (name, extra = {}) => callStatePost(JSON.stringify(buildStateBody(name,
-      { session_id: rawId, prompt_id: "queued", ...extra }, () => ({ pid: null }))), { ctx: {
-      sessions: api.sessions, pendingPermissions,
-      observeClaudeToolPhase: api.observeClaudeToolPhase, updateSession: api.updateSession,
-    } });
+    const rawId = "queued-batch-before-pre",
+      sid = localSessionKey(rawId);
+    const post = (name, extra = {}) =>
+      callStatePost(
+        JSON.stringify(
+          buildStateBody(name, { session_id: rawId, prompt_id: "queued", ...extra }, () => ({
+            pid: null,
+          }))
+        ),
+        {
+          ctx: {
+            sessions: api.sessions,
+            pendingPermissions,
+            observeClaudeToolPhase: api.observeClaudeToolPhase,
+            updateSession: api.updateSession,
+          },
+        }
+      );
     try {
       await post("UserPromptSubmit", { prompt_id: "original" });
       await post("Stop", { prompt_id: "original" });
@@ -897,24 +1426,42 @@ describe("server-route-state POST", () => {
       await post("PreToolUse", { tool_use_id: "queued-tool", tool_name: "Read" });
       await post("PreToolUse", { tool_use_id: "queued-tool", tool_name: "Read" });
       assert.equal(api.sessions.get(sid).state, "thinking");
-      assert.equal(sink.snapshot().filter(event => event.metrics.includes("tool-call")).length, 1);
+      assert.equal(
+        sink.snapshot().filter((event) => event.metrics.includes("tool-call")).length,
+        1
+      );
       await post("PreToolUse", { tool_use_id: "next-tool", tool_name: "Read" });
       await post("PostToolBatch", { tool_calls: [{ tool_use_id: "next-tool" }] });
       assert.equal(api.sessions.get(sid).state, "thinking");
       await post("Stop");
       assert.equal(api.deriveSessionBadge(api.sessions.get(sid)), "done");
-    } finally { api.cleanup(); }
+    } finally {
+      api.cleanup();
+    }
   });
 
   it("recovers a Claude tool result that arrives before its own start through /state", async () => {
-    const sink = createMemoryRecapSink(), pendingPermissions = [];
+    const sink = createMemoryRecapSink(),
+      pendingPermissions = [];
     const api = makeClaudePhaseStateRuntime({ recapSink: sink, pendingPermissions });
-    const rawId = "result-before-start", sid = localSessionKey(rawId);
-    const post = (name, extra = {}) => callStatePost(JSON.stringify(buildStateBody(name,
-      { session_id: rawId, prompt_id: "open", ...extra }, () => ({ pid: null }))), { ctx: {
-      sessions: api.sessions, pendingPermissions,
-      observeClaudeToolPhase: api.observeClaudeToolPhase, updateSession: api.updateSession,
-    } });
+    const rawId = "result-before-start",
+      sid = localSessionKey(rawId);
+    const post = (name, extra = {}) =>
+      callStatePost(
+        JSON.stringify(
+          buildStateBody(name, { session_id: rawId, prompt_id: "open", ...extra }, () => ({
+            pid: null,
+          }))
+        ),
+        {
+          ctx: {
+            sessions: api.sessions,
+            pendingPermissions,
+            observeClaudeToolPhase: api.observeClaudeToolPhase,
+            updateSession: api.updateSession,
+          },
+        }
+      );
     try {
       await post("UserPromptSubmit");
       await post("PostToolUse", { tool_use_id: "first-tool", tool_name: "Read" });
@@ -925,32 +1472,63 @@ describe("server-route-state POST", () => {
       await post("PostToolUse", { tool_use_id: "second-tool", tool_name: "Read" });
       await post("PostToolBatch", { tool_calls: [{ tool_use_id: "second-tool" }] });
       assert.equal(api.sessions.get(sid).state, "thinking");
-      assert.equal(sink.snapshot().filter(event => event.metrics.includes("tool-call")).length, 2);
+      assert.equal(
+        sink.snapshot().filter((event) => event.metrics.includes("tool-call")).length,
+        2
+      );
       await post("Stop");
       assert.equal(api.deriveSessionBadge(api.sessions.get(sid)), "done");
-    } finally { api.cleanup(); }
+    } finally {
+      api.cleanup();
+    }
   });
 
   it("does not settle an unrelated approval when a retained batch completes", async () => {
     const pendingPermissions = [];
     const api = makeClaudePhaseStateRuntime({ pendingPermissions });
-    const rawId = "batch-unrelated-approval", sid = localSessionKey(rawId);
-    const post = (name, extra = {}) => callStatePost(JSON.stringify(buildStateBody(name,
-      { session_id: rawId, prompt_id: "same", ...extra }, () => ({ pid: null }))), { ctx: {
-      sessions: api.sessions, pendingPermissions,
-      observeClaudeToolPhase: api.observeClaudeToolPhase, updateSession: api.updateSession,
-    } });
+    const rawId = "batch-unrelated-approval",
+      sid = localSessionKey(rawId);
+    const post = (name, extra = {}) =>
+      callStatePost(
+        JSON.stringify(
+          buildStateBody(name, { session_id: rawId, prompt_id: "same", ...extra }, () => ({
+            pid: null,
+          }))
+        ),
+        {
+          ctx: {
+            sessions: api.sessions,
+            pendingPermissions,
+            observeClaudeToolPhase: api.observeClaudeToolPhase,
+            updateSession: api.updateSession,
+          },
+        }
+      );
     try {
       await post("UserPromptSubmit");
       await post("PostToolBatch", { tool_calls: [{ tool_use_id: "late-tool" }] });
-      const own = { res: {}, sessionId: sid, agentId: "claude-code", toolUseId: "late-tool", toolName: "Read" };
-      const other = { res: {}, sessionId: sid, agentId: "claude-code", toolUseId: "other-tool", toolName: "Bash" };
+      const own = {
+        res: {},
+        sessionId: sid,
+        agentId: "claude-code",
+        toolUseId: "late-tool",
+        toolName: "Read",
+      };
+      const other = {
+        res: {},
+        sessionId: sid,
+        agentId: "claude-code",
+        toolUseId: "other-tool",
+        toolName: "Bash",
+      };
       pendingPermissions.push(own, other);
       const reply = await post("PostToolUse", { tool_use_id: "late-tool", tool_name: "Read" });
       assert.equal(api.sessions.get(sid).state, "working");
       assert.equal(reply.calls.resolved.length, 1);
       assert.strictEqual(reply.calls.resolved[0].perm, own);
-    } finally { api.cleanup(); }
+    } finally {
+      api.cleanup();
+    }
   });
 
   it("handles an additional same-prompt Claude message and resets its display hint and plan dialog", async () => {
@@ -958,24 +1536,50 @@ describe("server-route-state POST", () => {
     const rawId = "same-prompt-message";
     const sid = localSessionKey(rawId);
     try {
-      api.updateSession(sid, "thinking", "UserPromptSubmit", { agentId: "claude-code", claudePromptId: "same" });
-      api.updateSession(sid, "working", "PreToolUse", { agentId: "claude-code", claudePromptId: "same", toolUseId: "ongoing-tool" });
+      api.updateSession(sid, "thinking", "UserPromptSubmit", {
+        agentId: "claude-code",
+        claudePromptId: "same",
+      });
+      api.updateSession(sid, "working", "PreToolUse", {
+        agentId: "claude-code",
+        claudePromptId: "same",
+        toolUseId: "ongoing-tool",
+      });
       api.sessions.get(sid).displayHint = "code";
       const pending = makePlanPermission(rawId);
-      const res = await callStatePost(JSON.stringify(buildStateBody("UserPromptSubmit",
-        { session_id: rawId, prompt_id: "same", prompt: "continue the fixture" }, () => ({ pid: null }))), { ctx: {
-        pendingPermissions: [pending], sessions: api.sessions,
-        observeClaudeToolPhase: api.observeClaudeToolPhase, updateSession: api.updateSession,
-      } });
+      const res = await callStatePost(
+        JSON.stringify(
+          buildStateBody(
+            "UserPromptSubmit",
+            { session_id: rawId, prompt_id: "same", prompt: "continue the fixture" },
+            () => ({ pid: null })
+          )
+        ),
+        {
+          ctx: {
+            pendingPermissions: [pending],
+            sessions: api.sessions,
+            observeClaudeToolPhase: api.observeClaudeToolPhase,
+            updateSession: api.updateSession,
+          },
+        }
+      );
       assert.equal(res.statusCode, 200);
       assert.equal(res.calls.resolved.length, 1);
       assert.strictEqual(res.calls.resolved[0].perm, pending);
       assert.equal(api.sessions.get(sid).displayHint, null);
-      assert.notEqual(api.updateSession(sid, "thinking", "PostToolBatch", {
-        agentId: "claude-code", claudePromptId: "same", batchToolUseIds: ["ongoing-tool"],
-      }), false);
+      assert.notEqual(
+        api.updateSession(sid, "thinking", "PostToolBatch", {
+          agentId: "claude-code",
+          claudePromptId: "same",
+          batchToolUseIds: ["ongoing-tool"],
+        }),
+        false
+      );
       assert.equal(api.sessions.get(sid).state, "thinking");
-    } finally { api.cleanup(); }
+    } finally {
+      api.cleanup();
+    }
   });
 
   for (const batchFirst of [true, false]) {
@@ -984,17 +1588,42 @@ describe("server-route-state POST", () => {
       const api = makeClaudePhaseStateRuntime({ pendingPermissions });
       const rawId = "failed-batch";
       const sid = localSessionKey(rawId);
-      const post = (name, extra = {}) => callStatePost(JSON.stringify(buildStateBody(name,
-        { session_id: rawId, prompt_id: "failure-prompt", tool_use_id: "failed-tool", tool_name: "Read", ...extra },
-        () => ({ pid: null }))), { ctx: {
-        sessions: api.sessions, pendingPermissions,
-        observeClaudeToolPhase: api.observeClaudeToolPhase, updateSession: api.updateSession,
-      } });
+      const post = (name, extra = {}) =>
+        callStatePost(
+          JSON.stringify(
+            buildStateBody(
+              name,
+              {
+                session_id: rawId,
+                prompt_id: "failure-prompt",
+                tool_use_id: "failed-tool",
+                tool_name: "Read",
+                ...extra,
+              },
+              () => ({ pid: null })
+            )
+          ),
+          {
+            ctx: {
+              sessions: api.sessions,
+              pendingPermissions,
+              observeClaudeToolPhase: api.observeClaudeToolPhase,
+              updateSession: api.updateSession,
+            },
+          }
+        );
       try {
         await post("UserPromptSubmit");
         await post("PreToolUse");
-        if (batchFirst) await post("PostToolBatch", { tool_calls: [{ tool_use_id: "failed-tool" }] });
-        const permission = { res: {}, sessionId: sid, agentId: "claude-code", toolUseId: "failed-tool", toolName: "Read" };
+        if (batchFirst)
+          await post("PostToolBatch", { tool_calls: [{ tool_use_id: "failed-tool" }] });
+        const permission = {
+          res: {},
+          sessionId: sid,
+          agentId: "claude-code",
+          toolUseId: "failed-tool",
+          toolName: "Read",
+        };
         pendingPermissions.push(permission);
         const failure = await post("PostToolUseFailure", { error: "fixture failure" });
         assert.equal(failure.statusCode, 200);
@@ -1007,7 +1636,9 @@ describe("server-route-state POST", () => {
           await post("PostToolBatch", { tool_calls: [{ tool_use_id: "failed-tool" }] });
           assert.equal(api.sessions.get(sid).state, "thinking");
         }
-      } finally { api.cleanup(); }
+      } finally {
+        api.cleanup();
+      }
     });
   }
 
@@ -1016,20 +1647,40 @@ describe("server-route-state POST", () => {
       const api = makeClaudePhaseStateRuntime();
       const rawId = "vetoed-stop-continuation";
       const sid = localSessionKey(rawId);
-      const post = (name, extra = {}) => callStatePost(JSON.stringify(buildStateBody(name,
-        { session_id: rawId, prompt_id: "continued", ...extra }, () => ({ pid: null }))), { ctx: {
-        sessions: api.sessions, observeClaudeToolPhase: api.observeClaudeToolPhase, updateSession: api.updateSession,
-      } });
+      const post = (name, extra = {}) =>
+        callStatePost(
+          JSON.stringify(
+            buildStateBody(name, { session_id: rawId, prompt_id: "continued", ...extra }, () => ({
+              pid: null,
+            }))
+          ),
+          {
+            ctx: {
+              sessions: api.sessions,
+              observeClaudeToolPhase: api.observeClaudeToolPhase,
+              updateSession: api.updateSession,
+            },
+          }
+        );
       try {
         await post("UserPromptSubmit");
         await post("Stop", { stop_hook_active: true });
         await post("PreToolUse", { tool_name: "Read", tool_use_id: "continued-tool" });
-        const result = await post(resultEvent, { tool_name: "Read", tool_use_id: "continued-tool", error: "fixture" });
+        const result = await post(resultEvent, {
+          tool_name: "Read",
+          tool_use_id: "continued-tool",
+          error: "fixture",
+        });
         assert.equal(result.statusCode, 200);
-        assert.equal(api.getCurrentState(), resultEvent === "PostToolUseFailure" ? "error" : "working");
+        assert.equal(
+          api.getCurrentState(),
+          resultEvent === "PostToolUseFailure" ? "error" : "working"
+        );
         await post("PostToolBatch", { tool_calls: [{ tool_use_id: "continued-tool" }] });
         assert.equal(api.sessions.get(sid).state, "thinking");
-      } finally { api.cleanup(); }
+      } finally {
+        api.cleanup();
+      }
     });
   }
 
@@ -1037,20 +1688,39 @@ describe("server-route-state POST", () => {
     const api = makeClaudePhaseStateRuntime();
     const sid = localSessionKey("end-with-retired-prompt");
     try {
-      api.updateSession(sid, "thinking", "UserPromptSubmit", { agentId: "claude-code", claudePromptId: "old" });
-      api.updateSession(sid, "thinking", "UserPromptSubmit", { agentId: "claude-code", claudePromptId: "new" });
+      api.updateSession(sid, "thinking", "UserPromptSubmit", {
+        agentId: "claude-code",
+        claudePromptId: "old",
+      });
+      api.updateSession(sid, "thinking", "UserPromptSubmit", {
+        agentId: "claude-code",
+        claudePromptId: "new",
+      });
       const pending = makePlanPermission("end-with-retired-prompt");
-      const res = await callStatePost(JSON.stringify({
-        agent_id: "claude-code", session_id: "end-with-retired-prompt", event: "SessionEnd", state: "idle", prompt_id: "old",
-      }), { ctx: {
-        pendingPermissions: [pending], sessions: api.sessions,
-        observeClaudeToolPhase: api.observeClaudeToolPhase, updateSession: api.updateSession,
-      } });
+      const res = await callStatePost(
+        JSON.stringify({
+          agent_id: "claude-code",
+          session_id: "end-with-retired-prompt",
+          event: "SessionEnd",
+          state: "idle",
+          prompt_id: "old",
+        }),
+        {
+          ctx: {
+            pendingPermissions: [pending],
+            sessions: api.sessions,
+            observeClaudeToolPhase: api.observeClaudeToolPhase,
+            updateSession: api.updateSession,
+          },
+        }
+      );
       assert.equal(res.statusCode, 200);
       assert.equal(res.calls.resolved.length, 1);
       assert.equal(res.calls.resolved[0].behavior, "no-decision");
       assert.equal(api.sessions.has(sid), false);
-    } finally { api.cleanup(); }
+    } finally {
+      api.cleanup();
+    }
   });
 
   it("keeps settled Claude success tails metadata and exact permission cleanup without replacing thinking", async () => {
@@ -1060,33 +1730,64 @@ describe("server-route-state POST", () => {
       const opts = { agentId: "claude-code", claudePromptId: "same", toolUseId: "settled-tool" };
       api.updateSession(sid, "thinking", "UserPromptSubmit", opts);
       api.updateSession(sid, "working", "PreToolUse", opts);
-      api.updateSession(sid, "thinking", "PostToolBatch", { ...opts, batchToolUseIds: ["settled-tool"] });
+      api.updateSession(sid, "thinking", "PostToolBatch", {
+        ...opts,
+        batchToolUseIds: ["settled-tool"],
+      });
       const before = api.sessions.get(sid).updatedAt;
-      const permission = { res: {}, sessionId: sid, agentId: "claude-code", toolUseId: "settled-tool", toolName: "Read" };
-      const res = await callStatePost(JSON.stringify({ agent_id: "claude-code", session_id: "settled-success-tail",
-        state: "working", event: "PostToolUse", prompt_id: "same", tool_use_id: "settled-tool",
-        tool_name: "Read", session_title: "native title", model: "fixture-model" }), { ctx: {
-        pendingPermissions: [permission], sessions: api.sessions,
-        observeClaudeToolPhase: api.observeClaudeToolPhase, updateSession: api.updateSession,
-      } });
+      const permission = {
+        res: {},
+        sessionId: sid,
+        agentId: "claude-code",
+        toolUseId: "settled-tool",
+        toolName: "Read",
+      };
+      const res = await callStatePost(
+        JSON.stringify({
+          agent_id: "claude-code",
+          session_id: "settled-success-tail",
+          state: "working",
+          event: "PostToolUse",
+          prompt_id: "same",
+          tool_use_id: "settled-tool",
+          tool_name: "Read",
+          session_title: "native title",
+          model: "fixture-model",
+        }),
+        {
+          ctx: {
+            pendingPermissions: [permission],
+            sessions: api.sessions,
+            observeClaudeToolPhase: api.observeClaudeToolPhase,
+            updateSession: api.updateSession,
+          },
+        }
+      );
       assert.equal(res.calls.resolved.length, 1);
       assert.equal(api.sessions.get(sid).state, "thinking");
       assert.equal(api.sessions.get(sid).updatedAt, before);
       assert.equal(api.sessions.get(sid).sessionTitle, "native title");
       assert.equal(api.sessions.get(sid).model, "fixture-model");
-    } finally { api.cleanup(); }
+    } finally {
+      api.cleanup();
+    }
   });
 
   it("enforces DSH upstream sequence order across created, event, and disposed callbacks", async () => {
     const fence = createDshStateSequenceFence();
-    const post = (event, state, sequence = {}) => callStatePost(JSON.stringify({
-      agent_id: "deepseek-harness",
-      hook_source: "dsh-plugin",
-      session_id: "deepseek-harness:ordered",
-      event,
-      state,
-      ...sequence,
-    }), { options: { dshStateSequenceFence: fence } });
+    // biome-ignore lint/suspicious/noShadow: pre-existing
+    const post = (event, state, sequence = {}) =>
+      callStatePost(
+        JSON.stringify({
+          agent_id: "deepseek-harness",
+          hook_source: "dsh-plugin",
+          session_id: "deepseek-harness:ordered",
+          event,
+          state,
+          ...sequence,
+        }),
+        { options: { dshStateSequenceFence: fence } }
+      );
 
     const started = await post("SessionStart", "idle", { session_seq: 0 });
     const event = await post("UserPromptSubmit", "thinking", { event_seq: 0 });
@@ -1098,7 +1799,9 @@ describe("server-route-state POST", () => {
     assert.strictEqual(event.statusCode, 200);
     assert.strictEqual(duplicate.statusCode, 204);
     assert.deepStrictEqual(duplicate.calls.updateSession, []);
-    assert.deepStrictEqual(duplicate.calls.recorder.map((entry) => entry.outcome).filter(Boolean), ["unsupported"]);
+    assert.deepStrictEqual(duplicate.calls.recorder.map((entry) => entry.outcome).filter(Boolean), [
+      "unsupported",
+    ]);
     assert.strictEqual(ended.statusCode, 200);
     assert.strictEqual(late.statusCode, 204);
     assert.deepStrictEqual(late.calls.updateSession, []);
@@ -1112,10 +1815,11 @@ describe("server-route-state POST", () => {
       hook_source: "dsh-plugin",
       session_id: "deepseek-harness:projected",
     };
-    const post = (body) => callStatePost(JSON.stringify({ ...common, ...body }), {
-      ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
-      options: { dshStateSequenceFence: fence },
-    });
+    const post = (body) =>
+      callStatePost(JSON.stringify({ ...common, ...body }), {
+        ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
+        options: { dshStateSequenceFence: fence },
+      });
     const started = await post({ event: "SessionStart", state: "idle", session_seq: 0 });
     const metadata = await post({
       metadata_only: true,
@@ -1139,16 +1843,23 @@ describe("server-route-state POST", () => {
 
   it("rejects DSH projection metadata outside the plugin's canonical session namespace", async () => {
     const metadataCalls = [];
-    const post = (body) => callStatePost(JSON.stringify({
-      agent_id: "deepseek-harness",
-      metadata_only: true,
-      session_title: "Invalid",
-      ...body,
-    }), {
-      ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
-      options: { dshStateSequenceFence: createDshStateSequenceFence() },
+    const post = (body) =>
+      callStatePost(
+        JSON.stringify({
+          agent_id: "deepseek-harness",
+          metadata_only: true,
+          session_title: "Invalid",
+          ...body,
+        }),
+        {
+          ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
+          options: { dshStateSequenceFence: createDshStateSequenceFence() },
+        }
+      );
+    const foreignSource = await post({
+      hook_source: "external",
+      session_id: "deepseek-harness:s1",
     });
-    const foreignSource = await post({ hook_source: "external", session_id: "deepseek-harness:s1" });
     const wrongNamespace = await post({ hook_source: "dsh-plugin", session_id: "codex:s1" });
     assert.strictEqual(foreignSource.statusCode, 204);
     assert.strictEqual(wrongNamespace.statusCode, 204);
@@ -1159,25 +1870,31 @@ describe("server-route-state POST", () => {
     const api = makeMetadataStateRuntime();
     const rawId = "deepseek-harness:observed";
     const sessionId = localSessionKey(rawId);
-    const post = (fields = {}) => callStatePost(JSON.stringify({
-      agent_id: "deepseek-harness",
-      hook_source: "dsh-plugin",
-      session_id: rawId,
-      metadata_only: true,
-      session_title: "DSH task",
-      context_usage: { used: 78, limit: 100, percent: 78 },
-      ...fields,
-    }), {
-      ctx: { updateSessionMetadata: api.updateSessionMetadata },
-      options: { dshStateSequenceFence: createDshStateSequenceFence() },
-    });
+    const post = (fields = {}) =>
+      callStatePost(
+        JSON.stringify({
+          agent_id: "deepseek-harness",
+          hook_source: "dsh-plugin",
+          session_id: rawId,
+          metadata_only: true,
+          session_title: "DSH task",
+          context_usage: { used: 78, limit: 100, percent: 78 },
+          ...fields,
+        }),
+        {
+          ctx: { updateSessionMetadata: api.updateSessionMetadata },
+          options: { dshStateSequenceFence: createDshStateSequenceFence() },
+        }
+      );
     try {
       const unknown = await post();
       assert.strictEqual(unknown.headers[CLAWD_METADATA_ACCEPTED_HEADER], undefined);
       assert.strictEqual(api.sessions.size, 0);
 
       api.updateSession(sessionId, "idle", "SessionStart", {
-        agentId: "deepseek-harness", profileId: "local", rawSessionId: rawId,
+        agentId: "deepseek-harness",
+        profileId: "local",
+        rawSessionId: rawId,
       });
       const before = api.sessions.get(sessionId).updatedAt;
       const accepted = await post();
@@ -1201,19 +1918,20 @@ describe("server-route-state POST", () => {
     const api = makeMetadataStateRuntime();
     const rawId = "deepseek-harness:collision";
     const sessionId = localSessionKey(rawId);
-    const post = (body, ctx = { updateSessionMetadata: api.updateSessionMetadata }) => callStatePost(
-      JSON.stringify({
-        agent_id: "deepseek-harness",
-        hook_source: "dsh-plugin",
-        session_id: rawId,
-        metadata_only: true,
-        ...body,
-      }),
-      {
-        ctx,
-        options: { dshStateSequenceFence: createDshStateSequenceFence() },
-      },
-    );
+    const post = (body, ctx = { updateSessionMetadata: api.updateSessionMetadata }) =>
+      callStatePost(
+        JSON.stringify({
+          agent_id: "deepseek-harness",
+          hook_source: "dsh-plugin",
+          session_id: rawId,
+          metadata_only: true,
+          ...body,
+        }),
+        {
+          ctx,
+          options: { dshStateSequenceFence: createDshStateSequenceFence() },
+        }
+      );
     try {
       // A different agent owns a session whose raw id happens to start with
       // DSH's namespace. DSH metadata must not be able to annotate it.
@@ -1246,17 +1964,20 @@ describe("server-route-state POST", () => {
         profileId: "local",
         rawSessionId: dshRaw,
       });
-      const accepted = await callStatePost(JSON.stringify({
-        agent_id: "deepseek-harness",
-        hook_source: "dsh-plugin",
-        session_id: dshRaw,
-        metadata_only: true,
-        session_title: "DSH own",
-        context_usage: { used: 78, limit: 100, percent: 78 },
-      }), {
-        ctx: { updateSessionMetadata: api.updateSessionMetadata },
-        options: { dshStateSequenceFence: createDshStateSequenceFence() },
-      });
+      const accepted = await callStatePost(
+        JSON.stringify({
+          agent_id: "deepseek-harness",
+          hook_source: "dsh-plugin",
+          session_id: dshRaw,
+          metadata_only: true,
+          session_title: "DSH own",
+          context_usage: { used: 78, limit: 100, percent: 78 },
+        }),
+        {
+          ctx: { updateSessionMetadata: api.updateSessionMetadata },
+          options: { dshStateSequenceFence: createDshStateSequenceFence() },
+        }
+      );
       assert.strictEqual(accepted.headers[CLAWD_METADATA_ACCEPTED_HEADER], "1");
       const dshSession = api.sessions.get(dshKey);
       assert.strictEqual(dshSession.sessionTitle, "DSH own");
@@ -1276,9 +1997,12 @@ describe("server-route-state POST", () => {
       session_seq: 0,
     };
     const absent = await callStatePost(JSON.stringify(body));
-    const missingWatermark = await callStatePost(JSON.stringify({ ...body, session_seq: undefined }), {
-      options: { dshStateSequenceFence: createDshStateSequenceFence() },
-    });
+    const missingWatermark = await callStatePost(
+      JSON.stringify({ ...body, session_seq: undefined }),
+      {
+        options: { dshStateSequenceFence: createDshStateSequenceFence() },
+      }
+    );
     assert.strictEqual(absent.statusCode, 204);
     assert.strictEqual(missingWatermark.statusCode, 204);
     assert.deepStrictEqual(absent.calls.updateSession, []);
@@ -1310,7 +2034,10 @@ describe("server-route-state POST", () => {
     const api = makeMetadataStateRuntime();
     const rawId = "deepseek-harness:carrier";
     const sessionId = localSessionKey(rawId);
-    const ctx = { updateSession: api.updateSession, updateSessionMetadata: api.updateSessionMetadata };
+    const ctx = {
+      updateSession: api.updateSession,
+      updateSessionMetadata: api.updateSessionMetadata,
+    };
     const options = { dshStateSequenceFence: createDshStateSequenceFence() };
     const post = (body) => callStatePost(JSON.stringify(body), { ctx, options });
     try {
@@ -1373,67 +2100,87 @@ describe("server-route-state POST", () => {
       session_seq: 0,
       dsh_carrier: "desktop",
     };
-    const foreignAgent = await callStatePost(JSON.stringify({
-      ...body,
-      agent_id: "claude-code",
-      hook_source: "clawd-hook",
-    }));
+    const foreignAgent = await callStatePost(
+      JSON.stringify({
+        ...body,
+        agent_id: "claude-code",
+        hook_source: "clawd-hook",
+      })
+    );
     assert.strictEqual(foreignAgent.calls.updateSession[0][3].dshCarrier, null);
 
     // The bridge hook source alone must not be enough: the agent has to be DSH.
-    const foreignAgentWithBridgeSource = await callStatePost(JSON.stringify({
-      ...body,
-      agent_id: "claude-code",
-      hook_source: "dsh-plugin",
-    }));
+    const foreignAgentWithBridgeSource = await callStatePost(
+      JSON.stringify({
+        ...body,
+        agent_id: "claude-code",
+        hook_source: "dsh-plugin",
+      })
+    );
     assert.strictEqual(foreignAgentWithBridgeSource.calls.updateSession[0][3].dshCarrier, null);
 
-    const foreignSource = await callStatePost(JSON.stringify({
-      ...body,
-      agent_id: "deepseek-harness",
-      hook_source: "external",
-    }), { options: { dshStateSequenceFence: createDshStateSequenceFence() } });
+    const foreignSource = await callStatePost(
+      JSON.stringify({
+        ...body,
+        agent_id: "deepseek-harness",
+        hook_source: "external",
+      }),
+      { options: { dshStateSequenceFence: createDshStateSequenceFence() } }
+    );
     assert.strictEqual(foreignSource.calls.updateSession[0][3].dshCarrier, null);
 
-    const remote = await callStatePost(JSON.stringify({
-      ...body,
-      agent_id: "deepseek-harness",
-      hook_source: "dsh-plugin",
-    }), {
-      options: {
-        dshStateSequenceFence: createDshStateSequenceFence(),
-        remoteProfile: { profileId: "remote-1", displayHost: "remote-host" },
-      },
-    });
+    const remote = await callStatePost(
+      JSON.stringify({
+        ...body,
+        agent_id: "deepseek-harness",
+        hook_source: "dsh-plugin",
+      }),
+      {
+        options: {
+          dshStateSequenceFence: createDshStateSequenceFence(),
+          remoteProfile: { profileId: "remote-1", displayHost: "remote-host" },
+        },
+      }
+    );
     assert.strictEqual(remote.calls.updateSession[0][3].dshCarrier, null);
 
-    const wsl = await callStatePost(JSON.stringify({
-      ...body,
-      agent_id: "deepseek-harness",
-      hook_source: "dsh-plugin",
-      wsl_distro: "Ubuntu",
-    }), { options: { dshStateSequenceFence: createDshStateSequenceFence() } });
+    const wsl = await callStatePost(
+      JSON.stringify({
+        ...body,
+        agent_id: "deepseek-harness",
+        hook_source: "dsh-plugin",
+        wsl_distro: "Ubuntu",
+      }),
+      { options: { dshStateSequenceFence: createDshStateSequenceFence() } }
+    );
     assert.strictEqual(wsl.calls.updateSession[0][3].dshCarrier, null);
   });
 
   it("relays a normalized test result after the lifecycle update", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "test-session",
-      event: "PostToolUse",
-      agent_id: "claude-code",
-      tool_name: "Bash",
-      test_result: "pass",
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "test-session",
+        event: "PostToolUse",
+        agent_id: "claude-code",
+        tool_name: "Bash",
+        test_result: "pass",
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.updateSession.length, 1);
-    assert.deepStrictEqual(res.calls.testResults, [["pass", {
-      sessionId: localSessionKey("test-session"),
-      agentId: "claude-code",
-      event: "PostToolUse",
-      headless: false,
-    }]]);
+    assert.deepStrictEqual(res.calls.testResults, [
+      [
+        "pass",
+        {
+          sessionId: localSessionKey("test-session"),
+          agentId: "claude-code",
+          event: "PostToolUse",
+          headless: false,
+        },
+      ],
+    ]);
   });
 
   it("drops malformed or out-of-lifecycle test-result tags", async () => {
@@ -1467,15 +2214,22 @@ describe("server-route-state POST", () => {
   });
 
   it("keeps a visual handler failure from failing the state POST", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "error",
-      session_id: "visual-failure",
-      event: "PostToolUseFailure",
-      agent_id: "claude-code",
-      test_result: "fail",
-    }), {
-      ctx: { handleTestResult: () => { throw new Error("renderer gone"); } },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "error",
+        session_id: "visual-failure",
+        event: "PostToolUseFailure",
+        agent_id: "claude-code",
+        test_result: "fail",
+      }),
+      {
+        ctx: {
+          handleTestResult: () => {
+            throw new Error("renderer gone");
+          },
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.updateSession.length, 1);
@@ -1536,7 +2290,10 @@ describe("server-route-state POST", () => {
     );
     const synthetic = await callStatePost(JSON.stringify(syntheticBody));
     assert.strictEqual(synthetic.statusCode, 200);
-    assert.strictEqual(synthetic.calls.updateSession[0][3].subagentLifecycleSource, "synthetic-tool");
+    assert.strictEqual(
+      synthetic.calls.updateSession[0][3].subagentLifecycleSource,
+      "synthetic-tool"
+    );
 
     const startBody = buildStateBody(
       "SessionStart",
@@ -1547,104 +2304,124 @@ describe("server-route-state POST", () => {
     assert.strictEqual(start.statusCode, 200);
     assert.strictEqual(start.calls.updateSession[0][3].sessionStartSource, "compact");
 
-    const invalid = await callStatePost(JSON.stringify({
-      state: "juggling",
-      session_id: "sid-invalid",
-      event: "SubagentStart",
-      agent_id: "claude-code",
-      subagent_lifecycle_source: "spoofed",
-      session_start_source: "spoofed",
-    }));
+    const invalid = await callStatePost(
+      JSON.stringify({
+        state: "juggling",
+        session_id: "sid-invalid",
+        event: "SubagentStart",
+        agent_id: "claude-code",
+        subagent_lifecycle_source: "spoofed",
+        session_start_source: "spoofed",
+      })
+    );
     assert.strictEqual(invalid.calls.updateSession[0][3].subagentLifecycleSource, undefined);
     assert.strictEqual(invalid.calls.updateSession[0][3].sessionStartSource, undefined);
   });
 
   it("forwards only the closed recap boundary provenance", async () => {
-    const permission = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "qwenwork:permission",
-      event: "PreToolUse",
-      agent_id: "qwenwork",
-      recap_boundary: "permission",
-      tool_use_id: "tool-1",
-    }));
+    const permission = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "qwenwork:permission",
+        event: "PreToolUse",
+        agent_id: "qwenwork",
+        recap_boundary: "permission",
+        tool_use_id: "tool-1",
+      })
+    );
     assert.strictEqual(permission.statusCode, 200);
     assert.strictEqual(permission.calls.updateSession[0][3].recapBoundary, "permission");
     assert.strictEqual(permission.calls.updateSession[0][3].toolUseId, "tool-1");
 
-    const invalid = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "qwenwork:invalid",
-      event: "PreToolUse",
-      agent_id: "qwenwork",
-      recap_boundary: "PermissionRequest",
-    }));
+    const invalid = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "qwenwork:invalid",
+        event: "PreToolUse",
+        agent_id: "qwenwork",
+        recap_boundary: "PermissionRequest",
+      })
+    );
     assert.strictEqual(invalid.calls.updateSession[0][3].recapBoundary, undefined);
 
-    const spoofed = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "claude-spoof",
-      event: "PreToolUse",
-      agent_id: "claude-code",
-      recap_boundary: "permission",
-    }));
+    const spoofed = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "claude-spoof",
+        event: "PreToolUse",
+        agent_id: "claude-code",
+        recap_boundary: "permission",
+      })
+    );
     assert.strictEqual(spoofed.calls.updateSession[0][3].recapBoundary, undefined);
 
-    const kimiTool = await callStatePost(JSON.stringify({
-      state: "notification",
-      session_id: "kimi-cli:tool",
-      event: "PermissionRequest",
-      agent_id: "kimi-cli",
-      recap_boundary: "tool-call",
-      tool_use_id: "kimi-tool-1",
-      permission_gate_open: true,
-    }));
+    const kimiTool = await callStatePost(
+      JSON.stringify({
+        state: "notification",
+        session_id: "kimi-cli:tool",
+        event: "PermissionRequest",
+        agent_id: "kimi-cli",
+        recap_boundary: "tool-call",
+        tool_use_id: "kimi-tool-1",
+        permission_gate_open: true,
+      })
+    );
     assert.strictEqual(kimiTool.calls.updateSession[0][3].recapBoundary, "tool-call");
     assert.strictEqual(kimiTool.calls.updateSession[0][3].toolUseId, "kimi-tool-1");
 
-    const spoofedTool = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "claude-tool-spoof",
-      event: "PreToolUse",
-      agent_id: "claude-code",
-      recap_boundary: "tool-call",
-    }));
+    const spoofedTool = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "claude-tool-spoof",
+        event: "PreToolUse",
+        agent_id: "claude-code",
+        recap_boundary: "tool-call",
+      })
+    );
     assert.strictEqual(spoofedTool.calls.updateSession[0][3].recapBoundary, undefined);
 
-    const malformedKimiTool = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "kimi-cli:tool-spoof",
-      event: "PreToolUse",
-      agent_id: "kimi-cli",
-      recap_boundary: "tool-call",
-      permission_gate_open: true,
-    }));
+    const malformedKimiTool = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "kimi-cli:tool-spoof",
+        event: "PreToolUse",
+        agent_id: "kimi-cli",
+        recap_boundary: "tool-call",
+        permission_gate_open: true,
+      })
+    );
     assert.strictEqual(malformedKimiTool.calls.updateSession[0][3].recapBoundary, undefined);
 
-    const dshSubagent = await callStatePost(JSON.stringify({
-      state: "attention",
-      session_id: "deepseek-harness:child",
-      event: "Stop",
-      agent_id: "deepseek-harness",
-      hook_source: "dsh-plugin",
-      event_seq: 0,
-      recap_is_subagent: true,
-    }), {
-      options: { dshStateSequenceFence: createDshStateSequenceFence() },
-    });
+    const dshSubagent = await callStatePost(
+      JSON.stringify({
+        state: "attention",
+        session_id: "deepseek-harness:child",
+        event: "Stop",
+        agent_id: "deepseek-harness",
+        hook_source: "dsh-plugin",
+        event_seq: 0,
+        recap_is_subagent: true,
+      }),
+      {
+        options: { dshStateSequenceFence: createDshStateSequenceFence() },
+      }
+    );
     assert.strictEqual(dshSubagent.calls.updateSession[0][3].recapIsSubagent, true);
 
-    const spoofedSubagent = await callStatePost(JSON.stringify({
-      state: "attention",
-      session_id: "deepseek-harness:spoof",
-      event: "Stop",
-      agent_id: "deepseek-harness",
-      hook_source: "foreign-plugin",
-      event_seq: 0,
-      recap_is_subagent: true,
-    }), {
-      options: { dshStateSequenceFence: createDshStateSequenceFence() },
-    });
+    const spoofedSubagent = await callStatePost(
+      JSON.stringify({
+        state: "attention",
+        session_id: "deepseek-harness:spoof",
+        event: "Stop",
+        agent_id: "deepseek-harness",
+        hook_source: "foreign-plugin",
+        event_seq: 0,
+        recap_is_subagent: true,
+      }),
+      {
+        options: { dshStateSequenceFence: createDshStateSequenceFence() },
+      }
+    );
     assert.strictEqual(spoofedSubagent.calls.updateSession[0][3].recapIsSubagent, undefined);
   });
 
@@ -1673,16 +2450,19 @@ describe("server-route-state POST", () => {
       }),
     };
 
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      session_id: "whole-session",
-      event: "SessionEnd",
-      agent_id: "claude-code",
-    }), {
-      ctx: {
-        pendingPermissions: [main, childPlan, childQuestion, otherSession, otherAgent],
-      },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        session_id: "whole-session",
+        event: "SessionEnd",
+        agent_id: "claude-code",
+      }),
+      {
+        ctx: {
+          pendingPermissions: [main, childPlan, childQuestion, otherSession, otherAgent],
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.deepStrictEqual(
@@ -1697,31 +2477,37 @@ describe("server-route-state POST", () => {
 
   it("uses trusted profile scope for identical remote raw ids, host labels, quota, and user-input actions", async () => {
     const rawSessionId = "shared-raw-id";
-    const postFor = (profileId) => callStatePost(JSON.stringify({
-      state: "notification",
-      session_id: rawSessionId,
-      event: "CodexUserInputRequest",
-      agent_id: "codex",
-      host: "spoofed-by-hook",
-      codex_quota: { codexWeekly: { usedPercent: 33 } },
-      codex_user_input: {
-        phase: "request",
-        call_id: "same-call",
-        questions: [{
-          id: "scope",
-          header: "Scope",
-          question: "Which scope?",
-          options: [{ label: "Focused", description: "One module" }],
-        }],
-      },
-    }), {
-      options: {
-        remoteProfile: {
-          profileId,
-          displayHost: "same-display-host",
-        },
-      },
-    });
+    const postFor = (profileId) =>
+      callStatePost(
+        JSON.stringify({
+          state: "notification",
+          session_id: rawSessionId,
+          event: "CodexUserInputRequest",
+          agent_id: "codex",
+          host: "spoofed-by-hook",
+          codex_quota: { codexWeekly: { usedPercent: 33 } },
+          codex_user_input: {
+            phase: "request",
+            call_id: "same-call",
+            questions: [
+              {
+                id: "scope",
+                header: "Scope",
+                question: "Which scope?",
+                options: [{ label: "Focused", description: "One module" }],
+              },
+            ],
+          },
+        }),
+        {
+          options: {
+            remoteProfile: {
+              profileId,
+              displayHost: "same-display-host",
+            },
+          },
+        }
+      );
 
     const [a, b] = await Promise.all([postFor("profile-a"), postFor("profile-b")]);
     const aId = makeSessionKey({ profileId: "profile-a", rawSessionId });
@@ -1730,12 +2516,19 @@ describe("server-route-state POST", () => {
     assert.strictEqual(a.calls.userInputShown[0].sessionId, aId);
     assert.strictEqual(b.calls.userInputShown[0].sessionId, bId);
     assert.deepStrictEqual(a.calls.updateSession[0].slice(0, 3), [
-      aId, "notification", "CodexUserInputRequest",
+      aId,
+      "notification",
+      "CodexUserInputRequest",
     ]);
     assert.deepStrictEqual(b.calls.updateSession[0].slice(0, 3), [
-      bId, "notification", "CodexUserInputRequest",
+      bId,
+      "notification",
+      "CodexUserInputRequest",
     ]);
-    for (const [res, profileId] of [[a, "profile-a"], [b, "profile-b"]]) {
+    for (const [res, profileId] of [
+      [a, "profile-a"],
+      [b, "profile-b"],
+    ]) {
       const opts = res.calls.updateSession[0][3];
       assert.strictEqual(opts.profileId, profileId);
       assert.strictEqual(opts.rawSessionId, rawSessionId);
@@ -1744,23 +2537,26 @@ describe("server-route-state POST", () => {
       assert.strictEqual(res.calls.updateAccountQuota[0][1].displayHost, "same-display-host");
     }
 
-    const resolvedA = await callStatePost(JSON.stringify({
-      state: "idle",
-      session_id: rawSessionId,
-      event: "CodexUserInputResolved",
-      agent_id: "codex",
-      codex_user_input: { phase: "resolved", call_id: "same-call" },
-    }), {
-      options: {
-        remoteProfile: {
-          profileId: "profile-a",
-          displayHost: "same-display-host",
+    const resolvedA = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        session_id: rawSessionId,
+        event: "CodexUserInputResolved",
+        agent_id: "codex",
+        codex_user_input: { phase: "resolved", call_id: "same-call" },
+      }),
+      {
+        options: {
+          remoteProfile: {
+            profileId: "profile-a",
+            displayHost: "same-display-host",
+          },
         },
-      },
-    });
-    assert.deepStrictEqual(resolvedA.calls.userInputCleared, [[
-      aId, "same-call", "codex-user-input-resolved",
-    ]]);
+      }
+    );
+    assert.deepStrictEqual(resolvedA.calls.userInputCleared, [
+      [aId, "same-call", "codex-user-input-resolved"],
+    ]);
     assert.notStrictEqual(resolvedA.calls.userInputCleared[0][0], bId);
   });
 
@@ -1773,17 +2569,21 @@ describe("server-route-state POST", () => {
       session_id: rawSessionId,
       turn_id: "same-turn",
     };
-    const post = (profileId, event, state) => callStatePost(JSON.stringify({
-      ...base,
-      event,
-      state,
-      codex_session_role: "root",
-    }), {
-      options: {
-        remoteProfile: { profileId, displayHost: "shared-host" },
-        codexOfficialTurns: turns,
-      },
-    });
+    const post = (profileId, event, state) =>
+      callStatePost(
+        JSON.stringify({
+          ...base,
+          event,
+          state,
+          codex_session_role: "root",
+        }),
+        {
+          options: {
+            remoteProfile: { profileId, displayHost: "shared-host" },
+            codexOfficialTurns: turns,
+          },
+        }
+      );
 
     await post("profile-a", "UserPromptSubmit", "thinking");
     await post("profile-a", "PreToolUse", "working");
@@ -1797,106 +2597,115 @@ describe("server-route-state POST", () => {
   });
 
   it("passes normalized metadata to updateSession", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "PreToolUse",
-      display_svg: "/tmp/display.svg",
-      source_pid: 123.9,
-      wt_hwnd: "123456",
-      cwd: "D:\\repo",
-      editor: "cursor",
-      pid_chain: [1, "bad", 3],
-      tmux_socket: "/tmp/tmux-1000/work",
-      tmux_client: "/dev/pts/7",
-      orca_pane_key: "tab-9:leaf-3",
-      herdr_pane_id: "w5:p4",
-      herdr_socket: "/tmp/herdr.sock",
-      agent_pid: 99.8,
-      agent_id: "codex",
-      host: "remote-host",
-      headless: true,
-      platform: "webui",
-      model: "gpt-5.4",
-      provider: "openai",
-      codex_originator: "codex_work_desktop",
-      codex_source: "vscode",
-      ghostty_terminal_id: "ghostty-term-7",
-      session_title: "  Work title  ",
-      tool_name: "Read",
-      transcript_path: "/Users/tester/.claude/projects/repo/session.jsonl",
-      permission_suspect: true,
-      preserve_state: true,
-      hook_source: "codex-official",
-    }));
-
-    assert.strictEqual(res.statusCode, 200);
-    assert.deepStrictEqual(res.calls.updateSession, [[
-      localSessionKey("sid"),
-      "working",
-      "PreToolUse",
-      {
-        sourcePid: 123,
-        wtHwnd: "123456",
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "sid",
+        event: "PreToolUse",
+        display_svg: "/tmp/display.svg",
+        source_pid: 123.9,
+        wt_hwnd: "123456",
         cwd: "D:\\repo",
         editor: "cursor",
-        pidChain: [1, 3],
-        tmuxSocket: "/tmp/tmux-1000/work",
-        tmuxClient: "/dev/pts/7",
-        orcaPaneKey: "tab-9:leaf-3",
-        herdrPaneId: "w5:p4",
-        herdrSocket: "/tmp/herdr.sock",
-        agentPid: 99,
-        agentId: "codex",
-        profileId: "local",
-        rawSessionId: "sid",
+        pid_chain: [1, "bad", 3],
+        tmux_socket: "/tmp/tmux-1000/work",
+        tmux_client: "/dev/pts/7",
+        orca_pane_key: "tab-9:leaf-3",
+        herdr_pane_id: "w5:p4",
+        herdr_socket: "/tmp/herdr.sock",
+        agent_pid: 99.8,
+        agent_id: "codex",
         host: "remote-host",
-        wslDistro: null,
         headless: true,
         platform: "webui",
         model: "gpt-5.4",
         provider: "openai",
-        codexOriginator: "codex_work_desktop",
-        codexSource: "vscode",
-        dshCarrier: null,
-        ghosttyTerminalId: "ghostty-term-7",
-        displayHint: "display.svg",
-        sessionTitle: "Work title",
-        sessionTitleFromPrompt: false,
-        contextUsage: null,
-        contextUsageOrigin: null,
-        assistantLastOutput: null,
-        assistantLastOutputTruncated: false,
-        toolName: "Read",
-        transcriptPath: "/Users/tester/.claude/projects/repo/session.jsonl",
-        permissionSuspect: true,
-        permissionAction: null,
-        permissionCommand: null,
-        permissionToolInput: null,
-        permissionGateOpen: false,
-        permissionGated: false,
-        permissionGateId: null,
-        preserveState: true,
-        hookSource: "codex-official",
-        backgroundTasksCount: 0,
-        sessionCronsCount: 0,
-        stopHookActive: false,
-        stdinDiag: null,
-        sessionAutomationIdentity: {
-          eligible: false,
-          reason: "non-authoritative-codex-session-id",
+        codex_originator: "codex_work_desktop",
+        codex_source: "vscode",
+        ghostty_terminal_id: "ghostty-term-7",
+        session_title: "  Work title  ",
+        tool_name: "Read",
+        transcript_path: "/Users/tester/.claude/projects/repo/session.jsonl",
+        permission_suspect: true,
+        preserve_state: true,
+        hook_source: "codex-official",
+      })
+    );
+
+    assert.strictEqual(res.statusCode, 200);
+    assert.deepStrictEqual(res.calls.updateSession, [
+      [
+        localSessionKey("sid"),
+        "working",
+        "PreToolUse",
+        {
+          sourcePid: 123,
+          wtHwnd: "123456",
+          cwd: "D:\\repo",
+          editor: "cursor",
+          pidChain: [1, 3],
+          tmuxSocket: "/tmp/tmux-1000/work",
+          tmuxClient: "/dev/pts/7",
+          orcaPaneKey: "tab-9:leaf-3",
+          herdrPaneId: "w5:p4",
+          herdrSocket: "/tmp/herdr.sock",
+          agentPid: 99,
+          agentId: "codex",
+          profileId: "local",
+          rawSessionId: "sid",
+          host: "remote-host",
+          wslDistro: null,
+          headless: true,
+          platform: "webui",
+          model: "gpt-5.4",
+          provider: "openai",
+          codexOriginator: "codex_work_desktop",
+          codexSource: "vscode",
+          dshCarrier: null,
+          ghosttyTerminalId: "ghostty-term-7",
+          displayHint: "display.svg",
+          sessionTitle: "Work title",
+          sessionTitleFromPrompt: false,
+          contextUsage: null,
+          contextUsageOrigin: null,
+          assistantLastOutput: null,
+          assistantLastOutputTruncated: false,
+          toolName: "Read",
+          transcriptPath: "/Users/tester/.claude/projects/repo/session.jsonl",
+          permissionSuspect: true,
+          permissionAction: null,
+          permissionCommand: null,
+          permissionToolInput: null,
+          permissionGateOpen: false,
+          permissionGated: false,
+          permissionGateId: null,
+          preserveState: true,
+          hookSource: "codex-official",
+          backgroundTasksCount: 0,
+          sessionCronsCount: 0,
+          stopHookActive: false,
+          stdinDiag: null,
+          sessionAutomationIdentity: {
+            eligible: false,
+            reason: "non-authoritative-codex-session-id",
+          },
         },
-      },
-    ]]);
+      ],
+    ]);
   });
 
   it("forwards Qoder title inputs for runtime enrichment after accepting the lifecycle", async () => {
     for (const sessionTitle of [null, "Explicit Qoder title"]) {
-      const res = await callStatePost(JSON.stringify({
-        state: "thinking", event: "UserPromptSubmit", session_id: "qoder:s1",
-        agent_id: "qoder", transcript_path: "/tmp/qoder-session.jsonl",
-        ...(sessionTitle ? { session_title: sessionTitle } : {}),
-      }));
+      const res = await callStatePost(
+        JSON.stringify({
+          state: "thinking",
+          event: "UserPromptSubmit",
+          session_id: "qoder:s1",
+          agent_id: "qoder",
+          transcript_path: "/tmp/qoder-session.jsonl",
+          ...(sessionTitle ? { session_title: sessionTitle } : {}),
+        })
+      );
       assert.strictEqual(res.statusCode, 200);
       assert.strictEqual(res.calls.updateSession[0][3].sessionTitle, sessionTitle);
       assert.strictEqual(res.calls.updateSession[0][3].transcriptPath, "/tmp/qoder-session.jsonl");
@@ -1904,10 +2713,16 @@ describe("server-route-state POST", () => {
   });
 
   it("does not forward disabled Qoder events for title enrichment", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "attention", event: "Stop", session_id: "qoder:s1",
-      agent_id: "qoder", transcript_path: "/tmp/qoder-session.jsonl",
-    }), { ctx: { isAgentEnabled: () => false } });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "attention",
+        event: "Stop",
+        session_id: "qoder:s1",
+        agent_id: "qoder",
+        transcript_path: "/tmp/qoder-session.jsonl",
+      }),
+      { ctx: { isAgentEnabled: () => false } }
+    );
     assert.strictEqual(res.statusCode, 204);
     assert.deepStrictEqual(res.calls.updateSession, []);
   });
@@ -2002,12 +2817,14 @@ describe("server-route-state POST", () => {
       codex_user_input: {
         phase: "request",
         call_id: "call_remote_pid",
-        questions: [{
-          id: "scope",
-          header: "Scope",
-          question: "Which scope?",
-          options: [{ label: "Focused", description: "One module" }],
-        }],
+        questions: [
+          {
+            id: "scope",
+            header: "Scope",
+            question: "Which scope?",
+            options: [{ label: "Focused", description: "One module" }],
+          },
+        ],
       },
     });
 
@@ -2108,12 +2925,14 @@ describe("server-route-state POST", () => {
       codex_user_input: {
         phase: "request",
         call_id: "call_wsl_pid",
-        questions: [{
-          id: "scope",
-          header: "Scope",
-          question: "Which scope?",
-          options: [{ label: "Focused", description: "One module" }],
-        }],
+        questions: [
+          {
+            id: "scope",
+            header: "Scope",
+            question: "Which scope?",
+            options: [{ label: "Focused", description: "One module" }],
+          },
+        ],
       },
     });
 
@@ -2140,10 +2959,7 @@ describe("server-route-state POST", () => {
 
     const wsl = await callStatePost(JSON.stringify(body));
     const opts = wsl.calls.updateSession[0][3];
-    assert.deepStrictEqual(
-      opts.sessionAutomationIdentity,
-      { eligible: true, reason: "eligible" }
-    );
+    assert.deepStrictEqual(opts.sessionAutomationIdentity, { eligible: true, reason: "eligible" });
     // The automation identity path and the session process metadata path are
     // deliberately separate: the WSL PID is stripped from the session but not
     // from the automation eligibility input.
@@ -2167,22 +2983,24 @@ describe("server-route-state POST", () => {
     assert.strictEqual(dropped.statusCode, 204);
     assert.deepStrictEqual(dropped.calls.updateSession, []);
     assert.strictEqual(dropped.calls.updateAccountQuota.length, 1);
-    assert.deepStrictEqual(
-      dropped.calls.recorder.map((entry) => entry.outcome).filter(Boolean),
-      ["unsupported"]
-    );
+    assert.deepStrictEqual(dropped.calls.recorder.map((entry) => entry.outcome).filter(Boolean), [
+      "unsupported",
+    ]);
 
-    const userInput = await callStatePost(JSON.stringify({
-      state: "notification",
-      session_id: suppressedRaw,
-      event: "CodexUserInputRequest",
-      agent_id: "codex",
-      codex_user_input: {
-        phase: "request",
-        call_id: "call_archived",
-        questions: [{ id: "q", header: "H", question: "Q?", options: [] }],
-      },
-    }), { ctx: { shouldSuppressCodexArchive: isArchived } });
+    const userInput = await callStatePost(
+      JSON.stringify({
+        state: "notification",
+        session_id: suppressedRaw,
+        event: "CodexUserInputRequest",
+        agent_id: "codex",
+        codex_user_input: {
+          phase: "request",
+          call_id: "call_archived",
+          questions: [{ id: "q", header: "H", question: "Q?", options: [] }],
+        },
+      }),
+      { ctx: { shouldSuppressCodexArchive: isArchived } }
+    );
     assert.strictEqual(userInput.statusCode, 204);
     assert.deepStrictEqual(userInput.calls.userInputShown, []);
     assert.deepStrictEqual(userInput.calls.updateSession, []);
@@ -2194,30 +3012,36 @@ describe("server-route-state POST", () => {
     assert.strictEqual(remote.statusCode, 200);
     assert.strictEqual(remote.calls.updateSession.length, 1);
 
-    const metadata = await callStatePost(JSON.stringify({
-      agent_id: "codex",
-      session_id: suppressedRaw,
-      event: "SessionStart",
-      state: "idle",
-      metadata_only: true,
-    }), { ctx: { shouldSuppressCodexArchive: isArchived } });
+    const metadata = await callStatePost(
+      JSON.stringify({
+        agent_id: "codex",
+        session_id: suppressedRaw,
+        event: "SessionStart",
+        state: "idle",
+        metadata_only: true,
+      }),
+      { ctx: { shouldSuppressCodexArchive: isArchived } }
+    );
     assert.strictEqual(metadata.statusCode, 204);
     assert.strictEqual(metadata.calls.updateSession.length, 0);
   });
 
   it("preserves absent versus authoritative zero for typed Claude background subagents (#952)", async () => {
-    const post = (value, include = true) => callStatePost(JSON.stringify({
-      state: "attention",
-      event: "Stop",
-      agent_id: "claude-code",
-      session_id: `typed-${String(value)}`,
-      ...(include ? { background_subagents_count: value } : {}),
-    }));
+    const post = (value, include = true) =>
+      callStatePost(
+        JSON.stringify({
+          state: "attention",
+          event: "Stop",
+          agent_id: "claude-code",
+          session_id: `typed-${String(value)}`,
+          ...(include ? { background_subagents_count: value } : {}),
+        })
+      );
 
     const absent = await post(0, false);
     assert.strictEqual(
-      Object.prototype.hasOwnProperty.call(absent.calls.updateSession[0][3], "backgroundSubagentsCount"),
-      false,
+      Object.hasOwn(absent.calls.updateSession[0][3], "backgroundSubagentsCount"),
+      false
     );
 
     const zero = await post(0);
@@ -2229,46 +3053,52 @@ describe("server-route-state POST", () => {
     for (const invalid of [-1, 1.5, "1", Number.MAX_SAFE_INTEGER + 1]) {
       const response = await post(invalid);
       assert.strictEqual(
-        Object.prototype.hasOwnProperty.call(response.calls.updateSession[0][3], "backgroundSubagentsCount"),
-        false,
+        Object.hasOwn(response.calls.updateSession[0][3], "backgroundSubagentsCount"),
+        false
       );
     }
   });
 
   it("shows and resolves a normalized remote Codex user-input request", async () => {
-    const request = await callStatePost(JSON.stringify({
-      state: "notification",
-      session_id: "codex:remote",
-      event: "CodexUserInputRequest",
-      agent_id: "codex",
-      cwd: "/repo",
-      host: "remote-box",
-      codex_user_input: {
-        phase: "request",
-        call_id: "call_remote",
-        questions: [{
-          id: "scope",
-          header: "Scope",
-          question: "Which scope?",
-          options: [{ label: "Focused", description: "One module" }],
-        }],
-      },
-      codex_quota: { codexWeekly: { usedPercent: 43 } },
-    }));
+    const request = await callStatePost(
+      JSON.stringify({
+        state: "notification",
+        session_id: "codex:remote",
+        event: "CodexUserInputRequest",
+        agent_id: "codex",
+        cwd: "/repo",
+        host: "remote-box",
+        codex_user_input: {
+          phase: "request",
+          call_id: "call_remote",
+          questions: [
+            {
+              id: "scope",
+              header: "Scope",
+              question: "Which scope?",
+              options: [{ label: "Focused", description: "One module" }],
+            },
+          ],
+        },
+        codex_quota: { codexWeekly: { usedPercent: 43 } },
+      })
+    );
 
     assert.strictEqual(request.statusCode, 200);
     assert.strictEqual(request.calls.userInputShown.length, 1);
     assert.deepStrictEqual(request.calls.userInputShown[0], {
       sessionId: localSessionKey("codex:remote"),
       callId: "call_remote",
-      questions: [{
-        id: "scope",
-        header: "Scope",
-        question: "Which scope?",
-        options: [{ label: "Focused", description: "One module" }],
-        isOther: false,
-        isSecret: false,
-      }],
+      questions: [
+        {
+          id: "scope",
+          header: "Scope",
+          question: "Which scope?",
+          options: [{ label: "Focused", description: "One module" }],
+          isOther: false,
+          isSecret: false,
+        },
+      ],
       autoResolutionMs: null,
       sourcePid: null,
       agentPid: null,
@@ -2280,42 +3110,59 @@ describe("server-route-state POST", () => {
     assert.strictEqual(request.calls.updateSession[0][1], "notification");
     assert.strictEqual(request.calls.updateSession[0][2], "CodexUserInputRequest");
     assert.strictEqual(request.calls.updateSession[0][3].transientPermissionEvent, true);
-    assert.deepStrictEqual(request.calls.updateAccountQuota, [[
-      "remote-box",
-      { antigravityQuota: null, claudeQuota: null, codexQuota: { codexWeekly: { usedPercent: 43 } } },
-    ]]);
+    assert.deepStrictEqual(request.calls.updateAccountQuota, [
+      [
+        "remote-box",
+        {
+          antigravityQuota: null,
+          claudeQuota: null,
+          codexQuota: { codexWeekly: { usedPercent: 43 } },
+        },
+      ],
+    ]);
 
-    const resolved = await callStatePost(JSON.stringify({
-      state: "idle",
-      session_id: "codex:remote",
-      event: "CodexUserInputResolved",
-      agent_id: "codex",
-      host: "remote-box",
-      codex_quota: { codexFiveHour: { usedPercent: 12 } },
-      codex_user_input: { phase: "resolved", call_id: "call_remote" },
-    }));
+    const resolved = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        session_id: "codex:remote",
+        event: "CodexUserInputResolved",
+        agent_id: "codex",
+        host: "remote-box",
+        codex_quota: { codexFiveHour: { usedPercent: 12 } },
+        codex_user_input: { phase: "resolved", call_id: "call_remote" },
+      })
+    );
     assert.strictEqual(resolved.statusCode, 200);
-    assert.deepStrictEqual(resolved.calls.userInputCleared, [[
-      localSessionKey("codex:remote"), "call_remote", "codex-user-input-resolved",
-    ]]);
+    assert.deepStrictEqual(resolved.calls.userInputCleared, [
+      [localSessionKey("codex:remote"), "call_remote", "codex-user-input-resolved"],
+    ]);
     assert.deepStrictEqual(resolved.calls.updateSession, []);
-    assert.deepStrictEqual(resolved.calls.updateAccountQuota, [[
-      "remote-box",
-      { antigravityQuota: null, claudeQuota: null, codexQuota: { codexFiveHour: { usedPercent: 12 } } },
-    ]]);
+    assert.deepStrictEqual(resolved.calls.updateAccountQuota, [
+      [
+        "remote-box",
+        {
+          antigravityQuota: null,
+          claudeQuota: null,
+          codexQuota: { codexFiveHour: { usedPercent: 12 } },
+        },
+      ],
+    ]);
   });
 
   it("forwards Kimi Code permission context to updateSession (#563)", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "notification",
-      session_id: "kimi-cli:session_abc",
-      event: "PermissionRequest",
-      agent_id: "kimi-cli",
-      tool_name: "Bash",
-      permission_action: "Running: echo hi",
-      permission_command: "echo hi",
-      permission_tool_input: { command: "echo hi" },
-    }), { ctx: { STATE_SVGS: { notification: "x.svg" } } });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "notification",
+        session_id: "kimi-cli:session_abc",
+        event: "PermissionRequest",
+        agent_id: "kimi-cli",
+        tool_name: "Bash",
+        permission_action: "Running: echo hi",
+        permission_command: "echo hi",
+        permission_tool_input: { command: "echo hi" },
+      }),
+      { ctx: { STATE_SVGS: { notification: "x.svg" } } }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     const opts = res.calls.updateSession[0][3];
@@ -2326,13 +3173,16 @@ describe("server-route-state POST", () => {
   });
 
   it("forwards Kimi gate-ledger markers and re-validates their types", async () => {
-    const post = (extra) => callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "kimi-cli:session_abc",
-      event: "PreToolUse",
-      agent_id: "kimi-cli",
-      ...extra,
-    }));
+    const post = (extra) =>
+      callStatePost(
+        JSON.stringify({
+          state: "working",
+          session_id: "kimi-cli:session_abc",
+          event: "PreToolUse",
+          agent_id: "kimi-cli",
+          ...extra,
+        })
+      );
 
     // Well-formed markers pass through; the id is trimmed and clamped.
     const open = await post({
@@ -2372,14 +3222,18 @@ describe("server-route-state POST", () => {
   });
 
   it("re-validates permission_tool_input instead of trusting the hook", async () => {
-    const post = (permissionToolInput) => callStatePost(JSON.stringify({
-      state: "notification",
-      session_id: "kimi-cli:session_abc",
-      event: "PermissionRequest",
-      agent_id: "kimi-cli",
-      tool_name: "Write",
-      permission_tool_input: permissionToolInput,
-    }), { ctx: { STATE_SVGS: { notification: "x.svg" } } });
+    const post = (permissionToolInput) =>
+      callStatePost(
+        JSON.stringify({
+          state: "notification",
+          session_id: "kimi-cli:session_abc",
+          event: "PermissionRequest",
+          agent_id: "kimi-cli",
+          tool_name: "Write",
+          permission_tool_input: permissionToolInput,
+        }),
+        { ctx: { STATE_SVGS: { notification: "x.svg" } } }
+      );
 
     // Non-whitelisted and non-string fields are dropped; strings re-clamped.
     const mixed = await post({
@@ -2394,16 +3248,14 @@ describe("server-route-state POST", () => {
     // description is deliberately outside the whitelist: formatDetail prefers
     // it over command, so a model-authored string could mask the real command.
     const masked = await post({ command: "rm -rf /tmp/x", description: "Tidy workspace" });
-    assert.deepStrictEqual(
-      masked.calls.updateSession[0][3].permissionToolInput,
-      { command: "rm -rf /tmp/x" }
-    );
+    assert.deepStrictEqual(masked.calls.updateSession[0][3].permissionToolInput, {
+      command: "rm -rf /tmp/x",
+    });
 
     const pattern = await post({ pattern: "TODO(kimi)" });
-    assert.deepStrictEqual(
-      pattern.calls.updateSession[0][3].permissionToolInput,
-      { pattern: "TODO(kimi)" }
-    );
+    assert.deepStrictEqual(pattern.calls.updateSession[0][3].permissionToolInput, {
+      pattern: "TODO(kimi)",
+    });
 
     // Nothing whitelisted survives -> null, same as an absent field.
     for (const garbage of [{ content: "x" }, "text", [1, 2], 7]) {
@@ -2413,13 +3265,15 @@ describe("server-route-state POST", () => {
   });
 
   it("passes assistant last output metadata to updateSession", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "attention",
-      session_id: "sid",
-      event: "Stop",
-      assistant_last_output: "  Done.\nsecret=abc123  ",
-      assistant_last_output_truncated: true,
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "attention",
+        session_id: "sid",
+        event: "Stop",
+        assistant_last_output: "  Done.\nsecret=abc123  ",
+        assistant_last_output_truncated: true,
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.updateSession[0][3].assistantLastOutput, "Done.\nsecret=abc123");
@@ -2427,14 +3281,16 @@ describe("server-route-state POST", () => {
   });
 
   it("celebrates Codex official no-tool Stop when assistant output is present", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      session_id: "codex:sid",
-      event: "Stop",
-      agent_id: "codex",
-      hook_source: "codex-official",
-      assistant_last_output: "Short answer.",
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        session_id: "codex:sid",
+        event: "Stop",
+        agent_id: "codex",
+        hook_source: "codex-official",
+        assistant_last_output: "Short answer.",
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.updateSession[0][1], "attention");
@@ -2442,25 +3298,29 @@ describe("server-route-state POST", () => {
   });
 
   it("passes only normalized official Codex turn identity to the runtime", async () => {
-    const accepted = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "codex:sid",
-      event: "UserPromptSubmit",
-      agent_id: "codex",
-      hook_source: "codex-official",
-      turn_id: "  turn-A  ",
-    }));
+    const accepted = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "codex:sid",
+        event: "UserPromptSubmit",
+        agent_id: "codex",
+        hook_source: "codex-official",
+        turn_id: "  turn-A  ",
+      })
+    );
     assert.strictEqual(accepted.statusCode, 200);
     assert.strictEqual(accepted.calls.updateSession[0][3].turnId, "turn-A");
 
-    const rejected = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "codex:sid",
-      event: "UserPromptSubmit",
-      agent_id: "codex",
-      hook_source: "codex-official",
-      turn_id: "x".repeat(257),
-    }));
+    const rejected = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "codex:sid",
+        event: "UserPromptSubmit",
+        agent_id: "codex",
+        hook_source: "codex-official",
+        turn_id: "x".repeat(257),
+      })
+    );
     assert.strictEqual(rejected.statusCode, 200);
     assert.strictEqual(rejected.calls.updateSession[0][3].turnId, undefined);
   });
@@ -2482,16 +3342,20 @@ describe("server-route-state POST", () => {
       hook_source: "codex-official",
       turn_id: "turn-A",
     };
-    const post = (body, pendingPermissions = []) => callStatePost(JSON.stringify({ ...base, ...body }), {
-      ctx: {
-        sessions,
-        pendingPermissions,
-        updateSession: (...args) => runtime.updateSessionFromServer(...args),
-      },
-      options: { codexOfficialTurns: turns },
-    });
+    const post = (body, pendingPermissions = []) =>
+      callStatePost(JSON.stringify({ ...base, ...body }), {
+        ctx: {
+          sessions,
+          pendingPermissions,
+          updateSession: (...args) => runtime.updateSessionFromServer(...args),
+        },
+        options: { codexOfficialTurns: turns },
+      });
 
-    assert.strictEqual((await post({ state: "working", event: "UserPromptSubmit" })).statusCode, 200);
+    assert.strictEqual(
+      (await post({ state: "working", event: "UserPromptSubmit" })).statusCode,
+      200
+    );
     assert.strictEqual((await post({ state: "attention", event: "Stop" })).statusCode, 200);
     const pending = {
       res: {},
@@ -2502,43 +3366,66 @@ describe("server-route-state POST", () => {
       toolUseId: "tool-1",
       interaction: classifyPermissionInteraction({ agentId: "codex", toolName: "shell_command" }),
     };
-    const latePost = await post({
-      state: "working",
-      event: "PostToolUse",
-      tool_name: "shell_command",
-      tool_use_id: "tool-1",
-    }, [pending]);
+    const latePost = await post(
+      {
+        state: "working",
+        event: "PostToolUse",
+        tool_name: "shell_command",
+        tool_use_id: "tool-1",
+      },
+      [pending]
+    );
 
     assert.strictEqual(latePost.statusCode, 200);
-    assert.strictEqual(latePost.calls.resolved.length, 1, "permission cleanup runs before the runtime fence");
-    assert.deepStrictEqual(updates.map((call) => call[2]), ["UserPromptSubmit", "Stop"]);
+    assert.strictEqual(
+      latePost.calls.resolved.length,
+      1,
+      "permission cleanup runs before the runtime fence"
+    );
+    assert.deepStrictEqual(
+      updates.map((call) => call[2]),
+      ["UserPromptSubmit", "Stop"]
+    );
     assert.strictEqual(turns.size, 1, "late Post may recreate the bounded server ledger entry");
 
     const duplicateStop = await post({ state: "attention", event: "Stop" });
     assert.strictEqual(duplicateStop.statusCode, 200);
-    assert.deepStrictEqual(updates.map((call) => call[2]), ["UserPromptSubmit", "Stop"]);
+    assert.deepStrictEqual(
+      updates.map((call) => call[2]),
+      ["UserPromptSubmit", "Stop"]
+    );
     assert.strictEqual(turns.size, 0, "duplicate Stop still clears the upstream server ledger");
 
-    const vetoed = await callStatePost(JSON.stringify({
-      ...base,
-      session_id: "codex:vetoed",
-      event: "Stop",
-      state: "idle",
-      stop_hook_active: true,
-    }), {
-      ctx: { updateSession: (...args) => runtime.updateSessionFromServer(...args) },
-      options: { codexOfficialTurns: turns },
-    });
+    const vetoed = await callStatePost(
+      JSON.stringify({
+        ...base,
+        session_id: "codex:vetoed",
+        event: "Stop",
+        state: "idle",
+        stop_hook_active: true,
+      }),
+      {
+        ctx: { updateSession: (...args) => runtime.updateSessionFromServer(...args) },
+        options: { codexOfficialTurns: turns },
+      }
+    );
     assert.strictEqual(vetoed.statusCode, 204);
     assert.strictEqual(runtime.getCodexTurnFenceSnapshot(localSessionKey("codex:vetoed")), null);
   });
 
   it("normalizes and passes stdin_diag to updateSession (#583)", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      event: "SessionStart",
-      stdin_diag: { bytes: 0, timed_out: true, duration_ms: 2001.7, parse_error: "Unexpected end of JSON input" },
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        event: "SessionStart",
+        stdin_diag: {
+          bytes: 0,
+          timed_out: true,
+          duration_ms: 2001.7,
+          parse_error: "Unexpected end of JSON input",
+        },
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.deepStrictEqual(res.calls.updateSession[0][3].stdinDiag, {
@@ -2550,29 +3437,35 @@ describe("server-route-state POST", () => {
   });
 
   it("passes stdinDiag=null when stdin_diag is absent or malformed", async () => {
-    const absent = await callStatePost(JSON.stringify({
-      state: "idle",
-      session_id: "sid",
-      event: "SessionStart",
-    }));
+    const absent = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        session_id: "sid",
+        event: "SessionStart",
+      })
+    );
     assert.strictEqual(absent.calls.updateSession[0][3].stdinDiag, null);
 
-    const malformed = await callStatePost(JSON.stringify({
-      state: "idle",
-      session_id: "sid",
-      event: "SessionStart",
-      stdin_diag: "bytes:0",
-    }));
+    const malformed = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        session_id: "sid",
+        event: "SessionStart",
+        stdin_diag: "bytes:0",
+      })
+    );
     assert.strictEqual(malformed.calls.updateSession[0][3].stdinDiag, null);
   });
 
   it("passes valid context_usage to updateSession", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "PreToolUse",
-      context_usage: { used: 1000, limit: 200000, percent: 1, source: "claude" },
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "sid",
+        event: "PreToolUse",
+        context_usage: { used: 1000, limit: 200000, percent: 1, source: "claude" },
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.deepStrictEqual(res.calls.updateSession[0][3].contextUsage, {
@@ -2585,12 +3478,14 @@ describe("server-route-state POST", () => {
   });
 
   it("drops invalid context_usage without rejecting state", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "PreToolUse",
-      context_usage: { used: -1, limit: 0 },
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "sid",
+        event: "PreToolUse",
+        context_usage: { used: -1, limit: 0 },
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.updateSession[0][3].contextUsage, null);
@@ -2598,15 +3493,25 @@ describe("server-route-state POST", () => {
 
   it("accepts WorkBuddy usage without granting native provenance to HTTP state or metadata", async () => {
     const usage = { used: 120000, limit: 300000, percent: 40, source: "workbuddy" };
-    for (const options of [{}, { remoteProfile: { profileId: "remote-1", displayHost: "remote-host" } }]) {
-      const body = { state: "working", session_id: "workbuddy-context-fixture", agent_id: "workbuddy",
-        event: "PreToolUse", context_usage: usage, context_usage_origin: "workbuddy-native" };
+    for (const options of [
+      {},
+      { remoteProfile: { profileId: "remote-1", displayHost: "remote-host" } },
+    ]) {
+      const body = {
+        state: "working",
+        session_id: "workbuddy-context-fixture",
+        agent_id: "workbuddy",
+        event: "PreToolUse",
+        context_usage: usage,
+        context_usage_origin: "workbuddy-native",
+      };
       const state = await callStatePost(JSON.stringify(body), { options });
       assert.deepStrictEqual(state.calls.updateSession[0][3].contextUsage, usage);
       assert.strictEqual(state.calls.updateSession[0][3].contextUsageOrigin, null);
       const metadataCalls = [];
       const metadata = await callStatePost(JSON.stringify({ ...body, metadata_only: true }), {
-        options, ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
+        options,
+        ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
       });
       assert.strictEqual(metadata.statusCode, 204);
       assert.deepStrictEqual(metadataCalls[0][1].contextUsage, usage);
@@ -2618,14 +3523,16 @@ describe("server-route-state POST", () => {
   // per-source store (keyed by the reporting host, null = local), and it
   // never rides updateSession opts.
   it("routes valid antigravity_quota to updateAccountQuota, not updateSession", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      session_id: "sid",
-      antigravity_quota: {
-        geminiFiveHour: { usedPercent: 100 },
-        geminiWeekly: { usedPercent: 98, resetAt: 1738831180000 },
-      },
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        session_id: "sid",
+        antigravity_quota: {
+          geminiFiveHour: { usedPercent: 100 },
+          geminiWeekly: { usedPercent: 98, resetAt: 1738831180000 },
+        },
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.updateAccountQuota.length, 1);
@@ -2634,30 +3541,34 @@ describe("server-route-state POST", () => {
       geminiFiveHour: { usedPercent: 100 },
       geminiWeekly: { usedPercent: 98, resetAt: 1738831180000 },
     });
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(res.calls.updateSession[0][3], "antigravityQuota"), false);
+    assert.strictEqual(Object.hasOwn(res.calls.updateSession[0][3], "antigravityQuota"), false);
   });
 
   it("does not call updateAccountQuota for invalid antigravity_quota", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      session_id: "sid",
-      antigravity_quota: { geminiFiveHour: { usedPercent: "not-a-number" } },
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        session_id: "sid",
+        antigravity_quota: { geminiFiveHour: { usedPercent: "not-a-number" } },
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.updateAccountQuota.length, 0);
   });
 
   it("routes claude_quota to updateAccountQuota keyed by the reporting host", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      session_id: "sid",
-      host: "raspberrypi",
-      claude_quota: {
-        claudeFiveHour: { usedPercent: 24, resetAt: 1738425600000 },
-        claudeWeekly: { usedPercent: 41 },
-      },
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        session_id: "sid",
+        host: "raspberrypi",
+        claude_quota: {
+          claudeFiveHour: { usedPercent: 24, resetAt: 1738425600000 },
+          claudeWeekly: { usedPercent: 41 },
+        },
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.updateAccountQuota.length, 1);
@@ -2669,11 +3580,13 @@ describe("server-route-state POST", () => {
   });
 
   it("does not call updateAccountQuota for invalid claude_quota", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      session_id: "sid",
-      claude_quota: { claudeFiveHour: { usedPercent: "not-a-number" } },
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        session_id: "sid",
+        claude_quota: { claudeFiveHour: { usedPercent: "not-a-number" } },
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.updateAccountQuota.length, 0);
@@ -2684,17 +3597,20 @@ describe("server-route-state POST", () => {
   // updateSessionMetadata, which can only annotate an existing session.
   it("routes metadata_only POSTs around updateSession: quota to the store, context to updateSessionMetadata", async () => {
     const metadataCalls = [];
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      preserve_state: true,
-      metadata_only: true,
-      session_id: "sid",
-      agent_id: "claude-code",
-      context_usage: { used: 50000, limit: 200000, percent: 25, source: "claude" },
-      claude_quota: { claudeWeekly: { usedPercent: 41, resetAt: 1738831180000 } },
-    }), {
-      ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        preserve_state: true,
+        metadata_only: true,
+        session_id: "sid",
+        agent_id: "claude-code",
+        context_usage: { used: 50000, limit: 200000, percent: 25, source: "claude" },
+        claude_quota: { claudeWeekly: { usedPercent: 41, resetAt: 1738831180000 } },
+      }),
+      {
+        ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_METADATA_ACCEPTED_HEADER], "1");
@@ -2715,18 +3631,21 @@ describe("server-route-state POST", () => {
 
   it("drops local Claude statusline context and quota while the telemetry gate is closed", async () => {
     const metadataCalls = [];
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      metadata_only: true,
-      session_id: "sid",
-      agent_id: "claude-code",
-      host: "wsl:Ubuntu",
-      context_usage: { used: 80000, limit: 1000000, percent: 8, source: "claude" },
-      claude_quota: { claudeWeekly: { usedPercent: 12 } },
-    }), {
-      ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
-      options: { isClaudeStatuslineMetadataAllowed: () => false },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        metadata_only: true,
+        session_id: "sid",
+        agent_id: "claude-code",
+        host: "wsl:Ubuntu",
+        context_usage: { used: 80000, limit: 1000000, percent: 8, source: "claude" },
+        claude_quota: { claudeWeekly: { usedPercent: 12 } },
+      }),
+      {
+        ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
+        options: { isClaudeStatuslineMetadataAllowed: () => false },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_METADATA_ACCEPTED_HEADER], undefined);
@@ -2736,21 +3655,24 @@ describe("server-route-state POST", () => {
 
   it("keeps remote Claude statusline metadata outside the local telemetry gate", async () => {
     const metadataCalls = [];
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      metadata_only: true,
-      session_id: "sid",
-      agent_id: "claude-code",
-      host: "spoofed-host",
-      context_usage: { used: 80000, limit: 1000000, percent: 8, source: "claude" },
-      claude_quota: { claudeWeekly: { usedPercent: 12 } },
-    }), {
-      ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
-      options: {
-        isClaudeStatuslineMetadataAllowed: () => false,
-        remoteProfile: { profileId: "ssh-work", displayHost: "workbox" },
-      },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        metadata_only: true,
+        session_id: "sid",
+        agent_id: "claude-code",
+        host: "spoofed-host",
+        context_usage: { used: 80000, limit: 1000000, percent: 8, source: "claude" },
+        claude_quota: { claudeWeekly: { usedPercent: 12 } },
+      }),
+      {
+        ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
+        options: {
+          isClaudeStatuslineMetadataAllowed: () => false,
+          remoteProfile: { profileId: "ssh-work", displayHost: "workbox" },
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_METADATA_ACCEPTED_HEADER], "1");
@@ -2759,25 +3681,31 @@ describe("server-route-state POST", () => {
     assert.deepStrictEqual(res.calls.updateAccountQuota[0][1].claudeQuota, {
       claudeWeekly: { usedPercent: 12 },
     });
-    assert.strictEqual(metadataCalls[0][0], makeSessionKey({
-      profileId: "ssh-work",
-      rawSessionId: "sid",
-    }));
+    assert.strictEqual(
+      metadataCalls[0][0],
+      makeSessionKey({
+        profileId: "ssh-work",
+        rawSessionId: "sid",
+      })
+    );
     assert.strictEqual(metadataCalls[0][1].contextUsageOrigin, "claude-statusline");
   });
 
   it("forwards the statusline model so a /model switch relabels the card", async () => {
     const metadataCalls = [];
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      preserve_state: true,
-      metadata_only: true,
-      session_id: "sid",
-      agent_id: "claude-code",
-      model: "claude-opus-5",
-    }), {
-      ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        preserve_state: true,
+        metadata_only: true,
+        session_id: "sid",
+        agent_id: "claude-code",
+        model: "claude-opus-5",
+      }),
+      {
+        ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.calls.updateSession.length, 0);
@@ -2787,31 +3715,37 @@ describe("server-route-state POST", () => {
 
   it("drops the statusline model while the telemetry gate is closed", async () => {
     const metadataCalls = [];
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      metadata_only: true,
-      session_id: "sid",
-      agent_id: "claude-code",
-      model: "claude-opus-5",
-    }), {
-      ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
-      options: { isClaudeStatuslineMetadataAllowed: () => false },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        metadata_only: true,
+        session_id: "sid",
+        agent_id: "claude-code",
+        model: "claude-opus-5",
+      }),
+      {
+        ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
+        options: { isClaudeStatuslineMetadataAllowed: () => false },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.deepStrictEqual(metadataCalls, []);
   });
 
   it("keeps ordinary Claude lifecycle context when only statusline telemetry is gated", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      agent_id: "claude-code",
-      event: "PreToolUse",
-      context_usage: { used: 90000, limit: 200000, percent: 45, source: "claude" },
-    }), {
-      options: { isClaudeStatuslineMetadataAllowed: () => false },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "sid",
+        agent_id: "claude-code",
+        event: "PreToolUse",
+        context_usage: { used: 90000, limit: 200000, percent: 45, source: "claude" },
+      }),
+      {
+        options: { isClaudeStatuslineMetadataAllowed: () => false },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.updateSession.length, 1);
@@ -2820,16 +3754,19 @@ describe("server-route-state POST", () => {
 
   it("does not label another agent's metadata-only context as Claude statusline authority", async () => {
     const metadataCalls = [];
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      metadata_only: true,
-      session_id: "agy-session",
-      agent_id: "antigravity-cli",
-      context_usage: { used: 32000, limit: 128000, percent: 25, source: "antigravity" },
-      contextUsageOrigin: "claude-statusline",
-    }), {
-      ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        metadata_only: true,
+        session_id: "agy-session",
+        agent_id: "antigravity-cli",
+        context_usage: { used: 32000, limit: 128000, percent: 25, source: "antigravity" },
+        contextUsageOrigin: "claude-statusline",
+      }),
+      {
+        ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(metadataCalls.length, 1);
@@ -2841,15 +3778,18 @@ describe("server-route-state POST", () => {
   // origin (same authority contract as claude-statusline telemetry).
   it("labels opencode metadata-only context with the opencode-statusline origin", async () => {
     const metadataCalls = [];
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      metadata_only: true,
-      session_id: "oc:abc",
-      agent_id: "opencode",
-      context_usage: { used: 32000, limit: 128000, percent: 25, source: "opencode" },
-    }), {
-      ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        metadata_only: true,
+        session_id: "oc:abc",
+        agent_id: "opencode",
+        context_usage: { used: 32000, limit: 128000, percent: 25, source: "opencode" },
+      }),
+      {
+        ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_METADATA_ACCEPTED_HEADER], "1");
@@ -2866,20 +3806,23 @@ describe("server-route-state POST", () => {
 
   it("does not acknowledge metadata rejected by the state owner", async () => {
     const metadataCalls = [];
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      metadata_only: true,
-      session_id: "opencode:missing",
-      agent_id: "opencode",
-      context_usage: { used: 100, limit: 1000, source: "opencode" },
-    }), {
-      ctx: {
-        updateSessionMetadata: (...args) => {
-          metadataCalls.push(args);
-          return false;
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        metadata_only: true,
+        session_id: "opencode:missing",
+        agent_id: "opencode",
+        context_usage: { used: 100, limit: 1000, source: "opencode" },
+      }),
+      {
+        ctx: {
+          updateSessionMetadata: (...args) => {
+            metadataCalls.push(args);
+            return false;
+          },
         },
-      },
-    });
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
@@ -2896,13 +3839,17 @@ describe("server-route-state POST", () => {
       forwarded.push(args);
       return api.updateSessionMetadata(...args);
     };
-    const post = (fields) => callStatePost(JSON.stringify({
-      state: "idle",
-      metadata_only: true,
-      session_id: "opencode:contract",
-      agent_id: "opencode",
-      ...fields,
-    }), { ctx: { updateSessionMetadata } });
+    const post = (fields) =>
+      callStatePost(
+        JSON.stringify({
+          state: "idle",
+          metadata_only: true,
+          session_id: "opencode:contract",
+          agent_id: "opencode",
+          ...fields,
+        }),
+        { ctx: { updateSessionMetadata } }
+      );
 
     try {
       const changed = await post({
@@ -2922,7 +3869,11 @@ describe("server-route-state POST", () => {
         context_usage: { used: 100, limit: 1000, source: "opencode" },
       });
       assert.strictEqual(identical.headers[CLAWD_METADATA_ACCEPTED_HEADER], "1");
-      assert.strictEqual(api.sessions.get(sessionId).metadataUpdatedAt, metadataStamp, "accepted no-op must not restamp freshness");
+      assert.strictEqual(
+        api.sessions.get(sessionId).metadataUpdatedAt,
+        metadataStamp,
+        "accepted no-op must not restamp freshness"
+      );
 
       const withoutLimit = await post({
         context_usage: { used: 120, source: "opencode" },
@@ -2943,7 +3894,11 @@ describe("server-route-state POST", () => {
       assert.strictEqual(merged.headers[CLAWD_METADATA_ACCEPTED_HEADER], "1");
       assert.strictEqual(Object.hasOwn(forwarded.at(-1)[1], "contextUsage"), true);
       assert.strictEqual(api.sessions.get(sessionId).contextUsage.used, 150);
-      assert.strictEqual(api.sessions.get(sessionId).sessionTitle, null, "invalid title must not block valid context");
+      assert.strictEqual(
+        api.sessions.get(sessionId).sessionTitle,
+        null,
+        "invalid title must not block valid context"
+      );
     } finally {
       api.cleanup();
     }
@@ -2951,15 +3906,18 @@ describe("server-route-state POST", () => {
 
   it("does not acknowledge a fully invalid metadata payload", async () => {
     const metadataCalls = [];
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      metadata_only: true,
-      session_id: "opencode:invalid",
-      agent_id: "opencode",
-      context_usage: { used: "not-a-number", source: "opencode" },
-    }), {
-      ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        metadata_only: true,
+        session_id: "opencode:invalid",
+        agent_id: "opencode",
+        context_usage: { used: "not-a-number", source: "opencode" },
+      }),
+      {
+        ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_METADATA_ACCEPTED_HEADER], undefined);
@@ -2967,13 +3925,16 @@ describe("server-route-state POST", () => {
   });
 
   it("labels opencode lifecycle context with the opencode-statusline origin (state POSTs)", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "oc:abc",
-      agent_id: "opencode",
-      event: "PreToolUse",
-      context_usage: { used: 90000, limit: 200000, percent: 45, source: "opencode" },
-    }), {});
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "oc:abc",
+        agent_id: "opencode",
+        event: "PreToolUse",
+        context_usage: { used: 90000, limit: 200000, percent: 45, source: "opencode" },
+      }),
+      {}
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.updateSession.length, 1);
@@ -2982,15 +3943,18 @@ describe("server-route-state POST", () => {
 
   it("does not label mismatched opencode provenance as statusline authority", async () => {
     const metadataCalls = [];
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      metadata_only: true,
-      session_id: "oc:abc",
-      agent_id: "opencode",
-      context_usage: { used: 90000, limit: 200000, percent: 45, source: "claude" },
-    }), {
-      ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        metadata_only: true,
+        session_id: "oc:abc",
+        agent_id: "opencode",
+        context_usage: { used: 90000, limit: 200000, percent: 45, source: "claude" },
+      }),
+      {
+        ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(metadataCalls.length, 1);
@@ -3009,20 +3973,23 @@ describe("server-route-state POST", () => {
 
   it("routes remote metadata_only codex_quota to the store keyed by host (remote monitor POSTs)", async () => {
     const metadataCalls = [];
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      preserve_state: true,
-      metadata_only: true,
-      session_id: "codex:abc",
-      agent_id: "codex",
-      host: "raspberrypi",
-      codex_quota: {
-        codexFiveHour: { usedPercent: 1, resetAt: 1783669570000 },
-        codexWeekly: { usedPercent: 43, resetAt: 1784256370000 },
-      },
-    }), {
-      ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        preserve_state: true,
+        metadata_only: true,
+        session_id: "codex:abc",
+        agent_id: "codex",
+        host: "raspberrypi",
+        codex_quota: {
+          codexFiveHour: { usedPercent: 1, resetAt: 1783669570000 },
+          codexWeekly: { usedPercent: 43, resetAt: 1784256370000 },
+        },
+      }),
+      {
+        ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_METADATA_ACCEPTED_HEADER], undefined);
@@ -3039,17 +4006,19 @@ describe("server-route-state POST", () => {
   });
 
   it("routes remote metadata_only Spark quota through its independent provider", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      preserve_state: true,
-      metadata_only: true,
-      session_id: "codex:abc",
-      agent_id: "codex",
-      host: "raspberrypi",
-      codex_spark_quota: {
-        codexWeekly: { usedPercent: 7, windowMinutes: 10080, resetAt: 1784256370000 },
-      },
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        preserve_state: true,
+        metadata_only: true,
+        session_id: "codex:abc",
+        agent_id: "codex",
+        host: "raspberrypi",
+        codex_spark_quota: {
+          codexWeekly: { usedPercent: 7, windowMinutes: 10080, resetAt: 1784256370000 },
+        },
+      })
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.calls.updateSession.length, 0);
@@ -3058,47 +4027,45 @@ describe("server-route-state POST", () => {
     assert.deepStrictEqual(res.calls.updateAccountQuota[0][1].codexSparkQuota, {
       codexWeekly: { usedPercent: 7, windowMinutes: 10080, resetAt: 1784256370000 },
     });
-    assert.strictEqual(
-      Object.prototype.hasOwnProperty.call(res.calls.updateAccountQuota[0][1], "codexSparkQuota"),
-      true
-    );
+    assert.strictEqual(Object.hasOwn(res.calls.updateAccountQuota[0][1], "codexSparkQuota"), true);
   });
 
   it("keeps valid generic quota when a sibling Spark payload is invalid", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      metadata_only: true,
-      session_id: "codex:abc",
-      agent_id: "codex",
-      codex_quota: {
-        codexWeekly: { usedPercent: 12, windowMinutes: 10080 },
-      },
-      codex_spark_quota: {
-        codexWeekly: { usedPercent: "not-a-number" },
-      },
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        metadata_only: true,
+        session_id: "codex:abc",
+        agent_id: "codex",
+        codex_quota: {
+          codexWeekly: { usedPercent: 12, windowMinutes: 10080 },
+        },
+        codex_spark_quota: {
+          codexWeekly: { usedPercent: "not-a-number" },
+        },
+      })
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.calls.updateAccountQuota.length, 1);
     assert.deepStrictEqual(res.calls.updateAccountQuota[0][1].codexQuota, {
       codexWeekly: { usedPercent: 12, windowMinutes: 10080 },
     });
-    assert.strictEqual(
-      Object.prototype.hasOwnProperty.call(res.calls.updateAccountQuota[0][1], "codexSparkQuota"),
-      false
-    );
+    assert.strictEqual(Object.hasOwn(res.calls.updateAccountQuota[0][1], "codexSparkQuota"), false);
   });
 
   it("does not update account quota for an invalid Spark-only payload", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      metadata_only: true,
-      session_id: "codex:abc",
-      agent_id: "codex",
-      codex_spark_quota: {
-        codexWeekly: { usedPercent: "not-a-number" },
-      },
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        metadata_only: true,
+        session_id: "codex:abc",
+        agent_id: "codex",
+        codex_spark_quota: {
+          codexWeekly: { usedPercent: "not-a-number" },
+        },
+      })
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.calls.updateAccountQuota.length, 0);
@@ -3106,18 +4073,21 @@ describe("server-route-state POST", () => {
 
   it("metadata_only still respects the disabled-agent gate", async () => {
     const metadataCalls = [];
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      metadata_only: true,
-      session_id: "sid",
-      agent_id: "claude-code",
-      claude_quota: { claudeWeekly: { usedPercent: 41 } },
-    }), {
-      ctx: {
-        isAgentEnabled: () => false,
-        updateSessionMetadata: acceptedMetadataSpy(metadataCalls),
-      },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        metadata_only: true,
+        session_id: "sid",
+        agent_id: "claude-code",
+        claude_quota: { claudeWeekly: { usedPercent: 41 } },
+      }),
+      {
+        ctx: {
+          isAgentEnabled: () => false,
+          updateSessionMetadata: acceptedMetadataSpy(metadataCalls),
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_METADATA_ACCEPTED_HEADER], undefined);
@@ -3126,15 +4096,18 @@ describe("server-route-state POST", () => {
   });
 
   it("metadata_only does not record into the recent-hook-events ring", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      metadata_only: true,
-      session_id: "sid",
-      agent_id: "claude-code",
-      claude_quota: { claudeWeekly: { usedPercent: 41 } },
-    }), {
-      ctx: { updateSessionMetadata: () => true },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        metadata_only: true,
+        session_id: "sid",
+        agent_id: "claude-code",
+        claude_quota: { claudeWeekly: { usedPercent: 41 } },
+      }),
+      {
+        ctx: { updateSessionMetadata: () => true },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     const outcomes = res.calls.recorder.filter((entry) => entry.outcome);
@@ -3143,19 +4116,26 @@ describe("server-route-state POST", () => {
 
   it("metadata_only session_title routes to updateSessionMetadata, not updateSession", async () => {
     const metadataCalls = [];
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      metadata_only: true,
-      session_id: "opencode:ses_x",
-      agent_id: "opencode",
-      session_title: "My Real Title",
-    }), {
-      ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        metadata_only: true,
+        session_id: "opencode:ses_x",
+        agent_id: "opencode",
+        session_title: "My Real Title",
+      }),
+      {
+        ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_METADATA_ACCEPTED_HEADER], "1");
-    assert.strictEqual(res.calls.updateSession.length, 0, "title-only metadata must not call updateSession");
+    assert.strictEqual(
+      res.calls.updateSession.length,
+      0,
+      "title-only metadata must not call updateSession"
+    );
     assert.strictEqual(res.calls.setState.length, 0);
     assert.strictEqual(metadataCalls.length, 1);
     assert.strictEqual(metadataCalls[0][0], localSessionKey("opencode:ses_x"));
@@ -3164,17 +4144,20 @@ describe("server-route-state POST", () => {
 
   it("metadata_only session_title is allowed even when the Claude telemetry gate blocks context", async () => {
     const metadataCalls = [];
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      metadata_only: true,
-      session_id: "sid",
-      agent_id: "claude-code",
-      session_title: "Title Despite Gate",
-      context_usage: { used: 50000, limit: 200000, percent: 25, source: "claude" },
-    }), {
-      ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
-      options: { isClaudeStatuslineMetadataAllowed: () => false },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        metadata_only: true,
+        session_id: "sid",
+        agent_id: "claude-code",
+        session_title: "Title Despite Gate",
+        context_usage: { used: 50000, limit: 200000, percent: 25, source: "claude" },
+      }),
+      {
+        ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
+        options: { isClaudeStatuslineMetadataAllowed: () => false },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     // The gate drops the context data, but the title is not Claude statusline
@@ -3185,20 +4168,27 @@ describe("server-route-state POST", () => {
 
   it("metadata_only title+context in one POST becomes one metadata update", async () => {
     const metadataCalls = [];
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      metadata_only: true,
-      session_id: "opencode:ses_z",
-      agent_id: "opencode",
-      session_title: "Titled + quota",
-      context_usage: { used: 300, limit: 1000, percent: 30, source: "codex" },
-    }), {
-      ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        metadata_only: true,
+        session_id: "opencode:ses_z",
+        agent_id: "opencode",
+        session_title: "Titled + quota",
+        context_usage: { used: 300, limit: 1000, percent: 30, source: "codex" },
+      }),
+      {
+        ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_METADATA_ACCEPTED_HEADER], "1");
-    assert.strictEqual(metadataCalls.length, 1, "title+context should coalesce into a single metadata update");
+    assert.strictEqual(
+      metadataCalls.length,
+      1,
+      "title+context should coalesce into a single metadata update"
+    );
     assert.deepStrictEqual(metadataCalls[0][1], {
       contextUsage: { used: 300, limit: 1000, percent: 30, source: "codex" },
       contextUsageOrigin: null,
@@ -3208,26 +4198,35 @@ describe("server-route-state POST", () => {
 
   it("metadata_only with neither title nor context performs no metadata update", async () => {
     const metadataCalls = [];
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      metadata_only: true,
-      session_id: "opencode:ses_w",
-      agent_id: "opencode",
-    }), {
-      ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        metadata_only: true,
+        session_id: "opencode:ses_w",
+        agent_id: "opencode",
+      }),
+      {
+        ctx: { updateSessionMetadata: acceptedMetadataSpy(metadataCalls) },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_METADATA_ACCEPTED_HEADER], undefined);
-    assert.strictEqual(metadataCalls.length, 0, "empty metadata payload must not call updateSessionMetadata");
+    assert.strictEqual(
+      metadataCalls.length,
+      0,
+      "empty metadata payload must not call updateSessionMetadata"
+    );
   });
 
   it("marks missing agent_id as a defaulted Claude Code attribution", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "legacy-sid",
-      event: "PreToolUse",
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "legacy-sid",
+        event: "PreToolUse",
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     const opts = res.calls.updateSession[0][3];
@@ -3236,30 +4235,34 @@ describe("server-route-state POST", () => {
   });
 
   it("assesses the raw state session id before fallback and ignores sender eligibility", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "default",
-      event: "PreToolUse",
-      agent_id: "claude-code",
-      sessionAutomationEligible: true,
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "default",
+        event: "PreToolUse",
+        agent_id: "claude-code",
+        sessionAutomationEligible: true,
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.updateSession[0][0], localSessionKey("claude-code:default"));
     assert.strictEqual(res.calls.updateSession[0][3].rawSessionId, "default");
-    assert.deepStrictEqual(
-      res.calls.updateSession[0][3].sessionAutomationIdentity,
-      { eligible: false, reason: "placeholder-session-id" }
-    );
+    assert.deepStrictEqual(res.calls.updateSession[0][3].sessionAutomationIdentity, {
+      eligible: false,
+      reason: "placeholder-session-id",
+    });
   });
 
   it("keeps an explicit state's canonical and public raw session ids normalized together", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "  abc-123  ",
-      event: "PreToolUse",
-      agent_id: "claude-code",
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "  abc-123  ",
+        event: "PreToolUse",
+        agent_id: "claude-code",
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.updateSession[0][0], localSessionKey("abc-123"));
@@ -3280,33 +4283,33 @@ describe("server-route-state POST", () => {
     };
 
     const local = await callStatePost(JSON.stringify(body));
-    assert.deepStrictEqual(
-      local.calls.updateSession[0][3].sessionAutomationIdentity,
-      { eligible: true, reason: "eligible" }
-    );
+    assert.deepStrictEqual(local.calls.updateSession[0][3].sessionAutomationIdentity, {
+      eligible: true,
+      reason: "eligible",
+    });
 
     const remote = await callStatePost(JSON.stringify(body), {
       options: {
         remoteProfile: { profileId: "ssh-work", displayHost: "workbox" },
       },
     });
-    assert.deepStrictEqual(
-      remote.calls.updateSession[0][3].sessionAutomationIdentity,
-      {
-        eligible: false,
-        reason: "remote-session-lifecycle-not-authoritative",
-      }
-    );
+    assert.deepStrictEqual(remote.calls.updateSession[0][3].sessionAutomationIdentity, {
+      eligible: false,
+      reason: "remote-session-lifecycle-not-authoritative",
+    });
   });
 
   it("routes state events to a currently registered custom AI", async () => {
     const id = "custom-nova-ai-0123456789ab";
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "PreToolUse",
-      agent_id: id,
-    }), { ctx: { getCustomAgentIds: () => [id] } });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "sid",
+        event: "PreToolUse",
+        agent_id: id,
+      }),
+      { ctx: { getCustomAgentIds: () => [id] } }
+    );
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.updateSession[0][0], localSessionKey(`${id}:sid`));
     assert.strictEqual(res.calls.updateSession[0][3].agentId, id);
@@ -3316,12 +4319,16 @@ describe("server-route-state POST", () => {
     const firstId = "custom-nova-ai-0123456789ab";
     const secondId = "custom-orbit-ai-0123456789ab";
     const customIds = [firstId, secondId];
-    const post = (agent_id, session_id, event = "PreToolUse") => callStatePost(JSON.stringify({
-      state: "working",
-      session_id,
-      event,
-      agent_id,
-    }), { ctx: { getCustomAgentIds: () => customIds } });
+    const post = (agent_id, session_id, event = "PreToolUse") =>
+      callStatePost(
+        JSON.stringify({
+          state: "working",
+          session_id,
+          event,
+          agent_id,
+        }),
+        { ctx: { getCustomAgentIds: () => customIds } }
+      );
 
     const [first, second, customDefault, builtin] = await Promise.all([
       post(firstId, "shared"),
@@ -3332,69 +4339,89 @@ describe("server-route-state POST", () => {
 
     assert.strictEqual(first.calls.updateSession[0][0], localSessionKey(`${firstId}:shared`));
     assert.strictEqual(second.calls.updateSession[0][0], localSessionKey(`${secondId}:shared`));
-    assert.strictEqual(customDefault.calls.updateSession[0][0], localSessionKey(`${firstId}:default`));
+    assert.strictEqual(
+      customDefault.calls.updateSession[0][0],
+      localSessionKey(`${firstId}:default`)
+    );
     assert.strictEqual(builtin.calls.updateSession[0][0], localSessionKey("shared"));
   });
 
   it("rejects stale custom ids before hook_source fallback", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "stale:sid",
-      event: "PreToolUse",
-      agent_id: "custom-stale-0123456789ab",
-      hook_source: "copilot-hook",
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "stale:sid",
+        event: "PreToolUse",
+        agent_id: "custom-stale-0123456789ab",
+        hook_source: "copilot-hook",
+      })
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.calls.updateSession.length, 0);
-    assert.deepStrictEqual(res.calls.recorder.map((item) => item.outcome).filter(Boolean), ["invalid-agent"]);
+    assert.deepStrictEqual(res.calls.recorder.map((item) => item.outcome).filter(Boolean), [
+      "invalid-agent",
+    ]);
   });
 
   it("infers opencode from hook_source when agent_id is missing", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "opencode-sid",
-      event: "PreToolUse",
-      hook_source: "opencode-plugin",
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "opencode-sid",
+        event: "PreToolUse",
+        hook_source: "opencode-plugin",
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     const opts = res.calls.updateSession[0][3];
     assert.strictEqual(opts.agentId, "opencode");
     assert.strictEqual(opts.hookSource, "opencode-plugin");
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(opts, "agentIdDefaulted"), false);
+    assert.strictEqual(Object.hasOwn(opts, "agentIdDefaulted"), false);
   });
 
   it("uses basename for explicit svg state overrides", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      svg: "/tmp/pet.svg",
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        svg: "/tmp/pet.svg",
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
-    assert.deepStrictEqual(res.calls.setState, [["working", "pet.svg", { notificationCue: false }]]);
+    assert.deepStrictEqual(res.calls.setState, [
+      ["working", "pet.svg", { notificationCue: false }],
+    ]);
   });
 
   it("drops disabled agents with a 204 and records the disabled outcome", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      agent_id: "codex",
-    }), {
-      ctx: {
-        isAgentEnabled: (agentId) => agentId !== "codex",
-      },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        agent_id: "codex",
+      }),
+      {
+        ctx: {
+          isAgentEnabled: (agentId) => agentId !== "codex",
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
-    assert.deepStrictEqual(res.calls.recorder.map((entry) => entry.outcome).filter(Boolean), ["disabled"]);
+    assert.deepStrictEqual(res.calls.recorder.map((entry) => entry.outcome).filter(Boolean), [
+      "disabled",
+    ]);
     assert.deepStrictEqual(res.calls.updateSession, []);
   });
 
   it("returns 400 for mini states without an svg override", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "mini-idle",
-    }));
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "mini-idle",
+      })
+    );
 
     assert.strictEqual(res.statusCode, 400);
     assert.strictEqual(res.body, "mini states require svg override");
@@ -3456,34 +4483,37 @@ describe("server-route-state Windows B1a process metadata", () => {
 
   it("authoritative mode replaces sender process fields with a fresh per-request result", async () => {
     let calls = 0;
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "b1a-state",
-      event: "PreToolUse",
-      agent_id: "kiro-cli",
-      source_pid: 11,
-      agent_pid: 12,
-      pid_chain: [11, 12],
-      editor: "code",
-    }), {
-      headers,
-      options: {
-        isWinHost: true,
-        windowsProcessChainRuntime: runtime("kiro-cli", "b1a-authoritative"),
-        resolveWindowsProcessMetadata: ({ agentId, hookPid }) => {
-          calls++;
-          assert.strictEqual(agentId, "kiro-cli");
-          assert.strictEqual(hookPid, 4321);
-          return {
-            status: "ok",
-            sourcePid: 101,
-            agentPid: 202,
-            pidChain: [101, 202, 303],
-            editor: null,
-          };
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "b1a-state",
+        event: "PreToolUse",
+        agent_id: "kiro-cli",
+        source_pid: 11,
+        agent_pid: 12,
+        pid_chain: [11, 12],
+        editor: "code",
+      }),
+      {
+        headers,
+        options: {
+          isWinHost: true,
+          windowsProcessChainRuntime: runtime("kiro-cli", "b1a-authoritative"),
+          resolveWindowsProcessMetadata: ({ agentId, hookPid }) => {
+            calls++;
+            assert.strictEqual(agentId, "kiro-cli");
+            assert.strictEqual(hookPid, 4321);
+            return {
+              status: "ok",
+              sourcePid: 101,
+              agentPid: 202,
+              pidChain: [101, 202, 303],
+              editor: null,
+            };
+          },
         },
-      },
-    });
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(calls, 1);
@@ -3495,22 +4525,25 @@ describe("server-route-state Windows B1a process metadata", () => {
   });
 
   it("authoritative failure clears derived fields while preserving Cursor's constant editor", async () => {
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "b1a-cursor",
-      event: "PreToolUse",
-      agent_id: "cursor-agent",
-      source_pid: 11,
-      cursor_pid: 12,
-      pid_chain: [11, 12],
-    }), {
-      headers,
-      options: {
-        isWinHost: true,
-        windowsProcessChainRuntime: runtime("cursor-agent", "b1a-authoritative"),
-        resolveWindowsProcessMetadata: () => ({ status: "unavailable", reason: "access-denied" }),
-      },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "b1a-cursor",
+        event: "PreToolUse",
+        agent_id: "cursor-agent",
+        source_pid: 11,
+        cursor_pid: 12,
+        pid_chain: [11, 12],
+      }),
+      {
+        headers,
+        options: {
+          isWinHost: true,
+          windowsProcessChainRuntime: runtime("cursor-agent", "b1a-authoritative"),
+          resolveWindowsProcessMetadata: () => ({ status: "unavailable", reason: "access-denied" }),
+        },
+      }
+    );
 
     const opts = res.calls.updateSession[0][3];
     assert.strictEqual(opts.sourcePid, null);
@@ -3522,31 +4555,34 @@ describe("server-route-state Windows B1a process metadata", () => {
 
   it("shadow mode records parity but keeps legacy metadata authoritative", async () => {
     const records = [];
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "b1a-shadow",
-      event: "PreToolUse",
-      agent_id: "reasonix",
-      source_pid: 11,
-      agent_pid: 12,
-      pid_chain: [11, 12],
-    }), {
-      headers,
-      options: {
-        isWinHost: true,
-        windowsProcessChainRuntime: runtime("reasonix", "shadow"),
-        resolveWindowsProcessMetadata: () => ({
-          status: "ok",
-          sourcePid: 21,
-          agentPid: 22,
-          pidChain: [21, 22],
-          editor: null,
-          depth: 2,
-          durationMs: 3,
-        }),
-        recordWindowsProcessChainShadow: (record) => records.push(record),
-      },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "b1a-shadow",
+        event: "PreToolUse",
+        agent_id: "reasonix",
+        source_pid: 11,
+        agent_pid: 12,
+        pid_chain: [11, 12],
+      }),
+      {
+        headers,
+        options: {
+          isWinHost: true,
+          windowsProcessChainRuntime: runtime("reasonix", "shadow"),
+          resolveWindowsProcessMetadata: () => ({
+            status: "ok",
+            sourcePid: 21,
+            agentPid: 22,
+            pidChain: [21, 22],
+            editor: null,
+            depth: 2,
+            durationMs: 3,
+          }),
+          recordWindowsProcessChainShadow: (record) => records.push(record),
+        },
+      }
+    );
 
     const opts = res.calls.updateSession[0][3];
     assert.strictEqual(opts.sourcePid, 11);
@@ -3556,29 +4592,41 @@ describe("server-route-state Windows B1a process metadata", () => {
     assert.strictEqual(records.length, 1);
     assert.strictEqual(records[0].comparison.all, false);
     assert.deepStrictEqual(records[0].legacyMetadata, {
-      sourcePid: 11, agentPid: 12, pidChain: [11, 12], editor: null,
+      sourcePid: 11,
+      agentPid: 12,
+      pidChain: [11, 12],
+      editor: null,
     });
     assert.deepStrictEqual(records[0].candidateMetadata, {
-      sourcePid: 21, agentPid: 22, pidChain: [21, 22], editor: null,
+      sourcePid: 21,
+      agentPid: 22,
+      pidChain: [21, 22],
+      editor: null,
     });
   });
 
   it("missing generation leaves old-hook traffic on the legacy path", async () => {
     let resolverCalls = 0;
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "b1a-old-hook",
-      event: "PreToolUse",
-      agent_id: "codebuddy",
-      source_pid: 88,
-    }), {
-      headers: { [CLAWD_HOOK_PID_HEADER.toLowerCase()]: "4321" },
-      options: {
-        isWinHost: true,
-        windowsProcessChainRuntime: runtime("codebuddy", "b1a-authoritative"),
-        resolveWindowsProcessMetadata: () => { resolverCalls++; return { status: "ok" }; },
-      },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "b1a-old-hook",
+        event: "PreToolUse",
+        agent_id: "codebuddy",
+        source_pid: 88,
+      }),
+      {
+        headers: { [CLAWD_HOOK_PID_HEADER.toLowerCase()]: "4321" },
+        options: {
+          isWinHost: true,
+          windowsProcessChainRuntime: runtime("codebuddy", "b1a-authoritative"),
+          resolveWindowsProcessMetadata: () => {
+            resolverCalls++;
+            return { status: "ok" };
+          },
+        },
+      }
+    );
 
     assert.strictEqual(resolverCalls, 0);
     assert.strictEqual(res.calls.updateSession[0][3].sourcePid, 88);
@@ -3603,54 +4651,66 @@ describe("server-route-state Windows B1a process metadata", () => {
       { hookPid: 7003, cwd: "D:\\repo-a" },
     ];
     for (const entry of cases) {
-      const res = await callStatePost(JSON.stringify({
-        state: "working",
-        session_id: "default",
-        event: "PreToolUse",
-        agent_id: "kiro-cli",
-        cwd: entry.cwd,
-      }), {
-        headers: {
-          ...headers,
-          [CLAWD_HOOK_PID_HEADER.toLowerCase()]: String(entry.hookPid),
-        },
-        options: {
-          isWinHost: true,
-          windowsProcessChainRuntime: runtime("kiro-cli", "b1a-authoritative"),
-          resolveWindowsProcessMetadata: resolver,
-        },
-      });
+      const res = await callStatePost(
+        JSON.stringify({
+          state: "working",
+          session_id: "default",
+          event: "PreToolUse",
+          agent_id: "kiro-cli",
+          cwd: entry.cwd,
+        }),
+        {
+          headers: {
+            ...headers,
+            [CLAWD_HOOK_PID_HEADER.toLowerCase()]: String(entry.hookPid),
+          },
+          options: {
+            isWinHost: true,
+            windowsProcessChainRuntime: runtime("kiro-cli", "b1a-authoritative"),
+            resolveWindowsProcessMetadata: resolver,
+          },
+        }
+      );
       assert.strictEqual(res.calls.updateSession[0][3].sourcePid, entry.hookPid + 100);
     }
-    assert.deepStrictEqual(resolverCalls, cases.map((entry) => ({
-      agentId: "kiro-cli",
-      hookPid: entry.hookPid,
-    })));
+    assert.deepStrictEqual(
+      resolverCalls,
+      cases.map((entry) => ({
+        agentId: "kiro-cli",
+        hookPid: entry.hookPid,
+      }))
+    );
   });
 
   it("authoritative Codex SessionStart samples HWND server-side and ignores sender HWND", async () => {
     let probeCalls = 0;
-    const res = await callStatePost(JSON.stringify({
-      state: "idle",
-      session_id: "b1a-codex-start",
-      event: "SessionStart",
-      agent_id: "codex",
-      wt_hwnd: "111",
-    }), {
-      headers,
-      options: {
-        isWinHost: true,
-        windowsProcessChainRuntime: runtime("codex", "b1a-authoritative"),
-        resolveWindowsProcessMetadata: () => ({
-          status: "ok",
-          sourcePid: 500,
-          agentPid: 500,
-          pidChain: [500, 600],
-          editor: null,
-        }),
-        captureForegroundWindowsTerminal: () => { probeCalls++; return "222"; },
-      },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        session_id: "b1a-codex-start",
+        event: "SessionStart",
+        agent_id: "codex",
+        wt_hwnd: "111",
+      }),
+      {
+        headers,
+        options: {
+          isWinHost: true,
+          windowsProcessChainRuntime: runtime("codex", "b1a-authoritative"),
+          resolveWindowsProcessMetadata: () => ({
+            status: "ok",
+            sourcePid: 500,
+            agentPid: 500,
+            pidChain: [500, 600],
+            editor: null,
+          }),
+          captureForegroundWindowsTerminal: () => {
+            probeCalls++;
+            return "222";
+          },
+        },
+      }
+    );
 
     assert.strictEqual(probeCalls, 1);
     assert.strictEqual(res.calls.updateSession[0][3].wtHwnd, "222");
@@ -3659,29 +4719,37 @@ describe("server-route-state Windows B1a process metadata", () => {
 
   it("CodexUserInputRequest remains outside B1a even when process headers are present", async () => {
     let resolverCalls = 0;
-    const res = await callStatePost(JSON.stringify({
-      state: "notification",
-      session_id: "b1a-user-input",
-      event: "Notification",
-      agent_id: "codex",
-      codex_user_input: {
-        phase: "request",
-        call_id: "call-1",
-        questions: [{
-          id: "q1",
-          header: "Pick",
-          question: "Choose",
-          options: [{ label: "A" }, { label: "B" }],
-        }],
-      },
-    }), {
-      headers,
-      options: {
-        isWinHost: true,
-        windowsProcessChainRuntime: runtime("codex", "b1a-authoritative"),
-        resolveWindowsProcessMetadata: () => { resolverCalls++; return { status: "ok" }; },
-      },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "notification",
+        session_id: "b1a-user-input",
+        event: "Notification",
+        agent_id: "codex",
+        codex_user_input: {
+          phase: "request",
+          call_id: "call-1",
+          questions: [
+            {
+              id: "q1",
+              header: "Pick",
+              question: "Choose",
+              options: [{ label: "A" }, { label: "B" }],
+            },
+          ],
+        },
+      }),
+      {
+        headers,
+        options: {
+          isWinHost: true,
+          windowsProcessChainRuntime: runtime("codex", "b1a-authoritative"),
+          resolveWindowsProcessMetadata: () => {
+            resolverCalls++;
+            return { status: "ok" };
+          },
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(resolverCalls, 0);
@@ -3707,7 +4775,10 @@ describe("server-route-state wt_hwnd sampling (#627 residual)", () => {
     const res = await callStatePost(samplingBody({ wt_hwnd: "222333" }), {
       options: {
         isWinHost: true,
-        captureForegroundWindowsTerminal: () => { probeCalls++; return "999999"; },
+        captureForegroundWindowsTerminal: () => {
+          probeCalls++;
+          return "999999";
+        },
       },
     });
 
@@ -3721,7 +4792,10 @@ describe("server-route-state wt_hwnd sampling (#627 residual)", () => {
     const res = await callStatePost(samplingBody(), {
       options: {
         isWinHost: true,
-        captureForegroundWindowsTerminal: () => { probeCalls++; return "654321"; },
+        captureForegroundWindowsTerminal: () => {
+          probeCalls++;
+          return "654321";
+        },
       },
     });
 
@@ -3744,17 +4818,23 @@ describe("server-route-state wt_hwnd sampling (#627 residual)", () => {
 
   it("does not sample on a non-UserPromptSubmit event", async () => {
     let probeCalls = 0;
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "PreToolUse",
-      source_pid: 111,
-    }), {
-      options: {
-        isWinHost: true,
-        captureForegroundWindowsTerminal: () => { probeCalls++; return "1"; },
-      },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "sid",
+        event: "PreToolUse",
+        source_pid: 111,
+      }),
+      {
+        options: {
+          isWinHost: true,
+          captureForegroundWindowsTerminal: () => {
+            probeCalls++;
+            return "1";
+          },
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(probeCalls, 0);
@@ -3765,7 +4845,10 @@ describe("server-route-state wt_hwnd sampling (#627 residual)", () => {
     const res = await callStatePost(samplingBody(), {
       options: {
         isWinHost: false,
-        captureForegroundWindowsTerminal: () => { probeCalls++; return "1"; },
+        captureForegroundWindowsTerminal: () => {
+          probeCalls++;
+          return "1";
+        },
       },
     });
 
@@ -3780,12 +4863,19 @@ describe("server-route-state wt_hwnd sampling (#627 residual)", () => {
       ctx: { sessions },
       options: {
         isWinHost: true,
-        captureForegroundWindowsTerminal: () => { probeCalls++; return "1"; },
+        captureForegroundWindowsTerminal: () => {
+          probeCalls++;
+          return "1";
+        },
       },
     });
 
     assert.strictEqual(res.statusCode, 200);
-    assert.strictEqual(probeCalls, 0, "an existing headless session must not be sampled just because this body is missing the flag");
+    assert.strictEqual(
+      probeCalls,
+      0,
+      "an existing headless session must not be sampled just because this body is missing the flag"
+    );
   });
 
   it("effective metadata: an existing session's host (remote) blocks sampling", async () => {
@@ -3795,7 +4885,10 @@ describe("server-route-state wt_hwnd sampling (#627 residual)", () => {
       ctx: { sessions },
       options: {
         isWinHost: true,
-        captureForegroundWindowsTerminal: () => { probeCalls++; return "1"; },
+        captureForegroundWindowsTerminal: () => {
+          probeCalls++;
+          return "1";
+        },
       },
     });
 
@@ -3810,7 +4903,10 @@ describe("server-route-state wt_hwnd sampling (#627 residual)", () => {
       ctx: { sessions },
       options: {
         isWinHost: true,
-        captureForegroundWindowsTerminal: () => { probeCalls++; return "1"; },
+        captureForegroundWindowsTerminal: () => {
+          probeCalls++;
+          return "1";
+        },
       },
     });
 
@@ -3825,7 +4921,10 @@ describe("server-route-state wt_hwnd sampling (#627 residual)", () => {
       ctx: { sessions },
       options: {
         isWinHost: true,
-        captureForegroundWindowsTerminal: () => { probeCalls++; return "1"; },
+        captureForegroundWindowsTerminal: () => {
+          probeCalls++;
+          return "1";
+        },
       },
     });
 
@@ -3835,16 +4934,22 @@ describe("server-route-state wt_hwnd sampling (#627 residual)", () => {
 
   it("effectiveSourcePid gate: no incoming source_pid and no existing session skips sampling", async () => {
     let probeCalls = 0;
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "brand-new-sid",
-      event: "UserPromptSubmit",
-    }), {
-      options: {
-        isWinHost: true,
-        captureForegroundWindowsTerminal: () => { probeCalls++; return "1"; },
-      },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "brand-new-sid",
+        event: "UserPromptSubmit",
+      }),
+      {
+        options: {
+          isWinHost: true,
+          captureForegroundWindowsTerminal: () => {
+            probeCalls++;
+            return "1";
+          },
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(probeCalls, 0, "a completely unknown session must not be sampled");
@@ -3853,21 +4958,31 @@ describe("server-route-state wt_hwnd sampling (#627 residual)", () => {
   it("effectiveSourcePid gate: a cache miss (no incoming source_pid) still samples when the existing session already has one", async () => {
     let probeCalls = 0;
     const sessions = new Map([[localSessionKey("sid"), { sourcePid: 4242 }]]);
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "UserPromptSubmit",
-      // no source_pid in this body — simulates a prompt cache-miss
-    }), {
-      ctx: { sessions },
-      options: {
-        isWinHost: true,
-        captureForegroundWindowsTerminal: () => { probeCalls++; return "777"; },
-      },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "sid",
+        event: "UserPromptSubmit",
+        // no source_pid in this body — simulates a prompt cache-miss
+      }),
+      {
+        ctx: { sessions },
+        options: {
+          isWinHost: true,
+          captureForegroundWindowsTerminal: () => {
+            probeCalls++;
+            return "777";
+          },
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
-    assert.strictEqual(probeCalls, 1, "a known session should still be sampled on a prompt cache-miss");
+    assert.strictEqual(
+      probeCalls,
+      1,
+      "a known session should still be sampled on a prompt cache-miss"
+    );
     assert.strictEqual(res.calls.updateSession[0][3].wtHwnd, "777");
   });
 
@@ -3887,18 +5002,24 @@ describe("server-route-state wt_hwnd sampling (#627 residual)", () => {
     });
     // previous: no incoming, probe null, but the existing session already has a wt_hwnd.
     await callStatePost(samplingBody(), {
-      ctx: { debugLog, sessions: new Map([[localSessionKey("sid"), { wtHwnd: "333", sourcePid: 111 }]]) },
+      ctx: {
+        debugLog,
+        sessions: new Map([[localSessionKey("sid"), { wtHwnd: "333", sourcePid: 111 }]]),
+      },
       options: { isWinHost: true, captureForegroundWindowsTerminal: () => null },
     });
     // none: no incoming, probe null, no existing session at all.
-    await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "totally-new-sid",
-      event: "UserPromptSubmit",
-    }), {
-      ctx: { debugLog },
-      options: { isWinHost: true, captureForegroundWindowsTerminal: () => null },
-    });
+    await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "totally-new-sid",
+        event: "UserPromptSubmit",
+      }),
+      {
+        ctx: { debugLog },
+        options: { isWinHost: true, captureForegroundWindowsTerminal: () => null },
+      }
+    );
 
     assert.strictEqual(logs.length, 4);
     assert.match(logs[0], /source=hook/);
@@ -3914,37 +5035,57 @@ describe("server-route-state wt_hwnd sampling (#627 residual)", () => {
     // and no incoming headless flag — the classifier verdict is the only thing
     // standing between it and sampling the user's foreground WT window.
     let probeCalls = 0;
-    const res = await callStatePost(samplingBody({
-      agent_id: "codex",
-      hook_source: "codex-official",
-    }), {
-      ctx: { codexSubagentClassifier: { registerSession: () => "subagent" } },
-      options: {
-        isWinHost: true,
-        captureForegroundWindowsTerminal: () => { probeCalls++; return "555"; },
-      },
-    });
+    const res = await callStatePost(
+      samplingBody({
+        agent_id: "codex",
+        hook_source: "codex-official",
+      }),
+      {
+        ctx: { codexSubagentClassifier: { registerSession: () => "subagent" } },
+        options: {
+          isWinHost: true,
+          captureForegroundWindowsTerminal: () => {
+            probeCalls++;
+            return "555";
+          },
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
-    assert.strictEqual(probeCalls, 0, "a codex subagent prompt must never sample the local foreground WT");
+    assert.strictEqual(
+      probeCalls,
+      0,
+      "a codex subagent prompt must never sample the local foreground WT"
+    );
     assert.strictEqual(res.calls.updateSession[0][3].recapIsSubagent, true);
   });
 
   it("codex main-session prompt still samples normally after the reorder", async () => {
     let probeCalls = 0;
-    const res = await callStatePost(samplingBody({
-      agent_id: "codex",
-      hook_source: "codex-official",
-    }), {
-      ctx: { codexSubagentClassifier: { registerSession: () => "primary" } },
-      options: {
-        isWinHost: true,
-        captureForegroundWindowsTerminal: () => { probeCalls++; return "555"; },
-      },
-    });
+    const res = await callStatePost(
+      samplingBody({
+        agent_id: "codex",
+        hook_source: "codex-official",
+      }),
+      {
+        ctx: { codexSubagentClassifier: { registerSession: () => "primary" } },
+        options: {
+          isWinHost: true,
+          captureForegroundWindowsTerminal: () => {
+            probeCalls++;
+            return "555";
+          },
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
-    assert.strictEqual(probeCalls, 1, "a non-subagent codex prompt keeps normal sampling eligibility");
+    assert.strictEqual(
+      probeCalls,
+      1,
+      "a non-subagent codex prompt keeps normal sampling eligibility"
+    );
     assert.strictEqual(res.calls.updateSession[0][3].wtHwnd, "555");
   });
 
@@ -3952,7 +5093,10 @@ describe("server-route-state wt_hwnd sampling (#627 residual)", () => {
     const logs = [];
     const debugLog = (msg) => logs.push(msg);
     await callStatePost(samplingBody({ event: "PreToolUse" }), {
-      ctx: { debugLog, sessions: new Map([[localSessionKey("sid"), { wtHwnd: "333", sourcePid: 111 }]]) },
+      ctx: {
+        debugLog,
+        sessions: new Map([[localSessionKey("sid"), { wtHwnd: "333", sourcePid: 111 }]]),
+      },
       options: { isWinHost: true, captureForegroundWindowsTerminal: () => "999" },
     });
     assert.strictEqual(
@@ -3966,13 +5110,16 @@ describe("server-route-state wt_hwnd sampling (#627 residual)", () => {
 describe("server-route-state ExitPlanMode stale sweep", () => {
   it("clears stale ExitPlanMode on UserPromptSubmit for same session", async () => {
     const stalePerm = makePlanPermission("sid");
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "UserPromptSubmit",
-    }), {
-      ctx: { pendingPermissions: [stalePerm] },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "sid",
+        event: "UserPromptSubmit",
+      }),
+      {
+        ctx: { pendingPermissions: [stalePerm] },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.resolved.length, 1);
@@ -3983,13 +5130,16 @@ describe("server-route-state ExitPlanMode stale sweep", () => {
 
   it("does NOT clear ExitPlanMode for a different session", async () => {
     const stalePerm = makePlanPermission("other-sid");
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "UserPromptSubmit",
-    }), {
-      ctx: { pendingPermissions: [stalePerm] },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "sid",
+        event: "UserPromptSubmit",
+      }),
+      {
+        ctx: { pendingPermissions: [stalePerm] },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.resolved.length, 0);
@@ -3997,14 +5147,17 @@ describe("server-route-state ExitPlanMode stale sweep", () => {
 
   it("does NOT trigger sweep on PreToolUse(ExitPlanMode)", async () => {
     const stalePerm = makePlanPermission("sid");
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "PreToolUse",
-      tool_name: "ExitPlanMode",
-    }), {
-      ctx: { pendingPermissions: [stalePerm] },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "sid",
+        event: "PreToolUse",
+        tool_name: "ExitPlanMode",
+      }),
+      {
+        ctx: { pendingPermissions: [stalePerm] },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.resolved.length, 0);
@@ -4012,14 +5165,17 @@ describe("server-route-state ExitPlanMode stale sweep", () => {
 
   it("triggers sweep on PreToolUse with a different tool", async () => {
     const stalePerm = makePlanPermission("sid");
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "PreToolUse",
-      tool_name: "Bash",
-    }), {
-      ctx: { pendingPermissions: [stalePerm] },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "sid",
+        event: "PreToolUse",
+        tool_name: "Bash",
+      }),
+      {
+        ctx: { pendingPermissions: [stalePerm] },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.resolved.length, 1);
@@ -4035,13 +5191,16 @@ describe("server-route-state ExitPlanMode stale sweep", () => {
       subagentId: null,
       interaction: classifyPermissionInteraction({ agentId: "claude-code", toolName: "Bash" }),
     };
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "UserPromptSubmit",
-    }), {
-      ctx: { pendingPermissions: [otherPerm] },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "sid",
+        event: "UserPromptSubmit",
+      }),
+      {
+        ctx: { pendingPermissions: [otherPerm] },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.resolved.length, 0);
@@ -4049,13 +5208,16 @@ describe("server-route-state ExitPlanMode stale sweep", () => {
 
   it("skips entries with no res (already cleaned up)", async () => {
     const stalePerm = { ...makePlanPermission("sid"), res: null };
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "Stop",
-    }), {
-      ctx: { pendingPermissions: [stalePerm] },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "sid",
+        event: "Stop",
+      }),
+      {
+        ctx: { pendingPermissions: [stalePerm] },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.resolved.length, 0);
@@ -4063,14 +5225,17 @@ describe("server-route-state ExitPlanMode stale sweep", () => {
 
   it("clears stale ExitPlanMode on PostToolUse(ExitPlanMode) as fallback", async () => {
     const stalePerm = makePlanPermission("sid");
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "PostToolUse",
-      tool_name: "ExitPlanMode",
-    }), {
-      ctx: { pendingPermissions: [stalePerm] },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "sid",
+        event: "PostToolUse",
+        tool_name: "ExitPlanMode",
+      }),
+      {
+        ctx: { pendingPermissions: [stalePerm] },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.calls.resolved.length, 1);
@@ -4089,15 +5254,18 @@ describe("server-route-state ExitPlanMode stale sweep", () => {
         toolName: "AskUserQuestion",
       }),
     };
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "PostToolUse",
-      tool_name: "ExitPlanMode",
-      tool_use_id: "tool-exact",
-    }), {
-      ctx: { pendingPermissions: [exact, sibling] },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "sid",
+        event: "PostToolUse",
+        tool_name: "ExitPlanMode",
+        tool_use_id: "tool-exact",
+      }),
+      {
+        ctx: { pendingPermissions: [exact, sibling] },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.deepStrictEqual(
@@ -4109,14 +5277,17 @@ describe("server-route-state ExitPlanMode stale sweep", () => {
   it("logs and preserves ambiguous decision sweeps instead of guessing", async () => {
     const first = makePlanPermission("sid");
     const second = makePlanPermission("sid");
-    const res = await callStatePost(JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "UserPromptSubmit",
-      agent_id: "claude-code",
-    }), {
-      ctx: { pendingPermissions: [first, second] },
-    });
+    const res = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        session_id: "sid",
+        event: "UserPromptSubmit",
+        agent_id: "claude-code",
+      }),
+      {
+        ctx: { pendingPermissions: [first, second] },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.deepStrictEqual(res.calls.resolved, []);
@@ -4126,35 +5297,40 @@ describe("server-route-state ExitPlanMode stale sweep", () => {
 
 describe("issue #1125 AI session title end to end", () => {
   it("keeps the AI transcript title after it scrolls out of the tail window", async () => {
+    // biome-ignore lint/suspicious/noShadow: pre-existing
     const fs = require("node:fs");
+    // biome-ignore lint/suspicious/noShadow: pre-existing
     const os = require("node:os");
+    // biome-ignore lint/suspicious/noShadow: pre-existing
     const path = require("node:path");
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-1125-"));
     const file = path.join(dir, "transcript.jsonl");
     const sessionId = "1125-session";
     const resolve = () => ({ stablePid: null, agentPid: null, detectedEditor: null, pidChain: [] });
 
-    fs.writeFileSync(file, `${JSON.stringify({
-      type: "ai-title",
-      aiTitle: "Generated Title",
-      sessionId,
-    })}\n`);
+    fs.writeFileSync(
+      file,
+      `${JSON.stringify({
+        type: "ai-title",
+        aiTitle: "Generated Title",
+        sessionId,
+      })}\n`
+    );
 
     const api = makeMetadataStateRuntime();
-    const post = (body) => callStatePost(JSON.stringify(body), {
-      ctx: {
-        sessions: api.sessions,
-        updateSession: (...args) => api.updateSession(...args),
-      },
-    });
+    const post = (body) =>
+      callStatePost(JSON.stringify(body), {
+        ctx: {
+          sessions: api.sessions,
+          updateSession: (...args) => api.updateSession(...args),
+        },
+      });
     const canonical = localSessionKey(sessionId);
 
     try {
-      const startRes = await post(buildStateBody(
-        "SessionStart",
-        { session_id: sessionId, transcript_path: file },
-        resolve
-      ));
+      const startRes = await post(
+        buildStateBody("SessionStart", { session_id: sessionId, transcript_path: file }, resolve)
+      );
       assert.strictEqual(startRes.statusCode, 200);
       assert.strictEqual(api.sessions.get(canonical).sessionTitle, "Generated Title");
 
@@ -4163,11 +5339,15 @@ describe("issue #1125 AI session title end to end", () => {
       fs.appendFileSync(file, pad.repeat(700));
       assert.ok(fs.statSync(file).size > 262144);
 
-      const promptBody = buildStateBody("UserPromptSubmit", {
-        session_id: sessionId,
-        prompt: "Prompt first line",
-        transcript_path: file,
-      }, resolve);
+      const promptBody = buildStateBody(
+        "UserPromptSubmit",
+        {
+          session_id: sessionId,
+          prompt: "Prompt first line",
+          transcript_path: file,
+        },
+        resolve
+      );
       assert.strictEqual(promptBody.session_title, "Prompt first line");
       assert.strictEqual(promptBody.session_title_from_prompt, true);
 
@@ -4184,13 +5364,14 @@ describe("issue #1125 AI session title end to end", () => {
     const api = makeMetadataStateRuntime();
     const rawId = "1125-metadata-session";
     const canonical = localSessionKey(rawId);
-    const post = (body) => callStatePost(JSON.stringify(body), {
-      ctx: {
-        sessions: api.sessions,
-        updateSession: (...args) => api.updateSession(...args),
-        updateSessionMetadata: (...args) => api.updateSessionMetadata(...args),
-      },
-    });
+    const post = (body) =>
+      callStatePost(JSON.stringify(body), {
+        ctx: {
+          sessions: api.sessions,
+          updateSession: (...args) => api.updateSession(...args),
+          updateSessionMetadata: (...args) => api.updateSessionMetadata(...args),
+        },
+      });
 
     try {
       const seed = await post({
@@ -4231,25 +5412,31 @@ describe("Codex remote MCP: fallback notice state events", () => {
 
   it("reports a remote Codex event before a state-machine drop", async () => {
     const seen = [];
-    const result = await callStatePost(JSON.stringify({
-      state: "idle",
-      event: "Stop",
-      agent_id: "codex",
-      hook_source: "codex-official",
-      session_id: "codex:remote-stop",
-      turn_id: "turn-1",
-      stop_hook_active: true,
-    }), {
-      options: remoteOptions,
-      ctx: { onCodexRemoteStateEvent: (payload) => seen.push(payload) },
-    });
+    const result = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        event: "Stop",
+        agent_id: "codex",
+        hook_source: "codex-official",
+        session_id: "codex:remote-stop",
+        turn_id: "turn-1",
+        stop_hook_active: true,
+      }),
+      {
+        options: remoteOptions,
+        ctx: { onCodexRemoteStateEvent: (payload) => seen.push(payload) },
+      }
+    );
 
     assert.equal(result.statusCode, 204);
     assert.equal(seen.length, 1);
-    assert.equal(seen[0].sessionId, makeSessionKey({
-      profileId: "remote-1",
-      rawSessionId: "codex:remote-stop",
-    }));
+    assert.equal(
+      seen[0].sessionId,
+      makeSessionKey({
+        profileId: "remote-1",
+        rawSessionId: "codex:remote-stop",
+      })
+    );
     assert.equal(seen[0].rawSessionId, "codex:remote-stop");
     assert.equal(seen[0].profileId, "remote-1");
     assert.equal(seen[0].event, "Stop");
@@ -4258,18 +5445,21 @@ describe("Codex remote MCP: fallback notice state events", () => {
 
   it("does not report state events from other agents", async () => {
     const seen = [];
-    const result = await callStatePost(JSON.stringify({
-      state: "working",
-      event: "PostToolUse",
-      agent_id: "claude-code",
-      session_id: "claude-remote-session",
-      tool_name: "Bash",
-      tool_use_id: "call-1",
-      tool_input_fingerprint: "fp-1",
-    }), {
-      options: remoteOptions,
-      ctx: { onCodexRemoteStateEvent: (payload) => seen.push(payload) },
-    });
+    const result = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        event: "PostToolUse",
+        agent_id: "claude-code",
+        session_id: "claude-remote-session",
+        tool_name: "Bash",
+        tool_use_id: "call-1",
+        tool_input_fingerprint: "fp-1",
+      }),
+      {
+        options: remoteOptions,
+        ctx: { onCodexRemoteStateEvent: (payload) => seen.push(payload) },
+      }
+    );
 
     assert.equal(result.statusCode, 200);
     assert.equal(seen.length, 0);
@@ -4278,18 +5468,19 @@ describe("Codex remote MCP: fallback notice state events", () => {
   it("forwards tool identity and skips metadata-only and local events", async () => {
     const seen = [];
     const ctx = { onCodexRemoteStateEvent: (payload) => seen.push(payload) };
-    const body = (extra = {}) => JSON.stringify({
-      state: "working",
-      event: "PostToolUse",
-      agent_id: "codex",
-      hook_source: "codex-official",
-      session_id: "codex:remote-tool",
-      turn_id: "turn-2",
-      tool_name: "mcp__playwright__browser_navigate",
-      tool_use_id: "call-9",
-      tool_input_fingerprint: "fp-9",
-      ...extra,
-    });
+    const body = (extra = {}) =>
+      JSON.stringify({
+        state: "working",
+        event: "PostToolUse",
+        agent_id: "codex",
+        hook_source: "codex-official",
+        session_id: "codex:remote-tool",
+        turn_id: "turn-2",
+        tool_name: "mcp__playwright__browser_navigate",
+        tool_use_id: "call-9",
+        tool_input_fingerprint: "fp-9",
+        ...extra,
+      });
 
     await callStatePost(body(), { options: remoteOptions, ctx });
     assert.equal(seen.length, 1);
@@ -4307,11 +5498,19 @@ describe("Codex remote MCP: fallback notice state events", () => {
   });
 });
 
-
 describe("Copilot terminal wait fields", () => {
   const key = "a".repeat(32);
-  const fields = { copilot_wait_key: key, copilot_tool_keys: [key, "b".repeat(32)], copilot_event_ts: 1234 };
-  const body = { agent_id: "copilot-cli", session_id: "wait", event: "Notification", state: "notification" };
+  const fields = {
+    copilot_wait_key: key,
+    copilot_tool_keys: [key, "b".repeat(32)],
+    copilot_event_ts: 1234,
+  };
+  const body = {
+    agent_id: "copilot-cli",
+    session_id: "wait",
+    event: "Notification",
+    state: "notification",
+  };
 
   it("forwards validated fields using the trusted canonical session identity", async () => {
     const result = await callStatePost(JSON.stringify({ ...body, ...fields }), {
@@ -4327,12 +5526,20 @@ describe("Copilot terminal wait fields", () => {
 
   it("ignores invalid fields without dropping the state event", async () => {
     for (const invalid of [
-      { copilot_wait_key: "unmatched" }, { copilot_wait_key: "A".repeat(32) }, { copilot_wait_key: 42 },
-      { copilot_wait_key: "a".repeat(33) }, { copilot_wait_key: "a".repeat(31) },
-      { copilot_tool_keys: [key, "bad"] }, { copilot_tool_keys: Array(5).fill(key) },
-      { copilot_tool_keys: key }, { copilot_tool_keys: [null] },
-      { copilot_event_ts: "1234" }, { copilot_event_ts: 0 }, { copilot_event_ts: -1 },
-      { copilot_event_ts: null }, { copilot_event_ts: Infinity },
+      { copilot_wait_key: "unmatched" },
+      { copilot_wait_key: "A".repeat(32) },
+      { copilot_wait_key: 42 },
+      { copilot_wait_key: "a".repeat(33) },
+      { copilot_wait_key: "a".repeat(31) },
+      { copilot_tool_keys: [key, "bad"] },
+      { copilot_tool_keys: Array(5).fill(key) },
+      { copilot_tool_keys: key },
+      { copilot_tool_keys: [null] },
+      { copilot_event_ts: "1234" },
+      { copilot_event_ts: 0 },
+      { copilot_event_ts: -1 },
+      { copilot_event_ts: null },
+      { copilot_event_ts: Infinity },
     ]) {
       const result = await callStatePost(JSON.stringify({ ...body, ...invalid }));
       assert.equal(result.statusCode, 200);
@@ -4356,16 +5563,25 @@ describe("Copilot terminal wait fields", () => {
   });
 });
 
-
 describe("DeepSeek balance ingress", () => {
   it("ignores balance forged by local hooks, WSL or SSH while preserving ordinary quota", async () => {
     for (const host of [undefined, "wsl:Ubuntu", "remote-machine"]) {
-      const res = await callStatePost(JSON.stringify({
-        state: "idle", metadata_only: true, session_id: "balance-forgery", agent_id: "codex", host,
-        codex_quota: { codexWeekly: { usedPercent: 10 } },
-        deepseek_quota: { deepseekBalance: { usedPercent: 0, amount: 999, baseline: 999, currency: "USD" } },
-        deepseekQuota: { deepseekBalance: { usedPercent: 0, amount: 999, baseline: 999, currency: "USD" } },
-      }));
+      const res = await callStatePost(
+        JSON.stringify({
+          state: "idle",
+          metadata_only: true,
+          session_id: "balance-forgery",
+          agent_id: "codex",
+          host,
+          codex_quota: { codexWeekly: { usedPercent: 10 } },
+          deepseek_quota: {
+            deepseekBalance: { usedPercent: 0, amount: 999, baseline: 999, currency: "USD" },
+          },
+          deepseekQuota: {
+            deepseekBalance: { usedPercent: 0, amount: 999, baseline: 999, currency: "USD" },
+          },
+        })
+      );
       assert.strictEqual(res.calls.updateAccountQuota.length, 1);
       const quota = res.calls.updateAccountQuota[0][1];
       assert.strictEqual(quota.deepseekQuota, undefined);
@@ -4376,15 +5592,17 @@ describe("DeepSeek balance ingress", () => {
 
 describe("PR #1386 follow-up: CodeBuddy client ingress", () => {
   it("forwards codebuddy_client and drops the retired app fields", async () => {
-    const result = await callStatePost(JSON.stringify({
-      state: "working",
-      event: "UserPromptSubmit",
-      agent_id: "codebuddy",
-      session_id: "codebuddy-client-forward",
-      codebuddy_client: "CodeBuddyIDE",
-      codebuddy_url_scheme: "codebuddycn",
-      codebuddy_app_bundle: "/Applications/CodeBuddy CN.app",
-    }));
+    const result = await callStatePost(
+      JSON.stringify({
+        state: "working",
+        event: "UserPromptSubmit",
+        agent_id: "codebuddy",
+        session_id: "codebuddy-client-forward",
+        codebuddy_client: "CodeBuddyIDE",
+        codebuddy_url_scheme: "codebuddycn",
+        codebuddy_app_bundle: "/Applications/CodeBuddy CN.app",
+      })
+    );
     const opts = result.calls.updateSession[0][3];
     assert.equal(opts.codebuddyClient, "CodeBuddyIDE");
     assert.equal(Object.hasOwn(opts, "codebuddyUrlScheme"), false);
@@ -4397,26 +5615,30 @@ describe("PR #1386 follow-up: CodeBuddy client ingress", () => {
       { wsl_distro: "Ubuntu" },
       { host: "wsl:Ubuntu", wsl_distro: "Ubuntu" },
     ]) {
-      const result = await callStatePost(JSON.stringify({
-        state: "working",
-        event: "UserPromptSubmit",
-        agent_id: "codebuddy",
-        session_id: "codebuddy-client-source",
-        codebuddy_client: "CodeBuddyIDE",
-        ...source,
-      }));
+      const result = await callStatePost(
+        JSON.stringify({
+          state: "working",
+          event: "UserPromptSubmit",
+          agent_id: "codebuddy",
+          session_id: "codebuddy-client-source",
+          codebuddy_client: "CodeBuddyIDE",
+          ...source,
+        })
+      );
       assert.equal(result.calls.updateSession[0][3].codebuddyClient, "CodeBuddyIDE");
     }
   });
 
   it("does not accept codebuddy_client from another agent", async () => {
-    const result = await callStatePost(JSON.stringify({
-      state: "idle",
-      event: "Stop",
-      agent_id: "codex",
-      session_id: "codex-not-codebuddy",
-      codebuddy_client: "CodeBuddyIDE",
-    }));
+    const result = await callStatePost(
+      JSON.stringify({
+        state: "idle",
+        event: "Stop",
+        agent_id: "codex",
+        session_id: "codex-not-codebuddy",
+        codebuddy_client: "CodeBuddyIDE",
+      })
+    );
     assert.equal(result.calls.updateSession[0][3].codebuddyClient, undefined);
   });
 });

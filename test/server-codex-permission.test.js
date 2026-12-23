@@ -8,18 +8,24 @@ const initServer = require("../src/server");
 const { buildPermissionBody } = require("../hooks/codex-hook");
 const { makeSessionKey } = require("../src/session-key");
 
-const localSessionKey = (rawSessionId) => makeSessionKey({
-  profileId: "local",
-  rawSessionId,
-});
+const localSessionKey = (rawSessionId) =>
+  makeSessionKey({
+    profileId: "local",
+    rawSessionId,
+  });
 
 function makeFakeHttp() {
   let capturedHandler = null;
   function createHttpServer(handler) {
     capturedHandler = handler;
     const server = new EventEmitter();
-    server.listen = function (port) { this.boundPort = port; this.emit("listening"); };
-    server.address = function () { return { port: this.boundPort }; };
+    server.listen = function (port) {
+      this.boundPort = port;
+      this.emit("listening");
+    };
+    server.address = function () {
+      return { port: this.boundPort };
+    };
     server.close = function () {};
     return server;
   }
@@ -121,16 +127,29 @@ function startServer(overrides = {}) {
 
 describe("Codex official /permission path", () => {
   it("preserves ephemeral focus metadata on a permission-first entry without changing its no-decision fallback", async () => {
-    const body = buildPermissionBody({ hook_event_name: "PermissionRequest", session_id: "ephemeral-permission-first",
-      tool_name: "Bash", tool_input: { command: "echo fixture" } },
-    () => ({ stablePid: 731, agentPid: 732 }), {
-      env: { CODEX_INTERNAL_ORIGINATOR_OVERRIDE: "Codex Desktop" }, platform: "win32", allowDesktopEnvOriginator: true,
-    });
+    const body = buildPermissionBody(
+      {
+        hook_event_name: "PermissionRequest",
+        session_id: "ephemeral-permission-first",
+        tool_name: "Bash",
+        tool_input: { command: "echo fixture" },
+      },
+      () => ({ stablePid: 731, agentPid: 732 }),
+      {
+        env: { CODEX_INTERNAL_ORIGINATOR_OVERRIDE: "Codex Desktop" },
+        platform: "win32",
+        allowDesktopEnvOriginator: true,
+      }
+    );
     assert.strictEqual(body.codex_client_ephemeral, true);
     let captured;
-    const server = startServer({ showPermissionBubble: (entry) => {
-      captured = entry; entry.res.writeHead(204); entry.res.end();
-    } });
+    const server = startServer({
+      showPermissionBubble: (entry) => {
+        captured = entry;
+        entry.res.writeHead(204);
+        entry.res.end();
+      },
+    });
     const response = await callPermission(server.handler, body);
     assert.strictEqual(response.statusCode, 204);
     assert.strictEqual(response.body, "");
@@ -144,16 +163,17 @@ describe("Codex official /permission path", () => {
       getPermissionAutomationMode: () => "unattended",
     });
     const res = await callPermission(handler, {
-      agent_id: "codex", hook_source: "codex-official",
+      agent_id: "codex",
+      hook_source: "codex-official",
       session_id: "codex:01a119d3-1893-7f42-aadc-fa33ca4166a8",
-      tool_name: "mcp__github__get_issue", tool_input: { number: 199 },
+      tool_name: "mcp__github__get_issue",
+      tool_input: { number: 199 },
     });
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.body, "");
     assert.strictEqual(pendingPermissions.length, 0);
     assert.strictEqual(shown.length, 0);
   });
-
 
   it("returns no-decision for an archived local task before any bubble, state or automation", async () => {
     const { handler, pendingPermissions, updates, shown } = startServer({
@@ -182,17 +202,24 @@ describe("Codex official /permission path", () => {
       raw === "codex:archived" && opts.profileId === "local" && !opts.host && !opts.wslDistro;
 
     const remote = startServer({ shouldSuppressCodexArchive: predicate });
-    remote.handler(makeReq({
-      agent_id: "codex",
-      session_id: "codex:archived",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-      host: "remote-box",
-    }), makeRes());
+    remote.handler(
+      makeReq({
+        agent_id: "codex",
+        session_id: "codex:archived",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+        host: "remote-box",
+      }),
+      makeRes()
+    );
     for (let i = 0; i < 20 && remote.pendingPermissions.length === 0; i += 1) {
       await new Promise((resolve) => setImmediate(resolve));
     }
-    assert.strictEqual(remote.pendingPermissions.length, 1, "a remote session still prompts normally");
+    assert.strictEqual(
+      remote.pendingPermissions.length,
+      1,
+      "a remote session still prompts normally"
+    );
 
     const local = startServer({ shouldSuppressCodexArchive: predicate });
     const res = await callPermission(local.handler, {
@@ -412,10 +439,10 @@ describe("Codex official /permission path", () => {
     handler(req, res);
     await new Promise((resolve) => setImmediate(resolve));
 
-    assert.deepStrictEqual(
-      pendingPermissions[0].sessionAutomationIdentity,
-      { eligible: true, reason: "eligible" }
-    );
+    assert.deepStrictEqual(pendingPermissions[0].sessionAutomationIdentity, {
+      eligible: true,
+      reason: "eligible",
+    });
     assert.deepStrictEqual(
       updates[0][3].sessionAutomationIdentity,
       pendingPermissions[0].sessionAutomationIdentity
@@ -450,7 +477,7 @@ describe("Codex official /permission path", () => {
     assert.strictEqual(pendingPermissions[0].codexParentThreadId, "parent-1");
     assert.strictEqual(pendingPermissions[0].subagentId, localSessionKey("codex:sub"));
     assert.strictEqual(updates.length, 1);
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(updates[0][3], "headless"), false);
+    assert.strictEqual(Object.hasOwn(updates[0][3], "headless"), false);
 
     res.destroy();
   });
@@ -535,19 +562,33 @@ describe("Codex official /permission path", () => {
       { originator: null, codex_session_role: "subagent" },
       { source: { type: "exec" }, codex_session_role: "subagent" },
       { source: { role: "unknown" }, codex_session_role: "subagent" },
-      ...["startup", "resume", "clear", "compact", "fork"].map((source) => ({ source, codex_session_role: "subagent" })),
+      ...["startup", "resume", "clear", "compact", "fork"].map((source) => ({
+        source,
+        codex_session_role: "subagent",
+      })),
     ];
     for (const payload of payloads) {
       const { handler, pendingPermissions, updates, shown } = startServer({
         isCodexPermissionInterceptEnabled: () => true,
       });
-      const body = buildPermissionBody({
-        hook_event_name: "PermissionRequest", session_id: "env-child", tool_name: "Bash",
-        tool_input: { command: "npm test" }, ...payload,
-      }, () => ({ stablePid: null, agentPid: null }), {
-        platform: "win32", env: { CODEX_INTERNAL_ORIGINATOR_OVERRIDE: "Codex Desktop" },
-      });
-      assert.strictEqual(body.codex_originator, typeof payload.originator === "string" ? payload.originator : undefined);
+      const body = buildPermissionBody(
+        {
+          hook_event_name: "PermissionRequest",
+          session_id: "env-child",
+          tool_name: "Bash",
+          tool_input: { command: "npm test" },
+          ...payload,
+        },
+        () => ({ stablePid: null, agentPid: null }),
+        {
+          platform: "win32",
+          env: { CODEX_INTERNAL_ORIGINATOR_OVERRIDE: "Codex Desktop" },
+        }
+      );
+      assert.strictEqual(
+        body.codex_originator,
+        typeof payload.originator === "string" ? payload.originator : undefined
+      );
       const res = await callPermission(handler, body);
       assert.strictEqual(res.statusCode, 204, JSON.stringify(payload));
       assert.strictEqual(res.body, "");

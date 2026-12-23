@@ -11,16 +11,13 @@ const {
 
 const WINDOWS_PROCESS_CHAIN_VERSION = 1;
 const WINDOWS_PROCESS_CHAIN_MODES = new Set(["legacy", "shadow", "b1a-authoritative"]);
-const B1A_AGENT_IDS = Object.freeze([
-  "codex",
-  "cursor-agent",
-  "kiro-cli",
-  "codebuddy",
-  "reasonix",
-]);
+const B1A_AGENT_IDS = Object.freeze(["codex", "cursor-agent", "kiro-cli", "codebuddy", "reasonix"]);
 
 const BASE_CONFIG = getPlatformConfig({ platform: "win32" });
-const CURSOR_CONFIG = getPlatformConfig({ platform: "win32", extraTerminals: { win: ["cursor.exe"] } });
+const CURSOR_CONFIG = getPlatformConfig({
+  platform: "win32",
+  extraTerminals: { win: ["cursor.exe"] },
+});
 const CODEBUDDY_CONFIG = getPlatformConfig({
   platform: "win32",
   extraTerminals: { win: ["codebuddy.exe"] },
@@ -89,23 +86,32 @@ function normalizeInstanceGeneration(value) {
 function assessWindowsProcessChainRequest(options = {}) {
   const agentId = typeof options.agentId === "string" ? options.agentId : "";
   const runtime = options.runtime;
-  if (options.isWinHost !== true) return { eligible: false, reason: "off-windows", mode: "legacy", hookPid: null };
-  if (options.remoteProfile) return { eligible: false, reason: "remote-profile", mode: "legacy", hookPid: null };
+  if (options.isWinHost !== true)
+    return { eligible: false, reason: "off-windows", mode: "legacy", hookPid: null };
+  if (options.remoteProfile)
+    return { eligible: false, reason: "remote-profile", mode: "legacy", hookPid: null };
   const config = getB1aAgentConfig(agentId);
-  if (!config) return { eligible: false, reason: "agent-not-allowlisted", mode: "legacy", hookPid: null };
-  const mode = normalizeWindowsProcessChainMode(runtime && runtime.agents && runtime.agents[agentId]);
+  if (!config)
+    return { eligible: false, reason: "agent-not-allowlisted", mode: "legacy", hookPid: null };
+  const mode = normalizeWindowsProcessChainMode(
+    runtime && runtime.agents && runtime.agents[agentId]
+  );
   if (mode === "legacy") return { eligible: false, reason: "legacy-mode", mode, hookPid: null };
   const requestGeneration = normalizeInstanceGeneration(options.instanceGeneration);
-  if (!runtime
-    || runtime.version !== WINDOWS_PROCESS_CHAIN_VERSION
-    || !requestGeneration
-    || requestGeneration !== runtime.instanceGeneration) {
+  if (
+    !runtime ||
+    runtime.version !== WINDOWS_PROCESS_CHAIN_VERSION ||
+    !requestGeneration ||
+    requestGeneration !== runtime.instanceGeneration
+  ) {
     return { eligible: false, reason: "instance-mismatch", mode, hookPid: null };
   }
   if (options.effectiveHost) return { eligible: false, reason: "remote-host", mode, hookPid: null };
   if (options.effectiveWslDistro) return { eligible: false, reason: "wsl", mode, hookPid: null };
-  if (options.effectivePlatform === "webui") return { eligible: false, reason: "webui", mode, hookPid: null };
-  if (options.effectiveHeadless === true) return { eligible: false, reason: "headless", mode, hookPid: null };
+  if (options.effectivePlatform === "webui")
+    return { eligible: false, reason: "webui", mode, hookPid: null };
+  if (options.effectiveHeadless === true)
+    return { eligible: false, reason: "headless", mode, hookPid: null };
   const hookPid = normalizeHookPidHeader(options.hookPidHeader);
   if (!hookPid) return { eligible: false, reason: "invalid-hook-pid", mode, hookPid: null };
   return { eligible: true, reason: null, mode, hookPid };
@@ -140,7 +146,7 @@ function classifyWalk(config, walk) {
   let rawEditor = null;
 
   for (const node of walk.nodes) {
-    if (!rawEditor && Object.prototype.hasOwnProperty.call(config.editorMap, node.name)) {
+    if (!rawEditor && Object.hasOwn(config.editorMap, node.name)) {
       rawEditor = config.editorMap[node.name];
     }
     if (!agentPid && config.agentNames.has(node.name)) {
@@ -163,16 +169,19 @@ function classifyWalk(config, walk) {
 }
 
 function createServerWindowsProcessMetadataResolver(options = {}) {
-  const queryProcess = options.queryProcess || createWindowsProcessQuery({
-    isWin: options.isWin,
-    koffi: options.koffi,
-    onInitError: options.onInitError,
-    onCallError: options.onCallError,
-  });
+  const queryProcess =
+    options.queryProcess ||
+    createWindowsProcessQuery({
+      isWin: options.isWin,
+      koffi: options.koffi,
+      onInitError: options.onInitError,
+      onCallError: options.onCallError,
+    });
   const now = typeof options.now === "function" ? options.now : () => Date.now();
-  const maxDepth = Number.isInteger(options.maxDepth) && options.maxDepth > 0
-    ? options.maxDepth
-    : DEFAULT_MAX_DEPTH;
+  const maxDepth =
+    Number.isInteger(options.maxDepth) && options.maxDepth > 0
+      ? options.maxDepth
+      : DEFAULT_MAX_DEPTH;
 
   const resolve = ({ agentId, hookPid, preferAgentPid = false } = {}) => {
     const startedAt = now();
@@ -188,8 +197,8 @@ function createServerWindowsProcessMetadataResolver(options = {}) {
     });
     const durationMs = Math.max(0, now() - startedAt);
     if (walk.status !== "ok") {
-      const agentSeenBeforeFailure = Array.isArray(walk.nodes)
-        && walk.nodes.some((node) => config.agentNames.has(node.name));
+      const agentSeenBeforeFailure =
+        Array.isArray(walk.nodes) && walk.nodes.some((node) => config.agentNames.has(node.name));
       return unavailableResult(agentId, normalizedHookPid, walk.reason, {
         depth: walk.depth || 0,
         durationMs,
@@ -198,9 +207,13 @@ function createServerWindowsProcessMetadataResolver(options = {}) {
           ? "intentional-stricter-partial-failure"
           : "unavailable-before-agent",
         agentSeenBeforeFailure,
-        failureStage: walk.failure && walk.failure.stage
-          || (walk.reason === "hook-query-failed" ? "hook"
-            : (walk.reason === "ancestor-query-failed" ? "ancestor" : "walk")),
+        failureStage:
+          (walk.failure && walk.failure.stage) ||
+          (walk.reason === "hook-query-failed"
+            ? "hook"
+            : walk.reason === "ancestor-query-failed"
+              ? "ancestor"
+              : "walk"),
         errorKind: walk.failure && walk.failure.errorKind ? walk.failure.errorKind : null,
       });
     }
@@ -240,7 +253,8 @@ function createServerWindowsProcessMetadataResolver(options = {}) {
       durationMs,
       hookCreationTime: walk.hook.creationTime,
       agentCreationTime: classified.agentCreationTime,
-      sourceCreationTime: (walk.nodes.find((node) => node.pid === sourcePid) || {}).creationTime || null,
+      sourceCreationTime:
+        (walk.nodes.find((node) => node.pid === sourcePid) || {}).creationTime || null,
     };
   };
 
@@ -256,7 +270,8 @@ function processMetadataForState(result) {
   return {
     sourcePid: result.sourcePid || null,
     agentPid: result.agentPid || null,
-    pidChain: Array.isArray(result.pidChain) && result.pidChain.length ? result.pidChain.slice() : null,
+    pidChain:
+      Array.isArray(result.pidChain) && result.pidChain.length ? result.pidChain.slice() : null,
     // Preserve the route's existing editor allowlist. The resolver may
     // classify raw names such as CodeBuddy for shadow diagnostics, but B1a is
     // not an editor-schema expansion.
@@ -274,10 +289,11 @@ function buildShadowComparison(legacy, candidate) {
     agentPid: (oldValue.agentPid || null) === next.agentPid,
     pidChain: sameChain,
     editor: (oldValue.editor || null) === next.editor,
-    all: (oldValue.sourcePid || null) === next.sourcePid
-      && (oldValue.agentPid || null) === next.agentPid
-      && sameChain
-      && (oldValue.editor || null) === next.editor,
+    all:
+      (oldValue.sourcePid || null) === next.sourcePid &&
+      (oldValue.agentPid || null) === next.agentPid &&
+      sameChain &&
+      (oldValue.editor || null) === next.editor,
   };
 }
 

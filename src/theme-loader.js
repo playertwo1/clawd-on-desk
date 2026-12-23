@@ -52,12 +52,13 @@ const {
 // ── State ──
 
 let runtimeOwner = null;
-let builtinThemesDir = null;   // set by init()
-let assetsSvgDir = null;       // assets/svg/ for built-in theme
-let assetsSoundsDir = null;    // assets/sounds/ for built-in theme
-let userDataDir = null;        // app.getPath("userData") — set by init()
-let userThemesDir = null;      // {userData}/themes/
-let themeCacheDir = null;      // {userData}/theme-cache/
+let builtinThemesDir = null; // set by init()
+let assetsSvgDir = null; // assets/svg/ for built-in theme
+let assetsSoundsDir = null; // assets/sounds/ for built-in theme
+// biome-ignore lint/correctness/noUnusedVariables: pre-existing
+let userDataDir = null; // app.getPath("userData") — set by init()
+let userThemesDir = null; // {userData}/themes/
+let themeCacheDir = null; // {userData}/theme-cache/
 let soundOverridesRoot = null; // {userData}/sound-overrides/ — per-theme copied audio
 
 // ── Public API ──
@@ -146,12 +147,16 @@ function _scanThemesDir(dir, builtin, themes, seen) {
       let cfg;
       try {
         cfg = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
-      } catch { continue; }
+      } catch {
+        continue;
+      }
       if (builtin && cfg && cfg._scaffoldOnly === true) continue;
       themes.push({ id: entry.name, name: cfg.name || entry.name, path: jsonPath, builtin });
       seen.add(entry.name);
     }
-  } catch { /* dir not found */ }
+  } catch {
+    /* dir not found */
+  }
 }
 
 /**
@@ -176,7 +181,8 @@ function loadTheme(themeId, opts = {}) {
   // are keyed per theme and must not leak onto "clawd".
   const retryOpts = { readAttempts: opts.readAttempts, retryDelaysMs: opts.retryDelaysMs };
   const strict = !!opts.strict;
-  const requestedVariant = typeof opts.variant === "string" && opts.variant ? opts.variant : "default";
+  const requestedVariant =
+    typeof opts.variant === "string" && opts.variant ? opts.variant : "default";
   const userOverrides = _isPlainObject(opts.overrides) ? opts.overrides : null;
   const { raw, isBuiltin, themeDir, lastError } = _readThemeJson(themeId, retryOpts);
 
@@ -204,12 +210,16 @@ function loadTheme(themeId, opts = {}) {
   // derivation (imgWidthRatio/imgOffsetX/imgBottom), tier sorting, and
   // basename sanitization all run on the patched raw.
   const { resolvedId, spec: variantSpec } = _resolveVariant(raw, requestedVariant);
-  const afterVariant = variantSpec ? _applyVariantPatch(raw, variantSpec, themeId, resolvedId) : raw;
+  const afterVariant = variantSpec
+    ? _applyVariantPatch(raw, variantSpec, themeId, resolvedId)
+    : raw;
   // Wardrobe support belongs to the authored, selected variant. User animation
   // overrides may replace a described file, but must not disable the theme-wide
   // customization capability merely by making that authored descriptor stale
   // in the effective visual projection.
-  const patchedRaw = userOverrides ? _applyUserOverridesPatch(afterVariant, userOverrides) : afterVariant;
+  const patchedRaw = userOverrides
+    ? _applyUserOverridesPatch(afterVariant, userOverrides)
+    : afterVariant;
 
   // Merge defaults for optional fields
   const theme = mergeDefaults(patchedRaw, themeId, isBuiltin);
@@ -218,18 +228,25 @@ function loadTheme(themeId, opts = {}) {
   // checks the same asset directory the renderer will later use. The cache
   // failure fallback re-enters this function with dark disabled, so no field
   // is patched after filtering.
-  const darkAppearance = (isBuiltin || opts._darkAppearanceUnavailable === true)
-    ? { ok: false, reason: null, dir: null }
-    : _inspectDarkAppearance(themeDir, raw.appearance);
+  const darkAppearance =
+    isBuiltin || opts._darkAppearanceUnavailable === true
+      ? { ok: false, reason: null, dir: null }
+      : _inspectDarkAppearance(themeDir, raw.appearance);
   if (opts._darkAppearanceUnavailable === true) theme._darkAppearanceUnavailable = true;
   theme._appearance = opts.appearance === "dark" && darkAppearance.ok ? "dark" : "light";
   theme._assetsSourceDir = isBuiltin
     ? null
-    : (theme._appearance === "dark" ? darkAppearance.dir : _externalAssetsSourceDir(themeDir));
+    : theme._appearance === "dark"
+      ? darkAppearance.dir
+      : _externalAssetsSourceDir(themeDir);
   _filterIdleVisualOptionsByAsset(theme, (file) => {
-    try { return fs.statSync(_resolveAssetPath(theme, file)).isFile(); } catch { return false; }
+    try {
+      return fs.statSync(_resolveAssetPath(theme, file)).isFile();
+    } catch {
+      return false;
+    }
   });
-  const authoredVisuals = Object.prototype.hasOwnProperty.call(afterVariant, "idleVisualOptions")
+  const authoredVisuals = Object.hasOwn(afterVariant, "idleVisualOptions")
     ? { ...afterVariant, idleVisualOptions: theme.idleVisualOptions }
     : afterVariant;
   const authoredAccessorySupported = _deriveAccessoryCapability(authoredVisuals);
@@ -275,7 +292,8 @@ function loadTheme(themeId, opts = {}) {
         strict,
         themeCacheDir,
         sourceAssetsDir: theme._assetsSourceDir,
-        cacheSubdir: theme._appearance === "dark" ? path.basename(theme._assetsSourceDir) : "assets",
+        cacheSubdir:
+          theme._appearance === "dark" ? path.basename(theme._assetsSourceDir) : "assets",
         requireCompleteAssets: theme._appearance === "dark",
       });
     } catch (err) {
@@ -337,7 +355,9 @@ function _sleepSync(ms) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   } catch {
     const end = Date.now() + ms;
-    while (Date.now() < end) { /* busy-wait */ }
+    while (Date.now() < end) {
+      /* busy-wait */
+    }
   }
 }
 
@@ -381,9 +401,8 @@ function _readThemeJson(themeId, opts = {}) {
   if (!isScannableThemeDirName(themeId)) {
     return { raw: null, isBuiltin: false, themeDir: null, lastError: null };
   }
-  const attempts = Number.isInteger(opts.readAttempts) && opts.readAttempts >= 1
-    ? opts.readAttempts
-    : 1;
+  const attempts =
+    Number.isInteger(opts.readAttempts) && opts.readAttempts >= 1 ? opts.readAttempts : 1;
   const delays = Array.isArray(opts.retryDelaysMs) ? opts.retryDelaysMs : [];
   let lastError = null;
   for (let attempt = 1; attempt <= attempts; attempt++) {
@@ -445,7 +464,12 @@ function _readThemeJsonOnce(themeId) {
       if (!_isMissingFileError(e)) {
         console.error(`[theme-loader] Failed to read user theme "${themeId}":`, e.message);
       }
-      lastError = _preferReadError(lastError, { stage: "read", code: e.code || null, message: e.message, path: userPath });
+      lastError = _preferReadError(lastError, {
+        stage: "read",
+        code: e.code || null,
+        message: e.message,
+        path: userPath,
+      });
     }
     if (rawText !== undefined) {
       try {
@@ -453,7 +477,12 @@ function _readThemeJsonOnce(themeId) {
         return { raw, isBuiltin: false, themeDir: path.dirname(userPath), lastError: null };
       } catch (e) {
         console.error(`[theme-loader] Failed to parse user theme "${themeId}":`, e.message);
-        lastError = _preferReadError(lastError, { stage: "parse", code: null, message: e.message, path: userPath });
+        lastError = _preferReadError(lastError, {
+          stage: "parse",
+          code: null,
+          message: e.message,
+          path: userPath,
+        });
       }
     }
   }
@@ -579,7 +608,8 @@ function removeThemeCacheDir(themeId) {
  * live under `<userData>/themes/`).
  */
 function _readThemeJsonFromDir(themeDir) {
-  if (typeof themeDir !== "string" || !themeDir) return { raw: null, isBuiltin: false, themeDir: null };
+  if (typeof themeDir !== "string" || !themeDir)
+    return { raw: null, isBuiltin: false, themeDir: null };
   if (!isScannableThemeDirName(path.basename(themeDir))) {
     return { raw: null, isBuiltin: false, themeDir: null };
   }
@@ -587,6 +617,7 @@ function _readThemeJsonFromDir(themeDir) {
   try {
     const raw = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
     return { raw, isBuiltin: false, themeDir };
+    // biome-ignore lint/correctness/noUnusedVariables: pre-existing
   } catch (e) {
     return { raw: null, isBuiltin: false, themeDir: null };
   }
@@ -595,7 +626,8 @@ function _readThemeJsonFromDir(themeDir) {
 function validateThemeShape(themeId, opts = {}) {
   const variant = typeof opts.variant === "string" && opts.variant ? opts.variant : "default";
   const overrides = _isPlainObject(opts.overrides) ? opts.overrides : null;
-  const explicitThemeDir = typeof opts.themeDir === "string" && opts.themeDir ? opts.themeDir : null;
+  const explicitThemeDir =
+    typeof opts.themeDir === "string" && opts.themeDir ? opts.themeDir : null;
   const { raw, isBuiltin, themeDir } = explicitThemeDir
     ? _readThemeJsonFromDir(explicitThemeDir)
     : _readThemeJson(themeId);
@@ -620,7 +652,11 @@ function validateThemeShape(themeId, opts = {}) {
   effective._variantId = resolvedId;
   effective._assetsDir = isBuiltin ? assetsSvgDir : _externalAssetsSourceDir(themeDir);
   _filterIdleVisualOptionsByAsset(effective, (file) => {
-    try { return fs.statSync(_resolveAssetPath(effective, file)).isFile(); } catch { return false; }
+    try {
+      return fs.statSync(_resolveAssetPath(effective, file)).isFile();
+    } catch {
+      return false;
+    }
   });
 
   const effectiveErrors = validateTheme(patched);

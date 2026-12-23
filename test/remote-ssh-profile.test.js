@@ -33,7 +33,10 @@ test("SSH transport mode defaults to auto and validates serialized override", ()
   assert.equal(isValidSshTransportMode("serialized"), true);
   assert.equal(isValidSshTransportMode("parallel"), false);
   assert.equal(sanitizeProfile(basicProfile()).sshTransportMode, "auto");
-  assert.equal(sanitizeProfile(basicProfile({ sshTransportMode: "serialized" })).sshTransportMode, "serialized");
+  assert.equal(
+    sanitizeProfile(basicProfile({ sshTransportMode: "serialized" })).sshTransportMode,
+    "serialized"
+  );
   assert.equal(validateProfile(basicProfile({ sshTransportMode: "parallel" })).status, "error");
 });
 
@@ -52,12 +55,15 @@ test("historical SSH transport hints are strict and local-only data", () => {
   });
   assert.equal(sanitizeSshTransportHint({ ...codespace, keyId: "codespace:../bad" }), null);
   assert.equal(sanitizeSshTransportHint({ ...codespace, mode: "parallel" }), null);
-  assert.equal(sanitizeSshTransportHint({
-    version: 1,
-    mode: "serialized",
-    kind: "explicit-serialized",
-    keyId: `destination-sha256:${"a".repeat(64)}`,
-  }).kind, "explicit-serialized");
+  assert.equal(
+    sanitizeSshTransportHint({
+      version: 1,
+      mode: "serialized",
+      kind: "explicit-serialized",
+      keyId: `destination-sha256:${"a".repeat(64)}`,
+    }).kind,
+    "explicit-serialized"
+  );
 });
 
 // ── remoteForwardPort ↔ SERVER_PORTS invariant ──
@@ -80,7 +86,7 @@ test("remote ownership domains share account-default but separate isolated runti
   };
   assert.equal(
     remoteOwnershipDomainKey(account),
-    remoteOwnershipDomainKey({ ...account, profileId: "another-profile" }),
+    remoteOwnershipDomainKey({ ...account, profileId: "another-profile" })
   );
   assert.notEqual(
     remoteOwnershipDomainKey({
@@ -92,7 +98,7 @@ test("remote ownership domains share account-default but separate isolated runti
       ...account,
       runtimeMode: "profile-isolated",
       runtimeKey: "runtime_b",
-    }),
+    })
   );
 });
 
@@ -188,7 +194,10 @@ test("isValidIdentityFile accepts absolute Unix path", () => {
 });
 
 test("isValidIdentityFile accepts absolute Windows path", () => {
-  assert.equal(isValidIdentityFile("C:\\Users\\me\\.ssh\\id_rsa"), path.isAbsolute("C:\\Users\\me\\.ssh\\id_rsa"));
+  assert.equal(
+    isValidIdentityFile("C:\\Users\\me\\.ssh\\id_rsa"),
+    path.isAbsolute("C:\\Users\\me\\.ssh\\id_rsa")
+  );
 });
 
 test("isValidIdentityFile rejects relative path", () => {
@@ -324,32 +333,34 @@ function verifiedIsolatedProfile(over = {}) {
     artifactVerified: false,
     wrapperInvoked: false,
   };
-  return sanitizeProfile(basicProfile({
-    runtimeMode: "profile-isolated",
-    runtimeKey,
-    layoutVersion: REMOTE_LAYOUT_VERSION,
-    remoteHome: "/home/shared",
-    isolatedRuntime: {
-      runtimeRoot,
-      binDir: `${runtimeRoot}/bin`,
-      active: true,
-      verifiedAt: 1,
-      capabilities: {
-        claude: {
-          present: true,
-          versionVerified: true,
-          artifactVerified: true,
-          wrapperInvoked: true,
-          executablePath: "/opt/tools/claude",
-          wrapperPath: `${runtimeRoot}/bin/claude`,
-          version: "2.1.211",
+  return sanitizeProfile(
+    basicProfile({
+      runtimeMode: "profile-isolated",
+      runtimeKey,
+      layoutVersion: REMOTE_LAYOUT_VERSION,
+      remoteHome: "/home/shared",
+      isolatedRuntime: {
+        runtimeRoot,
+        binDir: `${runtimeRoot}/bin`,
+        active: true,
+        verifiedAt: 1,
+        capabilities: {
+          claude: {
+            present: true,
+            versionVerified: true,
+            artifactVerified: true,
+            wrapperInvoked: true,
+            executablePath: "/opt/tools/claude",
+            wrapperPath: `${runtimeRoot}/bin/claude`,
+            version: "2.1.211",
+          },
+          codex: absentCapability,
+          copilot: absentCapability,
         },
-        codex: absentCapability,
-        copilot: absentCapability,
       },
-    },
-    ...over,
-  }));
+      ...over,
+    })
+  );
 }
 
 test("validateProfile accepts minimal valid profile", () => {
@@ -420,23 +431,31 @@ test("sanitizeProfile preserves valid lastDeployedAt; drops invalid", () => {
   assert.equal(ok.lastDeployedAt, ts);
   // Invalid values are dropped (becomes undefined → omitted from JSON).
   const bad = sanitizeProfile({ ...basicProfile(), lastDeployedAt: -5 });
-  assert.equal(Object.prototype.hasOwnProperty.call(bad, "lastDeployedAt"), false);
+  assert.equal(Object.hasOwn(bad, "lastDeployedAt"), false);
 });
 
 test("validateProfile accepts detected remote Node metadata", () => {
-  const r = validateProfile(basicProfile({
-    detectedRemoteNodeBin: "/home/me/.nvm/versions/node/v22/bin/node",
-    detectedRemoteNodeVersion: "v22.1.0",
-    detectedRemoteNodeSource: "shell:/bin/bash",
-    detectedRemoteNodeAt: 12345,
-  }));
+  const r = validateProfile(
+    basicProfile({
+      detectedRemoteNodeBin: "/home/me/.nvm/versions/node/v22/bin/node",
+      detectedRemoteNodeVersion: "v22.1.0",
+      detectedRemoteNodeSource: "shell:/bin/bash",
+      detectedRemoteNodeAt: 12345,
+    })
+  );
   assert.equal(r.status, "ok");
 });
 
 test("validateProfile rejects invalid detected remote Node metadata", () => {
   assert.equal(validateProfile(basicProfile({ detectedRemoteNodeBin: "node" })).status, "error");
-  assert.equal(validateProfile(basicProfile({ detectedRemoteNodeVersion: "22.1.0" })).status, "error");
-  assert.equal(validateProfile(basicProfile({ detectedRemoteNodeSource: "bad\nsource" })).status, "error");
+  assert.equal(
+    validateProfile(basicProfile({ detectedRemoteNodeVersion: "22.1.0" })).status,
+    "error"
+  );
+  assert.equal(
+    validateProfile(basicProfile({ detectedRemoteNodeSource: "bad\nsource" })).status,
+    "error"
+  );
   assert.equal(validateProfile(basicProfile({ detectedRemoteNodeAt: 0 })).status, "error");
 });
 
@@ -458,7 +477,7 @@ test("sanitizeProfile preserves valid detected remote Node metadata; drops inval
     detectedRemoteNodeBin: "node",
     detectedRemoteNodeVersion: "v20.10.0",
   });
-  assert.equal(Object.prototype.hasOwnProperty.call(bad, "detectedRemoteNodeBin"), false);
+  assert.equal(Object.hasOwn(bad, "detectedRemoteNodeBin"), false);
 });
 
 test("validateProfile rejects non-boolean autoStartCodexMonitor / connectOnLaunch", () => {
@@ -481,7 +500,7 @@ test("sanitizeProfile fills createdAt and strips unknown fields", () => {
   assert.ok(out);
   assert.equal(out.id, "p1");
   assert.ok(Number.isFinite(out.createdAt));
-  assert.equal(Object.prototype.hasOwnProperty.call(out, "randomGarbage"), false);
+  assert.equal(Object.hasOwn(out, "randomGarbage"), false);
 });
 
 test("sanitizeProfile returns null on invalid input", () => {
@@ -499,19 +518,31 @@ test("sanitizeProfile migrates old profiles into the account-default layout doma
 });
 
 test("sanitizeProfile validates profile-isolated runtime keys", () => {
-  const ok = sanitizeProfile(basicProfile({
-    runtimeMode: "profile-isolated",
-    runtimeKey: "runtime_A7",
-  }));
+  const ok = sanitizeProfile(
+    basicProfile({
+      runtimeMode: "profile-isolated",
+      runtimeKey: "runtime_A7",
+    })
+  );
   assert.equal(ok.runtimeKey, "runtime_A7");
-  assert.equal(sanitizeProfile(basicProfile({
-    runtimeMode: "profile-isolated",
-    runtimeKey: "../escape",
-  })), null);
-  assert.equal(sanitizeProfile(basicProfile({
-    runtimeMode: "profile-isolated",
-    runtimeKey: "account-default",
-  })), null);
+  assert.equal(
+    sanitizeProfile(
+      basicProfile({
+        runtimeMode: "profile-isolated",
+        runtimeKey: "../escape",
+      })
+    ),
+    null
+  );
+  assert.equal(
+    sanitizeProfile(
+      basicProfile({
+        runtimeMode: "profile-isolated",
+        runtimeKey: "account-default",
+      })
+    ),
+    null
+  );
 });
 
 test("sanitizeProfile derives isolated activation only from matching verified evidence", () => {
@@ -598,7 +629,7 @@ test("normalizeRemoteSsh blocks duplicate isolated runtime keys without dropping
 
 test("identity transaction is layout-bound and requires evidence for N/A steps", () => {
   const steps = Object.fromEntries(
-    REMOTE_IDENTITY_STEP_NAMES.map((name) => [name, { status: "pending" }]),
+    REMOTE_IDENTITY_STEP_NAMES.map((name) => [name, { status: "pending" }])
   );
   steps.installCopilot = { status: "not-applicable", evidence: "agent-not-installed" };
   const raw = {
@@ -611,18 +642,23 @@ test("identity transaction is layout-bound and requires evidence for N/A steps",
     previousExpiresAt: 901000,
     steps,
   };
-  assert.ok(sanitizeIdentityTxn(raw, {
-    runtimeMode: "account-default",
-    runtimeKey: "account-default",
-    layoutVersion: REMOTE_LAYOUT_VERSION,
-  }));
+  assert.ok(
+    sanitizeIdentityTxn(raw, {
+      runtimeMode: "account-default",
+      runtimeKey: "account-default",
+      layoutVersion: REMOTE_LAYOUT_VERSION,
+    })
+  );
   const invalid = structuredClone(raw);
   invalid.steps.installCopilot = { status: "not-applicable" };
-  assert.equal(sanitizeIdentityTxn(invalid, {
-    runtimeMode: "account-default",
-    runtimeKey: "account-default",
-    layoutVersion: REMOTE_LAYOUT_VERSION,
-  }), null);
+  assert.equal(
+    sanitizeIdentityTxn(invalid, {
+      runtimeMode: "account-default",
+      runtimeKey: "account-default",
+      layoutVersion: REMOTE_LAYOUT_VERSION,
+    }),
+    null
+  );
 });
 
 test("runtime mode transaction is layout-bound, survives normalization, and rejects target drift", () => {
@@ -641,12 +677,14 @@ test("runtime mode transaction is layout-bound, survives normalization, and reje
   assert.equal(sanitizeRuntimeModeTxn({ ...txn, toKey: "../escape" }), null);
   assert.equal(sanitizeRuntimeModeTxn({ ...txn, phase: "invented" }), null);
   assert.equal(
-    sanitizeProfile(basicProfile({
-      runtimeMode: "profile-isolated",
-      runtimeKey: "different",
-      runtimeModeTxn: txn,
-    })).runtimeModeTxn,
-    undefined,
+    sanitizeProfile(
+      basicProfile({
+        runtimeMode: "profile-isolated",
+        runtimeKey: "different",
+        runtimeModeTxn: txn,
+      })
+    ).runtimeModeTxn,
+    undefined
   );
 });
 
@@ -656,21 +694,27 @@ test("normalizeRemoteSsh drops invalid profiles silently", () => {
   const cleaned = normalizeRemoteSsh({
     profiles: [
       basicProfile(),
-      { id: "bad-host", label: "x", host: "-evil", remoteForwardPort: 23333,
-        autoStartCodexMonitor: false, connectOnLaunch: false },
+      {
+        id: "bad-host",
+        label: "x",
+        host: "-evil",
+        remoteForwardPort: 23333,
+        autoStartCodexMonitor: false,
+        connectOnLaunch: false,
+      },
       basicProfile({ id: "p2", host: "pi2" }),
     ],
   });
   assert.equal(cleaned.profiles.length, 2);
-  assert.deepEqual(cleaned.profiles.map((p) => p.id), ["p1", "p2"]);
+  assert.deepEqual(
+    cleaned.profiles.map((p) => p.id),
+    ["p1", "p2"]
+  );
 });
 
 test("normalizeRemoteSsh dedups by id (first wins)", () => {
   const cleaned = normalizeRemoteSsh({
-    profiles: [
-      basicProfile({ id: "p1", host: "pi1" }),
-      basicProfile({ id: "p1", host: "pi2" }),
-    ],
+    profiles: [basicProfile({ id: "p1", host: "pi1" }), basicProfile({ id: "p1", host: "pi2" })],
   });
   assert.equal(cleaned.profiles.length, 1);
   assert.equal(cleaned.profiles[0].host, "pi1");
@@ -706,19 +750,27 @@ test("settings-actions: remoteSsh.add inserts new profile and returns commit", (
   const cmd = commandRegistry["remoteSsh.add"];
   const r = cmd(basicProfile(), { snapshot: { remoteSsh: { profiles: [] } } });
   assert.equal(r.status, "ok");
-  assert.deepEqual(r.commit.remoteSsh.profiles.map((p) => p.id), ["p1"]);
+  assert.deepEqual(
+    r.commit.remoteSsh.profiles.map((p) => p.id),
+    ["p1"]
+  );
 });
 
 test("settings-actions: remoteSsh.add cannot manufacture deployment ownership", () => {
   const cmd = commandRegistry["remoteSsh.add"];
-  const r = cmd(basicProfile({
-    lastDeployedAt: 12345,
-    managedDeployTargets: [{
-      host: "user@victim",
-      remoteForwardPort: 23333,
-      deployedAt: 12345,
-    }],
-  }), { snapshot: { remoteSsh: { profiles: [] } } });
+  const r = cmd(
+    basicProfile({
+      lastDeployedAt: 12345,
+      managedDeployTargets: [
+        {
+          host: "user@victim",
+          remoteForwardPort: 23333,
+          deployedAt: 12345,
+        },
+      ],
+    }),
+    { snapshot: { remoteSsh: { profiles: [] } } }
+  );
   assert.equal(r.status, "ok");
   assert.equal(r.commit.remoteSsh.profiles[0].lastDeployedAt, undefined);
   assert.equal(r.commit.remoteSsh.profiles[0].managedDeployTargets, undefined);
@@ -744,19 +796,29 @@ test("settings-actions: remoteSsh.add rejects duplicate id", () => {
 
 test("settings-actions: remoteSsh.add rejects invalid input", () => {
   const cmd = commandRegistry["remoteSsh.add"];
-  const r = cmd({ id: "bad", label: "x", host: "-evil",
-                  remoteForwardPort: 23333,
-                  autoStartCodexMonitor: false, connectOnLaunch: false },
-                { snapshot: { remoteSsh: { profiles: [] } } });
+  const r = cmd(
+    {
+      id: "bad",
+      label: "x",
+      host: "-evil",
+      remoteForwardPort: 23333,
+      autoStartCodexMonitor: false,
+      connectOnLaunch: false,
+    },
+    { snapshot: { remoteSsh: { profiles: [] } } }
+  );
   assert.equal(r.status, "error");
 });
 
 test("settings-actions: remoteSsh.forceRevoke all creates a schema-valid C transaction", () => {
   const cmd = commandRegistry["remoteSsh.forceRevoke"];
   const current = revocableProfile({ lastDeployedAt: 12345 });
-  const r = cmd({ id: "p1", mode: "all", confirmed: true }, {
-    snapshot: { remoteSsh: { profiles: [current] } },
-  });
+  const r = cmd(
+    { id: "p1", mode: "all", confirmed: true },
+    {
+      snapshot: { remoteSsh: { profiles: [current] } },
+    }
+  );
   const updated = r.commit.remoteSsh.profiles[0];
 
   assert.equal(r.status, "ok");
@@ -792,11 +854,14 @@ test("deployTargetFingerprint preserves non-default port", () => {
 
 test("deployTargetFingerprint normalizes empty optional strings to undefined", () => {
   const fp1 = deployTargetFingerprint({
-    host: "pi", remoteForwardPort: 23333,
-    identityFile: "", hostPrefix: "",
+    host: "pi",
+    remoteForwardPort: 23333,
+    identityFile: "",
+    hostPrefix: "",
   });
   const fp2 = deployTargetFingerprint({
-    host: "pi", remoteForwardPort: 23333,
+    host: "pi",
+    remoteForwardPort: 23333,
   });
   assert.equal(fp1.identityFile, undefined);
   assert.equal(fp1.hostPrefix, undefined);
@@ -838,11 +903,15 @@ test("deployTargetDrift detects each field change deterministically", () => {
 test("deployTargetDrift returns null when fingerprints match across normalization quirks", () => {
   // Same target, different surface representation.
   const a = deployTargetFingerprint({
-    host: "pi", port: 22, identityFile: "", hostPrefix: "",
+    host: "pi",
+    port: 22,
+    identityFile: "",
+    hostPrefix: "",
     remoteForwardPort: 23333,
   });
   const b = deployTargetFingerprint({
-    host: "pi", remoteForwardPort: 23333,
+    host: "pi",
+    remoteForwardPort: 23333,
   });
   assert.equal(deployTargetDrift(a, b), null);
 });
@@ -858,9 +927,12 @@ test("deployTargetFingerprint rejects nullish input", () => {
 test("settings-actions: remoteSsh.markDeployed stamps lastDeployedAt without touching other fields", () => {
   const cmd = commandRegistry["remoteSsh.markDeployed"];
   const original = basicProfile({ label: "Pi" });
-  const r = cmd({ id: "p1", deployedAt: 12345 }, {
-    snapshot: { remoteSsh: { installId: "a".repeat(64), profiles: [original] } },
-  });
+  const r = cmd(
+    { id: "p1", deployedAt: 12345 },
+    {
+      snapshot: { remoteSsh: { installId: "a".repeat(64), profiles: [original] } },
+    }
+  );
   assert.equal(r.status, "ok");
   assert.equal(r.commit.remoteSsh.installId, "a".repeat(64));
   assert.equal(r.commit.remoteSsh.profiles[0].lastDeployedAt, 12345);
@@ -871,17 +943,20 @@ test("settings-actions: remoteSsh.markDeployed stamps lastDeployedAt without tou
 
 test("settings-actions: remoteSsh.markDeployed can persist detected remote Node metadata", () => {
   const cmd = commandRegistry["remoteSsh.markDeployed"];
-  const r = cmd({
-    id: "p1",
-    deployedAt: 12345,
-    remoteNode: {
-      nodeBin: "/home/me/.nvm/versions/node/v22/bin/node",
-      version: "v22.1.0",
-      source: "shell:/bin/bash",
+  const r = cmd(
+    {
+      id: "p1",
+      deployedAt: 12345,
+      remoteNode: {
+        nodeBin: "/home/me/.nvm/versions/node/v22/bin/node",
+        version: "v22.1.0",
+        source: "shell:/bin/bash",
+      },
     },
-  }, {
-    snapshot: { remoteSsh: { profiles: [basicProfile()] } },
-  });
+    {
+      snapshot: { remoteSsh: { profiles: [basicProfile()] } },
+    }
+  );
   assert.equal(r.status, "ok");
   const profile = r.commit.remoteSsh.profiles[0];
   assert.equal(profile.lastDeployedAt, 12345);
@@ -891,8 +966,6 @@ test("settings-actions: remoteSsh.markDeployed can persist detected remote Node 
   assert.equal(profile.detectedRemoteNodeAt, 12345);
 });
 
-
-
 test("settings-actions: remoteSsh.markDeployed survives concurrent edit (lost-update fix)", () => {
   // Caller captures pre-deploy snapshot at T=0 with label "Pi".
   // T=10s: user edits label to "树莓派" via remoteSsh.update — settings-controller commits.
@@ -900,21 +973,30 @@ test("settings-actions: remoteSsh.markDeployed survives concurrent edit (lost-up
   // markDeployed reads CURRENT profile (label="树莓派"), not the stale snapshot.
   // Result: lastDeployedAt stamped, label edit survives.
   const cmd = commandRegistry["remoteSsh.markDeployed"];
-  const editedProfile = basicProfile({ label: "树莓派" });  // post-edit state
-  const r = cmd({ id: "p1", deployedAt: 12345 }, {
-    snapshot: { remoteSsh: { profiles: [editedProfile] } },
-  });
+  const editedProfile = basicProfile({ label: "树莓派" }); // post-edit state
+  const r = cmd(
+    { id: "p1", deployedAt: 12345 },
+    {
+      snapshot: { remoteSsh: { profiles: [editedProfile] } },
+    }
+  );
   assert.equal(r.status, "ok");
-  assert.equal(r.commit.remoteSsh.profiles[0].label, "树莓派",
-    "label edit must survive — markDeployed must not write a stale snapshot");
+  assert.equal(
+    r.commit.remoteSsh.profiles[0].label,
+    "树莓派",
+    "label edit must survive — markDeployed must not write a stale snapshot"
+  );
   assert.equal(r.commit.remoteSsh.profiles[0].lastDeployedAt, 12345);
 });
 
 test("settings-actions: remoteSsh.markDeployed noop when profile deleted mid-deploy", () => {
   const cmd = commandRegistry["remoteSsh.markDeployed"];
-  const r = cmd({ id: "p1", deployedAt: 12345 }, {
-    snapshot: { remoteSsh: { profiles: [] } },
-  });
+  const r = cmd(
+    { id: "p1", deployedAt: 12345 },
+    {
+      snapshot: { remoteSsh: { profiles: [] } },
+    }
+  );
   assert.equal(r.status, "ok");
   assert.equal(r.noop, true);
   assert.equal(r.reason, "profile_deleted");
@@ -923,13 +1005,13 @@ test("settings-actions: remoteSsh.markDeployed noop when profile deleted mid-dep
 
 test("settings-actions: remoteSsh.markDeployed noop when expectedTarget host drifted", () => {
   const cmd = commandRegistry["remoteSsh.markDeployed"];
-  const editedProfile = basicProfile({ host: "newpi.local" });  // user changed host mid-deploy
+  const editedProfile = basicProfile({ host: "newpi.local" }); // user changed host mid-deploy
   const r = cmd(
     {
       id: "p1",
       deployedAt: 12345,
       expectedTarget: {
-        host: "user@pi.local",  // pre-edit target — what we deployed to
+        host: "user@pi.local", // pre-edit target — what we deployed to
         port: undefined,
         identityFile: undefined,
         remoteForwardPort: 23333,
@@ -947,8 +1029,11 @@ test("settings-actions: remoteSsh.markDeployed noop when expectedTarget host dri
   assert.equal(r.commit.remoteSsh.installId, "a".repeat(64));
   assert.equal(r.commit.remoteSsh.profiles[0].lastDeployedAt, undefined);
   assert.equal(r.commit.remoteSsh.profiles[0].managedDeployTargets[0].host, "user@pi.local");
-  assert.equal(editedProfile.lastDeployedAt, undefined,
-    "profile must remain un-stamped when target drifted");
+  assert.equal(
+    editedProfile.lastDeployedAt,
+    undefined,
+    "profile must remain un-stamped when target drifted"
+  );
 });
 
 test("settings-actions: remoteSsh.markDeployed allows expectedTarget that fully matches", () => {
@@ -985,15 +1070,18 @@ test("settings-actions: remoteSsh.markDeployed validates inputs", () => {
 test("settings-actions: remoteSsh.markRemoteNode stamps detected node without touching other fields", () => {
   const cmd = commandRegistry["remoteSsh.markRemoteNode"];
   const original = basicProfile({ label: "Pi" });
-  const r = cmd({
-    id: "p1",
-    nodeBin: "/usr/local/bin/node",
-    version: "v20.10.0",
-    source: "path",
-    detectedAt: 555,
-  }, {
-    snapshot: { remoteSsh: { installId: "a".repeat(64), profiles: [original] } },
-  });
+  const r = cmd(
+    {
+      id: "p1",
+      nodeBin: "/usr/local/bin/node",
+      version: "v20.10.0",
+      source: "path",
+      detectedAt: 555,
+    },
+    {
+      snapshot: { remoteSsh: { installId: "a".repeat(64), profiles: [original] } },
+    }
+  );
   assert.equal(r.status, "ok");
   assert.equal(r.commit.remoteSsh.installId, "a".repeat(64));
   const profile = r.commit.remoteSsh.profiles[0];
@@ -1006,17 +1094,20 @@ test("settings-actions: remoteSsh.markRemoteNode stamps detected node without to
 
 test("settings-actions: remoteSsh.markRemoteNode noops when target drifted", () => {
   const cmd = commandRegistry["remoteSsh.markRemoteNode"];
-  const r = cmd({
-    id: "p1",
-    nodeBin: "/usr/local/bin/node",
-    detectedAt: 555,
-    expectedTarget: {
-      host: "old-host",
-      remoteForwardPort: 23333,
+  const r = cmd(
+    {
+      id: "p1",
+      nodeBin: "/usr/local/bin/node",
+      detectedAt: 555,
+      expectedTarget: {
+        host: "old-host",
+        remoteForwardPort: 23333,
+      },
     },
-  }, {
-    snapshot: { remoteSsh: { profiles: [basicProfile({ host: "new-host" })] } },
-  });
+    {
+      snapshot: { remoteSsh: { profiles: [basicProfile({ host: "new-host" })] } },
+    }
+  );
   assert.equal(r.status, "ok");
   assert.equal(r.noop, true);
   assert.equal(r.reason, "target_drift");
@@ -1028,14 +1119,17 @@ test("settings-actions: remoteSsh.markRemoteNode noops when target drifted", () 
 test("settings-actions: remoteSsh.update preserves lastDeployedAt when only cosmetic fields change", () => {
   const cmd = commandRegistry["remoteSsh.update"];
   const stamped = basicProfile({ label: "Pi", lastDeployedAt: 12345 });
-  const cosmeticEdit = basicProfile({ label: "树莓派" });  // only label changed
+  const cosmeticEdit = basicProfile({ label: "树莓派" }); // only label changed
   const r = cmd(cosmeticEdit, {
     snapshot: { remoteSsh: { profiles: [stamped] } },
   });
   assert.equal(r.status, "ok");
   assert.equal(r.commit.remoteSsh.profiles[0].label, "树莓派");
-  assert.equal(r.commit.remoteSsh.profiles[0].lastDeployedAt, 12345,
-    "cosmetic edit must keep deploy stamp");
+  assert.equal(
+    r.commit.remoteSsh.profiles[0].lastDeployedAt,
+    12345,
+    "cosmetic edit must keep deploy stamp"
+  );
 });
 
 test("settings-actions: remoteSsh.update preserves isolated runtime identity and evidence when UI omits hidden fields", () => {
@@ -1115,18 +1209,22 @@ test("settings-actions: remoteSsh.update ignores renderer-supplied deployment ow
   const forgedEdit = basicProfile({
     label: "树莓派",
     lastDeployedAt: 99999,
-    managedDeployTargets: [{
-      host: "user@victim",
-      remoteForwardPort: 23333,
-      deployedAt: 99999,
-    }],
+    managedDeployTargets: [
+      {
+        host: "user@victim",
+        remoteForwardPort: 23333,
+        deployedAt: 99999,
+      },
+    ],
   });
   const r = cmd(forgedEdit, {
     snapshot: { remoteSsh: { profiles: [current] } },
   });
   const profile = r.commit.remoteSsh.profiles[0];
   assert.equal(profile.lastDeployedAt, 12345);
-  assert.deepEqual(profile.managedDeployTargets, [{ ...owned, chainStatusline: false, tunnelMode: "reverse" }]);
+  assert.deepEqual(profile.managedDeployTargets, [
+    { ...owned, chainStatusline: false, tunnelMode: "reverse" },
+  ]);
 
   const fresh = cmd(forgedEdit, {
     snapshot: { remoteSsh: { profiles: [basicProfile()] } },
@@ -1159,14 +1257,17 @@ test("settings-actions: remoteSsh.update preserves detected remote Node on cosme
 test("settings-actions: remoteSsh.update CLEARS lastDeployedAt when host changes (target drift)", () => {
   const cmd = commandRegistry["remoteSsh.update"];
   const stamped = basicProfile({ host: "pi", lastDeployedAt: 12345 });
-  const targetEdit = basicProfile({ host: "newpi" });  // host changed
+  const targetEdit = basicProfile({ host: "newpi" }); // host changed
   const r = cmd(targetEdit, {
     snapshot: { remoteSsh: { profiles: [stamped] } },
   });
   assert.equal(r.status, "ok");
   assert.equal(r.commit.remoteSsh.profiles[0].host, "newpi");
-  assert.equal(r.commit.remoteSsh.profiles[0].lastDeployedAt, undefined,
-    "host change must clear deploy stamp (UI re-warns 'never deployed')");
+  assert.equal(
+    r.commit.remoteSsh.profiles[0].lastDeployedAt,
+    undefined,
+    "host change must clear deploy stamp (UI re-warns 'never deployed')"
+  );
 });
 
 test("settings-actions: active serialized transport blocks target and transport-mode edits", () => {
@@ -1182,7 +1283,10 @@ test("settings-actions: active serialized transport blocks target and transport-
   const modeEdit = cmd(basicProfile({ host: "pi", sshTransportMode: "serialized" }), deps);
   assert.equal(modeEdit.status, "error");
   assert.equal(modeEdit.reason, "serialized_transport_busy");
-  const labelEdit = cmd(basicProfile({ host: "pi", label: "Cosmetic", sshTransportMode: "auto" }), deps);
+  const labelEdit = cmd(
+    basicProfile({ host: "pi", label: "Cosmetic", sshTransportMode: "auto" }),
+    deps
+  );
   assert.equal(labelEdit.status, "ok");
 });
 
@@ -1218,11 +1322,13 @@ test("settings-actions: A to B to A port edits never revive historical deploymen
     lastDeployedAt: 12345,
     remoteHome: "/home/user",
     routingNonce: "a".repeat(32),
-    managedDeployTargets: [{
-      host: "user@pi.local",
-      remoteForwardPort: 23333,
-      deployedAt: 12345,
-    }],
+    managedDeployTargets: [
+      {
+        host: "user@pi.local",
+        remoteForwardPort: 23333,
+        deployedAt: 12345,
+      },
+    ],
   });
   const movedToB = cmd(basicProfile({ remoteForwardPort: 23334 }), {
     snapshot: { remoteSsh: { profiles: [deployedA] } },
@@ -1236,8 +1342,11 @@ test("settings-actions: A to B to A port edits never revive historical deploymen
   }).commit.remoteSsh.profiles[0];
   assert.equal(movedBackToA.lastDeployedAt, undefined);
   assert.equal(movedBackToA.remoteHome, undefined);
-  assert.equal(movedBackToA.managedDeployTargets.length, 1,
-    "historical ownership remains cleanup-only and must not restore active deployment evidence");
+  assert.equal(
+    movedBackToA.managedDeployTargets.length,
+    1,
+    "historical ownership remains cleanup-only and must not restore active deployment evidence"
+  );
 });
 
 test("settings-actions: remoteSsh.update preserves lastDeployedAt when prev had port:22 and edit omits port (UI default-omit case)", () => {
@@ -1247,14 +1356,17 @@ test("settings-actions: remoteSsh.update preserves lastDeployedAt when prev had 
   // pure label edit.
   const cmd = commandRegistry["remoteSsh.update"];
   const stamped = basicProfile({ port: 22, label: "Pi", lastDeployedAt: 12345 });
-  const cosmeticEditNoPort = basicProfile({ label: "树莓派" });  // port omitted entirely
+  const cosmeticEditNoPort = basicProfile({ label: "树莓派" }); // port omitted entirely
   delete cosmeticEditNoPort.port;
   const r = cmd(cosmeticEditNoPort, {
     snapshot: { remoteSsh: { profiles: [stamped] } },
   });
   assert.equal(r.status, "ok");
-  assert.equal(r.commit.remoteSsh.profiles[0].lastDeployedAt, 12345,
-    "port 22 ≡ port undefined must not trip target drift");
+  assert.equal(
+    r.commit.remoteSsh.profiles[0].lastDeployedAt,
+    12345,
+    "port 22 ≡ port undefined must not trip target drift"
+  );
 });
 
 test("settings-actions: remoteSsh.markDeployed treats expectedTarget.port=22 same as missing", () => {
@@ -1274,8 +1386,7 @@ test("settings-actions: remoteSsh.markDeployed treats expectedTarget.port=22 sam
     { snapshot: { remoteSsh: { profiles: [profile] } } }
   );
   assert.equal(r.status, "ok");
-  assert.equal(r.noop, undefined,
-    "port-22 vs undefined must not be considered drift");
+  assert.equal(r.noop, undefined, "port-22 vs undefined must not be considered drift");
   assert.equal(r.commit.remoteSsh.profiles[0].lastDeployedAt, 99999);
 });
 
@@ -1286,17 +1397,19 @@ test("settings-actions: remoteSsh.update preserves lastDeployedAt when toggling 
   const r = cmd(toggle, {
     snapshot: { remoteSsh: { profiles: [stamped] } },
   });
-  assert.equal(r.commit.remoteSsh.profiles[0].lastDeployedAt, 12345,
-    "agent toggle is not a deploy target change");
+  assert.equal(
+    r.commit.remoteSsh.profiles[0].lastDeployedAt,
+    12345,
+    "agent toggle is not a deploy target change"
+  );
 });
 
 test("settings-actions: remoteSsh.update overwrites existing profile + preserves createdAt", () => {
   const cmd = commandRegistry["remoteSsh.update"];
   const original = basicProfile({ createdAt: 12345 });
-  const r = cmd(
-    basicProfile({ host: "newhost" }),
-    { snapshot: { remoteSsh: { profiles: [original] } } }
-  );
+  const r = cmd(basicProfile({ host: "newhost" }), {
+    snapshot: { remoteSsh: { profiles: [original] } },
+  });
   assert.equal(r.status, "ok");
   assert.equal(r.commit.remoteSsh.profiles[0].host, "newhost");
   // createdAt preserved (caller didn't pass a new one).
@@ -1343,18 +1456,20 @@ test("settings-actions: remoteSsh.delete rejects an active identity transaction"
   const r = cmd("p1", {
     snapshot: {
       remoteSsh: {
-        profiles: [basicProfile({
-          identityTxn: {
-            runtimeKey: "account-default",
-            layoutVersion: 1,
-            phase: "rotating",
-            fromNonce: null,
-            toNonce: "b".repeat(32),
-            startedAt: 1,
-            previousExpiresAt: 100,
-            steps: {},
-          },
-        })],
+        profiles: [
+          basicProfile({
+            identityTxn: {
+              runtimeKey: "account-default",
+              layoutVersion: 1,
+              phase: "rotating",
+              fromNonce: null,
+              toNonce: "b".repeat(32),
+              startedAt: 1,
+              previousExpiresAt: 100,
+              steps: {},
+            },
+          }),
+        ],
       },
     },
   });
@@ -1423,6 +1538,7 @@ test("real controller: remoteSsh.forceRevoke all persists a schema-valid C trans
 
 test("real controller: update + markDeployed serialize via shared lockKey", async () => {
   const { createSettingsController } = require("../src/settings-controller");
+  // biome-ignore lint/suspicious/noShadow: pre-existing
   const path = require("path");
   const fs = require("fs");
   const os = require("os");
@@ -1452,17 +1568,26 @@ test("real controller: update + markDeployed serialize via shared lockKey", asyn
     assert.equal(updateRes.status, "ok");
     assert.equal(stampRes.status, "ok");
     const finalProfiles = ctrl.getSnapshot().remoteSsh.profiles;
-    assert.equal(finalProfiles[0].label, "树莓派",
-      "update's label edit must survive — lockKey serialization makes markDeployed read post-update snapshot");
-    assert.equal(finalProfiles[0].lastDeployedAt, 99999,
-      "markDeployed must apply (since target didn't drift)");
+    assert.equal(
+      finalProfiles[0].label,
+      "树莓派",
+      "update's label edit must survive — lockKey serialization makes markDeployed read post-update snapshot"
+    );
+    assert.equal(
+      finalProfiles[0].lastDeployedAt,
+      99999,
+      "markDeployed must apply (since target didn't drift)"
+    );
   } finally {
-    try { fs.unlinkSync(tmp); } catch {}
+    try {
+      fs.unlinkSync(tmp);
+    } catch {}
   }
 });
 
 test("real controller: delete + markDeployed serialize (no resurrected profile)", async () => {
   const { createSettingsController } = require("../src/settings-controller");
+  // biome-ignore lint/suspicious/noShadow: pre-existing
   const path = require("path");
   const fs = require("fs");
   const os = require("os");
@@ -1494,56 +1619,87 @@ test("real controller: delete + markDeployed serialize (no resurrected profile)"
     assert.equal(stampRes.noop, true);
     assert.equal(stampRes.reason, "profile_deleted");
     const finalProfiles = ctrl.getSnapshot().remoteSsh.profiles;
-    assert.equal(finalProfiles.length, 0,
-      "delete must win — no resurrected profile");
+    assert.equal(finalProfiles.length, 0, "delete must win — no resurrected profile");
   } finally {
-    try { fs.unlinkSync(tmp); } catch {}
+    try {
+      fs.unlinkSync(tmp);
+    } catch {}
   }
 });
 
 test("DSH remote: dshInstalled lives on Windows deployment targets only", () => {
   const win = sanitizeManagedDeployTarget({
-    host: "user@pc", remotePlatform: "win32", deployedAt: 12345,
-    profileId: "p1", installId: "a".repeat(64), remoteHome: "C:\\Users\\pc",
+    host: "user@pc",
+    remotePlatform: "win32",
+    deployedAt: 12345,
+    profileId: "p1",
+    installId: "a".repeat(64),
+    remoteHome: "C:\\Users\\pc",
     dshInstalled: true,
   });
   assert.equal(win.dshInstalled, true);
   const posix = sanitizeManagedDeployTarget({
-    host: "user@pi", remotePlatform: "posix", deployedAt: 12345,
-    profileId: "p1", installId: "a".repeat(64), remoteHome: "/home/user",
+    host: "user@pi",
+    remotePlatform: "posix",
+    deployedAt: 12345,
+    profileId: "p1",
+    installId: "a".repeat(64),
+    remoteHome: "/home/user",
     dshInstalled: true,
   });
   assert.equal("dshInstalled" in posix, false);
   const falseValue = sanitizeManagedDeployTarget({
-    host: "user@pc", remotePlatform: "win32", deployedAt: 12345,
-    profileId: "p1", installId: "a".repeat(64), remoteHome: "C:\\Users\\pc",
+    host: "user@pc",
+    remotePlatform: "win32",
+    deployedAt: 12345,
+    profileId: "p1",
+    installId: "a".repeat(64),
+    remoteHome: "C:\\Users\\pc",
     dshInstalled: false,
   });
   assert.equal("dshInstalled" in falseValue, false);
-  assert.equal(deployTargetFingerprint({ ...basicProfile(), dshInstalled: true }).dshInstalled, true);
+  assert.equal(
+    deployTargetFingerprint({ ...basicProfile(), dshInstalled: true }).dshInstalled,
+    true
+  );
   assert.equal(deployTargetFingerprint(basicProfile()).dshInstalled, undefined);
 });
 
 test("DSH remote: markDeployed persists dshInstalled on the Windows target and keeps the lock", () => {
   const target = {
-    host: "user@pc", port: 22, remoteForwardPort: 23333,
-    remotePlatform: "win32", dshInstalled: true,
-    runtimeMode: "account-default", runtimeKey: "account-default", layoutVersion: 1,
+    host: "user@pc",
+    port: 22,
+    remoteForwardPort: 23333,
+    remotePlatform: "win32",
+    dshInstalled: true,
+    runtimeMode: "account-default",
+    runtimeKey: "account-default",
+    layoutVersion: 1,
   };
   const cmd = commandRegistry["remoteSsh.markDeployed"];
   assert.equal(cmd.lockKey, "remoteSsh");
-  const r = cmd({
-    id: "p1", deployedAt: 12345, remotePlatform: "win32",
-    expectedTarget: target,
-    installId: "a".repeat(64), remoteHome: "C:\\Users\\pc",
-    remoteNode: { nodeBin: "C:\\Node\\node.exe", version: "v22.0.0", source: "discovery" },
-  }, { snapshot: { remoteSsh: { profiles: [{ ...basicProfile({ host: "user@pc" }), id: "p1" }] } } });
+  const r = cmd(
+    {
+      id: "p1",
+      deployedAt: 12345,
+      remotePlatform: "win32",
+      expectedTarget: target,
+      installId: "a".repeat(64),
+      remoteHome: "C:\\Users\\pc",
+      remoteNode: { nodeBin: "C:\\Node\\node.exe", version: "v22.0.0", source: "discovery" },
+    },
+    { snapshot: { remoteSsh: { profiles: [{ ...basicProfile({ host: "user@pc" }), id: "p1" }] } } }
+  );
   assert.equal(r.status, "ok", JSON.stringify(r));
   assert.equal(r.commit.remoteSsh.profiles[0].managedDeployTargets[0].dshInstalled, true);
 
-  const updated = commandRegistry["remoteSsh.update"]({
-    ...r.commit.remoteSsh.profiles[0], label: "Renamed",
-  }, { snapshot: r.commit });
+  const updated = commandRegistry["remoteSsh.update"](
+    {
+      ...r.commit.remoteSsh.profiles[0],
+      label: "Renamed",
+    },
+    { snapshot: r.commit }
+  );
   assert.equal(updated.status, "ok");
   assert.equal(updated.commit.remoteSsh.profiles[0].label, "Renamed");
   assert.equal(updated.commit.remoteSsh.profiles[0].managedDeployTargets[0].dshInstalled, true);
@@ -1557,16 +1713,28 @@ test("PR #1366 follow-up: raw tunnel values and serialized combinations are reje
       });
       assert.equal(result.status, "error", `${action}:${tunnelMode}`);
     }
-    assert.equal(commandRegistry[action](basicProfile({ tunnelMode: "stdio", sshTransportMode: "serialized" }), {
-      snapshot: { remoteSsh: { profiles: action.endsWith("update") ? [basicProfile()] : [] } },
-    }).status, "error");
+    assert.equal(
+      commandRegistry[action](
+        basicProfile({ tunnelMode: "stdio", sshTransportMode: "serialized" }),
+        {
+          snapshot: { remoteSsh: { profiles: action.endsWith("update") ? [basicProfile()] : [] } },
+        }
+      ).status,
+      "error"
+    );
   }
-  assert.equal(validateProfile(basicProfile({ tunnelMode: "stdio", sshTransportMode: "serialized" })).status, "error");
+  assert.equal(
+    validateProfile(basicProfile({ tunnelMode: "stdio", sshTransportMode: "serialized" })).status,
+    "error"
+  );
   assert.equal(commandRegistry["remoteSsh.setTunnelMode"], undefined);
 });
 
 test("PR #1366 follow-up: mode changes invalidate deployment in both directions and respect the busy gate", () => {
-  for (const [before, after] of [["reverse", "stdio"], ["stdio", "reverse"]]) {
+  for (const [before, after] of [
+    ["reverse", "stdio"],
+    ["stdio", "reverse"],
+  ]) {
     const current = basicProfile({ tunnelMode: before, lastDeployedAt: 12345 });
     const payload = { ...current, tunnelMode: after };
     const deps = { snapshot: { remoteSsh: { profiles: [current] } } };
@@ -1574,19 +1742,37 @@ test("PR #1366 follow-up: mode changes invalidate deployment in both directions 
     assert.equal(result.status, "ok");
     assert.equal(result.commit.remoteSsh.profiles[0].tunnelMode, after);
     assert.equal(result.commit.remoteSsh.profiles[0].lastDeployedAt, undefined);
-    assert.equal(commandRegistry["remoteSsh.update"](payload, { ...deps, isRemoteSshTransportBusy: () => true }).status, "error");
+    assert.equal(
+      commandRegistry["remoteSsh.update"](payload, {
+        ...deps,
+        isRemoteSshTransportBusy: () => true,
+      }).status,
+      "error"
+    );
   }
-  assert.equal(deployTargetDrift(deployTargetFingerprint(basicProfile()), deployTargetFingerprint(basicProfile({ tunnelMode: "reverse" }))), null);
-  assert.equal(remoteOwnershipDomainKey(basicProfile()), remoteOwnershipDomainKey(basicProfile({ tunnelMode: "stdio" })));
+  assert.equal(
+    deployTargetDrift(
+      deployTargetFingerprint(basicProfile()),
+      deployTargetFingerprint(basicProfile({ tunnelMode: "reverse" }))
+    ),
+    null
+  );
+  assert.equal(
+    remoteOwnershipDomainKey(basicProfile()),
+    remoteOwnershipDomainKey(basicProfile({ tunnelMode: "stdio" }))
+  );
 });
 
 test("PR #1366 follow-up: deployment stamps preserve current mode and retain historical deployment mode", () => {
   const oldTarget = basicProfile({ tunnelMode: "stdio", host: "user@old-host" });
   const current = basicProfile({ tunnelMode: "reverse" });
   const mark = commandRegistry["remoteSsh.markDeployed"];
-  const result = mark({ id: "p1", deployedAt: 12345, expectedTarget: oldTarget, tunnelMode: "stdio" }, {
-    snapshot: { remoteSsh: { profiles: [current] } },
-  });
+  const result = mark(
+    { id: "p1", deployedAt: 12345, expectedTarget: oldTarget, tunnelMode: "stdio" },
+    {
+      snapshot: { remoteSsh: { profiles: [current] } },
+    }
+  );
   assert.equal(result.reason, "target_drift");
   const saved = result.commit.remoteSsh.profiles[0];
   assert.equal(saved.tunnelMode, "reverse");
@@ -1594,9 +1780,12 @@ test("PR #1366 follow-up: deployment stamps preserve current mode and retain his
   assert.equal(saved.managedDeployTargets[0].tunnelMode, "stdio");
   const normalized = normalizeRemoteSsh(result.commit.remoteSsh).profiles[0];
   assert.equal(normalized.managedDeployTargets[0].tunnelMode, "stdio");
-  const matching = mark({ id: "p1", deployedAt: 12345, expectedTarget: current, tunnelMode: "stdio" }, {
-    snapshot: { remoteSsh: { profiles: [current] } },
-  }).commit.remoteSsh.profiles[0];
+  const matching = mark(
+    { id: "p1", deployedAt: 12345, expectedTarget: current, tunnelMode: "stdio" },
+    {
+      snapshot: { remoteSsh: { profiles: [current] } },
+    }
+  ).commit.remoteSsh.profiles[0];
   assert.equal(matching.tunnelMode, "reverse");
   assert.equal(matching.lastDeployedAt, 12345);
 });
@@ -1604,9 +1793,14 @@ test("PR #1366 follow-up: deployment stamps preserve current mode and retain his
 test("PR #1366 follow-up: a mode edit during deployment records ownership without stamping the new mode", () => {
   const before = basicProfile({ tunnelMode: "stdio" });
   const current = { ...before, tunnelMode: "reverse" };
-  const result = commandRegistry["remoteSsh.markDeployed"]({
-    id: current.id, deployedAt: 12345, expectedTarget: deployTargetFingerprint(before),
-  }, { snapshot: { remoteSsh: { profiles: [current] } } });
+  const result = commandRegistry["remoteSsh.markDeployed"](
+    {
+      id: current.id,
+      deployedAt: 12345,
+      expectedTarget: deployTargetFingerprint(before),
+    },
+    { snapshot: { remoteSsh: { profiles: [current] } } }
+  );
   assert.equal(result.targetDrift, "tunnelMode");
   assert.equal(result.commit.remoteSsh.profiles[0].lastDeployedAt, undefined);
   assert.equal(result.commit.remoteSsh.profiles[0].tunnelMode, "reverse");

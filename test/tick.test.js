@@ -16,12 +16,10 @@ function cloneTheme(theme) {
 function loadTickWithScreen(getCursorScreenPoint) {
   const electronPath = require.resolve("electron");
   const tickPath = require.resolve("../src/tick");
-  const previousElectron = Object.prototype.hasOwnProperty.call(require.cache, electronPath)
+  const previousElectron = Object.hasOwn(require.cache, electronPath)
     ? require.cache[electronPath]
     : null;
-  const previousTick = Object.prototype.hasOwnProperty.call(require.cache, tickPath)
-    ? require.cache[tickPath]
-    : null;
+  const previousTick = Object.hasOwn(require.cache, tickPath) ? require.cache[tickPath] : null;
 
   require.cache[electronPath] = {
     id: electronPath,
@@ -49,9 +47,15 @@ function makeCtx(theme, statesSeen) {
     theme,
     win: {
       setIgnoreMouseEvents() {},
-      isDestroyed() { return false; },
-      isVisible() { return true; },
-      getBounds() { return { x: 0, y: 0, width: 120, height: 120 }; },
+      isDestroyed() {
+        return false;
+      },
+      isVisible() {
+        return true;
+      },
+      getBounds() {
+        return { x: 0, y: 0, width: 120, height: 120 };
+      },
     },
     currentState: "idle",
     currentSvg: theme.states.idle[0],
@@ -68,8 +72,12 @@ function makeCtx(theme, statesSeen) {
     startupRecoveryActive: false,
     sendToRenderer() {},
     sendToHitWin() {},
-    getHitRectScreen() { return { left: 0, top: 0, right: 120, bottom: 120 }; },
-    getObjRect() { return { x: 20, y: 20, w: 60, h: 60 }; },
+    getHitRectScreen() {
+      return { left: 0, top: 0, right: 120, bottom: 120 };
+    },
+    getObjRect() {
+      return { x: 20, y: 20, w: 60, h: 60 };
+    },
     setState(state) {
       statesSeen.push(state);
       this.currentState = state;
@@ -122,9 +130,15 @@ describe("tick idle activity coordination", () => {
     ctx.isVisualGenerationCurrent = (value) => value === generation;
     ctx.idleActivity = {
       isAnimating: () => playing,
-      tick: () => { activityTicks++; },
-      noteIdleEntered: () => { idleEntries++; },
-      cancel: () => { cancels++; },
+      tick: () => {
+        activityTicks++;
+      },
+      noteIdleEntered: () => {
+        idleEntries++;
+      },
+      cancel: () => {
+        cancels++;
+      },
     };
   });
 
@@ -167,7 +181,11 @@ describe("tick idle activity coordination", () => {
     playing = true;
     ctx.forceEyeResend = true;
     let roamTicks = 0;
-    ctx.roam = { tick() { roamTicks++; } };
+    ctx.roam = {
+      tick() {
+        roamTicks++;
+      },
+    };
     start();
     advance(1000);
     assert.deepStrictEqual(calls, []);
@@ -325,7 +343,9 @@ describe("optional mini hover visuals", () => {
       const theme = cloneTheme(_defaultTheme);
       const { ctx, slides } = start(theme, "mini-idle");
       let cancelled = 0;
-      ctx.cancelPendingMiniPeek = () => { cancelled++; };
+      ctx.cancelPendingMiniPeek = () => {
+        cancelled++;
+      };
       ctx[blocker] = true;
       mock.timers.tick(60);
       assert.equal(cancelled, 1, blocker);
@@ -416,7 +436,9 @@ describe("tick mini hover", () => {
     ctx = makeCtx(theme, statesSeen);
     ctx.miniMode = true;
     ctx.currentState = "mini-idle";
-    ctx.miniPeekIn = () => { peekInCalls++; };
+    ctx.miniPeekIn = () => {
+      peekInCalls++;
+    };
 
     tickApi = loader.initTick(ctx);
     tickApi.startMainTick();
@@ -435,7 +457,9 @@ describe("tick mini hover", () => {
     ctx.miniMode = true;
     ctx.currentState = "mini-idle";
     ctx.getHitRectScreen = () => ({ left: 0, top: 0, right: 100, bottom: 120 });
-    ctx.miniPeekIn = () => { peekInCalls++; };
+    ctx.miniPeekIn = () => {
+      peekInCalls++;
+    };
 
     tickApi = loader.initTick(ctx);
     tickApi.startMainTick();
@@ -455,7 +479,9 @@ describe("tick mini hover", () => {
     ctx.miniMode = true;
     ctx.currentState = "mini-peek";
     ctx.mouseOverPet = true;
-    ctx.miniPeekOut = () => { peekOutCalls++; };
+    ctx.miniPeekOut = () => {
+      peekOutCalls++;
+    };
 
     tickApi = loader.initTick(ctx);
     tickApi.startMainTick();
@@ -660,7 +686,11 @@ describe("tick eye tracking preference (#1276)", () => {
     ctx.eyeTrackingEnabled = false;
     tickApi.handleEyeTrackingPreferenceChange(false);
     assert.deepStrictEqual(channels.eyeMoves[channels.eyeMoves.length - 1], [0, 0]);
-    assert.deepStrictEqual(channels.pointers[channels.pointers.length - 1], { x: 0, y: 0, inside: false });
+    assert.deepStrictEqual(channels.pointers[channels.pointers.length - 1], {
+      x: 0,
+      y: 0,
+      inside: false,
+    });
 
     cursor = { x: 301, y: 301 };
     mock.timers.tick(100);
@@ -771,8 +801,14 @@ describe("tick adaptive polling", () => {
 
     for (let elapsed = 0; elapsed < 10000; elapsed += 100) mock.timers.tick(100);
 
-    assert.ok(cursorCalls >= 9, `expected at least 9 polls in 10s while paused, got ${cursorCalls}`);
-    assert.ok(cursorCalls <= 11, `expected at most 11 polls in 10s while paused, got ${cursorCalls}`);
+    assert.ok(
+      cursorCalls >= 9,
+      `expected at least 9 polls in 10s while paused, got ${cursorCalls}`
+    );
+    assert.ok(
+      cursorCalls <= 11,
+      `expected at most 11 polls in 10s while paused, got ${cursorCalls}`
+    );
   });
 
   it("keeps non-paused idle polling materially above the low-power paused rate", () => {
@@ -784,7 +820,10 @@ describe("tick adaptive polling", () => {
 
     for (let elapsed = 0; elapsed < 10000; elapsed += 100) mock.timers.tick(100);
 
-    assert.ok(cursorCalls > 30, `expected more than 30 polls in 10s while not paused, got ${cursorCalls}`);
+    assert.ok(
+      cursorCalls > 30,
+      `expected more than 30 polls in 10s while not paused, got ${cursorCalls}`
+    );
   });
 
   it("uses a bounded low-power polling rate for mini-idle", () => {
@@ -801,7 +840,10 @@ describe("tick adaptive polling", () => {
     mock.timers.tick(10000);
 
     assert.ok(cursorCalls > 0);
-    assert.ok(cursorCalls <= 6, `expected at most 6 polls in 10s while mini-idle paused, got ${cursorCalls}`);
+    assert.ok(
+      cursorCalls <= 6,
+      `expected at most 6 polls in 10s while mini-idle paused, got ${cursorCalls}`
+    );
   });
 
   it("does not throttle mini-peek with the low-power paused idle delay", () => {
@@ -962,7 +1004,9 @@ describe("tick adaptive polling", () => {
 
     ctx = makeCtx(theme, statesSeen);
     Object.defineProperty(ctx, "forceEyeResend", {
-      get() { return forceEyeResend; },
+      get() {
+        return forceEyeResend;
+      },
       set(value) {
         forceEyeResend = !!value;
         if (forceEyeResend) {
@@ -973,7 +1017,9 @@ describe("tick adaptive polling", () => {
       configurable: true,
     });
     Object.defineProperty(ctx, "forceEyeResendBoostUntil", {
-      get() { return forceEyeResendBoostUntil; },
+      get() {
+        return forceEyeResendBoostUntil;
+      },
       configurable: true,
     });
     ctx.sendToRenderer = (channel, ...args) => {
@@ -1105,13 +1151,16 @@ describe("tick spin detection (dizzy gesture)", () => {
     const a = 0.3;
     const b = 2.3; // ~2 rad swing, well under PI so nothing wraps
     for (let i = 0; i < 40; i++) {
-      const angle = (i % 2 === 0) ? a : b;
+      const angle = i % 2 === 0 ? a : b;
       cursor.x = cx + R * Math.cos(angle);
       cursor.y = cy + R * Math.sin(angle);
       mock.timers.tick(100);
     }
 
-    assert.ok(!statesSeen.includes("dizzy"), `expected no dizzy, saw ${JSON.stringify(statesSeen)}`);
+    assert.ok(
+      !statesSeen.includes("dizzy"),
+      `expected no dizzy, saw ${JSON.stringify(statesSeen)}`
+    );
   });
 
   it("does NOT trigger from sub-pixel jitter near the center", () => {
@@ -1121,7 +1170,14 @@ describe("tick spin detection (dizzy gesture)", () => {
     tickApi.startMainTick();
 
     const { cx, cy } = eyeCenter(theme);
-    const jitter = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1]];
+    const jitter = [
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+      [0, -1],
+      [1, 1],
+      [-1, -1],
+    ];
     for (let i = 0; i < 40; i++) {
       const [dx, dy] = jitter[i % jitter.length];
       cursor.x = cx + dx;
@@ -1129,7 +1185,10 @@ describe("tick spin detection (dizzy gesture)", () => {
       mock.timers.tick(100);
     }
 
-    assert.ok(!statesSeen.includes("dizzy"), `expected no dizzy from jitter, saw ${JSON.stringify(statesSeen)}`);
+    assert.ok(
+      !statesSeen.includes("dizzy"),
+      `expected no dizzy from jitter, saw ${JSON.stringify(statesSeen)}`
+    );
   });
 
   it("does NOT trigger on themes without a dizzy state (Calico / Cloudling)", () => {
@@ -1143,7 +1202,10 @@ describe("tick spin detection (dizzy gesture)", () => {
     const { cx, cy } = eyeCenter(theme);
     circle(cx, cy, 40, 0, Math.PI / 6, 36);
 
-    assert.ok(!statesSeen.includes("dizzy"), `unsupported theme should stay idle, saw ${JSON.stringify(statesSeen)}`);
+    assert.ok(
+      !statesSeen.includes("dizzy"),
+      `unsupported theme should stay idle, saw ${JSON.stringify(statesSeen)}`
+    );
   });
 
   it("resets the meter after a pause so a broken-up gesture doesn't accumulate", () => {
@@ -1159,7 +1221,10 @@ describe("tick spin detection (dizzy gesture)", () => {
     for (let i = 0; i < 8; i++) mock.timers.tick(100); // 800ms pause, cursor held still
 
     circle(cx, cy, 40, 0, Math.PI / 6, 18); // another ~1.5 turns after the reset
-    assert.ok(!statesSeen.includes("dizzy"), `pause should reset the meter, saw ${JSON.stringify(statesSeen)}`);
+    assert.ok(
+      !statesSeen.includes("dizzy"),
+      `pause should reset the meter, saw ${JSON.stringify(statesSeen)}`
+    );
   });
 });
 
@@ -1193,7 +1258,9 @@ describe("tick free roam cancellation (#569)", () => {
     c.roamCancels = 0;
     c.roam = {
       enabled: true,
-      cancelRoam() { c.roamCancels += 1; },
+      cancelRoam() {
+        c.roamCancels += 1;
+      },
       tick() {},
     };
     return c;
@@ -1326,7 +1393,10 @@ describe("tick unattended roam sleep (#1202)", () => {
         statesSeen.push("idle-animation");
       }
       if (options && typeof options.onLogicalSettlement === "function") {
-        options.onLogicalSettlement({ status: "committed", visualGeneration: request.visualGeneration });
+        options.onLogicalSettlement({
+          status: "committed",
+          visualGeneration: request.visualGeneration,
+        });
       }
       return request;
     };
@@ -1336,7 +1406,11 @@ describe("tick unattended roam sleep (#1202)", () => {
     const stillSince = tickApi._mouseStillSince;
 
     for (let i = 0; i < 20 && statesSeen.length === 0; i++) mock.timers.tick(50);
-    assert.deepStrictEqual(statesSeen, ["idle-animation"], "the idle animation must start before roam interrupts it");
+    assert.deepStrictEqual(
+      statesSeen,
+      ["idle-animation"],
+      "the idle animation must start before roam interrupts it"
+    );
 
     ctx.currentState = "roam";
     tickApi.scheduleSoon(0);
@@ -1344,16 +1418,28 @@ describe("tick unattended roam sleep (#1202)", () => {
     ctx.currentState = "idle";
     tickApi.scheduleSoon(0);
     mock.timers.tick(1);
-    assert.equal(tickApi._mouseStillSince, stillSince, "the automatic walk must preserve the unattended period");
+    assert.equal(
+      tickApi._mouseStillSince,
+      stillSince,
+      "the automatic walk must preserve the unattended period"
+    );
 
     ctx.forceEyeResend = true;
     ctx.currentSvg = theme.states.idle[0];
     tickApi.scheduleSoon(0);
     mock.timers.tick(1);
-    assert.equal(ctx.forceEyeResend, false, "eye tracking must resume after the interrupted idle animation");
+    assert.equal(
+      ctx.forceEyeResend,
+      false,
+      "eye tracking must resume after the interrupted idle animation"
+    );
 
     for (let i = 0; i < 20; i++) mock.timers.tick(50);
-    assert.deepStrictEqual(statesSeen, ["idle-animation"], "the idle animation must stay consumed for this unattended period");
+    assert.deepStrictEqual(
+      statesSeen,
+      ["idle-animation"],
+      "the idle animation must stay consumed for this unattended period"
+    );
   });
 
   it("starts a fresh unattended period when another state returns to idle", () => {
@@ -1398,8 +1484,12 @@ describe("tick unattended roam sleep (#1202)", () => {
     ctx.currentState = "roam";
     ctx.roam = {
       enabled: true,
-      cancelRoam() { roamCancels.push(ctx.currentState); },
-      tick() { roamTicks++; },
+      cancelRoam() {
+        roamCancels.push(ctx.currentState);
+      },
+      tick() {
+        roamTicks++;
+      },
     };
     tickApi = loader.initTick(ctx);
     tickApi.startMainTick();
@@ -1410,7 +1500,10 @@ describe("tick unattended roam sleep (#1202)", () => {
     assert.equal(statesSeen.includes("yawning"), false, "the yawn still has its delayed entry");
     mock.timers.tick(250);
     assert.deepStrictEqual(statesSeen, ["yawning"]);
-    assert.ok(roamTicks > 0, "the idle tick must still service roam while the delayed yawn is pending");
+    assert.ok(
+      roamTicks > 0,
+      "the idle tick must still service roam while the delayed yawn is pending"
+    );
 
     // The next tick is outside idle, so no new roam may be started. The
     // actual roam module's queued callback is separately guarded by A3.
@@ -1510,7 +1603,9 @@ describe("tick default idle visual", () => {
 
       for (let i = 0; i < 20 && idleStateChanges().length === 0; i++) mock.timers.tick(50);
       assert.ok(idleStateChanges().length > 0);
-      assert.ok(["clawd-idle-look.svg", "clawd-idle-bubble.svg"].includes(idleStateChanges()[0][2]));
+      assert.ok(
+        ["clawd-idle-look.svg", "clawd-idle-bubble.svg"].includes(idleStateChanges()[0][2])
+      );
       mock.timers.tick(500);
       assert.strictEqual(idleStateChanges().at(-1)[2], "pool.apng");
     });
@@ -1540,7 +1635,7 @@ describe("tick default idle visual", () => {
     tickApi.startMainTick();
 
     for (let i = 0; i < 20 && idleStateChanges().length === 0; i++) mock.timers.tick(50);
-    mock.timers.tick(500);                              // duration starts at committed display
+    mock.timers.tick(500); // duration starts at committed display
 
     const changes = idleStateChanges();
     assert.deepStrictEqual(
@@ -1591,7 +1686,10 @@ describe("tick default idle visual", () => {
     // never recorded and bounds get polled every tick for that reason instead.
     ctx.getAssetPointerPayload = () => ({ x: 0.5, y: 0.5, inside: true });
     let boundsReads = 0;
-    ctx.getPetWindowBounds = () => { boundsReads++; return { x: 0, y: 0, width: 120, height: 120 }; };
+    ctx.getPetWindowBounds = () => {
+      boundsReads++;
+      return { x: 0, y: 0, width: 120, height: 120 };
+    };
     ctx.forceEyeResend = true;
     tickApi = loader.initTick(ctx);
     tickApi.startMainTick();
@@ -1600,7 +1698,11 @@ describe("tick default idle visual", () => {
     assert.strictEqual(ctx.forceEyeResend, false, "flag must be consumed on the first idle tick");
     const readsAfterFirstTick = boundsReads;
     for (let i = 0; i < 5; i++) mock.timers.tick(50);
-    assert.strictEqual(boundsReads, readsAfterFirstTick, "no per-tick bounds polling while resting still");
+    assert.strictEqual(
+      boundsReads,
+      readsAfterFirstTick,
+      "no per-tick bounds polling while resting still"
+    );
   });
 
   it("never picks the chosen file from the pool; skips when it is the only entry", () => {
@@ -1610,7 +1712,11 @@ describe("tick default idle visual", () => {
     tickApi.startMainTick();
 
     for (let i = 0; i < 10; i++) mock.timers.tick(100);
-    assert.deepStrictEqual(idleStateChanges(), [], "resting sprite must not be re-played as a pool pick");
+    assert.deepStrictEqual(
+      idleStateChanges(),
+      [],
+      "resting sprite must not be re-played as a pool pick"
+    );
   });
 
   it("mouse movement during a pool play reverts to the chosen visual", () => {
@@ -1619,8 +1725,8 @@ describe("tick default idle visual", () => {
     tickApi = loader.initTick(ctx);
     tickApi.startMainTick();
 
-    for (let i = 0; i < 8; i++) mock.timers.tick(50);   // trigger + play (long duration, no revert yet)
-    cursor = { x: 300, y: 260 };                        // wake mid-play
+    for (let i = 0; i < 8; i++) mock.timers.tick(50); // trigger + play (long duration, no revert yet)
+    cursor = { x: 300, y: 260 }; // wake mid-play
     for (let i = 0; i < 4; i++) mock.timers.tick(50);
 
     const changes = idleStateChanges();
@@ -1657,7 +1763,11 @@ describe("tick default idle visual", () => {
       mock.timers.tick(50);
     }
     const eyeMoves = rendererCalls.filter(([ch]) => ch === "eye-move");
-    assert.deepStrictEqual(eyeMoves, [], "eye tracking must stay off on a non-follow resting sprite");
+    assert.deepStrictEqual(
+      eyeMoves,
+      [],
+      "eye tracking must stay off on a non-follow resting sprite"
+    );
   });
 
   it("still eye-tracks when the choice is unset (follow sprite)", () => {
@@ -1769,26 +1879,27 @@ describe("tick conditional idle easter eggs", () => {
 
   it("uses the reviewed 50% interval before the ordinary idle pool and returns naturally", () => {
     randomValues.push(0.499);
-    start(makeEggTheme({
-      idleAnimations: [{ file: "clawd-idle-look.svg", duration: 500 }],
-    }));
+    start(
+      makeEggTheme({
+        idleAnimations: [{ file: "clawd-idle-look.svg", duration: 500 }],
+      })
+    );
 
     advanceUntil(() => idleFiles().length === 1);
     assert.deepStrictEqual(idleFiles(), ["clawd-outlaw-bender.svg"]);
     assert.strictEqual(randomCalls, 1, "an egg hit must not also draw from the ordinary pool");
 
     mock.timers.tick(15000);
-    assert.deepStrictEqual(idleFiles(), [
-      "clawd-outlaw-bender.svg",
-      "clawd-idle-follow.svg",
-    ]);
+    assert.deepStrictEqual(idleFiles(), ["clawd-outlaw-bender.svg", "clawd-idle-follow.svg"]);
   });
 
   it("falls through to the ordinary pool on an egg miss", () => {
     randomValues.push(0.5, 0);
-    start(makeEggTheme({
-      idleAnimations: [{ file: "clawd-idle-look.svg", duration: 500 }],
-    }));
+    start(
+      makeEggTheme({
+        idleAnimations: [{ file: "clawd-idle-look.svg", duration: 500 }],
+      })
+    );
 
     advanceUntil(() => idleFiles().length === 1);
     assert.deepStrictEqual(idleFiles(), ["clawd-idle-look.svg"]);
@@ -1797,10 +1908,14 @@ describe("tick conditional idle easter eggs", () => {
 
   it("uses declaration-order cumulative probability intervals", () => {
     randomValues.push(0.5);
-    start(makeEggTheme({ eggs: [
-      { ...BENDER, chance: 0.5 },
-      { ...BENDER, file: "second-egg.svg", chance: 0.1 },
-    ] }));
+    start(
+      makeEggTheme({
+        eggs: [
+          { ...BENDER, chance: 0.5 },
+          { ...BENDER, file: "second-egg.svg", chance: 0.1 },
+        ],
+      })
+    );
 
     advanceUntil(() => idleFiles().length === 1);
     assert.deepStrictEqual(idleFiles(), ["second-egg.svg"]);
@@ -1826,7 +1941,11 @@ describe("tick conditional idle easter eggs", () => {
 
     cursor = { x: 80, y: 80 };
     mock.timers.tick(2000);
-    assert.strictEqual(randomCalls, 1, "cooldown eligibility must be checked before drawing probability");
+    assert.strictEqual(
+      randomCalls,
+      1,
+      "cooldown eligibility must be checked before drawing probability"
+    );
 
     mock.timers.tick(9000);
     cursor = { x: 90, y: 90 };
@@ -1834,10 +1953,7 @@ describe("tick conditional idle easter eggs", () => {
       () => idleFiles().filter((file) => file === "clawd-outlaw-bender.svg").length === 2,
       { limit: 2000 }
     );
-    assert.strictEqual(
-      idleFiles().filter((file) => file === "clawd-outlaw-bender.svg").length,
-      2
-    );
+    assert.strictEqual(idleFiles().filter((file) => file === "clawd-outlaw-bender.svg").length, 2);
     assert.strictEqual(randomCalls, 2);
   });
 
@@ -1857,10 +1973,7 @@ describe("tick conditional idle easter eggs", () => {
     mock.timers.tick(999);
     assert.deepStrictEqual(idleFiles(), ["clawd-outlaw-bender.svg"]);
     mock.timers.tick(1);
-    assert.deepStrictEqual(idleFiles(), [
-      "clawd-outlaw-bender.svg",
-      "clawd-idle-follow.svg",
-    ]);
+    assert.deepStrictEqual(idleFiles(), ["clawd-outlaw-bender.svg", "clawd-idle-follow.svg"]);
   });
 
   it("does not consume cooldown when the requested easter egg fails before display", () => {
@@ -1883,12 +1996,43 @@ describe("tick conditional idle easter eggs", () => {
   });
 
   for (const [label, configure] of [
-    ["renderer hidden", (c) => { c.win.isVisible = () => false; }],
-    ["low-power idle pause", (c) => { c.lowPowerIdlePaused = true; }],
-    ["drag lock", (c) => { c.dragLocked = true; }],
-    ["menu transition", (c) => { c.menuOpen = true; }],
-    ["mini mode", (c) => { c.miniMode = true; c.currentState = "mini-idle"; }],
-    ["roam", (c) => { c.currentState = "roam"; }],
+    [
+      "renderer hidden",
+      (c) => {
+        c.win.isVisible = () => false;
+      },
+    ],
+    [
+      "low-power idle pause",
+      (c) => {
+        c.lowPowerIdlePaused = true;
+      },
+    ],
+    [
+      "drag lock",
+      (c) => {
+        c.dragLocked = true;
+      },
+    ],
+    [
+      "menu transition",
+      (c) => {
+        c.menuOpen = true;
+      },
+    ],
+    [
+      "mini mode",
+      (c) => {
+        c.miniMode = true;
+        c.currentState = "mini-idle";
+      },
+    ],
+    [
+      "roam",
+      (c) => {
+        c.currentState = "roam";
+      },
+    ],
   ]) {
     it(`does not consume probability while ${label}`, () => {
       randomValues.push(0);

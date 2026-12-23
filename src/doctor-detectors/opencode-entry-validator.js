@@ -17,6 +17,9 @@ function isAbsoluteAnyPlatform(entry) {
 const FAMILY_SHARED_FILES = [
   ["..", "opencode-family-plugin", "core.mjs"],
   ["..", "opencode-family-plugin", "session-ids.mjs"],
+  ["..", "opencode-family-plugin", "runtime-transport.mjs"],
+  ["..", "opencode-family-plugin", "v1-factory.mjs"],
+  ["..", "opencode-family-plugin", "v2-factory.mjs"],
 ];
 
 function validateOpencodeEntry(entry, options = {}) {
@@ -82,7 +85,9 @@ function validateOpencodeEntry(entry, options = {}) {
 function hasNamedExport(source) {
   if (typeof source !== "string" || !source) return false;
   const stripped = source.replace(/\/\*[\s\S]*?\*\//g, "");
-  return /^[ \t]*export\s+(?!default\b)(?:const|let|var|function|class|async|\{|\*)/m.test(stripped);
+  return /^[ \t]*export\s+(?!default\b)(?:const|let|var|function|class|async|\{|\*)/m.test(
+    stripped
+  );
 }
 
 module.exports = { validateOpencodeEntry };

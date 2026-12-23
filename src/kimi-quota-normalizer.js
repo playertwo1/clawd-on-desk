@@ -27,7 +27,7 @@ function isPlainObject(value) {
 }
 
 function hasOwn(value, field) {
-  return Object.prototype.hasOwnProperty.call(value, field);
+  return Object.hasOwn(value, field);
 }
 
 function parseDecimal(value, field) {
@@ -35,9 +35,7 @@ function parseDecimal(value, field) {
     if (!Number.isFinite(value)) schemaError(`${field}-not-finite`);
     return value;
   }
-  if (typeof value !== "string"
-      || value.length > DECIMAL_MAX_LENGTH
-      || !DECIMAL_RE.test(value)) {
+  if (typeof value !== "string" || value.length > DECIMAL_MAX_LENGTH || !DECIMAL_RE.test(value)) {
     schemaError(`${field}-not-decimal`);
   }
   const parsed = Number(value);
@@ -76,7 +74,7 @@ function parseCandidate(value, capturedAt, windowMinutes) {
   }
   if (hasUsed && hasRemaining) {
     const tolerance = CONSISTENCY_RELATIVE_TOLERANCE * Math.max(1, Math.abs(limit));
-    if (Math.abs((used + remaining) - limit) > tolerance) {
+    if (Math.abs(used + remaining - limit) > tolerance) {
       schemaError("used-remaining-conflict");
     }
   }
@@ -121,15 +119,15 @@ function recognizedWindowMinutes(value) {
 }
 
 function equivalentCandidate(left, right) {
-  return left.bucket.resetAt === right.bucket.resetAt
-    && Math.abs(left.exactUsedPercent - right.exactUsedPercent) <= 1e-9;
+  return (
+    left.bucket.resetAt === right.bucket.resetAt &&
+    Math.abs(left.exactUsedPercent - right.exactUsedPercent) <= 1e-9
+  );
 }
 
 function normalizeKimiQuotaResponse(value, options = {}) {
   if (!isPlainObject(value)) schemaError("root-not-object");
-  const capturedAt = Number.isFinite(options.capturedAt)
-    ? Number(options.capturedAt)
-    : Date.now();
+  const capturedAt = Number.isFinite(options.capturedAt) ? Number(options.capturedAt) : Date.now();
   const out = {};
 
   if (hasOwn(value, "usage")) {

@@ -168,7 +168,7 @@ describe("ZCode hook PermissionRequest path", () => {
     assert.strictEqual(body.agent_pid, 202);
     // Suggestions are not forwarded to the bubble (qwen parity, later phase).
     assert.deepStrictEqual(body.permission_suggestions, []);
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(body, "state"), false);
+    assert.strictEqual(Object.hasOwn(body, "state"), false);
   });
 
   it("fails closed to the state path when the tool name is missing or unknown", async () => {

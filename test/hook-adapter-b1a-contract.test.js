@@ -5,10 +5,7 @@ const assert = require("node:assert");
 const path = require("node:path");
 
 const { createSpawnedHookHarness } = require("./helpers/spawned-hook");
-const {
-  CLAWD_HOOK_PID_HEADER,
-  CLAWD_PROCESS_INSTANCE_HEADER,
-} = require("../hooks/server-config");
+const { CLAWD_HOOK_PID_HEADER, CLAWD_PROCESS_INSTANCE_HEADER } = require("../hooks/server-config");
 
 const HOOKS_DIR = path.resolve(__dirname, "..", "hooks");
 const harness = createSpawnedHookHarness({ prefix: "clawd-b1a-hook-" });
@@ -109,7 +106,9 @@ describe("#694 B1a authoritative hook transport", { skip: process.platform !== "
       assert.strictEqual(result.status, 0, result.stderr);
       assert.strictEqual(result.stderr, "");
       assert.deepStrictEqual(result.spawns, []);
-      const post = result.attempts.find((attempt) => attempt.kind === "request" && attempt.path === entry.path);
+      const post = result.attempts.find(
+        (attempt) => attempt.kind === "request" && attempt.path === entry.path
+      );
       assert.ok(post, `missing ${entry.path} attempt: ${JSON.stringify(result.attempts)}`);
       assert.strictEqual(post.port, 23335);
       assert.match(post.headers[CLAWD_HOOK_PID_HEADER], /^[1-9]\d*$/);
@@ -117,13 +116,20 @@ describe("#694 B1a authoritative hook transport", { skip: process.platform !== "
       assert.strictEqual(
         result.attempts.filter((attempt) => attempt.kind === "runtime-read").length,
         1,
-        "the immutable runtime observation must be reused by routing instead of rereading runtime.json",
+        "the immutable runtime observation must be reused by routing instead of rereading runtime.json"
       );
 
       const body = JSON.parse(post.body);
       assert.strictEqual(body.agent_id, entry.agentId);
-      for (const key of ["source_pid", "agent_pid", "cursor_pid", "pid_chain", "editor", "wt_hwnd"]) {
-        assert.strictEqual(Object.prototype.hasOwnProperty.call(body, key), false, `${key} must be server-owned`);
+      for (const key of [
+        "source_pid",
+        "agent_pid",
+        "cursor_pid",
+        "pid_chain",
+        "editor",
+        "wt_hwnd",
+      ]) {
+        assert.strictEqual(Object.hasOwn(body, key), false, `${key} must be server-owned`);
       }
     });
   }

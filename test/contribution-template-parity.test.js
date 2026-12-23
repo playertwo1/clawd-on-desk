@@ -36,7 +36,7 @@ function loadTemplate(filename) {
 }
 
 function hasOwn(object, key) {
-  return Object.prototype.hasOwnProperty.call(object || {}, key);
+  return Object.hasOwn(object || {}, key);
 }
 
 function optionShape(option) {
@@ -58,13 +58,9 @@ function fieldShape(field) {
     hasDescription: hasOwn(attributes, "description"),
     hasPlaceholder: hasOwn(attributes, "placeholder"),
     hasValue: hasOwn(attributes, "value"),
-    multiple: hasOwn(attributes, "multiple")
-      ? Boolean(attributes.multiple)
-      : null,
+    multiple: hasOwn(attributes, "multiple") ? Boolean(attributes.multiple) : null,
     render: attributes.render ?? null,
-    options: Array.isArray(attributes.options)
-      ? attributes.options.map(optionShape)
-      : null,
+    options: Array.isArray(attributes.options) ? attributes.options.map(optionShape) : null,
   };
 }
 

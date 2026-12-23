@@ -15,8 +15,8 @@ const RESOLVED_PERMISSION_OPTIONS = Object.freeze({
 const MODE_STRICTNESS = Object.freeze({ off: 0, "auto-tools": 1, unattended: 2 });
 
 function stricterMode(left, right) {
-  const safeLeft = Object.prototype.hasOwnProperty.call(MODE_STRICTNESS, left) ? left : MODE_OFF;
-  const safeRight = Object.prototype.hasOwnProperty.call(MODE_STRICTNESS, right) ? right : MODE_OFF;
+  const safeLeft = Object.hasOwn(MODE_STRICTNESS, left) ? left : MODE_OFF;
+  const safeRight = Object.hasOwn(MODE_STRICTNESS, right) ? right : MODE_OFF;
   return MODE_STRICTNESS[safeLeft] <= MODE_STRICTNESS[safeRight] ? safeLeft : safeRight;
 }
 
@@ -49,11 +49,16 @@ function trustedIdentityFromSession(sessionId, session) {
 }
 
 function displayLabelFor(identity, source) {
-  const title = source && typeof source.displayTitle === "string"
-    ? source.displayTitle
-    : (source && typeof source.sessionTitle === "string" ? source.sessionTitle : "");
+  const title =
+    source && typeof source.displayTitle === "string"
+      ? source.displayTitle
+      : source && typeof source.sessionTitle === "string"
+        ? source.sessionTitle
+        : "";
   const cwd = source && typeof source.cwd === "string" ? source.cwd : "";
-  return sanitizeDisplayLabel(title || (cwd ? path.basename(cwd) : "") || identity.sessionId.slice(-24));
+  return sanitizeDisplayLabel(
+    title || (cwd ? path.basename(cwd) : "") || identity.sessionId.slice(-24)
+  );
 }
 
 function createSessionAutomationCoordinator(options = {}) {
@@ -61,35 +66,34 @@ function createSessionAutomationCoordinator(options = {}) {
   if (!store) throw new Error("createSessionAutomationCoordinator requires store");
   const getSession = typeof options.getSession === "function" ? options.getSession : () => null;
   const listPending = typeof options.listPending === "function" ? options.listPending : () => [];
-  const getGlobalMode = typeof options.getGlobalMode === "function" ? options.getGlobalMode : () => MODE_OFF;
-  const canAutoResolve = typeof options.canAutoResolvePendingPermission === "function"
-    ? options.canAutoResolvePendingPermission
-    : () => false;
-  const resolvePermissionEntry = typeof options.resolvePermissionEntry === "function"
-    ? options.resolvePermissionEntry
-    : () => {};
-  const beginConfirmation = typeof options.beginConfirmation === "function"
-    ? options.beginConfirmation
-    : () => false;
-  const endConfirmation = typeof options.endConfirmation === "function"
-    ? options.endConfirmation
-    : () => {};
-  const restoreBubble = typeof options.restoreBubble === "function" ? options.restoreBubble : () => {};
-  const isWarningDismissed = typeof options.isWarningDismissed === "function"
-    ? options.isWarningDismissed
-    : () => false;
-  const showWarning = typeof options.showWarning === "function"
-    ? options.showWarning
-    : async () => ({ confirmed: false, suppressFutureConfirmation: false });
-  const rememberWarning = typeof options.rememberWarning === "function"
-    ? options.rememberWarning
-    : () => {};
-  const makeGrantId = typeof options.makeGrantId === "function"
-    ? options.makeGrantId
-    : () => crypto.randomUUID();
-  const translate = typeof options.translate === "function"
-    ? options.translate
-    : (_key, fallback) => fallback;
+  const getGlobalMode =
+    typeof options.getGlobalMode === "function" ? options.getGlobalMode : () => MODE_OFF;
+  const canAutoResolve =
+    typeof options.canAutoResolvePendingPermission === "function"
+      ? options.canAutoResolvePendingPermission
+      : () => false;
+  const resolvePermissionEntry =
+    typeof options.resolvePermissionEntry === "function"
+      ? options.resolvePermissionEntry
+      : () => {};
+  const beginConfirmation =
+    typeof options.beginConfirmation === "function" ? options.beginConfirmation : () => false;
+  const endConfirmation =
+    typeof options.endConfirmation === "function" ? options.endConfirmation : () => {};
+  const restoreBubble =
+    typeof options.restoreBubble === "function" ? options.restoreBubble : () => {};
+  const isWarningDismissed =
+    typeof options.isWarningDismissed === "function" ? options.isWarningDismissed : () => false;
+  const showWarning =
+    typeof options.showWarning === "function"
+      ? options.showWarning
+      : async () => ({ confirmed: false, suppressFutureConfirmation: false });
+  const rememberWarning =
+    typeof options.rememberWarning === "function" ? options.rememberWarning : () => {};
+  const makeGrantId =
+    typeof options.makeGrantId === "function" ? options.makeGrantId : () => crypto.randomUUID();
+  const translate =
+    typeof options.translate === "function" ? options.translate : (_key, fallback) => fallback;
 
   function tr(key, fallback) {
     const translated = translate(key, fallback);
@@ -120,11 +124,13 @@ function createSessionAutomationCoordinator(options = {}) {
 
   function canResolve(entry, config = {}) {
     const mode = config.mode || getEffectiveMode(entry, config);
-    return canAutoResolve(entry, {
-      sessionOnly: config.sessionOnly === true,
-      mode,
-      ignoreReviewHold: config.ignoreReviewHold === true,
-    }) === true;
+    return (
+      canAutoResolve(entry, {
+        sessionOnly: config.sessionOnly === true,
+        mode,
+        ignoreReviewHold: config.ignoreReviewHold === true,
+      }) === true
+    );
   }
 
   // Offering session trust is a HUMAN action, so it must not depend on an
@@ -168,6 +174,7 @@ function createSessionAutomationCoordinator(options = {}) {
     return resolved;
   }
 
+  // biome-ignore lint/suspicious/noShadow: pre-existing
   function cancelSessionTrustCandidate(entry, options = {}) {
     const candidate = entry && entry.sessionTrustCandidate;
     if (!candidate) return false;
@@ -178,9 +185,8 @@ function createSessionAutomationCoordinator(options = {}) {
     try {
       candidate.client.cancelSessionTrustCandidate(candidate.cardWork, {
         reason: options.reason || "cancelled",
-        activeGrantId: preserveActive && current && current.mode === MODE_AUTO_TOOLS
-          ? current.grantId
-          : null,
+        activeGrantId:
+          preserveActive && current && current.mode === MODE_AUTO_TOOLS ? current.grantId : null,
       });
     } catch {}
     if (entry.sessionTrustCandidate === candidate) entry.sessionTrustCandidate = null;
@@ -229,10 +235,13 @@ function createSessionAutomationCoordinator(options = {}) {
       if (suppressFutureConfirmation) persistWarningPreference();
       return result;
     }
-    if (result.status === "equivalent" && canResolve(entry, {
-      sessionOnly: true,
-      ignoreReviewHold: true,
-    })) {
+    if (
+      result.status === "equivalent" &&
+      canResolve(entry, {
+        sessionOnly: true,
+        ignoreReviewHold: true,
+      })
+    ) {
       entry.sessionTrustError = null;
       resolvePermissionEntry(
         entry,
@@ -271,10 +280,14 @@ function createSessionAutomationCoordinator(options = {}) {
       return Object.freeze({ status: "unavailable" });
     }
     const current = store.get(identity);
-    if (current && current.mode === MODE_AUTO_TOOLS && canResolve(entry, {
-      sessionOnly: true,
-      ignoreReviewHold: true,
-    })) {
+    if (
+      current &&
+      current.mode === MODE_AUTO_TOOLS &&
+      canResolve(entry, {
+        sessionOnly: true,
+        ignoreReviewHold: true,
+      })
+    ) {
       resolvePermissionEntry(
         entry,
         "allow",
@@ -301,18 +314,19 @@ function createSessionAutomationCoordinator(options = {}) {
     if (entry._sessionTrustLifecycleCancelled === true || !canOfferSessionTrust(entry)) {
       restoreEntry(
         entry,
-        tr(
-          "sessionAutomationRequestExpired",
-          "This permission request is no longer active."
-        )
+        tr("sessionAutomationRequestExpired", "This permission request is no longer active.")
       );
       return Object.freeze({ status: "unavailable" });
     }
     const latest = store.get(identity);
-    if (latest && latest.mode === MODE_AUTO_TOOLS && canResolve(entry, {
-      sessionOnly: true,
-      ignoreReviewHold: true,
-    })) {
+    if (
+      latest &&
+      latest.mode === MODE_AUTO_TOOLS &&
+      canResolve(entry, {
+        sessionOnly: true,
+        ignoreReviewHold: true,
+      })
+    ) {
       resolvePermissionEntry(
         entry,
         "allow",
@@ -337,22 +351,21 @@ function createSessionAutomationCoordinator(options = {}) {
     const identity = trustedIdentityFromEntry(entry);
     const client = remote.client;
     if (
-      !identity
-      || !canOfferSessionTrust(entry)
-      || entry.sessionTrustCandidate
-      || !client
-      || typeof client.beginSessionTrustCandidate !== "function"
-      || typeof client.prepareSessionTrustCandidate !== "function"
-      || typeof client.activateSessionTrustCandidate !== "function"
-      || typeof client.cancelSessionTrustCandidate !== "function"
+      !identity ||
+      !canOfferSessionTrust(entry) ||
+      entry.sessionTrustCandidate ||
+      !client ||
+      typeof client.beginSessionTrustCandidate !== "function" ||
+      typeof client.prepareSessionTrustCandidate !== "function" ||
+      typeof client.activateSessionTrustCandidate !== "function" ||
+      typeof client.cancelSessionTrustCandidate !== "function"
     ) {
       return Object.freeze({ status: "unavailable" });
     }
     const current = store.get(identity);
     const expectedGrantId = current ? current.grantId : null;
-    const candidateGrantId = current && current.mode === MODE_AUTO_TOOLS
-      ? current.grantId
-      : makeGrantId();
+    const candidateGrantId =
+      current && current.mode === MODE_AUTO_TOOLS ? current.grantId : makeGrantId();
     const cardWork = client.beginSessionTrustCandidate({
       grantId: candidateGrantId,
       cardHandle: remote.cardHandle,
@@ -378,12 +391,7 @@ function createSessionAutomationCoordinator(options = {}) {
       prepared = false;
     }
     const stillCurrent = entry.sessionTrustCandidate === candidate;
-    if (
-      !prepared
-      || !stillCurrent
-      || candidate.cancelled
-      || !canOfferSessionTrust(entry)
-    ) {
+    if (!prepared || !stillCurrent || candidate.cancelled || !canOfferSessionTrust(entry)) {
       candidate.cancelled = true;
       if (stillCurrent) {
         client.cancelSessionTrustCandidate(cardWork, { reason: "pre-commit-cancelled" });
@@ -438,9 +446,10 @@ function createSessionAutomationCoordinator(options = {}) {
     let activated = false;
     if (activeGrantId) {
       try {
-        activated = client.activateSessionTrustCandidate(cardWork, {
-          grantId: activeGrantId,
-        }) === true;
+        activated =
+          client.activateSessionTrustCandidate(cardWork, {
+            grantId: activeGrantId,
+          }) === true;
       } catch {}
     }
     if (!activated) {
@@ -482,7 +491,8 @@ function createSessionAutomationCoordinator(options = {}) {
   }
 
   async function setSessionAutomationOverride(payload, context = {}) {
-    const sessionId = payload && typeof payload.sessionId === "string" ? payload.sessionId.trim() : "";
+    const sessionId =
+      payload && typeof payload.sessionId === "string" ? payload.sessionId.trim() : "";
     const mode = payload && payload.mode;
     if (!sessionId || (mode !== MODE_OFF && mode !== MODE_AUTO_TOOLS)) {
       return Object.freeze({ status: "invalid" });
@@ -518,7 +528,10 @@ function createSessionAutomationCoordinator(options = {}) {
       displayLabel: displayLabelFor(currentIdentity, currentSession),
     });
     if (result.status === "applied" && mode === MODE_AUTO_TOOLS) sweep(currentIdentity);
-    if ((result.status === "applied" || result.status === "equivalent") && suppressFutureConfirmation) {
+    if (
+      (result.status === "applied" || result.status === "equivalent") &&
+      suppressFutureConfirmation
+    ) {
       persistWarningPreference();
     }
     return result;
@@ -561,16 +574,17 @@ function createSessionAutomationCoordinator(options = {}) {
       });
       if (entry.sessionTrustCandidate === candidate) entry.sessionTrustCandidate = null;
     }
-    const grantIds = typeof client.listActiveSessionAutomationGrantIds === "function"
-      ? [...client.listActiveSessionAutomationGrantIds()]
-      : [];
+    const grantIds =
+      typeof client.listActiveSessionAutomationGrantIds === "function"
+        ? [...client.listActiveSessionAutomationGrantIds()]
+        : [];
     const results = [];
     for (const grantId of grantIds) {
       const result = store.transitionGrant(grantId, "remote-revoke");
       results.push(result);
       if (
-        result.status !== "applied"
-        && typeof client.retireSessionAutomationGrant === "function"
+        result.status !== "applied" &&
+        typeof client.retireSessionAutomationGrant === "function"
       ) {
         client.retireSessionAutomationGrant(grantId, { reason: "stale" });
       }
@@ -580,7 +594,8 @@ function createSessionAutomationCoordinator(options = {}) {
 
   function clearIdentity(identity, reason = "session-ended") {
     for (const entry of [...listPending()]) {
-      if (!entry || entry.agentId !== identity.agentId || entry.sessionId !== identity.sessionId) continue;
+      if (!entry || entry.agentId !== identity.agentId || entry.sessionId !== identity.sessionId)
+        continue;
       entry._sessionTrustLifecycleCancelled = true;
       if (entry.sessionTrustCandidate) {
         cancelSessionTrustCandidate(entry, { reason, preserveActive: false });

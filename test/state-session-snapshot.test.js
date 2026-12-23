@@ -1650,7 +1650,7 @@ describe("state-session-snapshot builder", () => {
       source: "claude",
     });
     assert.strictEqual(
-      Object.prototype.hasOwnProperty.call(snapshot.sessions[0], "contextUsageOrigin"),
+      Object.hasOwn(snapshot.sessions[0], "contextUsageOrigin"),
       false,
       "source authority is internal state, not renderer-facing data"
     );
@@ -2113,7 +2113,7 @@ describe("state-session-snapshot builder", () => {
       { statePriority: STATE_PRIORITY, getAgentIconUrl: () => null }
     );
     const entry = snapshot.sessions.find((s) => s.id === "a");
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(entry, "ackedAt"), false);
+    assert.strictEqual(Object.hasOwn(entry, "ackedAt"), false);
   });
 
   it("snapshot signature changes when requiresCompletionAck flips", () => {

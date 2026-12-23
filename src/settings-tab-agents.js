@@ -1192,7 +1192,7 @@
 
   function fillTemplate(template, values) {
     return String(template).replace(/\{(\w+)\}/g, (placeholder, key) =>
-      Object.prototype.hasOwnProperty.call(values, key) ? values[key] : placeholder
+      Object.hasOwn(values, key) ? values[key] : placeholder
     );
   }
 
@@ -2926,10 +2926,7 @@
     label.textContent = `WSL: ${wslEntry.distro}`;
     text.appendChild(label);
 
-    const hasIntegrationEvidence = Object.prototype.hasOwnProperty.call(
-      wslEntry,
-      "integrationFilesPresent"
-    );
+    const hasIntegrationEvidence = Object.hasOwn(wslEntry, "integrationFilesPresent");
 
     function refreshWslHints() {
       if (typeof ops.fetchAgentInstallationHints !== "function") return;

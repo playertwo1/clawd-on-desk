@@ -125,8 +125,10 @@ function buildThemeOverrideMap({
 function normalizeTransitionPayload(transition) {
   if (!isPlainObject(transition)) return null;
   const out = {};
-  if (typeof transition.in === "number" && Number.isFinite(transition.in) && transition.in >= 0) out.in = transition.in;
-  if (typeof transition.out === "number" && Number.isFinite(transition.out) && transition.out >= 0) out.out = transition.out;
+  if (typeof transition.in === "number" && Number.isFinite(transition.in) && transition.in >= 0)
+    out.in = transition.in;
+  if (typeof transition.out === "number" && Number.isFinite(transition.out) && transition.out >= 0)
+    out.out = transition.out;
   return Object.keys(out).length > 0 ? out : null;
 }
 
@@ -200,45 +202,82 @@ function setAnimationOverride(payload, deps) {
   const { themeId, slotType } = payload;
   const idCheck = _validateAnimationOverrideThemeId(themeId);
   if (idCheck.status !== "ok") return idCheck;
-  if (slotType !== "state" && slotType !== "tier" && slotType !== "idleAnimation" && slotType !== "reaction") {
-    return { status: "error", message: "setAnimationOverride.slotType must be 'state', 'tier', 'idleAnimation', or 'reaction'" };
+  if (
+    slotType !== "state" &&
+    slotType !== "tier" &&
+    slotType !== "idleAnimation" &&
+    slotType !== "reaction"
+  ) {
+    return {
+      status: "error",
+      message:
+        "setAnimationOverride.slotType must be 'state', 'tier', 'idleAnimation', or 'reaction'",
+    };
   }
 
-  const touchesFile = Object.prototype.hasOwnProperty.call(payload, "file");
-  const touchesTransition = Object.prototype.hasOwnProperty.call(payload, "transition");
-  const touchesAutoReturn = Object.prototype.hasOwnProperty.call(payload, "autoReturnMs");
-  const touchesDuration = Object.prototype.hasOwnProperty.call(payload, "durationMs");
+  const touchesFile = Object.hasOwn(payload, "file");
+  const touchesTransition = Object.hasOwn(payload, "transition");
+  const touchesAutoReturn = Object.hasOwn(payload, "autoReturnMs");
+  const touchesDuration = Object.hasOwn(payload, "durationMs");
   if (!touchesFile && !touchesTransition && !touchesAutoReturn && !touchesDuration) {
-    return { status: "error", message: "setAnimationOverride must change file, transition, autoReturnMs, or durationMs" };
+    return {
+      status: "error",
+      message: "setAnimationOverride must change file, transition, autoReturnMs, or durationMs",
+    };
   }
 
   if (touchesFile && payload.file !== null && (typeof payload.file !== "string" || !payload.file)) {
-    return { status: "error", message: "setAnimationOverride.file must be null or a non-empty string" };
+    return {
+      status: "error",
+      message: "setAnimationOverride.file must be null or a non-empty string",
+    };
   }
-  if (touchesTransition && payload.transition !== null && !normalizeTransitionPayload(payload.transition)) {
-    return { status: "error", message: "setAnimationOverride.transition must contain finite non-negative in/out values" };
+  if (
+    touchesTransition &&
+    payload.transition !== null &&
+    !normalizeTransitionPayload(payload.transition)
+  ) {
+    return {
+      status: "error",
+      message: "setAnimationOverride.transition must contain finite non-negative in/out values",
+    };
   }
-  const normalizedTransition = touchesTransition && payload.transition !== null
-    ? normalizeTransitionPayload(payload.transition)
-    : null;
+  const normalizedTransition =
+    touchesTransition && payload.transition !== null
+      ? normalizeTransitionPayload(payload.transition)
+      : null;
   const normalizedTransitionDefault = normalizeTransitionPayload(payload.transitionThemeDefault);
-  const transitionMatchesDefault = !!(touchesTransition
-    && normalizedTransition
-    && transitionMatchesThemeDefault(normalizedTransition, normalizedTransitionDefault));
+  const transitionMatchesDefault = !!(
+    touchesTransition &&
+    normalizedTransition &&
+    transitionMatchesThemeDefault(normalizedTransition, normalizedTransitionDefault)
+  );
   if (touchesAutoReturn && payload.autoReturnMs !== null) {
     if (typeof payload.autoReturnMs !== "number" || !Number.isFinite(payload.autoReturnMs)) {
-      return { status: "error", message: "setAnimationOverride.autoReturnMs must be null or a finite number" };
+      return {
+        status: "error",
+        message: "setAnimationOverride.autoReturnMs must be null or a finite number",
+      };
     }
     if (payload.autoReturnMs < 500 || payload.autoReturnMs > 60000) {
-      return { status: "error", message: "setAnimationOverride.autoReturnMs must be between 500 and 60000" };
+      return {
+        status: "error",
+        message: "setAnimationOverride.autoReturnMs must be between 500 and 60000",
+      };
     }
   }
   if (touchesDuration && payload.durationMs !== null) {
     if (typeof payload.durationMs !== "number" || !Number.isFinite(payload.durationMs)) {
-      return { status: "error", message: "setAnimationOverride.durationMs must be null or a finite number" };
+      return {
+        status: "error",
+        message: "setAnimationOverride.durationMs must be null or a finite number",
+      };
     }
     if (payload.durationMs < 500 || payload.durationMs > 60000) {
-      return { status: "error", message: "setAnimationOverride.durationMs must be between 500 and 60000" };
+      return {
+        status: "error",
+        message: "setAnimationOverride.durationMs must be between 500 and 60000",
+      };
     }
   }
 
@@ -256,10 +295,16 @@ function setAnimationOverride(payload, deps) {
 
   if (slotType === "state") {
     if (typeof payload.stateKey !== "string" || !payload.stateKey) {
-      return { status: "error", message: "setAnimationOverride.stateKey must be a non-empty string for state slots" };
+      return {
+        status: "error",
+        message: "setAnimationOverride.stateKey must be a non-empty string for state slots",
+      };
     }
     if (touchesDuration) {
-      return { status: "error", message: "setAnimationOverride.durationMs is only supported for idleAnimation slots" };
+      return {
+        status: "error",
+        message: "setAnimationOverride.durationMs is only supported for idleAnimation slots",
+      };
     }
     const stateKey = payload.stateKey;
     const nextEntry = { ...(nextStates[stateKey] || {}) };
@@ -285,16 +330,28 @@ function setAnimationOverride(payload, deps) {
   } else if (slotType === "tier") {
     const { tierGroup, originalFile } = payload;
     if (!TIER_OVERRIDE_GROUPS.has(tierGroup)) {
-      return { status: "error", message: "setAnimationOverride.tierGroup must be workingTiers or jugglingTiers" };
+      return {
+        status: "error",
+        message: "setAnimationOverride.tierGroup must be workingTiers or jugglingTiers",
+      };
     }
     if (typeof originalFile !== "string" || !originalFile) {
-      return { status: "error", message: "setAnimationOverride.originalFile must be a non-empty string for tier slots" };
+      return {
+        status: "error",
+        message: "setAnimationOverride.originalFile must be a non-empty string for tier slots",
+      };
     }
     if (touchesAutoReturn) {
-      return { status: "error", message: "setAnimationOverride.autoReturnMs is only supported for state slots" };
+      return {
+        status: "error",
+        message: "setAnimationOverride.autoReturnMs is only supported for state slots",
+      };
     }
     if (touchesDuration) {
-      return { status: "error", message: "setAnimationOverride.durationMs is not supported for tier slots" };
+      return {
+        status: "error",
+        message: "setAnimationOverride.durationMs is not supported for tier slots",
+      };
     }
     const tierMap = tierGroup === "workingTiers" ? nextWorkingTiers : nextJugglingTiers;
     const nextEntry = { ...(tierMap[originalFile] || {}) };
@@ -315,10 +372,17 @@ function setAnimationOverride(payload, deps) {
   } else if (slotType === "idleAnimation") {
     const { originalFile } = payload;
     if (typeof originalFile !== "string" || !originalFile) {
-      return { status: "error", message: "setAnimationOverride.originalFile must be a non-empty string for idleAnimation slots" };
+      return {
+        status: "error",
+        message:
+          "setAnimationOverride.originalFile must be a non-empty string for idleAnimation slots",
+      };
     }
     if (touchesAutoReturn) {
-      return { status: "error", message: "setAnimationOverride.autoReturnMs is not supported for idleAnimation slots" };
+      return {
+        status: "error",
+        message: "setAnimationOverride.autoReturnMs is not supported for idleAnimation slots",
+      };
     }
     const nextEntry = { ...(nextIdleAnimations[originalFile] || {}) };
     if (touchesFile) {
@@ -342,13 +406,24 @@ function setAnimationOverride(payload, deps) {
   } else {
     const { reactionKey } = payload;
     if (!REACTION_KEYS.has(reactionKey)) {
-      return { status: "error", message: "setAnimationOverride.reactionKey must be one of: drag, clickLeft, clickRight, annoyed, double" };
+      return {
+        status: "error",
+        message:
+          "setAnimationOverride.reactionKey must be one of: drag, clickLeft, clickRight, annoyed, double",
+      };
     }
     if (touchesAutoReturn) {
-      return { status: "error", message: "setAnimationOverride.autoReturnMs is not supported for reaction slots" };
+      return {
+        status: "error",
+        message: "setAnimationOverride.autoReturnMs is not supported for reaction slots",
+      };
     }
     if (touchesDuration && reactionKey === "drag") {
-      return { status: "error", message: "setAnimationOverride.durationMs is not supported for reaction 'drag' (plays until pointer-up)" };
+      return {
+        status: "error",
+        message:
+          "setAnimationOverride.durationMs is not supported for reaction 'drag' (plays until pointer-up)",
+      };
     }
     const nextEntry = { ...(nextReactions[reactionKey] || {}) };
     if (touchesFile) {
@@ -392,7 +467,10 @@ function setAnimationOverride(payload, deps) {
   const activeThemeId = snapshot.theme;
   if (themeId === activeThemeId) {
     if (!deps || typeof deps.activateTheme !== "function") {
-      return { status: "error", message: "setAnimationOverride effect requires activateTheme dep for the active theme" };
+      return {
+        status: "error",
+        message: "setAnimationOverride effect requires activateTheme dep for the active theme",
+      };
     }
     try {
       deps.activateTheme(themeId, null, nextThemeMap);
@@ -453,7 +531,10 @@ function setSoundOverride(payload, deps) {
   const activeThemeId = snapshot.theme;
   if (themeId === activeThemeId) {
     if (!deps || typeof deps.activateTheme !== "function") {
-      return { status: "error", message: "setSoundOverride effect requires activateTheme dep for the active theme" };
+      return {
+        status: "error",
+        message: "setSoundOverride effect requires activateTheme dep for the active theme",
+      };
     }
     try {
       deps.activateTheme(themeId, null, nextThemeMap);
@@ -516,13 +597,15 @@ function setWideHitboxOverride(payload, deps) {
 
   const activeThemeId = snapshot.theme;
   if (themeId === activeThemeId) {
-    if (!deps || (
-      typeof deps.refreshActiveThemeHitboxOverrides !== "function"
-      && typeof deps.activateTheme !== "function"
-    )) {
+    if (
+      !deps ||
+      (typeof deps.refreshActiveThemeHitboxOverrides !== "function" &&
+        typeof deps.activateTheme !== "function")
+    ) {
       return {
         status: "error",
-        message: "setWideHitboxOverride effect requires refreshActiveThemeHitboxOverrides or activateTheme dep",
+        message:
+          "setWideHitboxOverride effect requires refreshActiveThemeHitboxOverrides or activateTheme dep",
       };
     }
     try {
@@ -555,28 +638,37 @@ function importAnimationOverrides(payload, deps) {
 
   const themesPayload = payload.themes;
   if (!themesPayload || typeof themesPayload !== "object" || Array.isArray(themesPayload)) {
-    return { status: "error", message: "importAnimationOverrides: payload.themes must be an object" };
+    return {
+      status: "error",
+      message: "importAnimationOverrides: payload.themes must be an object",
+    };
   }
 
   const normalizedIncoming = normalizeThemeOverrides(themesPayload, {});
   if (!normalizedIncoming || Object.keys(normalizedIncoming).length === 0) {
-    return { status: "error", message: "importAnimationOverrides: no valid override entries found" };
+    return {
+      status: "error",
+      message: "importAnimationOverrides: no valid override entries found",
+    };
   }
 
   const snapshot = (deps && deps.snapshot) || {};
   const currentOverrides = snapshot.themeOverrides || {};
-  const nextOverrides = mode === "replace"
-    ? normalizedIncoming
-    : { ...currentOverrides, ...normalizedIncoming };
+  const nextOverrides =
+    mode === "replace" ? normalizedIncoming : { ...currentOverrides, ...normalizedIncoming };
 
   const activeThemeId = snapshot.theme;
-  const activeChanged = activeThemeId
-    && JSON.stringify(nextOverrides[activeThemeId] || null)
-       !== JSON.stringify(currentOverrides[activeThemeId] || null);
+  const activeChanged =
+    activeThemeId &&
+    JSON.stringify(nextOverrides[activeThemeId] || null) !==
+      JSON.stringify(currentOverrides[activeThemeId] || null);
 
   if (activeChanged) {
     if (!deps || typeof deps.activateTheme !== "function") {
-      return { status: "error", message: "importAnimationOverrides effect requires activateTheme dep" };
+      return {
+        status: "error",
+        message: "importAnimationOverrides effect requires activateTheme dep",
+      };
     }
     try {
       // This effect runs before controller._commit(), so activateTheme must
@@ -611,7 +703,10 @@ function resetThemeOverrides(payload, deps) {
   const activeThemeId = snapshot.theme;
   if (themeId === activeThemeId) {
     if (!deps || typeof deps.activateTheme !== "function") {
-      return { status: "error", message: "resetThemeOverrides effect requires activateTheme dep for the active theme" };
+      return {
+        status: "error",
+        message: "resetThemeOverrides effect requires activateTheme dep for the active theme",
+      };
     }
     try {
       deps.activateTheme(themeId, null, null);

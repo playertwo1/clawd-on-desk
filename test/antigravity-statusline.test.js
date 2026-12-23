@@ -46,7 +46,7 @@ describe("Antigravity statusline adapter", () => {
 
   it("omits antigravity_quota when there is none", () => {
     const body = buildStateBody({ conversation_id: "c1" }, null, null);
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(body, "antigravity_quota"), false);
+    assert.strictEqual(Object.hasOwn(body, "antigravity_quota"), false);
   });
 
   it("returns null when the payload has no conversation id", () => {
@@ -84,7 +84,10 @@ describe("Antigravity statusline adapter", () => {
     const writes = [];
     const posted = [];
     const originalWrite = process.stdout.write;
-    process.stdout.write = (chunk) => { writes.push(chunk); return true; };
+    process.stdout.write = (chunk) => {
+      writes.push(chunk);
+      return true;
+    };
     try {
       await main({
         payload: {
@@ -94,7 +97,10 @@ describe("Antigravity statusline adapter", () => {
           context_window: { context_window_size: 1000000, used_percentage: 5 },
           quota: { "gemini-weekly": { remaining_fraction: 0.02, reset_in_seconds: 431180 } },
         },
-        postState: (body, options, callback) => { posted.push(JSON.parse(body)); callback(false); },
+        postState: (body, options, callback) => {
+          posted.push(JSON.parse(body));
+          callback(false);
+        },
       });
     } finally {
       process.stdout.write = originalWrite;
@@ -103,14 +109,20 @@ describe("Antigravity statusline adapter", () => {
     assert.strictEqual(writes.length, 1);
     assert.strictEqual(writes[0], "Gemini 3.1 Pro (High) · 5% ctx · idle\n");
     assert.deepStrictEqual(posted[0].antigravity_quota, {
-      geminiWeekly: { usedPercent: 98, resetAt: Math.round((1738400000000 + 431180 * 1000) / 60000) * 60000 },
+      geminiWeekly: {
+        usedPercent: 98,
+        resetAt: Math.round((1738400000000 + 431180 * 1000) / 60000) * 60000,
+      },
     });
   });
 
   it("main() never throws and still writes stdout when stdin JSON read fails", async () => {
     const writes = [];
     const originalWrite = process.stdout.write;
-    process.stdout.write = (chunk) => { writes.push(chunk); return true; };
+    process.stdout.write = (chunk) => {
+      writes.push(chunk);
+      return true;
+    };
     try {
       await main({
         readStdinJson: () => Promise.reject(new Error("boom")),

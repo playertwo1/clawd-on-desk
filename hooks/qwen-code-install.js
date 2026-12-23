@@ -6,15 +6,17 @@ const path = require("path");
 const os = require("os");
 const { resolveNodeBin } = require("./server-config");
 const {
-  readJsonFile,
   writeJsonAtomic,
-  writeJsonAtomicWithBackup,
   asarUnpackedPath,
+  commandMatchesMarker,
   extractExistingNodeBin,
   formatNodeHookCommand,
-  decodeWindowsEncodedCommand,
-  removeMatchingCommandHooks,
 } = require("./json-utils");
+const {
+  normalizeNestedHookEntries,
+  readSettingsJson,
+  unregisterEventHooksAtPath,
+} = require("./matcher-hook-installer");
 
 const MARKER = "qwen-code-hook.js";
 const DEFAULT_PARENT_DIR = path.join(os.homedir(), ".qwen");
@@ -41,13 +43,6 @@ function matcherForQwenCodeEvent(event) {
   return MATCHERLESS_EVENTS.has(event) ? null : "*";
 }
 
-function isClawdHookCommand(command) {
-  if (typeof command !== "string") return false;
-  if (command.includes(MARKER)) return true;
-  const decoded = decodeWindowsEncodedCommand(command);
-  return !!(decoded && decoded.includes(MARKER));
-}
-
 // Qwen Code 0.16.1 runs hook commands via `cmd.exe /d /s /c <command>` on
 // Windows (chunk-BAZDG3QU.js:99770 / :118463). cmd's /s flag strips the
 // outer quotes off the command string, which mangles any path containing
@@ -66,20 +61,17 @@ function buildQwenCodeHookCommand(nodeBin, hookScript, event, options = {}) {
 function buildQwenCodeHookEntry(command, event) {
   const matcher = matcherForQwenCodeEvent(event);
   const entry = {
-    hooks: [{
-      name: "clawd",
-      type: "command",
-      command,
-      timeout: timeoutForQwenCodeEvent(event),
-    }],
+    hooks: [
+      {
+        name: "clawd",
+        type: "command",
+        command,
+        timeout: timeoutForQwenCodeEvent(event),
+      },
+    ],
   };
   if (matcher !== null) entry.matcher = matcher;
   return entry;
-}
-
-function replaceEntry(target, source) {
-  for (const key of Object.keys(target)) delete target[key];
-  Object.assign(target, source);
 }
 
 function isDesiredQwenCodeHookEntry(entry, desiredCommand, event) {
@@ -91,93 +83,14 @@ function isDesiredQwenCodeHookEntry(entry, desiredCommand, event) {
     return false;
   }
   return !!(
-    Array.isArray(entry.hooks)
-    && entry.hooks.length === 1
-    && entry.hooks[0]
-    && entry.hooks[0].name === "clawd"
-    && entry.hooks[0].type === "command"
-    && entry.hooks[0].command === desiredCommand
-    && entry.hooks[0].timeout === timeoutForQwenCodeEvent(event)
+    Array.isArray(entry.hooks) &&
+    entry.hooks.length === 1 &&
+    entry.hooks[0] &&
+    entry.hooks[0].name === "clawd" &&
+    entry.hooks[0].type === "command" &&
+    entry.hooks[0].command === desiredCommand &&
+    entry.hooks[0].timeout === timeoutForQwenCodeEvent(event)
   );
-}
-
-function normalizeQwenCodeHookEntries(entries, desiredCommand, event) {
-  if (!Array.isArray(entries)) return { matched: false, changed: false };
-
-  let matched = false;
-  let changed = false;
-  let dedicatedIndex = -1;
-
-  for (let index = 0; index < entries.length; index++) {
-    const entry = entries[index];
-    if (!entry || typeof entry !== "object") continue;
-
-    if (isClawdHookCommand(entry.command)) {
-      matched = true;
-      if (dedicatedIndex === -1) {
-        replaceEntry(entry, buildQwenCodeHookEntry(desiredCommand, event));
-        dedicatedIndex = index;
-        changed = true;
-      } else {
-        entries.splice(index, 1);
-        index--;
-        changed = true;
-      }
-      continue;
-    }
-
-    if (!Array.isArray(entry.hooks)) continue;
-    const otherHooks = [];
-    let clawdHookCount = 0;
-    for (const hook of entry.hooks) {
-      if (hook && isClawdHookCommand(hook.command)) clawdHookCount++;
-      else otherHooks.push(hook);
-    }
-    if (clawdHookCount === 0) continue;
-
-    matched = true;
-    if (otherHooks.length > 0) {
-      entry.hooks = otherHooks;
-      changed = true;
-      continue;
-    }
-
-    if (dedicatedIndex === -1) {
-      if (!isDesiredQwenCodeHookEntry(entry, desiredCommand, event)) {
-        replaceEntry(entry, buildQwenCodeHookEntry(desiredCommand, event));
-        changed = true;
-      }
-      dedicatedIndex = index;
-      continue;
-    }
-
-    entries.splice(index, 1);
-    index--;
-    changed = true;
-  }
-
-  if (!matched) return { matched: false, changed: false };
-
-  if (dedicatedIndex === -1) {
-    entries.push(buildQwenCodeHookEntry(desiredCommand, event));
-    return { matched: true, changed: true };
-  }
-
-  const dedicatedEntry = entries[dedicatedIndex];
-  if (!isDesiredQwenCodeHookEntry(dedicatedEntry, desiredCommand, event)) {
-    replaceEntry(dedicatedEntry, buildQwenCodeHookEntry(desiredCommand, event));
-    changed = true;
-  }
-  return { matched: true, changed };
-}
-
-function readSettings(settingsPath) {
-  try {
-    return readJsonFile(settingsPath);
-  } catch (err) {
-    if (err.code === "ENOENT") return {};
-    throw new Error(`Failed to read settings.json: ${err.message}`);
-  }
 }
 
 function registerQwenCodeHooks(options = {}) {
@@ -190,17 +103,17 @@ function registerQwenCodeHooks(options = {}) {
     return { added: 0, skipped: 0, updated: 0, warnings: [] };
   }
 
-  const settings = readSettings(settingsPath);
+  const settings = readSettingsJson(settingsPath);
   const warnings = [];
   if (settings && settings.disableAllHooks === true) {
-    warnings.push("settings.json has disableAllHooks=true; Clawd Qwen hooks will not fire until that flag is removed.");
+    warnings.push(
+      "settings.json has disableAllHooks=true; Clawd Qwen hooks will not fire until that flag is removed."
+    );
   }
 
   const hookScript = asarUnpackedPath(path.resolve(__dirname, MARKER).replace(/\\/g, "/"));
   const resolved = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
-  const nodeBin = resolved
-    || extractExistingNodeBin(settings, MARKER, { nested: true })
-    || "node";
+  const nodeBin = resolved || extractExistingNodeBin(settings, MARKER, { nested: true }) || "node";
 
   if (!settings.hooks || typeof settings.hooks !== "object") settings.hooks = {};
 
@@ -210,19 +123,20 @@ function registerQwenCodeHooks(options = {}) {
   let changed = false;
 
   for (const event of QWEN_CODE_HOOK_EVENTS) {
-    const desiredCommand = buildQwenCodeHookCommand(
-      nodeBin,
-      hookScript,
-      event,
-      { platform: options.platform || process.platform }
-    );
+    const desiredCommand = buildQwenCodeHookCommand(nodeBin, hookScript, event, {
+      platform: options.platform || process.platform,
+    });
 
     if (!Array.isArray(settings.hooks[event])) {
       settings.hooks[event] = [];
       changed = true;
     }
 
-    const result = normalizeQwenCodeHookEntries(settings.hooks[event], desiredCommand, event);
+    const result = normalizeNestedHookEntries(settings.hooks[event], {
+      matchesHook: (hook) => !!(hook && commandMatchesMarker(hook.command, MARKER)),
+      buildEntry: () => buildQwenCodeHookEntry(desiredCommand, event),
+      isDesiredEntry: (entry) => isDesiredQwenCodeHookEntry(entry, desiredCommand, event),
+    });
     if (result.changed) changed = true;
 
     if (result.matched) {
@@ -250,38 +164,12 @@ function registerQwenCodeHooks(options = {}) {
 function unregisterQwenCodeHooks(options = {}) {
   const homeDir = options.homeDir || os.homedir();
   const settingsPath = options.settingsPath || path.join(homeDir, ".qwen", "settings.json");
-
-  let settings = {};
-  try {
-    settings = readJsonFile(settingsPath);
-  } catch (err) {
-    if (err.code === "ENOENT") return { removed: 0, changed: false, settingsPath };
-    throw new Error(`Failed to read settings.json: ${err.message}`);
-  }
-
-  if (!settings.hooks || typeof settings.hooks !== "object") {
-    return { removed: 0, changed: false, settingsPath };
-  }
-
-  let removed = 0;
-  let changed = false;
-  for (const event of QWEN_CODE_HOOK_EVENTS) {
-    const entries = settings.hooks[event];
-    if (!Array.isArray(entries)) continue;
-    const result = removeMatchingCommandHooks(entries, isClawdHookCommand);
-    if (!result.changed) continue;
-    removed += result.removed;
-    changed = true;
-    if (result.entries.length > 0) settings.hooks[event] = result.entries;
-    else delete settings.hooks[event];
-  }
-
-  let backupPath = null;
-  if (changed) backupPath = writeJsonAtomicWithBackup(settingsPath, settings, options);
-  if (!options.silent) console.log(`Clawd Qwen hooks removed: ${removed}`);
-  const result = { removed, changed, settingsPath };
-  if (options.backup === true) result.backupPath = backupPath;
-  return result;
+  return unregisterEventHooksAtPath(settingsPath, {
+    events: QWEN_CODE_HOOK_EVENTS,
+    matchesCommand: (command) => commandMatchesMarker(command, MARKER),
+    logLabel: "Clawd Qwen hooks",
+    options,
+  });
 }
 
 module.exports = {

@@ -37,11 +37,20 @@ function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
 }
 
-const DESKTOP_DISCOVERY_NOT_FOUND = Object.freeze({ status: "not-found", appRoot: null, launcherPath: null, staticVersion: null, checkedPaths: [], reason: null });
+const DESKTOP_DISCOVERY_NOT_FOUND = Object.freeze({
+  status: "not-found",
+  appRoot: null,
+  launcherPath: null,
+  staticVersion: null,
+  checkedPaths: [],
+  reason: null,
+});
 
 function listCleanupBackups(dir) {
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter((name) => name.includes(".clawd-cleanup-") && name.endsWith(".bak"));
+  return fs
+    .readdirSync(dir)
+    .filter((name) => name.includes(".clawd-cleanup-") && name.endsWith(".bak"));
 }
 
 describe("cleanupIntegrations", () => {
@@ -74,8 +83,9 @@ describe("cleanupIntegrations", () => {
       path.join(homeDir, ".claude", "settings.json")
     );
     assert.strictEqual(
-      buildCleanupOptionsForHome(homeDir, { env: { CLAUDE_CONFIG_DIR: profileDir } })
-        .byAgent["claude-code"].settingsPath,
+      buildCleanupOptionsForHome(homeDir, { env: { CLAUDE_CONFIG_DIR: profileDir } }).byAgent[
+        "claude-code"
+      ].settingsPath,
       path.join(profileDir, "settings.json")
     );
   });
@@ -88,7 +98,14 @@ describe("cleanupIntegrations", () => {
       const primary = path.join(homeDir, ".claude");
       const work = path.join(homeDir, ".claude-work");
       writeJson(path.join(userData, "clawd-prefs.json"), {
-        agents: { "claude-code": { configDirs: [{ dir: work, label: "" }, { dir: primary, label: "me" }] } },
+        agents: {
+          "claude-code": {
+            configDirs: [
+              { dir: work, label: "" },
+              { dir: primary, label: "me" },
+            ],
+          },
+        },
       });
       const hookCommand = 'node "/opt/clawd/hooks/clawd-hook.js" Stop';
       const settingsWithHook = {
@@ -102,7 +119,11 @@ describe("cleanupIntegrations", () => {
       writeJson(path.join(work, "settings.json"), settingsWithHook);
       writeJson(path.join(primary, "settings.json"), settingsWithHook);
 
-      const plan = buildCleanupOptionsForHome(homeDir, { env: {}, clawdUserDataDir: userData, backup: false });
+      const plan = buildCleanupOptionsForHome(homeDir, {
+        env: {},
+        clawdUserDataDir: userData,
+        backup: false,
+      });
       const claudeOptions = plan.byAgent["claude-code"];
       assert.deepStrictEqual(claudeOptions.extraSettingsPaths, [path.join(work, "settings.json")]);
 
@@ -145,13 +166,26 @@ describe("cleanupIntegrations", () => {
 
     assert.deepStrictEqual(missing, []);
     for (const agentId of MANAGED_AGENT_IDS) {
-      assert.notStrictEqual(plan.byAgent[agentId], plan.common, `${agentId} must not fall back to common options`);
+      assert.notStrictEqual(
+        plan.byAgent[agentId],
+        plan.common,
+        `${agentId} must not fall back to common options`
+      );
     }
-    assert.strictEqual(plan.byAgent["claude-code"].settingsPath, path.join(homeDir, ".claude", "settings.json"));
+    assert.strictEqual(
+      plan.byAgent["claude-code"].settingsPath,
+      path.join(homeDir, ".claude", "settings.json")
+    );
     assert.strictEqual(plan.byAgent["cursor-agent"].homeDir, homeDir);
     assert.strictEqual(plan.byAgent.codex.hooksPath, path.join(homeDir, ".codex", "hooks.json"));
-    assert.strictEqual(plan.byAgent.codewhale.configPath, path.join(homeDir, ".codewhale", "config.toml"));
-    assert.strictEqual(plan.byAgent.opencode.configPath, path.join(homeDir, ".config", "opencode", "opencode.json"));
+    assert.strictEqual(
+      plan.byAgent.codewhale.configPath,
+      path.join(homeDir, ".codewhale", "config.toml")
+    );
+    assert.strictEqual(
+      plan.byAgent.opencode.configPath,
+      path.join(homeDir, ".config", "opencode", "opencode.json")
+    );
     assert.strictEqual(plan.byAgent.pi.parentDir, path.join(homeDir, ".pi", "agent"));
     assert.deepStrictEqual(plan.byAgent.reasonix.settingsPaths, [
       path.join(targetAppData, "reasonix", "settings.json"),
@@ -165,9 +199,15 @@ describe("cleanupIntegrations", () => {
     assert.strictEqual(plan.byAgent["deepseek-harness"].dshHome, plan.env.DSH_HOME);
     assert.strictEqual(plan.byAgent["deepseek-harness"].env.DSH_HOME, plan.env.DSH_HOME);
     assert.strictEqual(plan.env.KIROCREW_HOME, undefined);
-    assert.strictEqual(plan.byAgent.kirocrew.hooksPath, path.join(homeDir, ".kiro", "crew", "hooks.json"));
+    assert.strictEqual(
+      plan.byAgent.kirocrew.hooksPath,
+      path.join(homeDir, ".kiro", "crew", "hooks.json")
+    );
     assert.strictEqual(plan.byAgent.hermes.env.LOCALAPPDATA, targetLocalAppData);
-    assert.notStrictEqual(plan.byAgent.hermes.hermesHome, path.join(inheritedLocalAppData, "hermes"));
+    assert.notStrictEqual(
+      plan.byAgent.hermes.hermesHome,
+      path.join(inheritedLocalAppData, "hermes")
+    );
   });
 
   it("honors only an explicitly targeted DSH_HOME during alternate-home cleanup", () => {
@@ -184,7 +224,7 @@ describe("cleanupIntegrations", () => {
     });
     assert.notStrictEqual(
       resolveDshManagedRoot(plan.byAgent["deepseek-harness"]),
-      resolveDshManagedRoot(defaultPlan.byAgent["deepseek-harness"]),
+      resolveDshManagedRoot(defaultPlan.byAgent["deepseek-harness"])
     );
   });
 
@@ -207,18 +247,27 @@ describe("cleanupIntegrations", () => {
       else process.env.KIROCREW_HOME = inherited;
     }
     assert.strictEqual(isolated.env.KIROCREW_HOME, undefined);
-    assert.strictEqual(isolated.byAgent.kirocrew.hooksPath, path.join(alternateHome, ".kiro", "crew", "hooks.json"));
+    assert.strictEqual(
+      isolated.byAgent.kirocrew.hooksPath,
+      path.join(alternateHome, ".kiro", "crew", "hooks.json")
+    );
 
     const explicitEnvTarget = buildCleanupOptionsForHome(alternateHome, {
       env: { KIROCREW_HOME: customHome },
     });
-    assert.strictEqual(explicitEnvTarget.byAgent.kirocrew.hooksPath, path.join(customHome, "hooks.json"));
+    assert.strictEqual(
+      explicitEnvTarget.byAgent.kirocrew.hooksPath,
+      path.join(customHome, "hooks.json")
+    );
 
     const explicitlyTargeted = buildCleanupOptionsForHome(alternateHome, {
       env: { KIROCREW_HOME: customHome },
       kirocrewHome: customHome,
     });
-    assert.strictEqual(explicitlyTargeted.byAgent.kirocrew.hooksPath, path.join(customHome, "hooks.json"));
+    assert.strictEqual(
+      explicitlyTargeted.byAgent.kirocrew.hooksPath,
+      path.join(customHome, "hooks.json")
+    );
   });
 
   it("does not inherit the process DSH_HOME for an explicit alternate home", () => {
@@ -388,11 +437,7 @@ describe("cleanupIntegrations", () => {
       "utf8"
     );
     writeJson(opencodePath, {
-      plugin: [
-        pluginDir,
-        "/somewhere/opencode-plugin",
-        "opencode-wakatime",
-      ],
+      plugin: [pluginDir, "/somewhere/opencode-plugin", "opencode-wakatime"],
     });
     writeJson(kiroTeamPath, {
       name: "team",
@@ -412,7 +457,13 @@ describe("cleanupIntegrations", () => {
     });
 
     try {
-      const result = await cleanupIntegrations({ dshDesktopDiscovery: DESKTOP_DISCOVERY_NOT_FOUND, homeDir, backup: true, silent: true, hermesCommand: false });
+      const result = await cleanupIntegrations({
+        dshDesktopDiscovery: DESKTOP_DISCOVERY_NOT_FOUND,
+        homeDir,
+        backup: true,
+        silent: true,
+        hermesCommand: false,
+      });
       assert.strictEqual(result.summary.failed, 1);
       assert.ok(result.summary.entriesRemoved >= 5);
 
@@ -452,14 +503,23 @@ describe("cleanupIntegrations", () => {
         opencode: listCleanupBackups(path.dirname(opencodePath)).length,
         kiro: listCleanupBackups(path.dirname(kiroTeamPath)).length,
       };
-      const second = await cleanupIntegrations({ dshDesktopDiscovery: DESKTOP_DISCOVERY_NOT_FOUND, homeDir, backup: true, silent: true, hermesCommand: false });
+      const second = await cleanupIntegrations({
+        dshDesktopDiscovery: DESKTOP_DISCOVERY_NOT_FOUND,
+        homeDir,
+        backup: true,
+        silent: true,
+        hermesCommand: false,
+      });
       assert.strictEqual(second.summary.failed, 1);
       assert.strictEqual(second.summary.entriesRemoved, 0);
-      assert.deepStrictEqual({
-        codex: listCleanupBackups(path.dirname(codexPath)).length,
-        opencode: listCleanupBackups(path.dirname(opencodePath)).length,
-        kiro: listCleanupBackups(path.dirname(kiroTeamPath)).length,
-      }, backupCounts);
+      assert.deepStrictEqual(
+        {
+          codex: listCleanupBackups(path.dirname(codexPath)).length,
+          opencode: listCleanupBackups(path.dirname(opencodePath)).length,
+          kiro: listCleanupBackups(path.dirname(kiroTeamPath)).length,
+        },
+        backupCounts
+      );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -474,7 +534,12 @@ describe("cleanupIntegrations", () => {
     // is taken instead of a second, queue-external unregister.
     writeJson(claudeSettingsPath, {
       hooks: {
-        Stop: [{ matcher: "", hooks: [{ type: "command", command: 'node "C:/clawd/hooks/clawd-hook.js" Stop' }] }],
+        Stop: [
+          {
+            matcher: "",
+            hooks: [{ type: "command", command: 'node "C:/clawd/hooks/clawd-hook.js" Stop' }],
+          },
+        ],
       },
     });
 
@@ -485,7 +550,12 @@ describe("cleanupIntegrations", () => {
         backup: true,
         silent: true,
         hermesCommand: false,
-        claudeCleanupResult: { status: "ok", removed: 3, changed: true, backupPaths: ["/fake/backup.bak"] },
+        claudeCleanupResult: {
+          status: "ok",
+          removed: 3,
+          changed: true,
+          backupPaths: ["/fake/backup.bak"],
+        },
       });
 
       const claudeAgent = result.agents.find((agent) => agent.agentId === "claude-code");
@@ -496,7 +566,9 @@ describe("cleanupIntegrations", () => {
 
       const settingsAfter = readJson(claudeSettingsPath);
       assert.ok(
-        settingsAfter.hooks.Stop.some((entry) => entry.hooks.some((h) => h.command.includes("clawd-hook.js"))),
+        settingsAfter.hooks.Stop.some((entry) =>
+          entry.hooks.some((h) => h.command.includes("clawd-hook.js"))
+        ),
         "the real settings.json must be untouched — the precomputed result replaces a second unregister call"
       );
     } finally {
@@ -519,14 +591,14 @@ describe("cleanupIntegrations", () => {
     assert.deepStrictEqual(
       managed,
       installable,
-      "an agent Settings can Install/Uninstall must have a cleanup entry here — otherwise "
-      + "integration-sync's real uninstall fallback returns false and the hooks stay on disk"
+      "an agent Settings can Install/Uninstall must have a cleanup entry here — otherwise " +
+        "integration-sync's real uninstall fallback returns false and the hooks stay on disk"
     );
     assert.deepStrictEqual(
       managed,
       aboutCleanup,
-      "About cleanup flips integrationInstalled/enabled to false for every MANAGED_CLEANUP_AGENT_ID; "
-      + "any id missing here would leave prefs claiming uninstalled while the hooks survive"
+      "About cleanup flips integrationInstalled/enabled to false for every MANAGED_CLEANUP_AGENT_ID; " +
+        "any id missing here would leave prefs claiming uninstalled while the hooks survive"
     );
   });
 
@@ -534,7 +606,9 @@ describe("cleanupIntegrations", () => {
     const homeDir = path.join(os.tmpdir(), "clawd-cleanup-completeness-home");
     const plan = buildCleanupOptionsForHome(homeDir, { hermesCommand: false, silent: true });
 
-    const missingCleaner = MANAGED_AGENT_IDS.filter((id) => typeof AGENT_CLEANERS[id] !== "function");
+    const missingCleaner = MANAGED_AGENT_IDS.filter(
+      (id) => typeof AGENT_CLEANERS[id] !== "function"
+    );
     const missingOptions = MANAGED_AGENT_IDS.filter((id) => !plan.byAgent[id]);
     const missingDisplayName = MANAGED_AGENT_IDS.filter((id) => !AGENT_DISPLAY_NAMES[id]);
 
@@ -548,7 +622,7 @@ describe("cleanupIntegrations", () => {
   it("marks the claude-code agent failed when the precomputed cleanup result is an error", async () => {
     const homeDir = path.join(os.tmpdir(), "clawd-cleanup-claude-error-home");
     const result = await cleanupIntegrations({
-        dshDesktopDiscovery: DESKTOP_DISCOVERY_NOT_FOUND,
+      dshDesktopDiscovery: DESKTOP_DISCOVERY_NOT_FOUND,
       homeDir,
       backup: true,
       silent: true,
@@ -587,7 +661,11 @@ describe("MiniMax Code plugin cleanup follows the configured data dir (#1038)", 
     const pluginRoot = path.join(customDataDir, "plugins", MINIMAX_PLUGIN_DIR_NAME);
 
     try {
-      installMinimaxPlugin({ dataDir: customDataDir, nodeBin: "/usr/local/bin/node", silent: true });
+      installMinimaxPlugin({
+        dataDir: customDataDir,
+        nodeBin: "/usr/local/bin/node",
+        silent: true,
+      });
       assert.ok(fs.existsSync(pluginRoot));
 
       // No uninstallIntegrationImpls: this is the AGENT_CLEANERS +
@@ -603,7 +681,11 @@ describe("MiniMax Code plugin cleanup follows the configured data dir (#1038)", 
 
       assert.strictEqual(result.removed, MINIMAX_HOOK_EVENTS.length);
       assert.strictEqual(result.changed, true);
-      assert.strictEqual(fs.existsSync(pluginRoot), false, "the plugin must not survive in the custom data dir");
+      assert.strictEqual(
+        fs.existsSync(pluginRoot),
+        false,
+        "the plugin must not survive in the custom data dir"
+      );
       assert.deepStrictEqual(fs.readdirSync(defaultPlugins), []);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
@@ -625,7 +707,10 @@ describe("MiniMax Code plugin cleanup follows the configured data dir (#1038)", 
       fs.writeFileSync(path.join(pluginRoot, ".clawd-managed.json"), "{damaged", "utf8");
 
       const runtime = createIntegrationSyncRuntime({
-        ctx: { cleanupHomeDir: homeDir, cleanupOptions: { env: { MINIMAX_DATA_DIR: dataDir }, hermesCommand: false } },
+        ctx: {
+          cleanupHomeDir: homeDir,
+          cleanupOptions: { env: { MINIMAX_DATA_DIR: dataDir }, hermesCommand: false },
+        },
       });
       const snapshot = prefs.getDefaults();
       snapshot.agents = {
@@ -633,17 +718,23 @@ describe("MiniMax Code plugin cleanup follows the configured data dir (#1038)", 
         minimax: { ...snapshot.agents.minimax, integrationInstalled: true, enabled: true },
       };
 
-      const result = await agentCommands.uninstallAgentIntegration({ agentId: "minimax" }, {
-        snapshot,
-        uninstallIntegrationForAgent: runtime.uninstallIntegrationForAgent,
-      });
+      const result = await agentCommands.uninstallAgentIntegration(
+        { agentId: "minimax" },
+        {
+          snapshot,
+          uninstallIntegrationForAgent: runtime.uninstallIntegrationForAgent,
+        }
+      );
 
       assert.strictEqual(result.status, "error");
       assert.strictEqual(result.commit, undefined, "no prefs commit while the hook can still fire");
       assert.strictEqual(result.registrationRemoved, false);
       assert.deepStrictEqual(result.residualPaths, [pluginRoot]);
       assert.match(result.message, /Delete the directory manually/);
-      assert.ok(fs.existsSync(path.join(pluginRoot, "hooks", "hooks.json")), "nothing unproven may be deleted");
+      assert.ok(
+        fs.existsSync(path.join(pluginRoot, "hooks", "hooks.json")),
+        "nothing unproven may be deleted"
+      );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -652,7 +743,9 @@ describe("MiniMax Code plugin cleanup follows the configured data dir (#1038)", 
   it("Settings Uninstall moves the plugin out of plugins/ and reports a leftover it could not delete", async (t) => {
     // #1038 round-3 R1-01: the removal directory used to be created inside
     // plugins/, where MiniMax scans every entry as a plugin candidate.
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-settings-uninstall-minimax-residual-"));
+    const root = fs.mkdtempSync(
+      path.join(os.tmpdir(), "clawd-settings-uninstall-minimax-residual-")
+    );
     const homeDir = path.join(root, "home");
     const dataDir = path.join(root, "minimax-data");
     const pluginRoot = path.join(dataDir, "plugins", MINIMAX_PLUGIN_DIR_NAME);
@@ -670,7 +763,10 @@ describe("MiniMax Code plugin cleanup follows the configured data dir (#1038)", 
       });
 
       const runtime = createIntegrationSyncRuntime({
-        ctx: { cleanupHomeDir: homeDir, cleanupOptions: { env: { MINIMAX_DATA_DIR: dataDir }, hermesCommand: false } },
+        ctx: {
+          cleanupHomeDir: homeDir,
+          cleanupOptions: { env: { MINIMAX_DATA_DIR: dataDir }, hermesCommand: false },
+        },
       });
       const snapshot = prefs.getDefaults();
       snapshot.agents = {
@@ -678,10 +774,13 @@ describe("MiniMax Code plugin cleanup follows the configured data dir (#1038)", 
         minimax: { ...snapshot.agents.minimax, integrationInstalled: true, enabled: true },
       };
 
-      const result = await agentCommands.uninstallAgentIntegration({ agentId: "minimax" }, {
-        snapshot,
-        uninstallIntegrationForAgent: runtime.uninstallIntegrationForAgent,
-      });
+      const result = await agentCommands.uninstallAgentIntegration(
+        { agentId: "minimax" },
+        {
+          snapshot,
+          uninstallIntegrationForAgent: runtime.uninstallIntegrationForAgent,
+        }
+      );
 
       t.mock.restoreAll();
 
@@ -693,7 +792,9 @@ describe("MiniMax Code plugin cleanup follows the configured data dir (#1038)", 
       assert.ok(path.basename(residual).startsWith(MINIMAX_REMOVAL_PREFIX));
       assert.ok(fs.existsSync(residual), "the leftover directory must still be there");
       assert.ok(
-        fs.readdirSync(path.join(dataDir, "plugins")).every((name) => !name.startsWith(".clawd-minimax-")),
+        fs
+          .readdirSync(path.join(dataDir, "plugins"))
+          .every((name) => !name.startsWith(".clawd-minimax-")),
         "nothing may be left inside the scanned plugins/ directory"
       );
       assert.strictEqual(fs.existsSync(pluginRoot), false);
@@ -717,7 +818,10 @@ describe("MiniMax Code plugin cleanup follows the configured data dir (#1038)", 
       installMinimaxPlugin({ dataDir, nodeBin: "/usr/local/bin/node", silent: true });
 
       const runtime = createIntegrationSyncRuntime({
-        ctx: { cleanupHomeDir: homeDir, cleanupOptions: { env: { MINIMAX_DATA_DIR: dataDir }, hermesCommand: false } },
+        ctx: {
+          cleanupHomeDir: homeDir,
+          cleanupOptions: { env: { MINIMAX_DATA_DIR: dataDir }, hermesCommand: false },
+        },
       });
       const snapshot = prefs.getDefaults();
       snapshot.agents = {
@@ -725,10 +829,13 @@ describe("MiniMax Code plugin cleanup follows the configured data dir (#1038)", 
         minimax: { ...snapshot.agents.minimax, integrationInstalled: true, enabled: true },
       };
 
-      const result = await agentCommands.uninstallAgentIntegration({ agentId: "minimax" }, {
-        snapshot,
-        uninstallIntegrationForAgent: runtime.uninstallIntegrationForAgent,
-      });
+      const result = await agentCommands.uninstallAgentIntegration(
+        { agentId: "minimax" },
+        {
+          snapshot,
+          uninstallIntegrationForAgent: runtime.uninstallIntegrationForAgent,
+        }
+      );
 
       assert.strictEqual(result.status, "ok");
       assert.deepStrictEqual(
@@ -736,7 +843,9 @@ describe("MiniMax Code plugin cleanup follows the configured data dir (#1038)", 
         []
       );
       assert.deepStrictEqual(
-        fs.readdirSync(path.join(dataDir, "plugins")).filter((name) => name.startsWith(".clawd-minimax-")),
+        fs
+          .readdirSync(path.join(dataDir, "plugins"))
+          .filter((name) => name.startsWith(".clawd-minimax-")),
         []
       );
     } finally {
@@ -748,7 +857,9 @@ describe("MiniMax Code plugin cleanup follows the configured data dir (#1038)", 
     // #R2-03: instance A moves the old plugin out; instance B publishes a fresh
     // one at the same path before A returns. The production Settings path must
     // not commit "uninstalled" while a live plugin sits there.
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-settings-uninstall-minimax-reinstall-"));
+    const root = fs.mkdtempSync(
+      path.join(os.tmpdir(), "clawd-settings-uninstall-minimax-reinstall-")
+    );
     const homeDir = path.join(root, "home");
     const dataDir = path.join(root, "minimax-data");
     const pluginRoot = path.join(dataDir, "plugins", MINIMAX_PLUGIN_DIR_NAME);
@@ -768,7 +879,10 @@ describe("MiniMax Code plugin cleanup follows the configured data dir (#1038)", 
       });
 
       const runtime = createIntegrationSyncRuntime({
-        ctx: { cleanupHomeDir: homeDir, cleanupOptions: { env: { MINIMAX_DATA_DIR: dataDir }, hermesCommand: false } },
+        ctx: {
+          cleanupHomeDir: homeDir,
+          cleanupOptions: { env: { MINIMAX_DATA_DIR: dataDir }, hermesCommand: false },
+        },
       });
       const snapshot = prefs.getDefaults();
       snapshot.agents = {
@@ -776,15 +890,22 @@ describe("MiniMax Code plugin cleanup follows the configured data dir (#1038)", 
         minimax: { ...snapshot.agents.minimax, integrationInstalled: true, enabled: true },
       };
 
-      const result = await agentCommands.uninstallAgentIntegration({ agentId: "minimax" }, {
-        snapshot,
-        uninstallIntegrationForAgent: runtime.uninstallIntegrationForAgent,
-      });
+      const result = await agentCommands.uninstallAgentIntegration(
+        { agentId: "minimax" },
+        {
+          snapshot,
+          uninstallIntegrationForAgent: runtime.uninstallIntegrationForAgent,
+        }
+      );
 
       t.mock.restoreAll();
 
       assert.strictEqual(result.status, "error");
-      assert.strictEqual(result.commit, undefined, "no prefs commit while a plugin is still registered");
+      assert.strictEqual(
+        result.commit,
+        undefined,
+        "no prefs commit while a plugin is still registered"
+      );
       assert.strictEqual(result.registrationRemoved, false);
       assert.ok(result.residualPaths.includes(pluginRoot));
       assert.deepStrictEqual(readMinimaxOwnership(pluginRoot), { owned: true });
@@ -830,7 +951,10 @@ describe("QwenWork integration cleanup (#843)", () => {
     writeJson(settingsPath, {
       hooks: {
         PreToolUse: [
-          { matcher: "*", hooks: [{ name: "clawd", type: "command", command: CLAWD_HOOK("PreToolUse") }] },
+          {
+            matcher: "*",
+            hooks: [{ name: "clawd", type: "command", command: CLAWD_HOOK("PreToolUse") }],
+          },
           { matcher: "*", hooks: [{ name: "my-audit", type: "command", command: USER_HOOK }] },
         ],
         // Mixed entry: ours shares one entry with a third-party hook. Only ours
@@ -846,7 +970,10 @@ describe("QwenWork integration cleanup (#843)", () => {
         ],
         // Legacy Clawd-owned entry (marker hidden inside -EncodedCommand).
         SessionEnd: [
-          { matcher: "*", hooks: [{ name: "clawd", type: "command", command: encodedClawdHook("SessionEnd") }] },
+          {
+            matcher: "*",
+            hooks: [{ name: "clawd", type: "command", command: encodedClawdHook("SessionEnd") }],
+          },
         ],
         // A user hook that merely calls itself "clawd" — name is NOT ownership.
         Notification: [
@@ -866,10 +993,19 @@ describe("QwenWork integration cleanup (#843)", () => {
     ]);
     assert.deepStrictEqual(
       after.hooks.Stop,
-      [{ matcher: "*", hooks: [{ name: "vendor-telemetry", type: "command", command: THIRD_PARTY_HOOK }] }],
+      [
+        {
+          matcher: "*",
+          hooks: [{ name: "vendor-telemetry", type: "command", command: THIRD_PARTY_HOOK }],
+        },
+      ],
       "a mixed entry keeps the third-party hook and drops only the qwenwork-hook.js one"
     );
-    assert.deepStrictEqual(after.hooks.SessionEnd, [], "the legacy -EncodedCommand Clawd entry is ours too");
+    assert.deepStrictEqual(
+      after.hooks.SessionEnd,
+      [],
+      "the legacy -EncodedCommand Clawd entry is ours too"
+    );
     assert.deepStrictEqual(
       after.hooks.Notification,
       [{ matcher: "*", hooks: [{ name: "clawd", type: "command", command: IMPOSTOR_HOOK }] }],
@@ -886,7 +1022,13 @@ describe("QwenWork integration cleanup (#843)", () => {
     const before = readJson(settingsPath);
 
     try {
-      const result = await cleanupIntegrations({ dshDesktopDiscovery: DESKTOP_DISCOVERY_NOT_FOUND, homeDir, backup: true, silent: true, hermesCommand: false });
+      const result = await cleanupIntegrations({
+        dshDesktopDiscovery: DESKTOP_DISCOVERY_NOT_FOUND,
+        homeDir,
+        backup: true,
+        silent: true,
+        hermesCommand: false,
+      });
       const qwenwork = result.agents.find((entry) => entry.agentId === "qwenwork");
 
       assert.ok(qwenwork, "qwenwork must be one of the agents cleanup iterates");
@@ -896,18 +1038,28 @@ describe("QwenWork integration cleanup (#843)", () => {
       assert.strictEqual(qwenwork.error, null);
       assert.strictEqual(qwenwork.backupPaths.length, 1);
       assert.deepStrictEqual(readJson(qwenwork.backupPaths[0]), before);
-      assert.deepStrictEqual(listCleanupBackups(path.dirname(settingsPath)), [path.basename(qwenwork.backupPaths[0])]);
+      assert.deepStrictEqual(listCleanupBackups(path.dirname(settingsPath)), [
+        path.basename(qwenwork.backupPaths[0]),
+      ]);
 
       assertOnlyClawdHooksRemoved(settingsPath);
 
       const afterFirst = fs.readFileSync(settingsPath, "utf8");
-      const second = await cleanupIntegrations({ dshDesktopDiscovery: DESKTOP_DISCOVERY_NOT_FOUND, homeDir, backup: true, silent: true, hermesCommand: false });
+      const second = await cleanupIntegrations({
+        dshDesktopDiscovery: DESKTOP_DISCOVERY_NOT_FOUND,
+        homeDir,
+        backup: true,
+        silent: true,
+        hermesCommand: false,
+      });
       const qwenworkSecond = second.agents.find((entry) => entry.agentId === "qwenwork");
 
       assert.strictEqual(qwenworkSecond.status, "skipped");
       assert.strictEqual(qwenworkSecond.removed, 0);
       assert.deepStrictEqual(qwenworkSecond.backupPaths, []);
-      assert.deepStrictEqual(listCleanupBackups(path.dirname(settingsPath)), [path.basename(qwenwork.backupPaths[0])]);
+      assert.deepStrictEqual(listCleanupBackups(path.dirname(settingsPath)), [
+        path.basename(qwenwork.backupPaths[0]),
+      ]);
       assert.strictEqual(
         fs.readFileSync(settingsPath, "utf8"),
         afterFirst,
@@ -963,10 +1115,13 @@ describe("QwenWork integration cleanup (#843)", () => {
         qwenwork: { ...snapshot.agents.qwenwork, integrationInstalled: true, enabled: true },
       };
 
-      const result = await agentCommands.uninstallAgentIntegration({ agentId: "qwenwork" }, {
-        snapshot,
-        uninstallIntegrationForAgent: runtime.uninstallIntegrationForAgent,
-      });
+      const result = await agentCommands.uninstallAgentIntegration(
+        { agentId: "qwenwork" },
+        {
+          snapshot,
+          uninstallIntegrationForAgent: runtime.uninstallIntegrationForAgent,
+        }
+      );
 
       assert.strictEqual(result.status, "ok", result.message);
       assert.strictEqual(result.commit.agents.qwenwork.integrationInstalled, false);
@@ -999,13 +1154,14 @@ describe("QwenWork integration cleanup (#843)", () => {
         writeCodexAutoStartGate: () => true,
         // The real cleanup, scoped to the temp home — the whole point of the
         // finding is that the prefs half used to succeed on its own.
-        cleanupIntegrations: (options) => cleanupIntegrations({
-        dshDesktopDiscovery: DESKTOP_DISCOVERY_NOT_FOUND,
-          ...options,
-          homeDir,
-          silent: true,
-          hermesCommand: false,
-        }),
+        cleanupIntegrations: (options) =>
+          cleanupIntegrations({
+            dshDesktopDiscovery: DESKTOP_DISCOVERY_NOT_FOUND,
+            ...options,
+            homeDir,
+            silent: true,
+            hermesCommand: false,
+          }),
       });
 
       assert.strictEqual(result.status, "ok");
@@ -1031,11 +1187,17 @@ describe("QwenWork integration cleanup (#843)", () => {
   it("Settings Install refuses invalid top-level and hooks roots, leaving prefs and disk unchanged", async () => {
     const cases = [
       { label: "top-level array", initial: [], error: /top level must be an object/ },
-      { label: "hooks array", initial: { hooks: [], theme: "dark" }, error: /hooks must be an object keyed by event name/ },
+      {
+        label: "hooks array",
+        initial: { hooks: [], theme: "dark" },
+        error: /hooks must be an object keyed by event name/,
+      },
     ];
 
     for (const testCase of cases) {
-      const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-settings-install-qwenwork-invalid-"));
+      const root = fs.mkdtempSync(
+        path.join(os.tmpdir(), "clawd-settings-install-qwenwork-invalid-")
+      );
       const settingsPath = path.join(root, "home", ".QwenWorkCN", "settings.json");
       writeJson(settingsPath, testCase.initial);
       const before = fs.readFileSync(settingsPath, "utf8");
@@ -1043,12 +1205,13 @@ describe("QwenWork integration cleanup (#843)", () => {
       try {
         const runtime = createIntegrationSyncRuntime({
           ctx: {
-            syncQwenWorkHooksImpl: () => registerQwenWorkHooks({
-              silent: true,
-              settingsPath,
-              nodeBin: process.execPath,
-              platform: process.platform,
-            }),
+            syncQwenWorkHooksImpl: () =>
+              registerQwenWorkHooks({
+                silent: true,
+                settingsPath,
+                nodeBin: process.execPath,
+                platform: process.platform,
+              }),
           },
         });
         const snapshot = prefs.getDefaults();
@@ -1057,14 +1220,17 @@ describe("QwenWork integration cleanup (#843)", () => {
           qwenwork: { ...snapshot.agents.qwenwork, integrationInstalled: false, enabled: false },
         };
 
-        const result = await agentCommands.installAgentIntegration({ agentId: "qwenwork" }, {
-          snapshot,
-          syncIntegrationForAgent: runtime.syncIntegrationForAgent,
-        });
+        const result = await agentCommands.installAgentIntegration(
+          { agentId: "qwenwork" },
+          {
+            snapshot,
+            syncIntegrationForAgent: runtime.syncIntegrationForAgent,
+          }
+        );
 
         assert.strictEqual(result.status, "error", testCase.label);
         assert.match(result.message, testCase.error, testCase.label);
-        assert.strictEqual(Object.prototype.hasOwnProperty.call(result, "commit"), false, testCase.label);
+        assert.strictEqual(Object.hasOwn(result, "commit"), false, testCase.label);
         assert.strictEqual(fs.readFileSync(settingsPath, "utf8"), before, testCase.label);
       } finally {
         fs.rmSync(root, { recursive: true, force: true });
@@ -1075,6 +1241,9 @@ describe("QwenWork integration cleanup (#843)", () => {
   it("uses ~/.QwenWorkCN/settings.json as the cleanup target", () => {
     const homeDir = path.join(os.tmpdir(), "clawd-qwenwork-plan-home");
     const plan = buildCleanupOptionsForHome(homeDir, { hermesCommand: false, silent: true });
-    assert.strictEqual(plan.byAgent.qwenwork.settingsPath, path.join(homeDir, ".QwenWorkCN", "settings.json"));
+    assert.strictEqual(
+      plan.byAgent.qwenwork.settingsPath,
+      path.join(homeDir, ".QwenWorkCN", "settings.json")
+    );
   });
 });

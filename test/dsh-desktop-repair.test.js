@@ -54,7 +54,12 @@ function makeHarness(t) {
   const binDir = path.join(root, "bin");
   fs.mkdirSync(binDir, { recursive: true });
   fs.writeFileSync(path.join(binDir, "dsh"), "#!/bin/sh\n");
-  return { root, dshHome: path.join(root, ".dsh"), managedRoot: path.join(root, "managed"), binDir };
+  return {
+    root,
+    dshHome: path.join(root, ".dsh"),
+    managedRoot: path.join(root, "managed"),
+    binDir,
+  };
 }
 
 function managedRootOf(harness) {
@@ -62,7 +67,9 @@ function managedRootOf(harness) {
 }
 
 function targetBundleHash() {
-  return dshInstallTest.hashBridgeDirectorySync(fs, SOURCE_DIR, { supportedDshRange: FAMILY_RANGE });
+  return dshInstallTest.hashBridgeDirectorySync(fs, SOURCE_DIR, {
+    supportedDshRange: FAMILY_RANGE,
+  });
 }
 
 function writeGeneration(dir, bundleHash) {
@@ -133,7 +140,10 @@ function recordFor(harness, profile, state, overrides = {}) {
 }
 
 function writeRecord(harness, profile, record) {
-  const filePath = dshInstallTest.repairOperationPath({ managedRoot: harness.managedRoot, profile });
+  const filePath = dshInstallTest.repairOperationPath({
+    managedRoot: harness.managedRoot,
+    profile,
+  });
   writeJson(filePath, record);
   return filePath;
 }
@@ -156,8 +166,9 @@ function makeCli(harness, options = {}) {
       if (options.beforeRemove) await options.beforeRemove({ profile });
       if (options.failRemove) return { code: 1, stderr: "remove denied" };
       delete manifest.dependencies[BRIDGE_PACKAGE_NAME];
-      manifest.dsh.profile.bundles = manifest.dsh.profile.bundles
-        .filter((name) => name !== BRIDGE_PACKAGE_NAME);
+      manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(
+        (name) => name !== BRIDGE_PACKAGE_NAME
+      );
       writeJson(manifestPath, manifest);
       fs.rmSync(packageDir(harness.dshHome, profile), { recursive: true, force: true });
       if (options.afterRemove) await options.afterRemove({ profile });
@@ -166,10 +177,7 @@ function makeCli(harness, options = {}) {
     if (action === "add") {
       if (options.failAdd) return { code: 1, stderr: "add denied" };
       const generationDir = args[4];
-      const depPresent = Object.prototype.hasOwnProperty.call(
-        manifest.dependencies || {},
-        BRIDGE_PACKAGE_NAME
-      );
+      const depPresent = Object.hasOwn(manifest.dependencies || {}, BRIDGE_PACKAGE_NAME);
       if (!depPresent) {
         manifest.dependencies ||= {};
         manifest.dsh ||= { profile: { bundles: [] } };
@@ -224,8 +232,9 @@ function makeLinkingCli(harness) {
     const manifest = readJson(manifestPath);
     if (action === "remove") {
       delete manifest.dependencies[BRIDGE_PACKAGE_NAME];
-      manifest.dsh.profile.bundles = manifest.dsh.profile.bundles
-        .filter((name) => name !== BRIDGE_PACKAGE_NAME);
+      manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(
+        (name) => name !== BRIDGE_PACKAGE_NAME
+      );
       writeJson(manifestPath, manifest);
       // Leave the link, like the real command does.
       return { code: 0 };
@@ -288,13 +297,15 @@ function profileManifest(harness, profile) {
 
 function bundlePresent(harness, profile) {
   const manifest = profileManifest(harness, profile);
-  return Array.isArray(manifest.dsh && manifest.dsh.profile && manifest.dsh.profile.bundles)
-    && manifest.dsh.profile.bundles.includes(BRIDGE_PACKAGE_NAME);
+  return (
+    Array.isArray(manifest.dsh && manifest.dsh.profile && manifest.dsh.profile.bundles) &&
+    manifest.dsh.profile.bundles.includes(BRIDGE_PACKAGE_NAME)
+  );
 }
 
 function dependencyPresent(harness, profile) {
   const manifest = profileManifest(harness, profile);
-  return Object.prototype.hasOwnProperty.call(manifest.dependencies || {}, BRIDGE_PACKAGE_NAME);
+  return Object.hasOwn(manifest.dependencies || {}, BRIDGE_PACKAGE_NAME);
 }
 
 function mutationOrder(cli) {
@@ -313,12 +324,17 @@ for (const profile of ["web", "desktop"]) {
     const { generationDir } = writeIncompleteProfile(harness, profile);
     const states = [];
     const cli = makeCli(harness, {
-      beforeRemove: () => { states.push(readJson(recordPath(harness, profile)).state); },
-      afterAdd: () => { states.push(readJson(recordPath(harness, profile)).state); },
+      beforeRemove: () => {
+        states.push(readJson(recordPath(harness, profile)).state);
+      },
+      afterAdd: () => {
+        states.push(readJson(recordPath(harness, profile)).state);
+      },
     });
-    const options = profile === "web"
-      ? orchOptions(harness, cli, { operation: "explicit-repair" })
-      : desktopOptions(harness, cli, { operation: "explicit-repair" });
+    const options =
+      profile === "web"
+        ? orchOptions(harness, cli, { operation: "explicit-repair" })
+        : desktopOptions(harness, cli, { operation: "explicit-repair" });
     const result = await installDeepSeekHarnessBridge(options);
     assert.strictEqual(result.status, "ok");
     assert.strictEqual(result.updated, true);
@@ -340,9 +356,10 @@ for (const profile of ["web", "desktop"]) {
     const harness = makeHarness(t);
     const { generationDir } = writeIncompleteLinkedProfile(harness, profile);
     const cli = makeLinkingCli(harness);
-    const options = profile === "web"
-      ? orchOptions(harness, cli, { operation: "explicit-repair" })
-      : desktopOptions(harness, cli, { operation: "explicit-repair" });
+    const options =
+      profile === "web"
+        ? orchOptions(harness, cli, { operation: "explicit-repair" })
+        : desktopOptions(harness, cli, { operation: "explicit-repair" });
     const result = await installDeepSeekHarnessBridge(options);
     assert.strictEqual(result.status, "ok");
     assert.deepStrictEqual(mutationOrder(cli), ["remove", "add"]);
@@ -359,14 +376,17 @@ for (const profile of ["web", "desktop"]) {
     const manifestPath = path.join(harness.dshHome, "profiles", profile, "package.json");
     const manifest = readJson(manifestPath);
     delete manifest.dependencies[BRIDGE_PACKAGE_NAME];
-    manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter((n) => n !== BRIDGE_PACKAGE_NAME);
+    manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(
+      (n) => n !== BRIDGE_PACKAGE_NAME
+    );
     writeJson(manifestPath, manifest);
     assert.strictEqual(fs.lstatSync(packageDir(harness.dshHome, profile)).isSymbolicLink(), true);
 
     const cli = makeLinkingCli(harness);
-    const options = profile === "web"
-      ? orchOptions(harness, cli, { operation: "explicit-repair" })
-      : desktopOptions(harness, cli, { operation: "explicit-repair" });
+    const options =
+      profile === "web"
+        ? orchOptions(harness, cli, { operation: "explicit-repair" })
+        : desktopOptions(harness, cli, { operation: "explicit-repair" });
     const result = await installDeepSeekHarnessBridge(options);
     assert.strictEqual(result.status, "ok");
     assert.deepStrictEqual(mutationOrder(cli), ["add"]);
@@ -381,13 +401,19 @@ test("a repair does not remove for a recorded target that fails verification", a
   writeIncompleteProfile(harness, "web");
   const alternate = writeAlternateGeneration(harness);
   fs.appendFileSync(path.join(alternate.dir, "lib", "index.js"), "\n// tampered\n", "utf8");
-  writeRecord(harness, "web", recordFor(harness, "web", "remove-pending", {
-    targetBundleHash: alternate.hash,
-    targetGenerationDir: alternate.dir,
-  }));
+  writeRecord(
+    harness,
+    "web",
+    recordFor(harness, "web", "remove-pending", {
+      targetBundleHash: alternate.hash,
+      targetGenerationDir: alternate.dir,
+    })
+  );
 
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "repair-needs-inspection");
   assert.deepStrictEqual(cli.calls, []);
@@ -399,10 +425,16 @@ test("a repair does not add when the target is corrupted after remove", async (t
   const { generationDir } = writeIncompleteProfile(harness, "web");
   const cli = makeCli(harness, {
     afterRemove: () => {
-      fs.appendFileSync(path.join(generationDir, "lib", "index.js"), "\n// tampered after remove\n", "utf8");
+      fs.appendFileSync(
+        path.join(generationDir, "lib", "index.js"),
+        "\n// tampered after remove\n",
+        "utf8"
+      );
     },
   });
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "repair-target-integrity-failed");
   assert.deepStrictEqual(mutationOrder(cli), ["remove"]);
@@ -417,9 +449,13 @@ test("the old generation is only cleaned after the repair converges", async (t) 
   writeGeneration(staleDir, staleHash);
   let staleDuringAdd = false;
   const cli = makeCli(harness, {
-    afterAdd: () => { staleDuringAdd = fs.existsSync(staleDir); },
+    afterAdd: () => {
+      staleDuringAdd = fs.existsSync(staleDir);
+    },
   });
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(staleDuringAdd, true);
   assert.strictEqual(fs.existsSync(staleDir), false);
@@ -432,10 +468,17 @@ test("a repair converge clears its own inspection latch before cleaning generati
   const staleDir = path.join(managedRootOf(harness), "generations", staleHash);
   writeGeneration(staleDir, staleHash);
   const latchPath = path.join(managedRootOf(harness), "inspection-required.json");
-  writeJson(latchPath, { owner: "clawd-on-desk", schemaVersion: 1, reason: "previous-remove-failed", detail: "" });
+  writeJson(latchPath, {
+    owner: "clawd-on-desk",
+    schemaVersion: 1,
+    reason: "previous-remove-failed",
+    detail: "",
+  });
 
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(fs.existsSync(latchPath), false);
   assert.strictEqual(fs.existsSync(staleDir), false);
@@ -445,7 +488,9 @@ test("startup sync still only reports a disabled plugin", async (t) => {
   const harness = makeHarness(t);
   writeIncompleteProfile(harness, "web");
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "startup-sync" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "startup-sync" })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "plugin-disabled-in-dsh");
   assert.deepStrictEqual(cli.calls, []);
@@ -460,11 +505,16 @@ test("a failed remove keeps the record and writes an inspection latch", async (t
   const harness = makeHarness(t);
   writeIncompleteProfile(harness, "web");
   const cli = makeCli(harness, { failRemove: true });
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "repair-remove-failed");
   assert.strictEqual(readJson(recordPath(harness, "web")).state, "remove-pending");
-  assert.strictEqual(fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")), true);
+  assert.strictEqual(
+    fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")),
+    true
+  );
   assert.strictEqual(dependencyPresent(harness, "web"), true);
 });
 
@@ -472,7 +522,9 @@ test("a failed add keeps removed-add-pending and the generation, then a retry fi
   const harness = makeHarness(t);
   const { generationDir } = writeIncompleteProfile(harness, "web");
   const failing = makeCli(harness, { failAdd: true });
-  const first = await installDeepSeekHarnessBridge(orchOptions(harness, failing, { operation: "explicit-repair" }));
+  const first = await installDeepSeekHarnessBridge(
+    orchOptions(harness, failing, { operation: "explicit-repair" })
+  );
   assert.strictEqual(first.status, "error");
   assert.strictEqual(first.reason, "repair-add-failed");
   assert.strictEqual(readJson(recordPath(harness, "web")).state, "removed-add-pending");
@@ -480,7 +532,9 @@ test("a failed add keeps removed-add-pending and the generation, then a retry fi
   assert.strictEqual(fs.existsSync(generationDir), true);
 
   const retry = makeCli(harness);
-  const second = await installDeepSeekHarnessBridge(orchOptions(harness, retry, { operation: "explicit-repair" }));
+  const second = await installDeepSeekHarnessBridge(
+    orchOptions(harness, retry, { operation: "explicit-repair" })
+  );
   assert.strictEqual(second.status, "ok");
   assert.deepStrictEqual(mutationOrder(retry), ["add"]);
   assert.strictEqual(bundlePresent(harness, "web"), true);
@@ -493,12 +547,16 @@ test("a remove interrupted before the record update resumes from removed-add-pen
   writeRecord(harness, "web", recordFor(harness, "web", "remove-pending"));
   const manifest = profileManifest(harness, "web");
   delete manifest.dependencies[BRIDGE_PACKAGE_NAME];
-  manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter((n) => n !== BRIDGE_PACKAGE_NAME);
+  manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(
+    (n) => n !== BRIDGE_PACKAGE_NAME
+  );
   writeJson(path.join(harness.dshHome, "profiles", "web", "package.json"), manifest);
   fs.rmSync(packageDir(harness.dshHome, "web"), { recursive: true, force: true });
 
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "ok");
   assert.deepStrictEqual(mutationOrder(cli), ["add"]);
   assert.strictEqual(bundlePresent(harness, "web"), true);
@@ -510,14 +568,16 @@ test("a version change between remove and add stops the repair", async (t) => {
   const { generationDir } = writeIncompleteProfile(harness, "web");
   const cli = makeCli(harness);
   let versions = 0;
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    operation: "explicit-repair",
-    dshVersion: undefined,
-    runCommand: async () => {
-      versions += 1;
-      return { code: 0, stdout: versions <= 2 ? `${FAMILY_VERSION}\n` : "0.1.1-rc.2\n" };
-    },
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      operation: "explicit-repair",
+      dshVersion: undefined,
+      runCommand: async () => {
+        versions += 1;
+        return { code: 0, stdout: versions <= 2 ? `${FAMILY_VERSION}\n` : "0.1.1-rc.2\n" };
+      },
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "version-changed");
   assert.strictEqual(readJson(recordPath(harness, "web")).state, "remove-pending");
@@ -529,12 +589,16 @@ test("an unwritable record stops before remove", async (t) => {
   const harness = makeHarness(t);
   writeIncompleteProfile(harness, "web");
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    operation: "explicit-repair",
-    __testRepairOperationHooks: {
-      beforeWrite() { throw new Error("simulated disk full"); },
-    },
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      operation: "explicit-repair",
+      __testRepairOperationHooks: {
+        beforeWrite() {
+          throw new Error("simulated disk full");
+        },
+      },
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "repair-record-unwritable");
   assert.deepStrictEqual(mutationOrder(cli), []);
@@ -551,7 +615,9 @@ test("an invalid repair record is reported without running any command", async (
   writeIncompleteProfile(harness, "web");
   fs.writeFileSync(recordPath(harness, "web"), "{ not-json", "utf8");
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "repair-record-invalid");
   assert.strictEqual(result.manualInspectionRequired, true);
@@ -566,9 +632,15 @@ test("an unreadable repair record is reported without running any command", {
   writeIncompleteProfile(harness, "web");
   const filePath = writeRecord(harness, "web", recordFor(harness, "web", "remove-pending"));
   fs.chmodSync(filePath, 0o000);
-  t.after(() => { try { fs.chmodSync(filePath, 0o600); } catch {} });
+  t.after(() => {
+    try {
+      fs.chmodSync(filePath, 0o600);
+    } catch {}
+  });
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "repair-record-unreadable");
   assert.deepStrictEqual(cli.calls, []);
@@ -579,7 +651,9 @@ test("a foreign package stops the repair and keeps the record", async (t) => {
   writeForeignProfile(harness, "web");
   writeRecord(harness, "web", recordFor(harness, "web", "remove-pending"));
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "repair-needs-inspection");
   assert.deepStrictEqual(cli.calls, []);
@@ -596,7 +670,9 @@ function writeAlternateGeneration(harness) {
   fs.mkdirSync(staging, { recursive: true });
   fs.cpSync(SOURCE_DIR, staging, { recursive: true });
   fs.appendFileSync(path.join(staging, "lib", "index.js"), "\n// alternate generation\n", "utf8");
-  const hash = dshInstallTest.hashBridgeDirectorySync(fs, staging, { supportedDshRange: FAMILY_RANGE });
+  const hash = dshInstallTest.hashBridgeDirectorySync(fs, staging, {
+    supportedDshRange: FAMILY_RANGE,
+  });
   const dir = path.join(managedRootOf(harness), "generations", hash);
   fs.renameSync(staging, dir);
   writeJson(path.join(dir, "clawd-manifest.json"), {
@@ -644,13 +720,19 @@ test("a repair target whose contract is not the current family's is not used", a
   writeIncompleteProfile(harness, "web");
   const historical = writeContractGeneration(harness, FAMILY_VERSION);
   assert.notStrictEqual(historical.contract.supportedDshRange, FAMILY_RANGE);
-  writeRecord(harness, "web", recordFor(harness, "web", "remove-pending", {
-    targetBundleHash: historical.hash,
-    targetGenerationDir: historical.dir,
-  }));
+  writeRecord(
+    harness,
+    "web",
+    recordFor(harness, "web", "remove-pending", {
+      targetBundleHash: historical.hash,
+      targetGenerationDir: historical.dir,
+    })
+  );
 
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "repair-needs-inspection");
   assert.deepStrictEqual(cli.calls, []);
@@ -661,18 +743,29 @@ test("a healthy profile that is not the recorded target is repaired to the recor
   const harness = makeHarness(t);
   writeIncompleteProfile(harness, "web");
   const setupCli = makeCli(harness);
-  await installDeepSeekHarnessBridge(orchOptions(harness, setupCli, { operation: "explicit-repair" }));
+  await installDeepSeekHarnessBridge(
+    orchOptions(harness, setupCli, { operation: "explicit-repair" })
+  );
   const alternate = writeAlternateGeneration(harness);
-  writeRecord(harness, "web", recordFor(harness, "web", "remove-pending", {
-    targetBundleHash: alternate.hash,
-    targetGenerationDir: alternate.dir,
-  }));
+  writeRecord(
+    harness,
+    "web",
+    recordFor(harness, "web", "remove-pending", {
+      targetBundleHash: alternate.hash,
+      targetGenerationDir: alternate.dir,
+    })
+  );
 
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.updated, true);
-  assert.strictEqual(profileManifest(harness, "web").dependencies[BRIDGE_PACKAGE_NAME], `file:${alternate.dir}`);
+  assert.strictEqual(
+    profileManifest(harness, "web").dependencies[BRIDGE_PACKAGE_NAME],
+    `file:${alternate.dir}`
+  );
   assert.strictEqual(fs.existsSync(recordPath(harness, "web")), false);
 });
 
@@ -681,12 +774,16 @@ test("an already healthy profile that is the recorded target converges", async (
   writeIncompleteProfile(harness, "web");
   // Finish the repair once so the profile is healthy.
   const setupCli = makeCli(harness);
-  await installDeepSeekHarnessBridge(orchOptions(harness, setupCli, { operation: "explicit-repair" }));
+  await installDeepSeekHarnessBridge(
+    orchOptions(harness, setupCli, { operation: "explicit-repair" })
+  );
   // A stale record still pointing at the (now healthy) target.
   writeRecord(harness, "web", recordFor(harness, "web", "removed-add-pending"));
 
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.updated, false);
   assert.deepStrictEqual(cli.calls, []);
@@ -697,14 +794,20 @@ test("a deleted record target that is not the linked generation is re-prepared a
   const harness = makeHarness(t);
   const { generationDir } = writeIncompleteProfile(harness, "web");
   const alternate = writeAlternateGeneration(harness);
-  writeRecord(harness, "web", recordFor(harness, "web", "remove-pending", {
-    targetBundleHash: alternate.hash,
-    targetGenerationDir: alternate.dir,
-  }));
+  writeRecord(
+    harness,
+    "web",
+    recordFor(harness, "web", "remove-pending", {
+      targetBundleHash: alternate.hash,
+      targetGenerationDir: alternate.dir,
+    })
+  );
   fs.rmSync(alternate.dir, { recursive: true, force: true });
 
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(bundlePresent(harness, "web"), true);
   assert.strictEqual(dependencyPresent(harness, "web"), true);
@@ -732,7 +835,9 @@ test("a symlinked generation that disappeared stops for manual inspection", asyn
   fs.rmSync(generationDir, { recursive: true, force: true });
 
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "repair-needs-inspection");
   assert.deepStrictEqual(cli.calls, []);
@@ -743,11 +848,14 @@ test("Doctor shows a diagnose role when a record coexists with a foreign package
   const harness = makeHarness(t);
   writeForeignProfile(harness, "web");
   writeRecord(harness, "web", recordFor(harness, "web", "remove-pending"));
-  const targets = dshInstallTest.inspectDshTargetsSync({
-    dshHome: harness.dshHome,
-    managedRoot: harness.managedRoot,
-    desktopDiscovery: NO_DESKTOP,
-  }, { operation: "doctor" });
+  const targets = dshInstallTest.inspectDshTargetsSync(
+    {
+      dshHome: harness.dshHome,
+      managedRoot: harness.managedRoot,
+      desktopDiscovery: NO_DESKTOP,
+    },
+    { operation: "doctor" }
+  );
   assert.strictEqual(targets.web.role, "diagnose");
   assert.strictEqual(targets.web.reason, "foreign-package");
 });
@@ -757,7 +865,9 @@ test("startup sync reports a pending repair record without running commands", as
   writeIncompleteProfile(harness, "web");
   writeRecord(harness, "web", recordFor(harness, "web", "remove-pending"));
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "startup-sync" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "startup-sync" })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "repair-pending");
   assert.deepStrictEqual(cli.calls, []);
@@ -772,7 +882,9 @@ test("uninstall clears the record once the registration is gone", async (t) => {
   const harness = makeHarness(t);
   writeIncompleteProfile(harness, "web");
   const setupCli = makeCli(harness);
-  await installDeepSeekHarnessBridge(orchOptions(harness, setupCli, { operation: "explicit-repair" }));
+  await installDeepSeekHarnessBridge(
+    orchOptions(harness, setupCli, { operation: "explicit-repair" })
+  );
   writeRecord(harness, "web", recordFor(harness, "web", "removed-add-pending"));
 
   const cli = makeCli(harness);
@@ -801,12 +913,14 @@ test("an incomplete web profile without a CLI gets remove and add manual command
   const harness = makeHarness(t);
   writeIncompleteProfile(harness, "web");
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    operation: "explicit-repair",
-    commandInfo: null,
-    dshCommand: false,
-    dshVersion: undefined,
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      operation: "explicit-repair",
+      commandInfo: null,
+      dshCommand: false,
+      dshVersion: undefined,
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "cli-unavailable");
   const lines = result.manualCommand.split("\n");
@@ -870,15 +984,25 @@ for (const kind of ["corrupt-json", "foreign-owner", "unreadable"]) {
       writeJson(marker, value);
     } else {
       fs.chmodSync(marker, 0o000);
-      t.after(() => { try { fs.chmodSync(marker, 0o600); } catch {} });
+      t.after(() => {
+        try {
+          fs.chmodSync(marker, 0o600);
+        } catch {}
+      });
     }
-    writeRecord(harness, "web", recordFor(harness, "web", "remove-pending", {
-      targetBundleHash: alternate.hash,
-      targetGenerationDir: alternate.dir,
-    }));
+    writeRecord(
+      harness,
+      "web",
+      recordFor(harness, "web", "remove-pending", {
+        targetBundleHash: alternate.hash,
+        targetGenerationDir: alternate.dir,
+      })
+    );
 
     const cli = makeCli(harness);
-    const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+    const result = await installDeepSeekHarnessBridge(
+      orchOptions(harness, cli, { operation: "explicit-repair" })
+    );
     assert.strictEqual(result.status, "error");
     assert.strictEqual(result.reason, "repair-needs-inspection");
     assert.deepStrictEqual(cli.calls, []);
@@ -898,22 +1022,28 @@ test("an invalid inspection record stops a two-step repair before any command", 
 
   let replaced = false;
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    operation: "explicit-repair",
-    __testMutationLockHooks: {
-      beforeOwnerWrite: async () => {
-        if (replaced) return;
-        replaced = true;
-        fs.unlinkSync(latch);
-        linkForRejection(external, latch);
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      operation: "explicit-repair",
+      __testMutationLockHooks: {
+        beforeOwnerWrite: async () => {
+          if (replaced) return;
+          replaced = true;
+          fs.unlinkSync(latch);
+          linkForRejection(external, latch);
+        },
       },
-    },
-  }));
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "inspection-required");
   assert.deepStrictEqual(cli.calls, []);
   assert.strictEqual(fs.lstatSync(latch).isSymbolicLink(), true);
-  assert.deepStrictEqual(readJson(external), { owner: "clawd-on-desk", schemaVersion: 1, reason: "still-valid" });
+  assert.deepStrictEqual(readJson(external), {
+    owner: "clawd-on-desk",
+    schemaVersion: 1,
+    reason: "still-valid",
+  });
 });
 
 test("an inspection record invalidated after add keeps the record during convergence", async (t) => {
@@ -926,7 +1056,9 @@ test("an inspection record invalidated after add keeps the record during converg
       linkForRejection(path.join(harness.root, "missing-inspection-record"), latch);
     },
   });
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "inspection-required");
   assert.deepStrictEqual(mutationOrder(cli), ["remove", "add"]);
@@ -939,12 +1071,18 @@ test("a record target path that cannot hold a marker stops the repair", async (t
   writeIncompleteProfile(harness, "web");
   const bogus = path.join(harness.root, "record-target-file");
   fs.writeFileSync(bogus, "not a directory", "utf8");
-  writeRecord(harness, "web", recordFor(harness, "web", "remove-pending", {
-    targetGenerationDir: bogus,
-  }));
+  writeRecord(
+    harness,
+    "web",
+    recordFor(harness, "web", "remove-pending", {
+      targetGenerationDir: bogus,
+    })
+  );
 
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "repair-needs-inspection");
   assert.deepStrictEqual(cli.calls, []);
@@ -957,13 +1095,19 @@ test("a record target reached through a link stops the repair", async (t) => {
   const alternate = writeAlternateGeneration(harness);
   const link = path.join(managedRootOf(harness), "generations", "linked-target");
   symlinkDir(alternate.dir, link);
-  writeRecord(harness, "web", recordFor(harness, "web", "remove-pending", {
-    targetBundleHash: alternate.hash,
-    targetGenerationDir: link,
-  }));
+  writeRecord(
+    harness,
+    "web",
+    recordFor(harness, "web", "remove-pending", {
+      targetBundleHash: alternate.hash,
+      targetGenerationDir: link,
+    })
+  );
 
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "repair-needs-inspection");
   assert.deepStrictEqual(cli.calls, []);

@@ -76,7 +76,7 @@ class FakeElement {
     return this.attributes[name] ?? null;
   }
   hasAttribute(name) {
-    return Object.prototype.hasOwnProperty.call(this.attributes, name);
+    return Object.hasOwn(this.attributes, name);
   }
   removeAttribute(name) {
     delete this.attributes[name];

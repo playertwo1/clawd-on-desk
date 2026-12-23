@@ -50,9 +50,8 @@ describe("durable session recovery leases", () => {
       recoveryDir,
       eventAt,
       platform: "win32",
-      getProcessStartIdentities: (pids) => new Map(
-        pids.filter(Boolean).map((pid) => [pid, `win32:test-${pid}`]),
-      ),
+      getProcessStartIdentities: (pids) =>
+        new Map(pids.filter(Boolean).map((pid) => [pid, `win32:test-${pid}`])),
       ...extra,
     };
   }
@@ -104,19 +103,35 @@ describe("durable session recovery leases", () => {
   }
 
   it("uses a hashed per-session filename and writes only the recovery schema", () => {
-    const result = updateRecoveryLeaseFromStateBody(body({
-      prompt: "secret prompt",
-      tool_input: { command: "secret command" },
-      assistant_last_output: "secret model output",
-      permission_payload: { token: "secret" },
-    }), winOptions(1000));
+    const result = updateRecoveryLeaseFromStateBody(
+      body({
+        prompt: "secret prompt",
+        tool_input: { command: "secret command" },
+        assistant_last_output: "secret model output",
+        permission_payload: { token: "secret" },
+      }),
+      winOptions(1000)
+    );
     assert.strictEqual(result.written, true);
     assert.ok(!path.basename(result.filePath).includes("real-session-1"));
-    assert.deepStrictEqual(Object.keys(result.record).sort(), [
-      "active", "agentId", "cwd", "eventAt", "pid", "processStartIdentity",
-      "sessionId", "sourcePid", "sourceProcessStartIdentity", "state", "title",
-      "validUntil", "version",
-    ].sort());
+    assert.deepStrictEqual(
+      Object.keys(result.record).sort(),
+      [
+        "active",
+        "agentId",
+        "cwd",
+        "eventAt",
+        "pid",
+        "processStartIdentity",
+        "sessionId",
+        "sourcePid",
+        "sourceProcessStartIdentity",
+        "state",
+        "title",
+        "validUntil",
+        "version",
+      ].sort()
+    );
     const serialized = fs.readFileSync(result.filePath, "utf8");
     assert.ok(!serialized.includes("secret prompt"));
     assert.ok(!serialized.includes("secret command"));
@@ -125,14 +140,20 @@ describe("durable session recovery leases", () => {
   });
 
   it("persists an unmarked formal title but never a prompt-marked fallback (#1125)", () => {
-    const aiTitle = updateRecoveryLeaseFromStateBody(body({ session_title: "Generated Title" }), winOptions(1000));
+    const aiTitle = updateRecoveryLeaseFromStateBody(
+      body({ session_title: "Generated Title" }),
+      winOptions(1000)
+    );
     assert.strictEqual(readLeaseFile(aiTitle.filePath).title, "Generated Title");
 
-    const marked = updateRecoveryLeaseFromStateBody(body({
-      session_id: "session-two",
-      session_title: "Secret prompt",
-      session_title_from_prompt: true,
-    }), winOptions(2000));
+    const marked = updateRecoveryLeaseFromStateBody(
+      body({
+        session_id: "session-two",
+        session_title: "Secret prompt",
+        session_title_from_prompt: true,
+      }),
+      winOptions(2000)
+    );
     assert.strictEqual(marked.written, true);
     assert.strictEqual(readLeaseFile(marked.filePath).title, null);
     assert.ok(!fs.readFileSync(marked.filePath, "utf8").includes("Secret prompt"));
@@ -140,23 +161,38 @@ describe("durable session recovery leases", () => {
 
   it("keeps the Claude profile folder so a recovered session keeps its label (#1250)", () => {
     const configDir = path.join(recoveryDir, ".claude-work");
-    const first = updateRecoveryLeaseFromStateBody(body({ claude_config_dir: configDir }), winOptions(1000));
+    const first = updateRecoveryLeaseFromStateBody(
+      body({ claude_config_dir: configDir }),
+      winOptions(1000)
+    );
     assert.strictEqual(readLeaseFile(first.filePath).claudeConfigDir, configDir);
     // Later events without the field keep the folder already recorded.
-    const second = updateRecoveryLeaseFromStateBody(body({ event: "PreToolUse", state: "working" }), winOptions(2000));
+    const second = updateRecoveryLeaseFromStateBody(
+      body({ event: "PreToolUse", state: "working" }),
+      winOptions(2000)
+    );
     assert.strictEqual(readLeaseFile(second.filePath).claudeConfigDir, configDir);
 
-    const plain = updateRecoveryLeaseFromStateBody(body({ session_id: "default-profile" }), winOptions(3000));
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(readLeaseFile(plain.filePath), "claudeConfigDir"), false);
-    assert.strictEqual(readLeaseFile(writeLeaseRecord("bad-dir", { claudeConfigDir: "relative/dir" })), null);
+    const plain = updateRecoveryLeaseFromStateBody(
+      body({ session_id: "default-profile" }),
+      winOptions(3000)
+    );
+    assert.strictEqual(Object.hasOwn(readLeaseFile(plain.filePath), "claudeConfigDir"), false);
+    assert.strictEqual(
+      readLeaseFile(writeLeaseRecord("bad-dir", { claudeConfigDir: "relative/dir" })),
+      null
+    );
   });
 
   it("keeps transient events from overwriting the last sustained state", () => {
     updateRecoveryLeaseFromStateBody(body(), winOptions(1000));
-    const transient = updateRecoveryLeaseFromStateBody(body({
-      event: "Notification",
-      state: "notification",
-    }), winOptions(2000));
+    const transient = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "Notification",
+        state: "notification",
+      }),
+      winOptions(2000)
+    );
     assert.strictEqual(transient.written, false);
     const lease = readLeaseFile(getLeaseFilePath("claude-code", "real-session-1", { recoveryDir }));
     assert.strictEqual(lease.state, "thinking");
@@ -169,32 +205,47 @@ describe("durable session recovery leases", () => {
     let lease = readLeaseFile(getLeaseFilePath("claude-code", "real-session-1", { recoveryDir }));
     assert.strictEqual(lease.active, false);
     assert.strictEqual(lease.state, null);
-    updateRecoveryLeaseFromStateBody(body({ event: "SessionEnd", state: "sleeping" }), winOptions(3000));
+    updateRecoveryLeaseFromStateBody(
+      body({ event: "SessionEnd", state: "sleeping" }),
+      winOptions(3000)
+    );
     lease = readLeaseFile(getLeaseFilePath("claude-code", "real-session-1", { recoveryDir }));
     assert.strictEqual(lease.active, false);
     assert.strictEqual(lease.eventAt, 3000.5);
   });
 
   it("shares the Claude Stop gate and distinguishes hold, debounce, and complete", () => {
-    const held = updateRecoveryLeaseFromStateBody(body({
-      event: "Stop", state: "attention", stop_hook_active: true,
-    }), winOptions(1000));
+    const held = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "Stop",
+        state: "attention",
+        stop_hook_active: true,
+      }),
+      winOptions(1000)
+    );
     assert.strictEqual(held.record.active, true);
     assert.strictEqual(held.record.state, "working");
     assert.strictEqual(held.record.validUntil, null);
 
-    const debounce = updateRecoveryLeaseFromStateBody(body({
-      event: "Stop",
-      state: "attention",
-      background_tasks_count: 1,
-      assistant_last_output: "finished",
-    }), winOptions(2000));
+    const debounce = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "Stop",
+        state: "attention",
+        background_tasks_count: 1,
+        assistant_last_output: "finished",
+      }),
+      winOptions(2000)
+    );
     assert.strictEqual(debounce.record.active, true);
     assert.strictEqual(debounce.record.validUntil, 4000);
 
-    const complete = updateRecoveryLeaseFromStateBody(body({
-      event: "Stop", state: "attention",
-    }), winOptions(5000));
+    const complete = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "Stop",
+        state: "attention",
+      }),
+      winOptions(5000)
+    );
     assert.strictEqual(complete.record.active, false);
     assert.strictEqual(complete.record.validUntil, null);
   });
@@ -205,11 +256,14 @@ describe("durable session recovery leases", () => {
     updateRecoveryLeaseFromStateBody(body({ event: "Stop", state: "attention" }), winOptions(2000));
     const bytesBefore = fs.readFileSync(filePath);
 
-    const trailing = updateRecoveryLeaseFromStateBody(body({
-      event: "SubagentStop",
-      state: "working",
-      subagent_lifecycle_source: "native",
-    }), winOptions(4000));
+    const trailing = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "SubagentStop",
+        state: "working",
+        subagent_lifecycle_source: "native",
+      }),
+      winOptions(4000)
+    );
     assert.deepStrictEqual(trailing, { written: false, reason: "no-active-evidence" });
     assert.deepStrictEqual(fs.readFileSync(filePath), bytesBefore);
     assert.strictEqual(readLeaseFile(filePath).active, false);
@@ -217,20 +271,29 @@ describe("durable session recovery leases", () => {
 
   it("never creates a lease or recovery directory from a SubagentStop alone (#1060)", () => {
     const missingDir = path.join(recoveryDir, "must-not-be-created");
-    const result = updateRecoveryLeaseFromStateBody(body({
-      event: "SubagentStop",
-      state: "working",
-    }), winOptions(1000, { recoveryDir: missingDir }));
+    const result = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "SubagentStop",
+        state: "working",
+      }),
+      winOptions(1000, { recoveryDir: missingDir })
+    );
     assert.deepStrictEqual(result, { written: false, reason: "no-active-evidence" });
     assert.strictEqual(fs.existsSync(missingDir), false);
   });
 
   it("still settles juggling to working when a subagent stops mid-turn (#1060)", () => {
-    updateRecoveryLeaseFromStateBody(body({ event: "SubagentStart", state: "juggling" }), winOptions(1000));
-    const settled = updateRecoveryLeaseFromStateBody(body({
-      event: "SubagentStop",
-      state: "working",
-    }), winOptions(2000));
+    updateRecoveryLeaseFromStateBody(
+      body({ event: "SubagentStart", state: "juggling" }),
+      winOptions(1000)
+    );
+    const settled = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "SubagentStop",
+        state: "working",
+      }),
+      winOptions(2000)
+    );
     assert.strictEqual(settled.written, true);
     assert.strictEqual(settled.record.active, true);
     assert.strictEqual(settled.record.state, "working");
@@ -251,16 +314,22 @@ describe("durable session recovery leases", () => {
       updateRecoveryLeaseFromStateBody(body({ session_id: sessionId, ...start }), winOptions(1000));
       // The SubagentStop hook process wins the write race, but Stop is the
       // newer event; a settled lease must not make Stop look stale.
-      updateRecoveryLeaseFromStateBody(body({
-        session_id: sessionId,
-        event: "SubagentStop",
-        state: "working",
-      }), winOptions(3700));
-      const stop = updateRecoveryLeaseFromStateBody(body({
-        session_id: sessionId,
-        event: "Stop",
-        state: "attention",
-      }), winOptions(2000));
+      updateRecoveryLeaseFromStateBody(
+        body({
+          session_id: sessionId,
+          event: "SubagentStop",
+          state: "working",
+        }),
+        winOptions(3700)
+      );
+      const stop = updateRecoveryLeaseFromStateBody(
+        body({
+          session_id: sessionId,
+          event: "Stop",
+          state: "attention",
+        }),
+        winOptions(2000)
+      );
       assert.strictEqual(stop.written, true, `case ${index}`);
       assert.strictEqual(stop.record.active, false, `case ${index}`);
       assert.strictEqual(stop.record.state, null, `case ${index}`);
@@ -268,23 +337,32 @@ describe("durable session recovery leases", () => {
     });
 
     const sessionId = "out-of-order-debounce";
-    updateRecoveryLeaseFromStateBody(body({
-      session_id: sessionId,
-      event: "PreToolUse",
-      state: "working",
-    }), winOptions(1000));
-    updateRecoveryLeaseFromStateBody(body({
-      session_id: sessionId,
-      event: "SubagentStop",
-      state: "working",
-    }), winOptions(3700));
-    const debounce = updateRecoveryLeaseFromStateBody(body({
-      session_id: sessionId,
-      event: "Stop",
-      state: "attention",
-      background_tasks_count: 1,
-      assistant_last_output: "finished",
-    }), winOptions(2000));
+    updateRecoveryLeaseFromStateBody(
+      body({
+        session_id: sessionId,
+        event: "PreToolUse",
+        state: "working",
+      }),
+      winOptions(1000)
+    );
+    updateRecoveryLeaseFromStateBody(
+      body({
+        session_id: sessionId,
+        event: "SubagentStop",
+        state: "working",
+      }),
+      winOptions(3700)
+    );
+    const debounce = updateRecoveryLeaseFromStateBody(
+      body({
+        session_id: sessionId,
+        event: "Stop",
+        state: "attention",
+        background_tasks_count: 1,
+        assistant_last_output: "finished",
+      }),
+      winOptions(2000)
+    );
     assert.strictEqual(debounce.written, true);
     assert.strictEqual(debounce.record.active, true);
     assert.strictEqual(debounce.record.validUntil, 4000);
@@ -293,28 +371,40 @@ describe("durable session recovery leases", () => {
   it("only settles a juggling lease on a trailing SubagentStop (#1060 follow-up)", () => {
     const sessionId = "settle-only-juggling";
     const filePath = getLeaseFilePath("claude-code", sessionId, { recoveryDir });
-    updateRecoveryLeaseFromStateBody(body({
-      session_id: sessionId,
-      event: "PreToolUse",
-      state: "working",
-    }), winOptions(1000));
-    updateRecoveryLeaseFromStateBody(body({
-      session_id: sessionId,
-      event: "Stop",
-      state: "attention",
-    }), winOptions(2000));
-    updateRecoveryLeaseFromStateBody(body({
-      session_id: sessionId,
-      event: "UserPromptSubmit",
-      state: "thinking",
-    }), winOptions(3000));
+    updateRecoveryLeaseFromStateBody(
+      body({
+        session_id: sessionId,
+        event: "PreToolUse",
+        state: "working",
+      }),
+      winOptions(1000)
+    );
+    updateRecoveryLeaseFromStateBody(
+      body({
+        session_id: sessionId,
+        event: "Stop",
+        state: "attention",
+      }),
+      winOptions(2000)
+    );
+    updateRecoveryLeaseFromStateBody(
+      body({
+        session_id: sessionId,
+        event: "UserPromptSubmit",
+        state: "thinking",
+      }),
+      winOptions(3000)
+    );
     const bytesBefore = fs.readFileSync(filePath);
 
-    const trailing = updateRecoveryLeaseFromStateBody(body({
-      session_id: sessionId,
-      event: "SubagentStop",
-      state: "working",
-    }), winOptions(3500));
+    const trailing = updateRecoveryLeaseFromStateBody(
+      body({
+        session_id: sessionId,
+        event: "SubagentStop",
+        state: "working",
+      }),
+      winOptions(3500)
+    );
     assert.deepStrictEqual(trailing, { written: false, reason: "nothing-to-settle" });
     assert.deepStrictEqual(fs.readFileSync(filePath), bytesBefore);
     const lease = readLeaseFile(filePath);
@@ -324,16 +414,22 @@ describe("durable session recovery leases", () => {
 
   it("still rejects an older SubagentStop against a newer juggling lease (#1060 follow-up)", () => {
     const sessionId = "older-subagent-stop";
-    updateRecoveryLeaseFromStateBody(body({
-      session_id: sessionId,
-      event: "SubagentStart",
-      state: "juggling",
-    }), winOptions(3000));
-    const result = updateRecoveryLeaseFromStateBody(body({
-      session_id: sessionId,
-      event: "SubagentStop",
-      state: "working",
-    }), winOptions(2000));
+    updateRecoveryLeaseFromStateBody(
+      body({
+        session_id: sessionId,
+        event: "SubagentStart",
+        state: "juggling",
+      }),
+      winOptions(3000)
+    );
+    const result = updateRecoveryLeaseFromStateBody(
+      body({
+        session_id: sessionId,
+        event: "SubagentStop",
+        state: "working",
+      }),
+      winOptions(2000)
+    );
     assert.deepStrictEqual(result, { written: false, reason: "older-event" });
     const lease = readLeaseFile(getLeaseFilePath("claude-code", sessionId, { recoveryDir }));
     assert.strictEqual(lease.state, "juggling");
@@ -343,70 +439,91 @@ describe("durable session recovery leases", () => {
   it("leaves a typed-subagent hold open until the next ordinary Stop (#1060 follow-up)", () => {
     const sessionId = "typed-hold-subagent-stop";
     const filePath = getLeaseFilePath("claude-code", sessionId, { recoveryDir });
-    updateRecoveryLeaseFromStateBody(body({
-      session_id: sessionId,
-      event: "PreToolUse",
-      state: "working",
-    }), winOptions(2000));
-    const held = updateRecoveryLeaseFromStateBody(body({
-      session_id: sessionId,
-      event: "Stop",
-      state: "attention",
-      background_tasks_count: 1,
-      background_subagents_count: 1,
-      assistant_last_output: "parent finished",
-    }), winOptions(3000));
+    updateRecoveryLeaseFromStateBody(
+      body({
+        session_id: sessionId,
+        event: "PreToolUse",
+        state: "working",
+      }),
+      winOptions(2000)
+    );
+    const held = updateRecoveryLeaseFromStateBody(
+      body({
+        session_id: sessionId,
+        event: "Stop",
+        state: "attention",
+        background_tasks_count: 1,
+        background_subagents_count: 1,
+        assistant_last_output: "parent finished",
+      }),
+      winOptions(3000)
+    );
     assert.strictEqual(held.reason, "preserved-existing-evidence");
 
-    const subagentStop = updateRecoveryLeaseFromStateBody(body({
-      session_id: sessionId,
-      event: "SubagentStop",
-      state: "working",
-      background_subagents_count: 0,
-    }), winOptions(4000));
+    const subagentStop = updateRecoveryLeaseFromStateBody(
+      body({
+        session_id: sessionId,
+        event: "SubagentStop",
+        state: "working",
+        background_subagents_count: 0,
+      }),
+      winOptions(4000)
+    );
     assert.deepStrictEqual(subagentStop, { written: false, reason: "nothing-to-settle" });
     const duringHold = readLeaseFile(filePath);
     assert.strictEqual(duringHold.active, true);
     assert.strictEqual(duringHold.state, "working");
     assert.strictEqual(duringHold.eventAt, 2000);
 
-    const completed = updateRecoveryLeaseFromStateBody(body({
-      session_id: sessionId,
-      event: "Stop",
-      state: "attention",
-      background_subagents_count: 0,
-    }), winOptions(5000));
+    const completed = updateRecoveryLeaseFromStateBody(
+      body({
+        session_id: sessionId,
+        event: "Stop",
+        state: "attention",
+        background_subagents_count: 0,
+      }),
+      winOptions(5000)
+    );
     assert.strictEqual(completed.written, true);
     assert.strictEqual(completed.record.active, false);
   });
 
   it("does not turn a provisional debounce lease into a durable one on SubagentStop (#1060)", () => {
-    const provisional = updateRecoveryLeaseFromStateBody(body({
-      event: "Stop",
-      state: "attention",
-      background_tasks_count: 1,
-      assistant_last_output: "parent finished",
-    }), winOptions(1000));
+    const provisional = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "Stop",
+        state: "attention",
+        background_tasks_count: 1,
+        assistant_last_output: "parent finished",
+      }),
+      winOptions(1000)
+    );
     assert.strictEqual(provisional.record.validUntil, 3000);
     const bytesBefore = fs.readFileSync(provisional.filePath);
 
-    const trailing = updateRecoveryLeaseFromStateBody(body({
-      event: "SubagentStop",
-      state: "working",
-    }), winOptions(1500));
+    const trailing = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "SubagentStop",
+        state: "working",
+      }),
+      winOptions(1500)
+    );
     assert.deepStrictEqual(trailing, { written: false, reason: "no-active-evidence" });
     assert.deepStrictEqual(fs.readFileSync(provisional.filePath), bytesBefore);
   });
 
   it("does not create or refresh a durable lease when typed subagents alone upgrade Stop to hold (#952)", () => {
     const filePath = getLeaseFilePath("claude-code", "real-session-1", { recoveryDir });
-    const withoutExisting = updateRecoveryLeaseFromStateBody(body({
-      event: "Stop",
-      state: "attention",
-      background_tasks_count: 1,
-      background_subagents_count: 1,
-      assistant_last_output: "parent finished",
-    }), winOptions(1000));
+    const withoutExisting = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "Stop",
+        state: "attention",
+        background_tasks_count: 1,
+        background_subagents_count: 1,
+        assistant_last_output: "parent finished",
+      }),
+      winOptions(1000)
+    );
     assert.deepStrictEqual(withoutExisting, {
       written: false,
       reason: "no-existing-evidence",
@@ -416,76 +533,97 @@ describe("durable session recovery leases", () => {
     updateRecoveryLeaseFromStateBody(body({ state: "working" }), winOptions(2000));
     const bytesBefore = fs.readFileSync(filePath);
     const mtimeBefore = fs.statSync(filePath).mtimeMs;
-    const preserved = updateRecoveryLeaseFromStateBody(body({
-      event: "Stop",
-      state: "attention",
-      background_tasks_count: 1,
-      background_subagents_count: 1,
-      assistant_last_output: "parent finished",
-    }), winOptions(3000));
+    const preserved = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "Stop",
+        state: "attention",
+        background_tasks_count: 1,
+        background_subagents_count: 1,
+        assistant_last_output: "parent finished",
+      }),
+      winOptions(3000)
+    );
     assert.strictEqual(preserved.written, false);
     assert.strictEqual(preserved.reason, "preserved-existing-evidence");
     assert.deepStrictEqual(fs.readFileSync(filePath), bytesBefore);
     assert.strictEqual(fs.statSync(filePath).mtimeMs, mtimeBefore);
     assert.strictEqual(readLeaseFile(filePath).eventAt, 2000);
 
-    const completed = updateRecoveryLeaseFromStateBody(body({
-      event: "Stop",
-      state: "attention",
-      background_tasks_count: 0,
-      background_subagents_count: 0,
-      assistant_last_output: "actually finished",
-    }), winOptions(4000));
+    const completed = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "Stop",
+        state: "attention",
+        background_tasks_count: 0,
+        background_subagents_count: 0,
+        assistant_last_output: "actually finished",
+      }),
+      winOptions(4000)
+    );
     assert.strictEqual(completed.written, true);
     assert.strictEqual(completed.record.active, false);
   });
 
   it("preserves a provisional lease byte-for-byte and never creates a recovery directory for typed-only evidence (#952)", () => {
-    const provisional = updateRecoveryLeaseFromStateBody(body({
-      event: "Stop",
-      state: "attention",
-      background_tasks_count: 1,
-      assistant_last_output: "parent finished",
-    }), winOptions(1000));
+    const provisional = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "Stop",
+        state: "attention",
+        background_tasks_count: 1,
+        assistant_last_output: "parent finished",
+      }),
+      winOptions(1000)
+    );
     assert.strictEqual(provisional.record.validUntil, 3000);
     const filePath = provisional.filePath;
     const bytesBefore = fs.readFileSync(filePath);
 
-    const preserved = updateRecoveryLeaseFromStateBody(body({
-      event: "Stop",
-      state: "attention",
-      background_tasks_count: 1,
-      background_subagents_count: 1,
-      assistant_last_output: "parent finished",
-    }), winOptions(1500));
+    const preserved = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "Stop",
+        state: "attention",
+        background_tasks_count: 1,
+        background_subagents_count: 1,
+        assistant_last_output: "parent finished",
+      }),
+      winOptions(1500)
+    );
     assert.strictEqual(preserved.reason, "preserved-existing-evidence");
     assert.deepStrictEqual(fs.readFileSync(filePath), bytesBefore);
     assert.strictEqual(readLeaseFile(filePath).validUntil, 3000);
 
     const missingDir = path.join(recoveryDir, "must-not-be-created");
-    const missing = updateRecoveryLeaseFromStateBody(body({
-      session_id: "typed-without-directory",
-      event: "Stop",
-      state: "attention",
-      background_subagents_count: 1,
-      assistant_last_output: "parent finished",
-    }), winOptions(2000, { recoveryDir: missingDir }));
+    const missing = updateRecoveryLeaseFromStateBody(
+      body({
+        session_id: "typed-without-directory",
+        event: "Stop",
+        state: "attention",
+        background_subagents_count: 1,
+        assistant_last_output: "parent finished",
+      }),
+      winOptions(2000, { recoveryDir: missingDir })
+    );
     assert.strictEqual(missing.reason, "no-existing-evidence");
     assert.strictEqual(fs.existsSync(missingDir), false);
   });
 
   it("leaves an inactive tombstone untouched when typed-only evidence arrives late (#952)", () => {
-    const completed = updateRecoveryLeaseFromStateBody(body({
-      event: "Stop",
-      state: "attention",
-    }), winOptions(1000));
+    const completed = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "Stop",
+        state: "attention",
+      }),
+      winOptions(1000)
+    );
     const bytesBefore = fs.readFileSync(completed.filePath);
-    const lateTyped = updateRecoveryLeaseFromStateBody(body({
-      event: "Stop",
-      state: "attention",
-      background_subagents_count: 1,
-      assistant_last_output: "late parent output",
-    }), winOptions(2000));
+    const lateTyped = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "Stop",
+        state: "attention",
+        background_subagents_count: 1,
+        assistant_last_output: "late parent output",
+      }),
+      winOptions(2000)
+    );
     assert.strictEqual(lateTyped.reason, "no-active-evidence");
     assert.deepStrictEqual(fs.readFileSync(completed.filePath), bytesBefore);
   });
@@ -508,12 +646,15 @@ describe("durable session recovery leases", () => {
       },
     ];
     cases.forEach((fields, index) => {
-      const held = updateRecoveryLeaseFromStateBody(body({
-        session_id: `durable-hold-${index}`,
-        event: "Stop",
-        state: "attention",
-        ...fields,
-      }), winOptions(1000 + index));
+      const held = updateRecoveryLeaseFromStateBody(
+        body({
+          session_id: `durable-hold-${index}`,
+          event: "Stop",
+          state: "attention",
+          ...fields,
+        }),
+        winOptions(1000 + index)
+      );
       assert.strictEqual(held.written, true);
       assert.strictEqual(held.record.active, true);
       assert.strictEqual(held.record.state, "working");
@@ -531,10 +672,13 @@ describe("durable session recovery leases", () => {
   });
 
   it("allows a same-millisecond SessionStart to transition to active", () => {
-    const started = updateRecoveryLeaseFromStateBody(body({
-      event: "SessionStart",
-      state: "sleeping",
-    }), winOptions(1000));
+    const started = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "SessionStart",
+        state: "sleeping",
+      }),
+      winOptions(1000)
+    );
     assert.strictEqual(started.record.active, false);
     assert.strictEqual(started.record.eventAt, 1000);
 
@@ -547,19 +691,25 @@ describe("durable session recovery leases", () => {
 
   it("does not resurrect an active session after a same-millisecond terminal event", () => {
     updateRecoveryLeaseFromStateBody(body(), winOptions(1000));
-    const terminal = updateRecoveryLeaseFromStateBody(body({
-      event: "Stop",
-      state: "attention",
-    }), winOptions(1000));
+    const terminal = updateRecoveryLeaseFromStateBody(
+      body({
+        event: "Stop",
+        state: "attention",
+      }),
+      winOptions(1000)
+    );
     assert.strictEqual(terminal.record.active, false);
     assert.strictEqual(terminal.record.eventAt, 1000.5);
 
-    const lateActive = updateRecoveryLeaseFromStateBody(body({ state: "working" }), winOptions(1000));
+    const lateActive = updateRecoveryLeaseFromStateBody(
+      body({ state: "working" }),
+      winOptions(1000)
+    );
     assert.strictEqual(lateActive.written, false);
     assert.strictEqual(lateActive.reason, "older-event");
     assert.strictEqual(
       readLeaseFile(getLeaseFilePath("claude-code", "real-session-1", { recoveryDir })).active,
-      false,
+      false
     );
   });
 
@@ -567,11 +717,14 @@ describe("durable session recovery leases", () => {
     const activeSessionId = "active-session";
     updateRecoveryLeaseFromStateBody(body({ session_id: activeSessionId }), winOptions(1000));
     for (let index = 0; index < MAX_LEASE_FILES + 5; index++) {
-      const result = updateRecoveryLeaseFromStateBody(body({
-        session_id: `finished-session-${index}`,
-        event: "Stop",
-        state: "attention",
-      }), winOptions(2000 + index));
+      const result = updateRecoveryLeaseFromStateBody(
+        body({
+          session_id: `finished-session-${index}`,
+          event: "Stop",
+          state: "attention",
+        }),
+        winOptions(2000 + index)
+      );
       assert.strictEqual(result.written, true);
     }
 
@@ -579,9 +732,9 @@ describe("durable session recovery leases", () => {
     const active = readLeaseFile(activePath);
     assert.ok(active);
     assert.strictEqual(active.active, true);
-    const leaseNames = fs.readdirSync(recoveryDir).filter(
-      (name) => name.startsWith(LEASE_FILE_PREFIX) && name.endsWith(".json"),
-    );
+    const leaseNames = fs
+      .readdirSync(recoveryDir)
+      .filter((name) => name.startsWith(LEASE_FILE_PREFIX) && name.endsWith(".json"));
     assert.strictEqual(leaseNames.length, MAX_LEASE_FILES);
   });
 
@@ -654,7 +807,7 @@ describe("durable session recovery leases", () => {
     assert.strictEqual(result.reason, "missing-start-identity");
     assert.strictEqual(
       fs.existsSync(getLeaseFilePath("claude-code", "real-session-1", { recoveryDir })),
-      false,
+      false
     );
   });
 
@@ -693,11 +846,14 @@ describe("durable session recovery leases", () => {
       _agentProcessStartIdentity: "win32:new",
       _sourceProcessStartIdentity: "win32:new",
     });
-    assert.strictEqual(updateRecoveryLeaseFromStateBody(first, {
-      recoveryDir,
-      eventAt: 1000,
-      platform: "win32",
-    }).written, true);
+    assert.strictEqual(
+      updateRecoveryLeaseFromStateBody(first, {
+        recoveryDir,
+        eventAt: 1000,
+        platform: "win32",
+      }).written,
+      true
+    );
 
     const updated = updateRecoveryLeaseFromStateBody(second, {
       recoveryDir,
@@ -720,11 +876,14 @@ describe("durable session recovery leases", () => {
       });
       // The adapter overrode a cache hit's source_pid with the agent PID, but a
       // cache hit carries no start identity of its own.
-      const result = updateRecoveryLeaseFromStateBody(body({ session_id: sessionId, agent_pid: process.pid, source_pid: process.pid }), {
-        recoveryDir,
-        eventAt: 2000,
-        platform: "win32",
-      });
+      const result = updateRecoveryLeaseFromStateBody(
+        body({ session_id: sessionId, agent_pid: process.pid, source_pid: process.pid }),
+        {
+          recoveryDir,
+          eventAt: 2000,
+          platform: "win32",
+        }
+      );
       assert.strictEqual(result.written, true, result.reason);
       assert.strictEqual(result.record.sourcePid, process.pid);
       assert.strictEqual(result.record.sourceProcessStartIdentity, "win32:agent");
@@ -741,11 +900,14 @@ describe("durable session recovery leases", () => {
         processStartIdentity: "win32:agent",
         sourceProcessStartIdentity: "win32:sihost",
       });
-      const result = updateRecoveryLeaseFromStateBody(body({ session_id: sessionId, agent_pid: process.pid, source_pid: 8802 }), {
-        recoveryDir,
-        eventAt: 2000,
-        platform: "win32",
-      });
+      const result = updateRecoveryLeaseFromStateBody(
+        body({ session_id: sessionId, agent_pid: process.pid, source_pid: 8802 }),
+        {
+          recoveryDir,
+          eventAt: 2000,
+          platform: "win32",
+        }
+      );
       assert.strictEqual(result.written, true, result.reason);
       assert.strictEqual(result.record.sourcePid, 8802);
       assert.strictEqual(result.record.sourceProcessStartIdentity, "win32:sihost");
@@ -755,14 +917,17 @@ describe("durable session recovery leases", () => {
   it("issue #1392: falls back to the reported source identity when the same-PID agent identity is absent", () => {
     withoutRemoteEnv(() => {
       const sessionId = "win-desktop-source-only-identity";
-      const result = updateRecoveryLeaseFromStateBody(body({
-        session_id: sessionId,
-        event: "Stop",
-        state: "attention",
-        agent_pid: process.pid,
-        source_pid: process.pid,
-        _sourceProcessStartIdentity: "win32:source-only",
-      }), { recoveryDir, eventAt: 2000, platform: "win32" });
+      const result = updateRecoveryLeaseFromStateBody(
+        body({
+          session_id: sessionId,
+          event: "Stop",
+          state: "attention",
+          agent_pid: process.pid,
+          source_pid: process.pid,
+          _sourceProcessStartIdentity: "win32:source-only",
+        }),
+        { recoveryDir, eventAt: 2000, platform: "win32" }
+      );
       assert.strictEqual(result.written, true, result.reason);
       assert.strictEqual(result.record.active, false);
       assert.strictEqual(result.record.sourceProcessStartIdentity, "win32:source-only");
@@ -777,7 +942,10 @@ describe("durable session recovery leases", () => {
       const eventAt = 1000;
       withPidCache(() => {
         pidCache.writePidCacheV2("claude-code", sessionId, "C:/work/project", {
-          stablePid: sihostPid, agentPid, headless: false, detectedEditor: null,
+          stablePid: sihostPid,
+          agentPid,
+          headless: false,
+          detectedEditor: null,
         });
         // The pre-upgrade record had sourcePid=sihost. One cache-hit event moved
         // it onto the agent while the disk cache kept the old anchor.
@@ -802,13 +970,16 @@ describe("durable session recovery leases", () => {
 
         // The next zero-snapshot prompt has no identities of its own and must
         // still be able to write.
-        const result = updateRecoveryLeaseFromStateBody(body({
-          session_id: sessionId,
-          event: "PreToolUse",
-          state: "working",
-          agent_pid: agentPid,
-          source_pid: agentPid,
-        }), { recoveryDir, eventAt: eventAt + TOMBSTONE_RETENTION_MS + 2000, platform: "win32" });
+        const result = updateRecoveryLeaseFromStateBody(
+          body({
+            session_id: sessionId,
+            event: "PreToolUse",
+            state: "working",
+            agent_pid: agentPid,
+            source_pid: agentPid,
+          }),
+          { recoveryDir, eventAt: eventAt + TOMBSTONE_RETENTION_MS + 2000, platform: "win32" }
+        );
         assert.strictEqual(result.written, true, result.reason);
         assert.strictEqual(result.record.active, true);
         assert.strictEqual(result.record.sourceProcessStartIdentity, "win32:48744");
@@ -822,7 +993,10 @@ describe("durable session recovery leases", () => {
       const sessionId = "win-desktop-other-source";
       withPidCache(() => {
         pidCache.writePidCacheV2("claude-code", sessionId, "C:/work/project", {
-          stablePid: 9002, agentPid, headless: false, detectedEditor: null,
+          stablePid: 9002,
+          agentPid,
+          headless: false,
+          detectedEditor: null,
         });
         const filePath = writeLeaseRecord(sessionId, {
           active: false,
@@ -847,7 +1021,10 @@ describe("durable session recovery leases", () => {
       const sessionId = "win-desktop-other-agent";
       withPidCache(() => {
         pidCache.writePidCacheV2("claude-code", sessionId, "C:/work/project", {
-          stablePid: 9002, agentPid: 9001, headless: false, detectedEditor: null,
+          stablePid: 9002,
+          agentPid: 9001,
+          headless: false,
+          detectedEditor: null,
         });
         const filePath = writeLeaseRecord(sessionId, {
           active: false,
@@ -886,7 +1063,10 @@ describe("durable session recovery leases", () => {
       ...common,
       execFileSync: () => JSON.stringify({ pid: process.pid, start: loaderTicks }),
     });
-    assert.deepStrictEqual(loaded.map((lease) => lease.sessionId), ["windows-precision"]);
+    assert.deepStrictEqual(
+      loaded.map((lease) => lease.sessionId),
+      ["windows-precision"]
+    );
 
     const reused = loadActiveRecoveryLeases({
       ...common,
@@ -923,11 +1103,13 @@ describe("durable session recovery leases", () => {
         error.code = "ESRCH";
         throw error;
       },
-      getProcessStartIdentities: (pids) => new Map(
-        pids.filter((pid) => pid === process.pid).map((pid) => [pid, "linux:live"]),
-      ),
+      getProcessStartIdentities: (pids) =>
+        new Map(pids.filter((pid) => pid === process.pid).map((pid) => [pid, "linux:live"])),
     });
-    assert.deepStrictEqual(loaded.map((lease) => lease.sessionId), ["new-valid-session"]);
+    assert.deepStrictEqual(
+      loaded.map((lease) => lease.sessionId),
+      ["new-valid-session"]
+    );
   });
 
   it("does not re-enter its own lease lock while pruning from a writer", () => {
@@ -958,11 +1140,14 @@ describe("durable session recovery leases", () => {
     };
     let result;
     try {
-      result = updateRecoveryLeaseFromStateBody(body({
-        session_id: "writer-tombstone",
-        event: "Stop",
-        state: "attention",
-      }), winOptions(1000));
+      result = updateRecoveryLeaseFromStateBody(
+        body({
+          session_id: "writer-tombstone",
+          event: "Stop",
+          state: "attention",
+        }),
+        winOptions(1000)
+      );
     } finally {
       fs.renameSync = originalRenameSync;
     }
@@ -973,10 +1158,13 @@ describe("durable session recovery leases", () => {
 
   it("does not prune a lease concurrently updated from tombstone to active", () => {
     const filePath = getLeaseFilePath("claude-code", "real-session-1", { recoveryDir });
-    updateRecoveryLeaseFromStateBody(body({
-      event: "Stop",
-      state: "attention",
-    }), winOptions(1000));
+    updateRecoveryLeaseFromStateBody(
+      body({
+        event: "Stop",
+        state: "attention",
+      }),
+      winOptions(1000)
+    );
     const tombstone = readLeaseFile(filePath);
     assert.strictEqual(tombstone.active, false);
 
@@ -985,12 +1173,15 @@ describe("durable session recovery leases", () => {
     fs.renameSync = function patchedRenameSync(source, target) {
       if (!promoted && target === `${filePath}.lock`) {
         promoted = true;
-        fs.writeFileSync(filePath, JSON.stringify({
-          ...tombstone,
-          active: true,
-          state: "working",
-          eventAt: 2000,
-        }));
+        fs.writeFileSync(
+          filePath,
+          JSON.stringify({
+            ...tombstone,
+            active: true,
+            state: "working",
+            eventAt: 2000,
+          })
+        );
       }
       return originalRenameSync.call(fs, source, target);
     };
@@ -1008,23 +1199,34 @@ describe("durable session recovery leases", () => {
   });
 
   it("rejects default ids and remote or WSL filesystems", () => {
-    assert.strictEqual(updateRecoveryLeaseFromStateBody(body({ session_id: "default" }), {
-      recoveryDir,
-    }).written, false);
-    assert.strictEqual(updateRecoveryLeaseFromStateBody(body(), {
-      recoveryDir, remote: true,
-    }).reason, "remote-filesystem");
-    assert.strictEqual(updateRecoveryLeaseFromStateBody(body({ wsl_distro: "Ubuntu" }), {
-      recoveryDir,
-    }).reason, "remote-filesystem");
+    assert.strictEqual(
+      updateRecoveryLeaseFromStateBody(body({ session_id: "default" }), {
+        recoveryDir,
+      }).written,
+      false
+    );
+    assert.strictEqual(
+      updateRecoveryLeaseFromStateBody(body(), {
+        recoveryDir,
+        remote: true,
+      }).reason,
+      "remote-filesystem"
+    );
+    assert.strictEqual(
+      updateRecoveryLeaseFromStateBody(body({ wsl_distro: "Ubuntu" }), {
+        recoveryDir,
+      }).reason,
+      "remote-filesystem"
+    );
   });
 
   it("fails closed for disabled, stale, dead, reused, malformed, and expired leases", () => {
     updateRecoveryLeaseFromStateBody(body(), {
-      recoveryDir, eventAt: 1000, platform: "linux",
-      getProcessStartIdentities: (pids) => new Map(
-        pids.filter(Boolean).map((pid) => [pid, "linux:original"]),
-      ),
+      recoveryDir,
+      eventAt: 1000,
+      platform: "linux",
+      getProcessStartIdentities: (pids) =>
+        new Map(pids.filter(Boolean).map((pid) => [pid, "linux:original"])),
     });
     const file = getLeaseFilePath("claude-code", "real-session-1", { recoveryDir });
     const raw = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -1033,42 +1235,82 @@ describe("durable session recovery leases", () => {
     fs.writeFileSync(file, JSON.stringify(raw));
 
     const common = { recoveryDir, now: 2000, processKill: () => true, platform: "linux" };
-    assert.deepStrictEqual(loadActiveRecoveryLeases({
-      ...common, isAgentEnabled: () => false, getProcessStartIdentities: (pids) => new Map(pids.filter(Boolean).map((pid) => [pid, "linux:original"])),
-    }), []);
-    assert.deepStrictEqual(loadActiveRecoveryLeases({
-      ...common, processKill: () => { const err = new Error("dead"); err.code = "ESRCH"; throw err; },
-      getProcessStartIdentities: (pids) => new Map(pids.filter(Boolean).map((pid) => [pid, "linux:original"])),
-    }), []);
-    assert.deepStrictEqual(loadActiveRecoveryLeases({
-      ...common, getProcessStartIdentities: (pids) => new Map(pids.filter(Boolean).map((pid) => [pid, "linux:reused"])),
-    }), []);
-    assert.deepStrictEqual(loadActiveRecoveryLeases({
-      ...common, now: 1000 + 25 * 60 * 60 * 1000,
-      getProcessStartIdentities: (pids) => new Map(pids.filter(Boolean).map((pid) => [pid, "linux:original"])),
-    }), []);
+    assert.deepStrictEqual(
+      loadActiveRecoveryLeases({
+        ...common,
+        isAgentEnabled: () => false,
+        getProcessStartIdentities: (pids) =>
+          new Map(pids.filter(Boolean).map((pid) => [pid, "linux:original"])),
+      }),
+      []
+    );
+    assert.deepStrictEqual(
+      loadActiveRecoveryLeases({
+        ...common,
+        processKill: () => {
+          const err = new Error("dead");
+          err.code = "ESRCH";
+          throw err;
+        },
+        getProcessStartIdentities: (pids) =>
+          new Map(pids.filter(Boolean).map((pid) => [pid, "linux:original"])),
+      }),
+      []
+    );
+    assert.deepStrictEqual(
+      loadActiveRecoveryLeases({
+        ...common,
+        getProcessStartIdentities: (pids) =>
+          new Map(pids.filter(Boolean).map((pid) => [pid, "linux:reused"])),
+      }),
+      []
+    );
+    assert.deepStrictEqual(
+      loadActiveRecoveryLeases({
+        ...common,
+        now: 1000 + 25 * 60 * 60 * 1000,
+        getProcessStartIdentities: (pids) =>
+          new Map(pids.filter(Boolean).map((pid) => [pid, "linux:original"])),
+      }),
+      []
+    );
 
     raw.unexpected = "secret";
     fs.writeFileSync(file, JSON.stringify(raw));
-    assert.deepStrictEqual(loadActiveRecoveryLeases({
-      ...common, getProcessStartIdentities: (pids) => new Map(pids.filter(Boolean).map((pid) => [pid, "linux:original"])),
-    }), []);
+    assert.deepStrictEqual(
+      loadActiveRecoveryLeases({
+        ...common,
+        getProcessStartIdentities: (pids) =>
+          new Map(pids.filter(Boolean).map((pid) => [pid, "linux:original"])),
+      }),
+      []
+    );
   });
 
   it("loads multiple real sessions and restores each through the dedicated state API", () => {
     updateRecoveryLeaseFromStateBody(body(), winOptions(1000));
-    updateRecoveryLeaseFromStateBody(body({ session_id: "real-session-2", state: "working" }), winOptions(2000));
+    updateRecoveryLeaseFromStateBody(
+      body({ session_id: "real-session-2", state: "working" }),
+      winOptions(2000)
+    );
     const seen = [];
-    const restored = restoreSessionsFromRecoveryLeases({
-      restoreSessionFromLease: (lease) => { seen.push(lease.sessionId); return true; },
-    }, {
-      recoveryDir,
-      now: 3000,
-      processKill: () => true,
-      isAgentEnabled: () => true,
-      platform: "win32",
-      getProcessStartIdentities: (pids) => new Map(pids.filter(Boolean).map((pid) => [pid, `win32:test-${pid}`])),
-    });
+    const restored = restoreSessionsFromRecoveryLeases(
+      {
+        restoreSessionFromLease: (lease) => {
+          seen.push(lease.sessionId);
+          return true;
+        },
+      },
+      {
+        recoveryDir,
+        now: 3000,
+        processKill: () => true,
+        isAgentEnabled: () => true,
+        platform: "win32",
+        getProcessStartIdentities: (pids) =>
+          new Map(pids.filter(Boolean).map((pid) => [pid, `win32:test-${pid}`])),
+      }
+    );
     assert.deepStrictEqual(restored, ["real-session-2", "real-session-1"]);
     assert.deepStrictEqual(seen, restored);
   });

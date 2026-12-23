@@ -380,17 +380,17 @@
     const stopPropagation = config.stopPropagation === true;
 
     function syncAccessibleName(patch) {
-      if (Object.prototype.hasOwnProperty.call(patch, "ariaLabel")) {
+      if (Object.hasOwn(patch, "ariaLabel")) {
         const value = patch.ariaLabel == null ? "" : String(patch.ariaLabel);
         if (value) element.setAttribute("aria-label", value);
         else element.removeAttribute("aria-label");
       }
-      if (Object.prototype.hasOwnProperty.call(patch, "ariaLabelledBy")) {
+      if (Object.hasOwn(patch, "ariaLabelledBy")) {
         const value = patch.ariaLabelledBy == null ? "" : String(patch.ariaLabelledBy);
         if (value) element.setAttribute("aria-labelledby", value);
         else element.removeAttribute("aria-labelledby");
       }
-      if (Object.prototype.hasOwnProperty.call(patch, "ariaDescribedBy")) {
+      if (Object.hasOwn(patch, "ariaDescribedBy")) {
         const value = patch.ariaDescribedBy == null ? "" : String(patch.ariaDescribedBy);
         if (value) element.setAttribute("aria-describedby", value);
         else element.removeAttribute("aria-describedby");
@@ -433,12 +433,9 @@
       getChecked: () => checked,
       setState(patch = {}) {
         if (disposed) return control;
-        if (Object.prototype.hasOwnProperty.call(patch, "checked"))
-          checked = patch.checked === true;
-        if (Object.prototype.hasOwnProperty.call(patch, "disabled"))
-          disabled = patch.disabled === true;
-        if (Object.prototype.hasOwnProperty.call(patch, "pending"))
-          pending = patch.pending === true;
+        if (Object.hasOwn(patch, "checked")) checked = patch.checked === true;
+        if (Object.hasOwn(patch, "disabled")) disabled = patch.disabled === true;
+        if (Object.hasOwn(patch, "pending")) pending = patch.pending === true;
         syncAccessibleName(patch);
         syncState();
         return control;
@@ -520,7 +517,7 @@
   }
 
   function resolveButtonLabel(config = {}) {
-    if (Object.prototype.hasOwnProperty.call(config, "label")) {
+    if (Object.hasOwn(config, "label")) {
       return config.label == null ? "" : String(config.label);
     }
     return config.labelKey ? t(String(config.labelKey)) : "";
@@ -555,19 +552,16 @@
       throw new TypeError("setButtonState requires a button built by buildButton");
     }
     const next = { ...current };
-    if (
-      Object.prototype.hasOwnProperty.call(patch, "label") ||
-      Object.prototype.hasOwnProperty.call(patch, "labelKey")
-    ) {
+    if (Object.hasOwn(patch, "label") || Object.hasOwn(patch, "labelKey")) {
       next.label = resolveButtonLabel(patch);
     }
-    if (Object.prototype.hasOwnProperty.call(patch, "disabled")) {
+    if (Object.hasOwn(patch, "disabled")) {
       next.disabled = patch.disabled === true;
     }
-    if (Object.prototype.hasOwnProperty.call(patch, "pending")) {
+    if (Object.hasOwn(patch, "pending")) {
       next.pending = patch.pending === true;
     }
-    if (Object.prototype.hasOwnProperty.call(patch, "ariaPressed")) {
+    if (Object.hasOwn(patch, "ariaPressed")) {
       next.ariaPressed = typeof patch.ariaPressed === "boolean" ? patch.ariaPressed : null;
     }
     settingsButtonStates.set(button, next);
@@ -627,10 +621,10 @@
   }
 
   function resolveCanonicalOrAlias(config, canonicalKey, aliasKey) {
-    if (Object.prototype.hasOwnProperty.call(config, canonicalKey)) {
+    if (Object.hasOwn(config, canonicalKey)) {
       return config[canonicalKey];
     }
-    if (Object.prototype.hasOwnProperty.call(config, aliasKey)) {
+    if (Object.hasOwn(config, aliasKey)) {
       return config[aliasKey];
     }
     return undefined;
@@ -1007,16 +1001,15 @@
       },
       setState(patch = {}) {
         if (disposed) return control;
-        if (Object.prototype.hasOwnProperty.call(patch, "value")) {
+        if (Object.hasOwn(patch, "value")) {
           const nextValue = patch.value == null ? "" : String(patch.value);
           if (element.value !== nextValue) element.value = nextValue;
         }
         for (const key of ["disabled", "pending", "invalid"]) {
-          if (Object.prototype.hasOwnProperty.call(patch, key))
-            fieldState[key] = patch[key] === true;
+          if (Object.hasOwn(patch, key)) fieldState[key] = patch[key] === true;
         }
         for (const key of ["ariaLabel", "ariaLabelledBy", "ariaDescribedBy", "validationMessage"]) {
-          if (Object.prototype.hasOwnProperty.call(patch, key)) {
+          if (Object.hasOwn(patch, key)) {
             fieldState[key] = patch[key] == null ? "" : String(patch[key]);
           }
         }
@@ -1206,7 +1199,7 @@
           element.value = String(nextValue);
         }
         syncFill();
-        if (Object.prototype.hasOwnProperty.call(options, "valueText")) {
+        if (Object.hasOwn(options, "valueText")) {
           syncValueText(options.valueText);
         } else {
           syncValueText(null);
@@ -1223,29 +1216,29 @@
       setState(patch = {}) {
         if (disposed) return control;
         if (
-          Object.prototype.hasOwnProperty.call(patch, "min") ||
-          Object.prototype.hasOwnProperty.call(patch, "max") ||
-          Object.prototype.hasOwnProperty.call(patch, "step")
+          Object.hasOwn(patch, "min") ||
+          Object.hasOwn(patch, "max") ||
+          Object.hasOwn(patch, "step")
         ) {
           applyBounds(patch);
         }
-        if (Object.prototype.hasOwnProperty.call(patch, "value") && patch.value != null) {
+        if (Object.hasOwn(patch, "value") && patch.value != null) {
           element.value = String(patch.value);
         }
-        if (Object.prototype.hasOwnProperty.call(patch, "disabled")) {
+        if (Object.hasOwn(patch, "disabled")) {
           sliderState.disabled = patch.disabled === true;
           element.disabled = sliderState.disabled;
           element.setAttribute("aria-disabled", sliderState.disabled ? "true" : "false");
         }
-        if (Object.prototype.hasOwnProperty.call(patch, "tabIndex")) {
+        if (Object.hasOwn(patch, "tabIndex")) {
           element.tabIndex = patch.tabIndex;
         }
-        if (Object.prototype.hasOwnProperty.call(patch, "formatValueText")) {
+        if (Object.hasOwn(patch, "formatValueText")) {
           formatValueText =
             typeof patch.formatValueText === "function" ? patch.formatValueText : null;
         }
         for (const key of ["ariaLabel", "ariaLabelledBy", "ariaDescribedBy"]) {
-          if (Object.prototype.hasOwnProperty.call(patch, key)) {
+          if (Object.hasOwn(patch, key)) {
             sliderState[key] = patch[key] == null ? "" : String(patch[key]);
           }
         }
@@ -1258,9 +1251,9 @@
         }
         syncAccessibleDescription();
         syncFill();
-        if (Object.prototype.hasOwnProperty.call(patch, "valueText")) {
+        if (Object.hasOwn(patch, "valueText")) {
           syncValueText(patch.valueText);
-        } else if (Object.prototype.hasOwnProperty.call(patch, "value")) {
+        } else if (Object.hasOwn(patch, "value")) {
           syncValueText(null);
         } else {
           syncValueText();
@@ -1313,14 +1306,14 @@
       ariaLabelledBy,
       ariaDescribedBy,
     };
-    if (Object.prototype.hasOwnProperty.call(config, "value")) initialPatch.value = config.value;
-    if (Object.prototype.hasOwnProperty.call(config, "disabled")) {
+    if (Object.hasOwn(config, "value")) initialPatch.value = config.value;
+    if (Object.hasOwn(config, "disabled")) {
       initialPatch.disabled = config.disabled === true;
     }
-    if (Object.prototype.hasOwnProperty.call(config, "tabIndex")) {
+    if (Object.hasOwn(config, "tabIndex")) {
       initialPatch.tabIndex = config.tabIndex;
     }
-    if (Object.prototype.hasOwnProperty.call(config, "valueText")) {
+    if (Object.hasOwn(config, "valueText")) {
       initialPatch.valueText = config.valueText;
     }
     control.setState(initialPatch);
@@ -1410,14 +1403,14 @@
 
     function syncReadout(value, options = {}) {
       if (!readoutElement) return;
-      const text = Object.prototype.hasOwnProperty.call(options, "readoutText")
+      const text = Object.hasOwn(options, "readoutText")
         ? String(options.readoutText)
         : formatReadoutText
           ? String(formatReadoutText(value, options))
           : String(value);
       readoutElement.textContent = text;
       if (readoutInteractive) {
-        const ariaLabel = Object.prototype.hasOwnProperty.call(options, "readoutAriaLabel")
+        const ariaLabel = Object.hasOwn(options, "readoutAriaLabel")
           ? String(options.readoutAriaLabel)
           : formatReadoutAriaLabel
             ? String(formatReadoutAriaLabel(value, { ...options, text }))
@@ -1426,7 +1419,7 @@
       }
     }
 
-    if (Object.prototype.hasOwnProperty.call(config, "value") && config.value != null) {
+    if (Object.hasOwn(config, "value") && config.value != null) {
       syncReadout(config.value);
     }
 
@@ -1487,10 +1480,9 @@
     };
     const inputState = { ...previous };
     for (const key of ["disabled", "pending", "invalid"]) {
-      if (Object.prototype.hasOwnProperty.call(nextState, key))
-        inputState[key] = nextState[key] === true;
+      if (Object.hasOwn(nextState, key)) inputState[key] = nextState[key] === true;
     }
-    if (Object.prototype.hasOwnProperty.call(nextState, "lockWhilePending")) {
+    if (Object.hasOwn(nextState, "lockWhilePending")) {
       inputState.lockWhilePending = nextState.lockWhilePending !== false;
     }
     input._settingsTextInputState = inputState;
@@ -1501,7 +1493,7 @@
         pending: inputState.pending,
         invalid: inputState.invalid,
       };
-      if (Object.prototype.hasOwnProperty.call(nextState, "describedBy")) {
+      if (Object.hasOwn(nextState, "describedBy")) {
         patch.ariaDescribedBy = nextState.describedBy;
       }
       control.setState(patch);
@@ -1536,9 +1528,9 @@
       invalid: config.invalid,
       lockWhilePending: config.lockWhilePending,
     };
-    if (Object.prototype.hasOwnProperty.call(config, "ariaDescribedBy")) {
+    if (Object.hasOwn(config, "ariaDescribedBy")) {
       textState.describedBy = config.ariaDescribedBy;
-    } else if (Object.prototype.hasOwnProperty.call(config, "describedBy")) {
+    } else if (Object.hasOwn(config, "describedBy")) {
       textState.describedBy = config.describedBy;
     }
     setTextInputState(input, textState);
@@ -2179,9 +2171,7 @@
     animateExpansion = true,
   }) {
     const storedState = readCollapsedGroupState();
-    let collapsed = Object.prototype.hasOwnProperty.call(storedState, id)
-      ? storedState[id] === true
-      : !!defaultCollapsed;
+    let collapsed = Object.hasOwn(storedState, id) ? storedState[id] === true : !!defaultCollapsed;
 
     const group = document.createElement("div");
     group.className = `row collapsible-group${className ? ` ${className}` : ""}`;
@@ -2726,13 +2716,13 @@
 
   function installRenderHooks(hooks) {
     if (!hooks || typeof hooks !== "object") return;
-    if (Object.prototype.hasOwnProperty.call(hooks, "sidebar")) {
+    if (Object.hasOwn(hooks, "sidebar")) {
       renderHooks.sidebar = hooks.sidebar;
     }
-    if (Object.prototype.hasOwnProperty.call(hooks, "content")) {
+    if (Object.hasOwn(hooks, "content")) {
       renderHooks.content = hooks.content;
     }
-    if (Object.prototype.hasOwnProperty.call(hooks, "modal")) {
+    if (Object.hasOwn(hooks, "modal")) {
       renderHooks.modal = hooks.modal;
     }
   }
@@ -3544,10 +3534,10 @@
     for (const key of Object.keys(changes)) {
       state.transientUiState.generalSwitches.delete(key);
     }
-    if (Object.prototype.hasOwnProperty.call(changes, "agents")) {
+    if (Object.hasOwn(changes, "agents")) {
       state.transientUiState.agentSwitches.clear();
     }
-    if (Object.prototype.hasOwnProperty.call(changes, "themeOverrides")) {
+    if (Object.hasOwn(changes, "themeOverrides")) {
       state.transientUiState.animMapSwitches.clear();
     }
   }
@@ -3575,11 +3565,7 @@
         "themeOverrides" in changes ||
         "themeAppearance" in changes)
     );
-    if (
-      changes &&
-      (Object.prototype.hasOwnProperty.call(changes, "theme") ||
-        Object.prototype.hasOwnProperty.call(changes, "themeVariant"))
-    ) {
+    if (changes && (Object.hasOwn(changes, "theme") || Object.hasOwn(changes, "themeVariant"))) {
       if (
         runtime.pendingAnimationOverrideEdits &&
         typeof runtime.pendingAnimationOverrideEdits.clear === "function"

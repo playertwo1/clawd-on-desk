@@ -33,10 +33,14 @@ const {
 
 describe("pet customization catalog", () => {
   it("keeps one ordered, immutable source of truth for persisted tint ids", () => {
-    assert.deepStrictEqual(
-      PET_TINT_IDS,
-      ["none", "midnight", "gold", "vaporwave", "matcha", "mono"]
-    );
+    assert.deepStrictEqual(PET_TINT_IDS, [
+      "none",
+      "midnight",
+      "gold",
+      "vaporwave",
+      "matcha",
+      "mono",
+    ]);
     assert.strictEqual(new Set(PET_TINT_IDS).size, PET_TINT_IDS.length);
     assert.ok(Object.isFrozen(PET_TINT_CATALOG));
     assert.ok(PET_TINT_CATALOG.every(Object.isFrozen));
@@ -49,7 +53,7 @@ describe("pet customization catalog", () => {
       options,
       PET_TINT_CATALOG.map(({ id, labelKey }) => ({ id, labelKey }))
     );
-    assert.ok(options.every((entry) => !Object.prototype.hasOwnProperty.call(entry, "filter")));
+    assert.ok(options.every((entry) => !Object.hasOwn(entry, "filter")));
   });
 
   it("resolves only catalog entries and safely falls back to none", () => {
@@ -77,10 +81,7 @@ describe("pet customization catalog", () => {
   it("opts unsupported themes out without changing the persisted semantic choice", () => {
     const calico = { _id: "calico", _builtin: true, _capabilities: { petTint: false } };
     assert.strictEqual(isPetTintSupportedForTheme(calico), false);
-    assert.deepStrictEqual(
-      resolvePetTintPayload("vaporwave", calico),
-      { id: "none", filter: "" }
-    );
+    assert.deepStrictEqual(resolvePetTintPayload("vaporwave", calico), { id: "none", filter: "" });
   });
 
   it("keeps semantic labels stable while swapping Cloudling's vaporwave and matcha recipes", () => {
@@ -119,33 +120,35 @@ describe("pet customization catalog", () => {
       if (entry.id === "none") {
         assert.strictEqual(entry.filter, "");
       } else {
-        assert.ok(entry.filter.split(/\s+/).every((part) => token.test(part)), entry.filter);
+        assert.ok(
+          entry.filter.split(/\s+/).every((part) => token.test(part)),
+          entry.filter
+        );
       }
       assert.doesNotMatch(entry.filter, /url|var|;|#/i);
     }
   });
 
   it("keeps one ordered, deeply immutable source of truth for accessory ids and geometry", () => {
-    assert.deepStrictEqual(
-      PET_ACCESSORY_IDS,
-      [
-        "none",
-        "cowboy-hat",
-        "western-cowboy-hat",
-        "party-hat",
-        "wizard-hat",
-        "top-hat",
-        "santa-hat",
-        "pumpkin-hat",
-        "halo",
-      ]
-    );
+    assert.deepStrictEqual(PET_ACCESSORY_IDS, [
+      "none",
+      "cowboy-hat",
+      "western-cowboy-hat",
+      "party-hat",
+      "wizard-hat",
+      "top-hat",
+      "santa-hat",
+      "pumpkin-hat",
+      "halo",
+    ]);
     assert.strictEqual(new Set(PET_ACCESSORY_IDS).size, PET_ACCESSORY_IDS.length);
     assert.ok(Object.isFrozen(PET_ACCESSORY_CATALOG));
     assert.ok(PET_ACCESSORY_CATALOG.every(Object.isFrozen));
-    assert.ok(PET_ACCESSORY_CATALOG.filter((entry) => entry.viewBox).every((entry) => (
-      Object.isFrozen(entry.viewBox)
-    )));
+    assert.ok(
+      PET_ACCESSORY_CATALOG.filter((entry) => entry.viewBox).every((entry) =>
+        Object.isFrozen(entry.viewBox)
+      )
+    );
     assert.ok(Object.isFrozen(PET_ACCESSORY_IDS));
   });
 
@@ -292,7 +295,10 @@ describe("pet customization catalog", () => {
       widthScale: 1,
       offsetY: 0,
     });
-    assert.strictEqual(getPetMouthAccessoryIdForTheme({ clawd: "cigarette" }, "clawd"), "cigarette");
+    assert.strictEqual(
+      getPetMouthAccessoryIdForTheme({ clawd: "cigarette" }, "clawd"),
+      "cigarette"
+    );
     assert.strictEqual(getPetMouthAccessoryIdForTheme("cigarette", "clawd"), "none");
     assert.deepStrictEqual(listPetMouthAccessoryOptions(), [
       { id: "none", labelKey: "accessoryNone" },

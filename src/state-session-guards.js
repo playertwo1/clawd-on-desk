@@ -93,7 +93,7 @@ function resolveClaudeStopGate(deps, sessionId, state, event, context) {
   } = context;
 
   const typedSubagentSnapshotKnown =
-    Object.prototype.hasOwnProperty.call(opts, "backgroundSubagentsCount") &&
+    Object.hasOwn(opts, "backgroundSubagentsCount") &&
     Number.isSafeInteger(backgroundSubagentsCount) &&
     backgroundSubagentsCount >= 0;
   const incomingTypedSubagentCount = typedSubagentSnapshotKnown ? backgroundSubagentsCount : 0;

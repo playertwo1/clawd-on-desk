@@ -32,7 +32,9 @@ function makeWindow(bounds = { x: 10, y: 20, width: 100, height: 100 }) {
       destroyed: false,
       on: (event, cb) => listeners.set(event, cb),
       reload: () => calls.push(["reload"]),
-      isDestroyed() { return this.destroyed; },
+      isDestroyed() {
+        return this.destroyed;
+      },
     },
     isDestroyed: () => win.destroyed,
     isVisible: () => win.visible,
@@ -84,12 +86,10 @@ class FakeIpcMain {
 function loadMiniWithElectron(screenExports) {
   const electronPath = require.resolve("electron");
   const miniPath = require.resolve("../src/mini");
-  const previousElectron = Object.prototype.hasOwnProperty.call(require.cache, electronPath)
+  const previousElectron = Object.hasOwn(require.cache, electronPath)
     ? require.cache[electronPath]
     : null;
-  const previousMini = Object.prototype.hasOwnProperty.call(require.cache, miniPath)
-    ? require.cache[miniPath]
-    : null;
+  const previousMini = Object.hasOwn(require.cache, miniPath) ? require.cache[miniPath] : null;
 
   require.cache[electronPath] = {
     id: electronPath,
@@ -279,12 +279,25 @@ function createEdgeVirtualizationHarness(overrides = {}) {
   // binding setTopology() below reassigns — so a test that widens the
   // workArea mid-run now also moves this mock's own physical clamp
   // boundary, instead of leaving it hardcoded to the original topology.
-  const renderWin = overrides.renderWin || makeMutterClampedWindow({
-    x: 0, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
-  }, { getWorkArea: () => workArea });
-  const hitWin = overrides.hitWin || makeWindow({
-    x: 0, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
-  });
+  const renderWin =
+    overrides.renderWin ||
+    makeMutterClampedWindow(
+      {
+        x: 0,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
+      { getWorkArea: () => workArea }
+    );
+  const hitWin =
+    overrides.hitWin ||
+    makeWindow({
+      x: 0,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
+    });
 
   const loader = loadMiniWithElectron({ getAllDisplays: () => countedMiniGetAllDisplays() });
 
@@ -365,7 +378,9 @@ function createEdgeVirtualizationHarness(overrides = {}) {
 
   const miniCtx = {
     theme: overrides.miniTheme || makeMiniTheme(0.486),
-    get win() { return renderWin; },
+    get win() {
+      return renderWin;
+    },
     currentSize: "m",
     doNotDisturb: false,
     bubbleFollowPet: false,
@@ -424,7 +439,8 @@ function createEdgeVirtualizationHarness(overrides = {}) {
     getKeepSizeAcrossDisplays: () => false,
     getCurrentPixelSize: () => ISSUE_690_WINDOW_SIZE,
     getEffectiveCurrentPixelSize: () => ISSUE_690_WINDOW_SIZE,
-    computeDragEndBounds: (bounds, size) => runtime.computeFinalDragBounds(bounds, size, runtime.clampToScreenVisual),
+    computeDragEndBounds: (bounds, size) =>
+      runtime.computeFinalDragBounds(bounds, size, runtime.clampToScreenVisual),
     applyPetWindowBounds: (bounds) => runtime.applyPetWindowBounds(bounds),
     flushRuntimeStateToPrefs: flushPrefs,
     reassertWinTopmost: () => {},
@@ -438,7 +454,9 @@ function createEdgeVirtualizationHarness(overrides = {}) {
     focusSession: () => {},
     revealSessionHud: () => {},
     setLowPowerIdlePaused: () => {},
-    statPath: async () => { throw new Error("not used"); },
+    statPath: async () => {
+      throw new Error("not used");
+    },
     openTerminalAt: async () => ({ ok: false }),
     dropLog: () => {},
     isMacPlatform: false,
@@ -452,8 +470,13 @@ function createEdgeVirtualizationHarness(overrides = {}) {
     hitWin,
     prefs,
     edgeLogs,
-    dispose: () => { runtimeApi.dispose(); loader.restore(); },
-    setCursor: (point) => { cursor = point; },
+    dispose: () => {
+      runtimeApi.dispose();
+      loader.restore();
+    },
+    setCursor: (point) => {
+      cursor = point;
+    },
     getCheckMiniModeSnapCalls: () => checkMiniModeSnapCalls,
     getRuntimeGetAllDisplaysCallCount: () => runtimeGetAllDisplaysCallCount,
     getMiniGetAllDisplaysCallCount: () => miniGetAllDisplaysCallCount,
@@ -523,13 +546,26 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
     const h = createEdgeVirtualizationHarness({ getDisableMiniMode: () => true });
 
     runDrag(h, {
-      startBounds: { x: 1000, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height },
+      startBounds: {
+        x: 1000,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
       startCursor: { x: 100, y: 100 },
       endCursor: { x: 1000, y: 100 }, // +900 logical -> raw target 1900, past every boundary
     });
 
-    assert.equal(h.prefs.x, 1768, "prefs must land on the logical rest position, not the Mutter-clamped physical 1717");
-    assert.equal(h.renderWin.bounds.x, ISSUE_690_MUTTER_MAX_X, "the physical window itself must still stay Mutter-safe");
+    assert.equal(
+      h.prefs.x,
+      1768,
+      "prefs must land on the logical rest position, not the Mutter-clamped physical 1717"
+    );
+    assert.equal(
+      h.renderWin.bounds.x,
+      ISSUE_690_MUTTER_MAX_X,
+      "the physical window itself must still stay Mutter-safe"
+    );
     h.dispose();
   });
 
@@ -538,7 +574,12 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
 
     for (let i = 0; i < 3; i++) {
       runDrag(h, {
-        startBounds: { x: 1000, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height },
+        startBounds: {
+          x: 1000,
+          y: 721,
+          width: ISSUE_690_WINDOW_SIZE.width,
+          height: ISSUE_690_WINDOW_SIZE.height,
+        },
         startCursor: { x: 100, y: 100 },
         endCursor: { x: 1000, y: 100 },
       });
@@ -558,15 +599,32 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
     const h = createEdgeVirtualizationHarness();
 
     runDrag(h, {
-      startBounds: { x: 1000, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height },
+      startBounds: {
+        x: 1000,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
       startCursor: { x: 100, y: 100 },
       endCursor: { x: 820, y: 100 }, // +720 logical -> target 1720
     });
 
-    assert.equal(h.getCheckMiniModeSnapCalls(), 1, "checkMiniModeSnap() must be reached exactly once by drag-end");
+    assert.equal(
+      h.getCheckMiniModeSnapCalls(),
+      1,
+      "checkMiniModeSnap() must be reached exactly once by drag-end"
+    );
     assert.equal(h.mini.getMiniMode(), false, "1720 is below mini's own 1738 snap threshold");
-    assert.equal(h.runtime.getPetWindowBounds().x, 1720, "logical bounds must report the true drag target, not physical 1717");
-    assert.equal(h.renderWin.bounds.x, ISSUE_690_MUTTER_MAX_X, "physical window itself stays Mutter-clamped");
+    assert.equal(
+      h.runtime.getPetWindowBounds().x,
+      1720,
+      "logical bounds must report the true drag target, not physical 1717"
+    );
+    assert.equal(
+      h.renderWin.bounds.x,
+      ISSUE_690_MUTTER_MAX_X,
+      "physical window itself stays Mutter-clamped"
+    );
     h.dispose();
   });
 
@@ -589,13 +647,26 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
     const h = createEdgeVirtualizationHarness();
 
     runDrag(h, {
-      startBounds: { x: 1000, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height },
+      startBounds: {
+        x: 1000,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
       startCursor: { x: 100, y: 100 },
       endCursor: { x: 840, y: 100 }, // +740 logical -> target 1740, past the 1738 snap threshold
     });
 
-    assert.equal(h.getCheckMiniModeSnapCalls(), 1, "checkMiniModeSnap() must be reached exactly once by drag-end");
-    assert.equal(h.mini.getMiniMode(), true, "logical X=1740 (>=1738) must trigger mini mode post-fix");
+    assert.equal(
+      h.getCheckMiniModeSnapCalls(),
+      1,
+      "checkMiniModeSnap() must be reached exactly once by drag-end"
+    );
+    assert.equal(
+      h.mini.getMiniMode(),
+      true,
+      "logical X=1740 (>=1738) must trigger mini mode post-fix"
+    );
 
     // Let the drag-triggered mini-enter animation (100ms slide + mini-enter
     // SVG + MINI_ENTER_FALLBACK_MS settle, since this fixture registers no
@@ -603,10 +674,15 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
     for (let i = 0; i < 40; i++) mock.timers.tick(100);
 
     assert.equal(
-      h.runtime.getPetWindowBounds().x, 1816,
+      h.runtime.getPetWindowBounds().x,
+      1816,
       "logical X must settle at calcMiniX()'s resting position, not a stale pre-entry value"
     );
-    assert.equal(h.renderWin.bounds.x, ISSUE_690_MUTTER_MAX_X, "physical window stays Mutter-safe at 1717");
+    assert.equal(
+      h.renderWin.bounds.x,
+      ISSUE_690_MUTTER_MAX_X,
+      "physical window stays Mutter-safe at 1717"
+    );
     h.dispose();
   });
 
@@ -638,10 +714,22 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
     // pattern with plain fixed-size increments instead of phase-exact ones.
     for (let i = 0; i < 60; i++) mock.timers.tick(100);
 
-    assert.equal(h.runtime.getPetWindowBounds().x, 1816, "logical X must settle at calcMiniX()'s resting position");
-    assert.equal(h.renderWin.bounds.x, ISSUE_690_MUTTER_MAX_X, "physical window must stay Mutter-safe at 1717");
+    assert.equal(
+      h.runtime.getPetWindowBounds().x,
+      1816,
+      "logical X must settle at calcMiniX()'s resting position"
+    );
+    assert.equal(
+      h.renderWin.bounds.x,
+      ISSUE_690_MUTTER_MAX_X,
+      "physical window must stay Mutter-safe at 1717"
+    );
     assert.equal(h.mini.getMiniMode(), true);
-    assert.equal(h.mini.getMiniTransitioning(), false, "the settle timer must have fully completed");
+    assert.equal(
+      h.mini.getMiniTransitioning(),
+      false,
+      "the settle timer must have fully completed"
+    );
     h.dispose();
   });
 
@@ -671,7 +759,11 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
       `expected no edge-offset-out-of-range log across the whole entry; got: ${JSON.stringify(h.edgeLogs)}`
     );
     assert.equal(h.mini.getMiniMode(), true);
-    assert.equal(h.mini.getMiniTransitioning(), false, "the settle timer must have fully completed");
+    assert.equal(
+      h.mini.getMiniTransitioning(),
+      false,
+      "the settle timer must have fully completed"
+    );
     h.dispose();
   });
 
@@ -712,8 +804,16 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
 
     // maxRight - 1 = 1920 - 1 = 1919 for this fixture's 1920-wide single
     // display; offsetX = logical(1919) - physical(1717, Mutter-clamped) = 202.
-    assert.equal(h.runtime.getPetWindowBounds().x, 1919, "logical bounds must land on the shrunk jump target, not be reset by the I2 backstop");
-    assert.equal(h.runtime.getViewportOffsetX(), 202, "offsetX must be width-1 (203-1=202), inside I2's open (-203,+203) interval");
+    assert.equal(
+      h.runtime.getPetWindowBounds().x,
+      1919,
+      "logical bounds must land on the shrunk jump target, not be reset by the I2 backstop"
+    );
+    assert.equal(
+      h.runtime.getViewportOffsetX(),
+      202,
+      "offsetX must be width-1 (203-1=202), inside I2's open (-203,+203) interval"
+    );
     assert.ok(
       !h.edgeLogs.some((line) => line.includes("edge-offset-out-of-range")),
       `the legal-domain backstop must not fire during the fly-off jump; got: ${JSON.stringify(h.edgeLogs)}`
@@ -737,8 +837,16 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
     // Shrunk left jump target: minLeft - size.width + 1 = 0 - 203 + 1 = -202.
     // Mutter's require_fully_onscreen clamps negative X to 0 symmetrically
     // (see makeMutterClampedWindow above); offsetX = logical(-202) - physical(0) = -202.
-    assert.equal(h.runtime.getPetWindowBounds().x, -202, "logical bounds must land on the shrunk jump target, not be reset by the I2 backstop");
-    assert.equal(h.runtime.getViewportOffsetX(), -202, "offsetX must be -(width-1) = -202, inside I2's open (-203,+203) interval");
+    assert.equal(
+      h.runtime.getPetWindowBounds().x,
+      -202,
+      "logical bounds must land on the shrunk jump target, not be reset by the I2 backstop"
+    );
+    assert.equal(
+      h.runtime.getViewportOffsetX(),
+      -202,
+      "offsetX must be -(width-1) = -202, inside I2's open (-203,+203) interval"
+    );
     assert.ok(
       !h.edgeLogs.some((line) => line.includes("edge-offset-out-of-range")),
       `the legal-domain backstop must not fire during the fly-off jump; got: ${JSON.stringify(h.edgeLogs)}`
@@ -779,17 +887,30 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
     h.runtime.handleDisplayAdded();
 
     // Deferred, not dropped and not applied yet — still transitioning.
-    assert.equal(h.mini.getMiniTransitioning(), true, "must still be deferred, not consumed synchronously");
+    assert.equal(
+      h.mini.getMiniTransitioning(),
+      true,
+      "must still be deferred, not consumed synchronously"
+    );
 
     for (let i = 0; i < 40 && h.mini.getMiniTransitioning(); i++) mock.timers.tick(100);
-    assert.equal(h.mini.getMiniTransitioning(), false, "the settle timer must have fully completed");
+    assert.equal(
+      h.mini.getMiniTransitioning(),
+      false,
+      "the settle timer must have fully completed"
+    );
 
     // calcMiniX() against the NEW (wider) workArea: 2400 - round(203*(1-0.486)) = 2296.
     assert.equal(
-      h.runtime.getPetWindowBounds().x, 2296,
+      h.runtime.getPetWindowBounds().x,
+      2296,
       "the deferred topology change must be consumed exactly once at settle, re-materializing against the NEW workArea"
     );
-    assert.notEqual(beforeSettle, 2296, "sanity: the position actually changed once the deferred topology was consumed");
+    assert.notEqual(
+      beforeSettle,
+      2296,
+      "sanity: the position actually changed once the deferred topology was consumed"
+    );
     h.dispose();
   });
 
@@ -814,15 +935,28 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
     h.setTopology({ displays: ISSUE_690_DISPLAYS, workArea: ISSUE_690_WORK_AREA });
     h.runtime.handleDisplayRemoved();
 
-    assert.equal(h.mini.getMiniTransitioning(), true, "must still be deferred, not consumed synchronously");
-    assert.equal(h.mini.getMiniMode(), true, "handleDisplayRemoved()'s normal exitMiniMode() must not fire while transitioning");
+    assert.equal(
+      h.mini.getMiniTransitioning(),
+      true,
+      "must still be deferred, not consumed synchronously"
+    );
+    assert.equal(
+      h.mini.getMiniMode(),
+      true,
+      "handleDisplayRemoved()'s normal exitMiniMode() must not fire while transitioning"
+    );
 
     for (let i = 0; i < 40 && h.mini.getMiniTransitioning(); i++) mock.timers.tick(100);
-    assert.equal(h.mini.getMiniTransitioning(), false, "the settle timer must have fully completed");
+    assert.equal(
+      h.mini.getMiniTransitioning(),
+      false,
+      "the settle timer must have fully completed"
+    );
 
     // calcMiniX() against the NEW (narrower) workArea: 1920 - round(203*(1-0.486)) = 1816.
     assert.equal(
-      h.runtime.getPetWindowBounds().x, 1816,
+      h.runtime.getPetWindowBounds().x,
+      1816,
       "the deferred topology change must be consumed exactly once at settle, re-materializing against the NEW (narrower) workArea"
     );
     h.dispose();
@@ -839,14 +973,23 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
     // all — the WM's TRUE (unlearned, 40px) inset-based clamp only reveals
     // itself much later, well past this write's own SETTLE_MS, simulating an
     // async repositioning (e.g. after a compositor round-trip).
-    const renderWin = makeWindow({ x: 0, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height });
+    const renderWin = makeWindow({
+      x: 0,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
+    });
     const h = createEdgeVirtualizationHarness({ renderWin, getDisableMiniMode: () => true });
 
     h.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     assert.equal(
-      renderWin.bounds.x, ISSUE_690_MUTTER_MAX_X,
+      renderWin.bounds.x,
+      ISSUE_690_MUTTER_MAX_X,
       "sanity: the runtime's own (inset-less) prediction lands here immediately, no mock-side clamp involved"
     );
 
@@ -857,12 +1000,18 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
 
     // The WM's TRUE clamp (a 40px inset the runtime never predicted) finally
     // lands late: 1920-40-203=1677.
-    renderWin.bounds = { x: 1677, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height };
+    renderWin.bounds = {
+      x: 1677,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
+    };
     renderWin.emit("move");
     mock.timers.tick(150);
 
     assert.equal(
-      h.runtime.getPetWindowBounds().x, 1768,
+      h.runtime.getPetWindowBounds().x,
+      1768,
       "a late clamp must stay adopt-clamp (logical unchanged at 1768), not ratchet inward via a misclassified rebase"
     );
     h.dispose();
@@ -889,22 +1038,36 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
     // Simulate a theme reload tearing mini.js down mid-entry.
     h.mini.cleanup();
 
-    assert.equal(h.mini.getMiniTransitioning(), false, "cleanup() must release the stuck transitioning flag");
+    assert.equal(
+      h.mini.getMiniTransitioning(),
+      false,
+      "cleanup() must release the stuck transitioning flag"
+    );
 
     // Prove reconcile genuinely recovers, not just that the flag reads
     // false: an external move must actually get classified (rebased, since
     // it's unexplainable) rather than sitting dirty-but-never-checked
     // forever.
     const beforeX = h.runtime.getPetWindowBounds().x;
-    h.renderWin.bounds = { x: 500, y: 600, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height };
+    h.renderWin.bounds = {
+      x: 500,
+      y: 600,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
+    };
     h.renderWin.emit("move");
     mock.timers.tick(500); // past RECONCILE_QUIET_MS and SETTLE_MS
 
     assert.equal(
-      h.runtime.getPetWindowBounds().x, 500,
+      h.runtime.getPetWindowBounds().x,
+      500,
       "reconcile must have actually classified the external move (rebase), not left it permanently deferred"
     );
-    assert.notEqual(beforeX, 500, "sanity: this is a genuine change from wherever entry had left it");
+    assert.notEqual(
+      beforeX,
+      500,
+      "sanity: this is a genuine change from wherever entry had left it"
+    );
     h.dispose();
   });
 
@@ -930,7 +1093,12 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
     const h = createEdgeVirtualizationHarness();
 
     runDrag(h, {
-      startBounds: { x: 1000, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height },
+      startBounds: {
+        x: 1000,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
       startCursor: { x: 100, y: 100 },
       endCursor: { x: 840, y: 100 }, // +740 logical -> target 1740, past the 1738 snap threshold (same as task item 7a)
     });
@@ -1004,13 +1172,22 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
     const writesBefore = h.getMiniApplyPetWindowBoundsCallCount();
 
     h.mini.enterMiniMode(ISSUE_690_WORK_AREA, false, "right"); // drag path
-    assert.equal(h.mini.getMiniTransitioning(), true, "sanity: this must actually start a mini transition");
+    assert.equal(
+      h.mini.getMiniTransitioning(),
+      true,
+      "sanity: this must actually start a mini transition"
+    );
 
     const writesDuring = h.getMiniApplyPetWindowBoundsCallCount() - writesBefore;
     const reposDuring = h.getRepositionSessionHudCallCount() - reposBefore;
-    assert.equal(writesDuring, 1, "sanity: enterMiniMode's first animation frame runs synchronously, exactly once, before any tick");
     assert.equal(
-      reposDuring, 2,
+      writesDuring,
+      1,
+      "sanity: enterMiniMode's first animation frame runs synchronously, exactly once, before any tick"
+    );
+    assert.equal(
+      reposDuring,
+      2,
       `expected exactly 2 repositionSessionHud() calls for this one animation frame (applyPetWindowBounds's own tail end + syncHitWin's own tail end — two legitimate, different-window reasons), not a 3rd duplicate from mini.js itself; got ${reposDuring}`
     );
     h.dispose();
@@ -1036,14 +1213,21 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
   // miniPeekIn()'s own consumeTopologyForMiniPeekIn() (C-5b) is in effect —
   // confirming the coordinator's diagnosis was precise.
   it("C-5/C-5b: a display-added event landing mid-peekIn defers instead of reflowing against the stale topology, and the peek's own exit consumes it while preserving the peeked (not resting) position", () => {
-    const h = createEdgeVirtualizationHarness({ getDisableMiniMode: () => true, activeTheme: HUD_ANCHOR_TEST_THEME });
+    const h = createEdgeVirtualizationHarness({
+      getDisableMiniMode: () => true,
+      activeTheme: HUD_ANCHOR_TEST_THEME,
+    });
     h.runtime.applyPetWindowBounds(
       { x: 1000, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height },
       { force: true }
     );
     h.mini.enterMiniMode(ISSUE_690_WORK_AREA, false, "right"); // drag path
     for (let i = 0; i < 40; i++) mock.timers.tick(100); // full entry settle
-    assert.equal(h.runtime.getPetWindowBounds().x, 1816, "sanity: settled in mini mode against the original 1920-wide workArea");
+    assert.equal(
+      h.runtime.getPetWindowBounds().x,
+      1816,
+      "sanity: settled in mini mode against the original 1920-wide workArea"
+    );
 
     h.mini.miniPeekIn(); // a genuine ~200ms slide away from the resting position
     assert.equal(h.mini.getIsAnimating(), true, "sanity: peek is a real, in-flight animation");
@@ -1057,7 +1241,8 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
     mock.timers.tick(300); // past the peek's own 200ms — it settles and exits
 
     assert.equal(
-      h.runtime.getPetWindowBounds().x, 2371,
+      h.runtime.getPetWindowBounds().x,
+      2371,
       "miniPeekIn()'s own exit must consume the deferred topology change AND preserve peek semantics: the new resting position (2396) plus the SAME peek offset (-25, right edge) miniPeekIn() itself used to get there — not the bare resting position, which would silently un-peek for a full cycle"
     );
 
@@ -1079,11 +1264,24 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
     // #690 exists to provide. Hit window and the HUD anchor both track the
     // LOGICAL/peeked position (2371) instead, which is what the
     // coordinator's own "collapses to 2371" framing describes correctly.
-    assert.equal(h.renderWin.getBounds().x, 2297, "physical render window must be Mutter-safe against the NEW (2500-wide) topology: 2500-203, not the stale 1920-wide boundary's 1717-equivalent");
-    assert.equal(h.runtime.getViewportOffsetX(), 74, "the logical(2371)/physical(2297) gap must be bridged by viewportOffsetX, not left inconsistent");
-    assert.equal(h.hitWin.getBounds().x, 2371, "hit window must track the peeked LOGICAL position against the NEW topology");
     assert.equal(
-      h.runtime.getSessionHudAnchorRect(h.runtime.getPetWindowBounds()).left, 2371,
+      h.renderWin.getBounds().x,
+      2297,
+      "physical render window must be Mutter-safe against the NEW (2500-wide) topology: 2500-203, not the stale 1920-wide boundary's 1717-equivalent"
+    );
+    assert.equal(
+      h.runtime.getViewportOffsetX(),
+      74,
+      "the logical(2371)/physical(2297) gap must be bridged by viewportOffsetX, not left inconsistent"
+    );
+    assert.equal(
+      h.hitWin.getBounds().x,
+      2371,
+      "hit window must track the peeked LOGICAL position against the NEW topology"
+    );
+    assert.equal(
+      h.runtime.getSessionHudAnchorRect(h.runtime.getPetWindowBounds()).left,
+      2371,
       "the session HUD anchor, recomputed from the current logical bounds, must also converge on the peeked position against the NEW topology"
     );
     h.dispose();
@@ -1103,7 +1301,11 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
     );
     h.mini.enterMiniMode(ISSUE_690_WORK_AREA, false, "right"); // drag path
     for (let i = 0; i < 40; i++) mock.timers.tick(100); // full entry settle
-    assert.equal(h.runtime.getPetWindowBounds().x, 1816, "sanity: settled in mini mode against the original 1920-wide workArea");
+    assert.equal(
+      h.runtime.getPetWindowBounds().x,
+      1816,
+      "sanity: settled in mini mode against the original 1920-wide workArea"
+    );
 
     // Peek in first (instant settle, well clear of the topology event
     // below), then peek OUT -- a genuine slide back toward the resting
@@ -1122,7 +1324,8 @@ describe("edge virtualization cross-module integration (#690 §6.7)", () => {
     mock.timers.tick(300); // past the peek-out's own 200ms -- it settles and exits
 
     assert.equal(
-      h.runtime.getPetWindowBounds().x, 2396,
+      h.runtime.getPetWindowBounds().x,
+      2396,
       "miniPeekOut()'s own exit must consume the deferred topology change and land at the NEW resting position — correct as-is, no peek-offset adjustment needed since peek-out is already headed to rest"
     );
     h.dispose();

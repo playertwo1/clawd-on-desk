@@ -580,11 +580,7 @@
     ) {
       changeListenerRegistered = true;
       window.settingsAPI.onChanged((evt) => {
-        if (
-          evt &&
-          evt.changes &&
-          Object.prototype.hasOwnProperty.call(evt.changes, "mobilePreviewEnabled")
-        ) {
+        if (evt && evt.changes && Object.hasOwn(evt.changes, "mobilePreviewEnabled")) {
           refreshMobileData();
           const parentOn = !!(evt.snapshot && evt.snapshot.mobilePreviewEnabled === true);
           const sw = permissionPreviewRow && permissionPreviewRow.querySelector(".switch");

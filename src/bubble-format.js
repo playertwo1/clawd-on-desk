@@ -143,10 +143,11 @@
   });
 
   function formatReminderReason(tag, lang) {
-    const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
-    const dict = typeof lang === "string" && hasOwn(REMINDER_REASON_LABELS, lang)
-      ? REMINDER_REASON_LABELS[lang]
-      : REMINDER_REASON_LABELS.en;
+    const hasOwn = (obj, key) => Object.hasOwn(obj, key);
+    const dict =
+      typeof lang === "string" && hasOwn(REMINDER_REASON_LABELS, lang)
+        ? REMINDER_REASON_LABELS[lang]
+        : REMINDER_REASON_LABELS.en;
     return typeof tag === "string" && hasOwn(dict, tag) ? dict[tag] : dict.unknown;
   }
 
@@ -156,7 +157,10 @@
     const max = options && options.mode === "detail" ? Infinity : 160;
 
     if (toolName === "run_command" || toolName === "bash" || toolName === "shell") {
-      return maybeTruncate(firstStringValue(input, ["CommandLine", "command", "Command", "cmd"]), max);
+      return maybeTruncate(
+        firstStringValue(input, ["CommandLine", "command", "Command", "cmd"]),
+        max
+      );
     }
     if (
       toolName === "write_to_file" ||
@@ -166,12 +170,25 @@
       toolName === "edit" ||
       toolName === "multiedit"
     ) {
-      const filePath = firstStringValue(input, ["TargetFile", "AbsolutePath", "file_path", "path", "filePath", "FilePath"]);
+      const filePath = firstStringValue(input, [
+        "TargetFile",
+        "AbsolutePath",
+        "file_path",
+        "path",
+        "filePath",
+        "FilePath",
+      ]);
       const description = firstStringValue(input, ["Description", "Instruction"]);
-      return maybeTruncate(description && filePath ? `${filePath}: ${description}` : (filePath || description), max);
+      return maybeTruncate(
+        description && filePath ? `${filePath}: ${description}` : filePath || description,
+        max
+      );
     }
     if (toolName === "view_file" || toolName === "read") {
-      return maybeTruncate(firstStringValue(input, ["AbsolutePath", "file_path", "path", "filePath", "FilePath"]), max);
+      return maybeTruncate(
+        firstStringValue(input, ["AbsolutePath", "file_path", "path", "filePath", "FilePath"]),
+        max
+      );
     }
     if (toolName === "list_dir") {
       return maybeTruncate(firstStringValue(input, ["DirectoryPath", "path", "directory"]), max);
@@ -179,17 +196,28 @@
     if (toolName === "find_by_name") {
       const searchPath = firstStringValue(input, ["SearchDirectory", "DirectoryPath", "path"]);
       const pattern = firstStringValue(input, ["Pattern", "pattern"]);
-      return maybeTruncate(pattern && searchPath ? `${searchPath}: ${pattern}` : (searchPath || pattern), max);
+      return maybeTruncate(
+        pattern && searchPath ? `${searchPath}: ${pattern}` : searchPath || pattern,
+        max
+      );
     }
     if (toolName === "grep_search") {
-      const searchPath = firstStringValue(input, ["SearchPath", "SearchDirectory", "DirectoryPath", "path"]);
+      const searchPath = firstStringValue(input, [
+        "SearchPath",
+        "SearchDirectory",
+        "DirectoryPath",
+        "path",
+      ]);
       const query = firstStringValue(input, ["Query", "query"]);
-      return maybeTruncate(query && searchPath ? `${searchPath}: ${query}` : (searchPath || query), max);
+      return maybeTruncate(
+        query && searchPath ? `${searchPath}: ${query}` : searchPath || query,
+        max
+      );
     }
     if (toolName === "ask_permission") {
       const target = firstStringValue(input, ["Target", "target", "Permission", "permission"]);
       const reason = firstStringValue(input, ["Reason", "reason", "Description", "description"]);
-      return maybeTruncate(reason && target ? `${target}: ${reason}` : (target || reason), max);
+      return maybeTruncate(reason && target ? `${target}: ${reason}` : target || reason, max);
     }
     if (toolName === "read_url_content") {
       return maybeTruncate(firstStringValue(input, ["Url", "url"]), max);
@@ -206,15 +234,24 @@
     const normalizedName = typeof name === "string" ? name.trim().toLowerCase() : "";
 
     if (detailMode) {
-      if (normalizedName === "exitplanmode" && typeof input.plan === "string") return input.plan.trim();
+      if (normalizedName === "exitplanmode" && typeof input.plan === "string")
+        return input.plan.trim();
       if (
-        (normalizedName === "bash" || normalizedName === "shell" || normalizedName === "run_command")
+        normalizedName === "bash" ||
+        normalizedName === "shell" ||
+        normalizedName === "run_command"
       ) {
         const command = firstStringValue(input, ["command", "CommandLine", "Command", "cmd"]);
         if (command) return command;
       }
       if (normalizedName === "edit" || normalizedName === "write" || normalizedName === "read") {
-        const filePath = firstStringValue(input, ["file_path", "filepath", "path", "AbsolutePath", "TargetFile"]);
+        const filePath = firstStringValue(input, [
+          "file_path",
+          "filepath",
+          "path",
+          "AbsolutePath",
+          "TargetFile",
+        ]);
         if (filePath) return filePath;
       }
       if (normalizedName === "glob" || normalizedName === "grep") {
@@ -235,10 +272,15 @@
       }
     }
 
-    if (normalizedName === "exitplanmode" && typeof input.plan === "string") return truncate(input.plan.trim(), 120);
-    if (typeof input.description === "string" && input.description.trim()) return truncate(input.description.trim(), 120);
+    if (normalizedName === "exitplanmode" && typeof input.plan === "string")
+      return truncate(input.plan.trim(), 120);
+    if (typeof input.description === "string" && input.description.trim())
+      return truncate(input.description.trim(), 120);
     if (name === "Bash" && typeof input.command === "string") return truncate(input.command, 120);
-    if ((name === "Edit" || name === "Write" || name === "Read") && typeof input.file_path === "string")
+    if (
+      (name === "Edit" || name === "Write" || name === "Read") &&
+      typeof input.file_path === "string"
+    )
       return truncate(input.file_path, 120);
     if ((name === "Glob" || name === "Grep") && typeof input.pattern === "string")
       return truncate(input.pattern, 120);
@@ -276,7 +318,10 @@
     { tag: "history-rewrite", re: /^git\s+(reset\s+--hard|filter-branch|filter-repo)\b/ },
     { tag: "file-delete", re: /^rm\s+-[a-zA-Z]*[rf]/ },
     { tag: "git-clean", re: /^git\s+clean\b[^\n]*\s-[a-zA-Z]*f/ },
-    { tag: "publish", re: /^(npm|pnpm|yarn)\s+publish\b|^twine\s+upload\b|^gem\s+push\b|^cargo\s+publish\b/ },
+    {
+      tag: "publish",
+      re: /^(npm|pnpm|yarn)\s+publish\b|^twine\s+upload\b|^gem\s+push\b|^cargo\s+publish\b/,
+    },
     { tag: "repo-delete", re: /^gh\s+(repo|release)\s+delete\b/ },
     { tag: "go-public", re: /^gh\s+repo\s+(create|edit)\b[^\n]*--(public\b|visibility[= ]public)/ },
     { tag: "infra-destroy", re: /^terraform\s+destroy\b|^kubectl\s+delete\b/ },
@@ -321,7 +366,8 @@
   // being mistaken for malformed syntax inside the inspected request.
   const SCAN_TRUNCATED = Symbol.for("clawd.permission-reminder.scan-truncated");
   // Wrappers that prefix a command without changing what it runs.
-  const WRAPPER = /^(sudo(\s+-[A-Za-z]+)*|env|nohup|time|command)\s+|^[A-Za-z_][A-Za-z0-9_]*=\S*\s+/;
+  const WRAPPER =
+    /^(sudo(\s+-[A-Za-z]+)*|env|nohup|time|command)\s+|^[A-Za-z_][A-Za-z0-9_]*=\S*\s+/;
   // A shell interpreter is NOT one of those wrappers: `sh -c '<command>'` does not
   // prefix a command, it carries one inside a quoted argument. Stripping the prefix
   // leaves a quoted word that no anchored pattern can match, so the request reached
@@ -341,7 +387,8 @@
   // `python3 -c` and friends are deliberately outside the alternation: only a shell
   // runs its -c argument as shell syntax, and widening this to every interpreter
   // would start matching program source.
-  const SHELL_C = /^(?:\S*\/)?(?:ba|da|a|k|z)?sh(?:\s+-[A-Za-z]+)*\s+-[A-Za-z]*c[A-Za-z]*\s+(['"])([\s\S]*?)\1(?:\s|$)/;
+  const SHELL_C =
+    /^(?:\S*\/)?(?:ba|da|a|k|z)?sh(?:\s+-[A-Za-z]+)*\s+-[A-Za-z]*c[A-Za-z]*\s+(['"])([\s\S]*?)\1(?:\s|$)/;
 
   function splitOutsideQuotes(cmd) {
     // Quote-aware split: separators (&&, ||, ;, |, newline) only count OUTSIDE
@@ -350,7 +397,8 @@
     // linear pass over the (already 4KB-capped) string; an unbalanced quote keeps
     // the rest as quoted = no split = the quiet direction (precision over recall).
     const segs = [];
-    let cur = "", quote = null;
+    let cur = "",
+      quote = null;
     // True only when the character just appended was an UNQUOTED, UNESCAPED
     // redirection introducer (`<` or `>`). `cur` ending in one is a different
     // question: in `echo \\>& rm -rf x` that '>'
@@ -366,7 +414,11 @@
     for (let i = 0; i < cmd.length; i++) {
       const ch = cmd[i];
       if (quote) {
-        if (quote === '"' && ch === "\\") { cur += ch + (cmd[i + 1] || ""); i++; continue; }
+        if (quote === '"' && ch === "\\") {
+          cur += ch + (cmd[i + 1] || "");
+          i++;
+          continue;
+        }
         if (ch === quote) quote = null;
         cur += ch;
         continue;
@@ -377,9 +429,14 @@
       // pattern cannot match — the delete the shell actually runs was invisible.
       // Removing it also makes it transparent to word-start and redirection
       // state, which is what the shell does.
-      if (ch === "\\" && cmd[i + 1] === "\n") { i++; continue; }
-      if (ch === "\\") {                    // escaped char outside quotes = literal
-        cur += ch + (cmd[i + 1] || ""); i++;  // (`echo docs\; npm publish` must not split)
+      if (ch === "\\" && cmd[i + 1] === "\n") {
+        i++;
+        continue;
+      }
+      if (ch === "\\") {
+        // escaped char outside quotes = literal
+        cur += ch + (cmd[i + 1] || "");
+        i++; // (`echo docs\; npm publish` must not split)
         lastWasRedirect = false;
         // An escaped character is part of a word, so what follows it is NOT a word
         // start: `echo \ #; rm -rf ./d` passes ` #` to echo and then runs the rm.
@@ -388,7 +445,13 @@
         atWordStart = false;
         continue;
       }
-      if (ch === '"' || ch === "'") { quote = ch; cur += ch; lastWasRedirect = false; atWordStart = false; continue; }
+      if (ch === '"' || ch === "'") {
+        quote = ch;
+        cur += ch;
+        lastWasRedirect = false;
+        atWordStart = false;
+        continue;
+      }
       // An unquoted '#' at the start of a word comments out the rest of the line,
       // so nothing after it is a command position. Without this, splitting on a
       // lone '&' invented one: `echo safe # & rm -rf x` runs only echo, and the
@@ -399,7 +462,7 @@
       if (ch === "#" && atWordStart) {
         const nl = cmd.indexOf("\n", i);
         if (nl === -1) break;
-        i = nl - 1;                            // let the loop land on the newline
+        i = nl - 1; // let the loop land on the newline
         lastWasRedirect = false;
         continue;
       }
@@ -413,9 +476,10 @@
       const ampSeparates = ch === "&" && cmd[i + 1] !== ">" && !lastWasRedirect;
       const pipeSeparates = ch === "|" && !lastWasRedirect;
       if (ch === "\n" || ch === ";" || pipeSeparates || ampSeparates) {
-        if (ch === "&" && cmd[i + 1] === "&") i++;  // consume '&&' second amp
-        if (cmd[i + 1] === "|" && ch === "|") i++;  // consume '||' second bar
-        segs.push(cur); cur = "";
+        if (ch === "&" && cmd[i + 1] === "&") i++; // consume '&&' second amp
+        if (cmd[i + 1] === "|" && ch === "|") i++; // consume '||' second bar
+        segs.push(cur);
+        cur = "";
         atWordStart = true;
         if (segs.length >= SEGMENT_MAX) {
           return { segments: segs, truncated: true };
@@ -697,9 +761,7 @@
     // bodies that completed before a later malformed quote/substitution, which
     // lets the display retain an earlier useful hint without inventing one from
     // the uncertain suffix.
-    const completed = quote
-      ? out.filter((entry) => entry.start < quoteStart)
-      : out;
+    const completed = quote ? out.filter((entry) => entry.start < quoteStart) : out;
     return { bodies: completed.map((entry) => entry.body), incomplete };
   }
 
@@ -730,15 +792,44 @@
       merge: { flags: ["-m", "--message"], inline: ["--message="] },
     },
     gh: {
-      pr: { verbs: ["create", "edit", "comment"], flags: ["-b", "--body", "-t", "--title"], inline: ["--body=", "--title="] },
-      issue: { verbs: ["create", "edit", "comment"], flags: ["-b", "--body", "-t", "--title"], inline: ["--body=", "--title="] },
-      release: { verbs: ["create", "edit"], flags: ["-n", "--notes", "-t", "--title"], inline: ["--notes=", "--title="] },
+      pr: {
+        verbs: ["create", "edit", "comment"],
+        flags: ["-b", "--body", "-t", "--title"],
+        inline: ["--body=", "--title="],
+      },
+      issue: {
+        verbs: ["create", "edit", "comment"],
+        flags: ["-b", "--body", "-t", "--title"],
+        inline: ["--body=", "--title="],
+      },
+      release: {
+        verbs: ["create", "edit"],
+        flags: ["-n", "--notes", "-t", "--title"],
+        inline: ["--notes=", "--title="],
+      },
     },
   };
   const MESSAGE_HEREDOC = /^\$\(cat[ \t]+<<[ \t]*'([A-Za-z0-9_.-]+)'[ \t]*\n/;
   const MESSAGE_HEREDOC_GIVE_UP = new Set([
-    "{", "}", "!", "if", "then", "else", "elif", "fi", "while", "until", "for", "do", "done",
-    "case", "esac", "select", "function", "coproc", "time",
+    "{",
+    "}",
+    "!",
+    "if",
+    "then",
+    "else",
+    "elif",
+    "fi",
+    "while",
+    "until",
+    "for",
+    "do",
+    "done",
+    "case",
+    "esac",
+    "select",
+    "function",
+    "coproc",
+    "time",
   ]);
 
   // The subcommand must be the word right after `git`/`gh`: a global option
@@ -747,7 +838,7 @@
   // `current` the unquoted text of the word the substitution starts in.
   function isHeredocMessageSlot(words, current) {
     const bare = (index) => (words[index] && !words[index].quoted ? words[index].value : null);
-    const has = (object, key) => key !== null && Object.prototype.hasOwnProperty.call(object, key);
+    const has = (object, key) => key !== null && Object.hasOwn(object, key);
     const program = has(HEREDOC_MESSAGE_SLOT, bare(0)) ? HEREDOC_MESSAGE_SLOT[bare(0)] : null;
     const slot = program && has(program, bare(1)) ? program[bare(1)] : null;
     if (!slot) return false;
@@ -767,7 +858,9 @@
   }
 
   function messageHeredocViewStrict(cmd) {
-    const giveUp = () => { throw new Error("heredoc layout not recognised"); };
+    const giveUp = () => {
+      throw new Error("heredoc layout not recognised");
+    };
     const cuts = [];
     let pending = [];
     let words = [];
@@ -861,7 +954,7 @@
     };
 
     function skipDouble(i) {
-      for (i++; i < cmd.length;) {
+      for (i++; i < cmd.length; ) {
         const ch = cmd[i];
         // Inside double quotes the shell drops a backslash-newline, so
         // `"$PWD\<newline>[` is `$PWD[` to zsh. Rather than rejoin the lines
@@ -878,10 +971,13 @@
       return giveUp();
     }
 
-    for (let i = 0; i < cmd.length;) {
+    for (let i = 0; i < cmd.length; ) {
       const ch = cmd[i];
       const next = cmd[i + 1];
-      if (ch === "\\" && next === "\n") { i += 2; continue; }
+      if (ch === "\\" && next === "\n") {
+        i += 2;
+        continue;
+      }
       if (ch === "\\" || ch === "'" || ch === '"' || ch === "`" || ch === "$") {
         inWord = true;
         quoted = true;
@@ -903,9 +999,21 @@
         i = nl === -1 ? cmd.length : nl;
         continue;
       }
-      if (ch === " " || ch === "\t") { endWord(); i++; continue; }
-      if (ch === "\n" || ch === ";") { endCommand(false); i++; continue; }
-      if (ch === "&" && next !== ">") { endCommand(false); i += next === "&" ? 2 : 1; continue; }
+      if (ch === " " || ch === "\t") {
+        endWord();
+        i++;
+        continue;
+      }
+      if (ch === "\n" || ch === ";") {
+        endCommand(false);
+        i++;
+        continue;
+      }
+      if (ch === "&" && next !== ">") {
+        endCommand(false);
+        i += next === "&" ? 2 : 1;
+        continue;
+      }
       if (ch === "|") {
         endCommand(next !== "|");
         i += next === "|" || next === "&" ? 2 : 1;
@@ -1001,7 +1109,8 @@
           }
           out.push(nested.segments[segmentIndex]);
         }
-        if (out.length >= SEGMENT_MAX && bodyIndex < substitutions.bodies.length - 1) truncated = true;
+        if (out.length >= SEGMENT_MAX && bodyIndex < substitutions.bodies.length - 1)
+          truncated = true;
       }
     }
     return { segments: out, incomplete, truncated };
@@ -1086,10 +1195,11 @@
       return detectIrreversibleStrict(name, input);
     } catch (error) {
       if (
-        error instanceof ScanIncompleteError
-        && Array.isArray(error.partialMatches)
-        && error.partialMatches.length
-      ) return error.partialMatches[0];
+        error instanceof ScanIncompleteError &&
+        Array.isArray(error.partialMatches) &&
+        error.partialMatches.length
+      )
+        return error.partialMatches[0];
       // Display-only helper on the permission path — a hint must never be able to
       // break the bubble (which blocks tool execution). Any surprise → no hint.
       return null;
@@ -1116,11 +1226,25 @@
     return { server, tool, display };
   }
 
-  const api = { formatDetail, formatAntigravityDetail, formatReminderReason, truncate, firstStringValue, parseMcpToolName, detectIrreversible, detectIrreversibleStrict, detectIrreversibleMatches, shouldScanIrreversibleCommand, SCAN_MAX, SEGMENT_MAX, SCAN_TRUNCATED };
+  const api = {
+    formatDetail,
+    formatAntigravityDetail,
+    formatReminderReason,
+    truncate,
+    firstStringValue,
+    parseMcpToolName,
+    detectIrreversible,
+    detectIrreversibleStrict,
+    detectIrreversibleMatches,
+    shouldScanIrreversibleCommand,
+    SCAN_MAX,
+    SEGMENT_MAX,
+    SCAN_TRUNCATED,
+  };
 
   if (typeof module === "object" && module.exports) {
     module.exports = api;
   } else if (root && typeof root === "object") {
     root.ClawdBubbleFormat = api;
   }
-})(typeof window !== "undefined" ? window : (typeof self !== "undefined" ? self : globalThis));
+})(typeof window !== "undefined" ? window : typeof self !== "undefined" ? self : globalThis);

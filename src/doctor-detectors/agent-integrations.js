@@ -1696,7 +1696,7 @@ function checkMergedJsoncConfig(descriptor, options) {
       entry.tree &&
       typeof entry.tree === "object" &&
       !Array.isArray(entry.tree) &&
-      Object.prototype.hasOwnProperty.call(entry.tree, "plugin")
+      Object.hasOwn(entry.tree, "plugin")
   );
   const effective = owner || existing[0];
   // Point every downstream message at the file whose plugin array is live.

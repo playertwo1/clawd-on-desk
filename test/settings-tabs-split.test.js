@@ -384,7 +384,7 @@ class FakeElement {
     if (tagAttribute) {
       return (
         this.tagName.toLowerCase() === tagAttribute[1].toLowerCase() &&
-        Object.prototype.hasOwnProperty.call(this.attributes, tagAttribute[2])
+        Object.hasOwn(this.attributes, tagAttribute[2])
       );
     }
     return this.tagName.toLowerCase() === selector.toLowerCase();

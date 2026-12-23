@@ -6,13 +6,17 @@ const crypto = require("node:crypto");
 const { getAgent } = require("../agents/registry");
 const { isCustomApplicationNamespace } = require("./custom-applications");
 const { STATE_PRIORITY, getStatePriority } = require("./state-priority");
-const { normalizeDiscordPresence, DEFAULT_CLAWD_DISCORD_APP_ID } = require("./discord-presence-settings");
+const {
+  normalizeDiscordPresence,
+  DEFAULT_CLAWD_DISCORD_APP_ID,
+} = require("./discord-presence-settings");
 
 const OP = Object.freeze({ HANDSHAKE: 0, FRAME: 1, CLOSE: 2, PING: 3, PONG: 4 });
 
 // Legacy image used by the original coarse Presence opt-in. Keep this path
 // byte-for-byte stable unless the separate animation-mirror opt-in is enabled.
-const CLAWD_ICON_URL = "https://raw.githubusercontent.com/rullerzhou-afk/clawd-on-desk/main/assets/icon.png";
+const CLAWD_ICON_URL =
+  "https://raw.githubusercontent.com/rullerzhou-afk/clawd-on-desk/main/assets/icon.png";
 
 // External GIF URLs animate in large_image (uploaded portal assets can't), so the
 // presence mirrors the live clawd sprite without anyone uploading art. These are the
@@ -20,7 +24,8 @@ const CLAWD_ICON_URL = "https://raw.githubusercontent.com/rullerzhou-afk/clawd-o
 // that fill the card instead of floating tiny in the source canvas. Served from a branch
 // ref like CLAWD_ICON_URL so the link outlives any fork or feature branch; Discord's
 // media proxy may cache stale bytes for a while after a sprite is regenerated.
-const GIF_BASE_URL = "https://raw.githubusercontent.com/rullerzhou-afk/clawd-on-desk/main/assets/discord-presence";
+const GIF_BASE_URL =
+  "https://raw.githubusercontent.com/rullerzhou-afk/clawd-on-desk/main/assets/discord-presence";
 
 // Clawd sprite per resolved image fallback state (see resolvePresenceState).
 // Mirror fallback path: used when no on-screen visual is known yet (bridge just
@@ -44,9 +49,7 @@ const COARSE_LABEL = Object.freeze({
 
 function sessionFolderName(session) {
   if (!session || typeof session !== "object") return "";
-  const source = Object.prototype.hasOwnProperty.call(session, "displayFolder")
-    ? session.displayFolder
-    : session.cwd;
+  const source = Object.hasOwn(session, "displayFolder") ? session.displayFolder : session.cwd;
   return source ? path.win32.basename(String(source)) : "";
 }
 
@@ -103,7 +106,14 @@ const MIN_SEND_INTERVAL_MS = 5000;
 function toCoarseState(state) {
   const s = String(state || "").replace(/^mini-/, "");
   if (s === "thinking") return "thinking";
-  if (s === "working" || s === "executing" || s === "juggling" || s === "carrying" || s === "sweeping") return "working";
+  if (
+    s === "working" ||
+    s === "executing" ||
+    s === "juggling" ||
+    s === "carrying" ||
+    s === "sweeping"
+  )
+    return "working";
   if (s === "notification" || s === "attention" || s === "error") return "waiting";
   return "idle";
 }
@@ -118,7 +128,8 @@ function resolvePresenceState(session) {
   const s = String(session.state || "").replace(/^mini-/, "");
   if (s === "thinking") return "thinking";
   if (s === "juggling") return "juggling";
-  if (s === "working" || s === "executing" || s === "carrying" || s === "sweeping") return "working";
+  if (s === "working" || s === "executing" || s === "carrying" || s === "sweeping")
+    return "working";
   if (session.badge === "interrupted") return "error";
   if (session.badge === "done" || session.requiresCompletionAck === true) return "attention";
   if (s === "sleeping") return "sleeping";
@@ -131,12 +142,13 @@ function normalizeGifBaseUrl(value) {
   try {
     const parsed = new URL(raw);
     if (
-      parsed.protocol !== "https:"
-      || parsed.username
-      || parsed.password
-      || parsed.search
-      || parsed.hash
-    ) return GIF_BASE_URL;
+      parsed.protocol !== "https:" ||
+      parsed.username ||
+      parsed.password ||
+      parsed.search ||
+      parsed.hash
+    )
+      return GIF_BASE_URL;
     return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
   } catch {
     return GIF_BASE_URL;
@@ -161,22 +173,20 @@ function buildPresencePayload(session, cfg = {}, visual = null, runtime = {}) {
   const presenceState = resolvePresenceState(session);
   const label = COARSE_LABEL[coarseState];
   const gifBaseUrl = normalizeGifBaseUrl(runtime.gifBaseUrl);
-  const mirroredGif = mirrorEnabled
-    && visual
-    && visual.themeId === "clawd"
-    && Object.prototype.hasOwnProperty.call(SVG_GIF, visual.svg)
-    ? SVG_GIF[visual.svg]
-    : "";
+  const mirroredGif =
+    mirrorEnabled && visual && visual.themeId === "clawd" && Object.hasOwn(SVG_GIF, visual.svg)
+      ? SVG_GIF[visual.svg]
+      : "";
   const imageUrl = !mirrorEnabled
     ? CLAWD_ICON_URL
-    : (mirroredGif
+    : mirroredGif
       ? `${gifBaseUrl}/${mirroredGif}`
-      : presenceImageUrl(presenceState, gifBaseUrl));
+      : presenceImageUrl(presenceState, gifBaseUrl);
   const agentId = session && session.agentId;
   const activity = {
     details: isCustomApplicationNamespace(agentId)
       ? "Custom agent"
-      : ((session && session.agentName) || agentLabel(agentId)),
+      : (session && session.agentName) || agentLabel(agentId),
     state: label,
     assets: { large_image: imageUrl, large_text: "Clawd on Desk" },
   };
@@ -221,15 +231,28 @@ function ipcCandidatePaths() {
   if (process.platform === "win32") {
     return Array.from({ length: 10 }, (_, n) => `\\\\?\\pipe\\discord-ipc-${n}`);
   }
-  const base = process.env.XDG_RUNTIME_DIR || process.env.TMPDIR || process.env.TMP || process.env.TEMP || "/tmp";
-  const roots = [base, path.join(base, "app", "com.discordapp.Discord"), path.join(base, "snap.discord")];
+  const base =
+    process.env.XDG_RUNTIME_DIR ||
+    process.env.TMPDIR ||
+    process.env.TMP ||
+    process.env.TEMP ||
+    "/tmp";
+  const roots = [
+    base,
+    path.join(base, "app", "com.discordapp.Discord"),
+    path.join(base, "snap.discord"),
+  ];
   const out = [];
   for (const r of roots) for (let n = 0; n < 10; n++) out.push(path.join(r, `discord-ipc-${n}`));
   return out;
 }
 
 function randomNonce() {
-  try { return crypto.randomUUID(); } catch { return `${process.pid}.${Date.now()}`; }
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return `${process.pid}.${Date.now()}`;
+  }
 }
 
 function pickDominantSession(snapshot) {
@@ -242,16 +265,26 @@ function pickDominantSession(snapshot) {
     // snapshot builder folds into hiddenFromHud).
     if (!s || s.headless || s.state === "sleeping" || s.hiddenFromHud) continue;
     const p = getStatePriority(s.state, STATE_PRIORITY);
-    if (p > bestPriority) { bestPriority = p; best = s; }
+    if (p > bestPriority) {
+      bestPriority = p;
+      best = s;
+    }
   }
   return best;
 }
 
 // Presence bridge over Discord's local IPC pipe. Offline is non-fatal.
-function createDiscordPresenceBridge({ getConfig, log, createConnection, ipcPaths, gifBaseUrl } = {}) {
+function createDiscordPresenceBridge({
+  getConfig,
+  log,
+  createConnection,
+  ipcPaths,
+  gifBaseUrl,
+} = {}) {
   const logFn = typeof log === "function" ? log : () => {};
   // Injectable for tests; defaults dial the real Discord IPC pipe.
-  const dialSocket = typeof createConnection === "function" ? createConnection : (p) => net.connect({ path: p });
+  const dialSocket =
+    typeof createConnection === "function" ? createConnection : (p) => net.connect({ path: p });
   const listCandidates = typeof ipcPaths === "function" ? ipcPaths : ipcCandidatePaths;
   const runtime = { gifBaseUrl: normalizeGifBaseUrl(gifBaseUrl) };
 
@@ -276,7 +309,11 @@ function createDiscordPresenceBridge({ getConfig, log, createConnection, ipcPath
   let readyTimer = null;
 
   function readConfig() {
-    try { return normalizeDiscordPresence(getConfig ? getConfig() : null); } catch { return normalizeDiscordPresence(null); }
+    try {
+      return normalizeDiscordPresence(getConfig ? getConfig() : null);
+    } catch {
+      return normalizeDiscordPresence(null);
+    }
   }
 
   function resolveAppId() {
@@ -284,17 +321,36 @@ function createDiscordPresenceBridge({ getConfig, log, createConnection, ipcPath
     return cfg.applicationId || DEFAULT_CLAWD_DISCORD_APP_ID;
   }
 
-  function clearFlush() { if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; } }
-  function clearReconnect() { if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; } }
-  function clearReady() { if (readyTimer) { clearTimeout(readyTimer); readyTimer = null; } }
+  function clearFlush() {
+    if (flushTimer) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+  }
+  function clearReconnect() {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+  }
+  function clearReady() {
+    if (readyTimer) {
+      clearTimeout(readyTimer);
+      readyTimer = null;
+    }
+  }
 
   function teardownSocket() {
     // Tear down both the live socket and any in-flight candidate, so a re-dial
     // mid-connect can't orphan a socket (listeners attached, never destroyed).
     for (const sk of [socket, pendingSocket]) {
       if (!sk) continue;
-      try { sk.removeAllListeners(); } catch {}
-      try { sk.destroy(); } catch {}
+      try {
+        sk.removeAllListeners();
+      } catch {}
+      try {
+        sk.destroy();
+      } catch {}
     }
     socket = null;
     pendingSocket = null;
@@ -337,15 +393,24 @@ function createDiscordPresenceBridge({ getConfig, log, createConnection, ipcPath
 
   function send(op, dataObj) {
     if (!socket || socket.destroyed) return false;
-    try { socket.write(encodeFrame(op, dataObj)); return true; }
-    catch { handleDisconnect(); return false; }
+    try {
+      socket.write(encodeFrame(op, dataObj));
+      return true;
+    } catch {
+      handleDisconnect();
+      return false;
+    }
   }
 
   function sendActivity(activity) {
     if (!connected) return;
     if (activity && !presenceStartEpoch) presenceStartEpoch = Date.now();
     const withTs = activity ? { ...activity, timestamps: { start: presenceStartEpoch } } : null;
-    send(OP.FRAME, { cmd: "SET_ACTIVITY", args: { pid: process.pid, activity: withTs }, nonce: randomNonce() });
+    send(OP.FRAME, {
+      cmd: "SET_ACTIVITY",
+      args: { pid: process.pid, activity: withTs },
+      nonce: randomNonce(),
+    });
   }
 
   function publish(activity) {
@@ -369,14 +434,23 @@ function createDiscordPresenceBridge({ getConfig, log, createConnection, ipcPath
     if (elapsed >= MIN_SEND_INTERVAL_MS) {
       flushSend();
     } else {
-      flushTimer = setTimeout(() => { flushTimer = null; flushSend(); }, MIN_SEND_INTERVAL_MS - elapsed);
+      flushTimer = setTimeout(() => {
+        flushTimer = null;
+        flushSend();
+      }, MIN_SEND_INTERVAL_MS - elapsed);
       if (flushTimer.unref) flushTimer.unref();
     }
   }
 
   function handleFrame(frame) {
-    if (frame.op === OP.PING) { send(OP.PONG, frame.data); return; }
-    if (frame.op === OP.CLOSE) { handleDisconnect(); return; }
+    if (frame.op === OP.PING) {
+      send(OP.PONG, frame.data);
+      return;
+    }
+    if (frame.op === OP.CLOSE) {
+      handleDisconnect();
+      return;
+    }
     if (frame.op !== OP.FRAME) return;
     const data = frame.data || {};
     if (data.cmd === "DISPATCH" && data.evt === "READY") {
@@ -395,8 +469,12 @@ function createDiscordPresenceBridge({ getConfig, log, createConnection, ipcPath
   function onData(chunk) {
     buf = Buffer.concat([buf, chunk]);
     let decoded;
-    try { decoded = decodeFrames(buf); }
-    catch { handleDisconnect(); return; }
+    try {
+      decoded = decodeFrames(buf);
+    } catch {
+      handleDisconnect();
+      return;
+    }
     buf = decoded.rest;
     for (const f of decoded.frames) handleFrame(f);
   }
@@ -408,7 +486,10 @@ function createDiscordPresenceBridge({ getConfig, log, createConnection, ipcPath
   }
 
   function tryCandidate(candidates, idx) {
-    if (stopped) { connecting = false; return; }
+    if (stopped) {
+      connecting = false;
+      return;
+    }
     if (idx >= candidates.length) {
       // no pipe => Discord not running; back off
       connecting = false;
@@ -432,7 +513,12 @@ function createDiscordPresenceBridge({ getConfig, log, createConnection, ipcPath
     s.once("connect", () => {
       settled = true;
       // A newer dial (App ID change / restart) may have superseded this one.
-      if (stopped || socket || s !== pendingSocket) { try { s.destroy(); } catch {} return; }
+      if (stopped || socket || s !== pendingSocket) {
+        try {
+          s.destroy();
+        } catch {}
+        return;
+      }
       pendingSocket = null;
       s.removeAllListeners("error");
       socket = s;
@@ -440,13 +526,18 @@ function createDiscordPresenceBridge({ getConfig, log, createConnection, ipcPath
       send(OP.HANDSHAKE, { v: 1, client_id: appId });
       clearReady();
       readyTimer = setTimeout(() => {
-        if (!connected) { logFn("warn", "discord handshake timed out (check Application ID)"); handleDisconnect(); }
+        if (!connected) {
+          logFn("warn", "discord handshake timed out (check Application ID)");
+          handleDisconnect();
+        }
       }, READY_TIMEOUT_MS);
       if (readyTimer.unref) readyTimer.unref();
     });
     s.once("error", () => {
       if (settled) return;
-      try { s.destroy(); } catch {}
+      try {
+        s.destroy();
+      } catch {}
       if (s === pendingSocket) pendingSocket = null;
       tryCandidate(candidates, idx + 1);
     });
@@ -455,7 +546,10 @@ function createDiscordPresenceBridge({ getConfig, log, createConnection, ipcPath
   function connect() {
     if (stopped || connecting || socket) return;
     appId = resolveAppId();
-    if (!appId) { scheduleReconnect(); return; }
+    if (!appId) {
+      scheduleReconnect();
+      return;
+    }
     connecting = true;
     tryCandidate(listCandidates(), 0);
   }
@@ -482,7 +576,10 @@ function createDiscordPresenceBridge({ getConfig, log, createConnection, ipcPath
       stopped = false;
       clearReconnect();
       // Re-dial with the new client_id if the App ID changed while connected or mid-connect.
-      if ((connected || connecting) && resolveAppId() !== appId) { forceReconnect(); return; }
+      if ((connected || connecting) && resolveAppId() !== appId) {
+        forceReconnect();
+        return;
+      }
       connect();
     },
     stop() {

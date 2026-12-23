@@ -52,7 +52,7 @@ function readCandidate(fsImpl, filePath) {
     if (err && err.code === "ENOENT") return { path: filePath, exists: false };
     return { path: filePath, exists: true, error: err };
   }
-  const stripped = text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
+  const stripped = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   try {
     return { path: filePath, exists: true, tree: parseJsoncTree(stripped) };
   } catch (err) {
@@ -62,12 +62,12 @@ function readCandidate(fsImpl, filePath) {
 
 function declaresPlugin(state) {
   return !!(
-    state.exists
-    && !state.error
-    && state.tree
-    && typeof state.tree === "object"
-    && !Array.isArray(state.tree)
-    && Object.prototype.hasOwnProperty.call(state.tree, "plugin")
+    state.exists &&
+    !state.error &&
+    state.tree &&
+    typeof state.tree === "object" &&
+    !Array.isArray(state.tree) &&
+    Object.hasOwn(state.tree, "plugin")
   );
 }
 
@@ -167,38 +167,43 @@ function inspectManagedOpencode(descriptor, options = {}) {
 
   const expectedCanonicalDir = bundleHash
     ? managedGeneration.canonicalizeTargetPath(
-      path.join(managedGeneration.generationDir(target, bundleHash), cfg.pluginDirName),
-      platform,
-      fsImpl
-    )
+        path.join(managedGeneration.generationDir(target, bundleHash), cfg.pluginDirName),
+        platform,
+        fsImpl
+      )
     : null;
 
   const ownerRead = managedGeneration.readOwnerRecord(target, agentId, fsImpl, {
     platform,
     pluginDirName: cfg.pluginDirName,
   });
-  const ownerRecord = (ownerRead.state === "owned" || ownerRead.state === "released") ? ownerRead.record : null;
+  const ownerRecord =
+    ownerRead.state === "owned" || ownerRead.state === "released" ? ownerRead.record : null;
   const sourceRoot = sourcePluginDir ? path.dirname(sourcePluginDir) : null;
 
   const expectedGeneration = () => {
     if (!bundleHash) return { ok: false, reason: "generation-missing" };
     const genDir = managedGeneration.generationDir(target, bundleHash);
     if (!fsImpl.existsSync(genDir)) return { ok: false, reason: "generation-missing" };
-    const inspected = managedGeneration.inspectGeneration(genDir, cfg, agentId, { fs: fsImpl, files: sourceFiles || undefined });
+    const inspected = managedGeneration.inspectGeneration(genDir, cfg, agentId, {
+      fs: fsImpl,
+      files: sourceFiles || undefined,
+    });
     return inspected.ok ? { ok: true } : { ok: false, reason: inspected.reason };
   };
 
-  const makeContext = () => jsoncEditor.buildManagedContext({
-    cfg,
-    target,
-    expectedCanonicalDir,
-    expectedGeneration,
-    sourceFiles,
-    ownerRecord,
-    fsImpl,
-    platform,
-    managedBoundary: true,
-  });
+  const makeContext = () =>
+    jsoncEditor.buildManagedContext({
+      cfg,
+      target,
+      expectedCanonicalDir,
+      expectedGeneration,
+      sourceFiles,
+      ownerRecord,
+      fsImpl,
+      platform,
+      managedBoundary: true,
+    });
 
   // opencode v2 `plugins`-key assessment (issue #1039). Computed up front so
   // the final verdicts below can factor it in: a healthy v1 `plugin` entry
@@ -209,7 +214,8 @@ function inspectManagedOpencode(descriptor, options = {}) {
   // 1.x host). Injected options.v2Host keeps tests hermetic; production
   // probes the real binary once per inspection.
   const v2Host = cfg.v2PluginDirName
-    ? hostDetect.__test.normalizeHostDetection(options.v2Host) || hostDetect.detectOpencodeHost(options)
+    ? hostDetect.__test.normalizeHostDetection(options.v2Host) ||
+      hostDetect.detectOpencodeHost(options)
     : null;
   let v2States = [];
   if (cfg.v2PluginDirName) {
@@ -221,15 +227,15 @@ function inspectManagedOpencode(descriptor, options = {}) {
       // degrade to config-corrupt with no Fix, never escape as an exception
       // that aborts the whole Doctor run. Name the candidate that actually
       // failed — readV2Candidates reads several files, not just configPath.
-      const failingPath = err && typeof err.candidatePath === "string"
-        ? err.candidatePath
-        : descriptor.configPath;
+      const failingPath =
+        err && typeof err.candidatePath === "string" ? err.candidatePath : descriptor.configPath;
       return makeResult(descriptor, "config-corrupt", {
         level: "warning",
         parentDirExists: true,
         configFileExists: true,
         configPath: failingPath,
-        detail: err && err.message ? err.message : `${failingPath}: plugins-key config parse failed`,
+        detail:
+          err && err.message ? err.message : `${failingPath}: plugins-key config parse failed`,
       });
     }
   }
@@ -241,10 +247,10 @@ function inspectManagedOpencode(descriptor, options = {}) {
     }
     const expectedCanonicalV2Dir = bundleHash
       ? managedGeneration.canonicalizeTargetPath(
-        path.join(managedGeneration.generationDir(target, bundleHash), cfg.v2PluginDirName),
-        platform,
-        fsImpl
-      )
+          path.join(managedGeneration.generationDir(target, bundleHash), cfg.v2PluginDirName),
+          platform,
+          fsImpl
+        )
       : null;
     const v2Ctx = v2Registry.buildV2ManagedContext({
       cfg,
@@ -258,9 +264,15 @@ function inspectManagedOpencode(descriptor, options = {}) {
       managedBoundary: true,
     });
     if (!v2Registry.__test.hasV2Array(v2Effective)) {
-      return { state: "missing", detail: `${v2Effective.path} has no "plugins" array (opencode v2 entry not registered)` };
+      return {
+        state: "missing",
+        detail: `${v2Effective.path} has no "plugins" array (opencode v2 entry not registered)`,
+      };
     }
-    const { entries } = v2Registry.classifyV2PluginEntries(v2Effective.tree[v2Registry.V2_PLUGIN_KEY], v2Ctx);
+    const { entries } = v2Registry.classifyV2PluginEntries(
+      v2Effective.tree[v2Registry.V2_PLUGIN_KEY],
+      v2Ctx
+    );
     const blocking = entries.filter((entry) => FAIL_CLOSED.has(entry.category));
     if (blocking.length) {
       return {
@@ -271,7 +283,10 @@ function inspectManagedOpencode(descriptor, options = {}) {
     }
     const owned = entries.filter((entry) => SAFE_CATEGORIES.has(entry.category));
     if (owned.length === 0) {
-      return { state: "missing", detail: `${v2Effective.path} has no Clawd ${cfg.v2PluginDirName} plugins-key entry` };
+      return {
+        state: "missing",
+        detail: `${v2Effective.path} has no Clawd ${cfg.v2PluginDirName} plugins-key entry`,
+      };
     }
     if (owned.length > 1) {
       return {
@@ -287,12 +302,17 @@ function inspectManagedOpencode(descriptor, options = {}) {
         entries: entries.map((entry) => entry.rawEntry),
       };
     }
-    return { state: "ok", detail: `${v2Effective.path} v2 plugins-key entry verified`, entries: entries.map((entry) => entry.rawEntry) };
+    return {
+      state: "ok",
+      detail: `${v2Effective.path} v2 plugins-key entry verified`,
+      entries: entries.map((entry) => entry.rawEntry),
+    };
   };
   let v2Assessment = assessV2();
   if (v2Host === "v1" && v2Assessment && v2Assessment.state === "missing") {
-    const remainingKeys = v2States.filter((state) => state.tree
-      && Object.prototype.hasOwnProperty.call(state.tree, v2Registry.V2_PLUGIN_KEY));
+    const remainingKeys = v2States.filter(
+      (state) => state.tree && Object.hasOwn(state.tree, v2Registry.V2_PLUGIN_KEY)
+    );
     if (remainingKeys.length) {
       v2Assessment = {
         state: "needs-review",
@@ -303,7 +323,11 @@ function inspectManagedOpencode(descriptor, options = {}) {
 
   // A corrupt/foreign/mismatched owner record means the managed core would go
   // inert; report it without any automatic Fix.
-  if (ownerRead.state === "foreign" || ownerRead.state === "mismatch" || ownerRead.state === "corrupt") {
+  if (
+    ownerRead.state === "foreign" ||
+    ownerRead.state === "mismatch" ||
+    ownerRead.state === "corrupt"
+  ) {
     return makeResult(descriptor, "needs-review", {
       level: "warning",
       parentDirExists: true,
@@ -360,12 +384,19 @@ function inspectManagedOpencode(descriptor, options = {}) {
 
   // Owner conflict: another live Clawd source owns this target. Compare under
   // the shared canonical identity and require a live regular-file marker.
-  const sameSource = (ownerRead.state === "owned" && sourceRoot)
-    ? managedGeneration.canonicalizeTargetPath(ownerRead.record.activeSourceRoot, platform, fsImpl)
-      === managedGeneration.canonicalizeTargetPath(sourceRoot, platform, fsImpl)
-    : true;
+  const sameSource =
+    ownerRead.state === "owned" && sourceRoot
+      ? managedGeneration.canonicalizeTargetPath(
+          ownerRead.record.activeSourceRoot,
+          platform,
+          fsImpl
+        ) === managedGeneration.canonicalizeTargetPath(sourceRoot, platform, fsImpl)
+      : true;
   if (ownerRead.state === "owned" && sourceRoot && !sameSource) {
-    const markerAlive = managedGeneration.isLiveSourceMarker(ownerRead.record.activeSourceMarker, fsImpl);
+    const markerAlive = managedGeneration.isLiveSourceMarker(
+      ownerRead.record.activeSourceMarker,
+      fsImpl
+    );
     if (markerAlive) {
       return makeResult(descriptor, "needs-review", {
         level: "warning",
@@ -393,7 +424,9 @@ function inspectManagedOpencode(descriptor, options = {}) {
     const v1Entries = [];
     for (const state of existing) {
       if (!hasPluginArray(state)) continue;
-      v1Entries.push(...entryOwnership.classifyPluginEntries(state.tree.plugin, makeContext()).entries);
+      v1Entries.push(
+        ...entryOwnership.classifyPluginEntries(state.tree.plugin, makeContext()).entries
+      );
     }
     const v1Blocking = v1Entries.filter((entry) => FAIL_CLOSED.has(entry.category));
     const v1Owned = v1Entries.filter((entry) => SAFE_CATEGORIES.has(entry.category));
@@ -534,12 +567,19 @@ function inspectManagedOpencode(descriptor, options = {}) {
     const lower = entryOwnership.classifyPluginEntries(state.tree.plugin, makeContext());
     for (const entry of lower.entries) {
       if (FAIL_CLOSED.has(entry.category)) {
-        maskedWarnings.push(`${state.path}[${entry.index}] ${entry.category}: ${JSON.stringify(entry.rawEntry)}`);
+        maskedWarnings.push(
+          `${state.path}[${entry.index}] ${entry.category}: ${JSON.stringify(entry.rawEntry)}`
+        );
       } else if (SAFE_CATEGORIES.has(entry.category)) {
         // A masked lower candidate still holds a proven-owned Clawd entry:
         // cleanup is required, so the healthy effective view is not silently
         // "ok" — Repair must converge it.
-        maskedOwned.push({ path: state.path, index: entry.index, category: entry.category, rawEntry: entry.rawEntry });
+        maskedOwned.push({
+          path: state.path,
+          index: entry.index,
+          category: entry.category,
+          rawEntry: entry.rawEntry,
+        });
       }
     }
   }
@@ -566,7 +606,8 @@ function inspectManagedOpencode(descriptor, options = {}) {
 
   if (!owned.length) {
     const leftoverV2 = v1HostLeftoverV2();
-    if (leftoverV2) return { ...leftoverV2, opencodeEntries: entries.map((entry) => entry.rawEntry) };
+    if (leftoverV2)
+      return { ...leftoverV2, opencodeEntries: entries.map((entry) => entry.rawEntry) };
     return makeResult(descriptor, "not-connected", {
       level: "warning",
       parentDirExists: true,
@@ -581,7 +622,8 @@ function inspectManagedOpencode(descriptor, options = {}) {
     const optionSets = [];
     for (const entry of owned) {
       if (entry.shape !== "tuple") continue;
-      if (!optionSets.some((set) => entryOwnership.sameOptions(set, entry.options))) optionSets.push(entry.options);
+      if (!optionSets.some((set) => entryOwnership.sameOptions(set, entry.options)))
+        optionSets.push(entry.options);
     }
     if (optionSets.length > 1) {
       return makeResult(descriptor, "needs-review", {
@@ -615,15 +657,15 @@ function inspectManagedOpencode(descriptor, options = {}) {
   // For a 1.x host (or an unknown one) the `plugins` key is legitimately
   // absent — reporting it would nag every pre-1.18.16 user into a Fix that
   // can never converge.
-  const v2Satisfied = !v2Assessment
-    || v2Assessment.state === "ok"
-    || (v2Assessment.state === "missing" && v2Host !== "v2");
-  const v2Suffix = v2Assessment && !v2Satisfied
-    ? `; v2: ${v2Assessment.detail}`
-    : "";
-  const v2Extras = v2Assessment && !v2Satisfied
-    ? { v2EntryState: v2Assessment.state, v2Entries: v2Assessment.entries || [] }
-    : {};
+  const v2Satisfied =
+    !v2Assessment ||
+    v2Assessment.state === "ok" ||
+    (v2Assessment.state === "missing" && v2Host !== "v2");
+  const v2Suffix = v2Assessment && !v2Satisfied ? `; v2: ${v2Assessment.detail}` : "";
+  const v2Extras =
+    v2Assessment && !v2Satisfied
+      ? { v2EntryState: v2Assessment.state, v2Entries: v2Assessment.entries || [] }
+      : {};
 
   if (single.category === "canonical-current" && !single.generationPending) {
     // Safe owned entries in masked lower candidates need a real cleanup, so
@@ -659,12 +701,16 @@ function inspectManagedOpencode(descriptor, options = {}) {
       });
     }
     if (v2Assessment && (v2Assessment.state === "stale" || v2Assessment.state === "duplicate")) {
-      return makeResult(descriptor, v2Assessment.state === "duplicate" ? "duplicate-entry" : "broken-path", {
-        level: "warning",
-        ...fields,
-        ...v2Extras,
-        detail: `${effective.path} v1 plugin entry verified, but the v2 entry needs repair: ${v2Assessment.detail}${v2Host === "v1" ? "; Repair sweeps it (no opencode v2 host detected)" : ""}`,
-      });
+      return makeResult(
+        descriptor,
+        v2Assessment.state === "duplicate" ? "duplicate-entry" : "broken-path",
+        {
+          level: "warning",
+          ...fields,
+          ...v2Extras,
+          detail: `${effective.path} v1 plugin entry verified, but the v2 entry needs repair: ${v2Assessment.detail}${v2Host === "v1" ? "; Repair sweeps it (no opencode v2 host detected)" : ""}`,
+        }
+      );
     }
     if (v2Assessment && v2Assessment.state === "needs-review") {
       return makeResult(descriptor, "needs-review", {
@@ -700,11 +746,12 @@ function inspectManagedOpencode(descriptor, options = {}) {
 
   // Safe but not current: exact legacy source, verified copy, owned stale
   // generation, single missing legacy candidate or a pending generation.
-  const status = (single.category === "legacy-source-exact"
-    || single.category === "verified-current-copy"
-    || single.category === "legacy-missing-candidate")
-    ? "legacy-path"
-    : "broken-path";
+  const status =
+    single.category === "legacy-source-exact" ||
+    single.category === "verified-current-copy" ||
+    single.category === "legacy-missing-candidate"
+      ? "legacy-path"
+      : "broken-path";
   return makeResult(descriptor, status, {
     level: "warning",
     ...fields,
@@ -729,4 +776,7 @@ function generationResidual(target, cfg, agentId, fsImpl) {
   return null;
 }
 
-module.exports = { inspectManagedOpencode, __test: { readCandidate, declaresPlugin, hasPluginArray } };
+module.exports = {
+  inspectManagedOpencode,
+  __test: { readCandidate, declaresPlugin, hasPluginArray },
+};

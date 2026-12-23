@@ -49,7 +49,10 @@ const SNAPSHOT = {
 const POSIX_PROCESSES = new Map([
   [hookParentPid, { ppid: 4000, comm: "node", command: "node hooks/reasonix-hook.js" }],
   [4000, { ppid: 5000, comm: "reasonix", command: "reasonix" }],
-  [5000, { ppid: 0, comm: process.platform === "darwin" ? "launchd" : "systemd", command: "system" }],
+  [
+    5000,
+    { ppid: 0, comm: process.platform === "darwin" ? "launchd" : "systemd", command: "system" },
+  ],
 ]);
 
 childProcess.execFileSync = function (file, args, options) {
@@ -58,16 +61,27 @@ childProcess.execFileSync = function (file, args, options) {
     const recordPath = process.env.CLAWD_TEST_REASONIX_SNAPSHOT_RECORD;
     if (recordPath) {
       try {
-        fs.appendFileSync(recordPath, JSON.stringify({
-          timeout: options && options.timeout,
-          at: Date.now(),
-        }) + "\n");
+        fs.appendFileSync(
+          recordPath,
+          JSON.stringify({
+            timeout: options && options.timeout,
+            at: Date.now(),
+          }) + "\n"
+        );
       } catch {}
     }
     delaySnapshot();
     return JSON.stringify(SNAPSHOT);
   }
   if (String(file) === "ps" && Array.isArray(args)) {
+    if (args[0] === "-A" && args[1] === "-o" && args[2] === "pid=,ppid=,comm=") {
+      delaySnapshot();
+      return (
+        Array.from(POSIX_PROCESSES.entries())
+          .map(([pid, info]) => `${pid} ${info.ppid} ${info.comm}`)
+          .join("\n") + "\n"
+      );
+    }
     const field = args[1];
     const pid = Number(args[3]);
     const processInfo = POSIX_PROCESSES.get(pid);

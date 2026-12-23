@@ -41,6 +41,7 @@ function createMockResponse() {
       this.destroyed = true;
     },
     on(evt, fn) {
+      // biome-ignore lint/suspicious/noAssignInExpressions: pre-existing
       (captured.listeners[evt] = captured.listeners[evt] || []).push(fn);
     },
     removeListener(evt, fn) {
@@ -99,11 +100,13 @@ function makePermEntry(overrides = {}) {
     agentId: "claude-code",
     ...overrides,
   };
-  entry.interaction = entry.interaction || classifyPermissionInteraction({
-    agentId: entry.agentId,
-    eventKind: entry.isCodexNotify || entry.isKimiNotify ? "notification" : "permission",
-    toolName: entry.toolName,
-  });
+  entry.interaction =
+    entry.interaction ||
+    classifyPermissionInteraction({
+      agentId: entry.agentId,
+      eventKind: entry.isCodexNotify || entry.isKimiNotify ? "notification" : "permission",
+      toolName: entry.toolName,
+    });
   return entry;
 }
 
@@ -116,13 +119,18 @@ describe("permission telegram remote approval", () => {
       isEnabled: () => true,
       requestApproval: (payload, options) => {
         requests.push({ payload, options });
-        return new Promise((resolve) => { resolveApproval = resolve; });
+        return new Promise((resolve) => {
+          resolveApproval = resolve;
+        });
       },
     };
-    const perm = initPermission(makeCtx({
-      getTelegramApprovalClient: () => client,
-      onPermissionResolved: (entry, meta) => resolved.push({ entry, meta }),
-    }));
+    const perm = initPermission(
+      makeCtx({
+        getTelegramApprovalClient: () => client,
+        // biome-ignore lint/suspicious/noShadow: pre-existing
+        onPermissionResolved: (entry, meta) => resolved.push({ entry, meta }),
+      })
+    );
     const entry = makePermEntry({
       toolInput: {
         command: "npm test -- --token sk-1234567890123456",
@@ -173,7 +181,9 @@ describe("permission telegram remote approval", () => {
       isEnabled: () => true,
       requestApproval: (payload, options) => {
         requests.push({ payload, options });
-        return new Promise((resolve) => { resolveApproval = resolve; });
+        return new Promise((resolve) => {
+          resolveApproval = resolve;
+        });
       },
     };
     const perm = initPermission(makeCtx({ getTelegramApprovalClient: () => client }));
@@ -262,7 +272,7 @@ describe("permission telegram remote approval", () => {
     perm.pendingPermissions.push(entry);
 
     assert.equal(perm.maybeStartRemoteApproval(entry), true);
-    assert.equal(Object.prototype.hasOwnProperty.call(requests[0], "suggestions"), false);
+    assert.equal(Object.hasOwn(requests[0], "suggestions"), false);
     await flush();
     await flush();
 
@@ -274,7 +284,10 @@ describe("permission telegram remote approval", () => {
     let resolveApproval;
     const client = {
       isEnabled: () => true,
-      requestApproval: () => new Promise((resolve) => { resolveApproval = resolve; }),
+      requestApproval: () =>
+        new Promise((resolve) => {
+          resolveApproval = resolve;
+        }),
     };
     const perm = initPermission(makeCtx({ getTelegramApprovalClient: () => client }));
     const entry = makePermEntry({
@@ -292,7 +305,9 @@ describe("permission telegram remote approval", () => {
 
     assert.equal(perm.pendingPermissions.length, 0);
     assert.equal(entry.res.captured.body, bodyBeforeRemote);
-    assert.deepEqual(JSON.parse(entry.res.captured.body).hookSpecificOutput.decision, { behavior: "deny" });
+    assert.deepEqual(JSON.parse(entry.res.captured.body).hookSpecificOutput.decision, {
+      behavior: "deny",
+    });
   });
 
   it("ignores invalid Telegram suggestion indexes for rich agents without resolving locally", async () => {
@@ -377,19 +392,25 @@ describe("permission telegram remote approval", () => {
       },
       requestElicitation: (payload, options) => {
         requests.push({ payload, options });
-        return new Promise((resolve) => { resolveElicitation = resolve; });
+        return new Promise((resolve) => {
+          resolveElicitation = resolve;
+        });
       },
     };
-    const perm = initPermission(makeCtx({ getRemoteApprovalClients: () => [{ name: "feishu", client: feishuClient }] }));
+    const perm = initPermission(
+      makeCtx({ getRemoteApprovalClients: () => [{ name: "feishu", client: feishuClient }] })
+    );
     const entry = makePermEntry({
       isElicitation: true,
       toolName: "AskUserQuestion",
       toolInput: {
-        questions: [{
-          header: "当前任务",
-          question: "您当前正在进行什么类型的工作？",
-          options: [{ label: "开发新功能", description: "正在开发新的业务功能或模块" }],
-        }],
+        questions: [
+          {
+            header: "当前任务",
+            question: "您当前正在进行什么类型的工作？",
+            options: [{ label: "开发新功能", description: "正在开发新的业务功能或模块" }],
+          },
+        ],
       },
     });
     perm.pendingPermissions.push(entry);
@@ -404,7 +425,7 @@ describe("permission telegram remote approval", () => {
     resolveElicitation({
       type: "elicitation-submit",
       answers: {
-        "0": "开发新功能\n正在开发新的业务功能或模块",
+        0: "开发新功能\n正在开发新的业务功能或模块",
       },
     });
     await flush();
@@ -433,10 +454,14 @@ describe("permission telegram remote approval", () => {
       },
       requestElicitation: (payload, options) => {
         requests.push({ payload, options });
-        return new Promise((resolve) => { resolveElicitation = resolve; });
+        return new Promise((resolve) => {
+          resolveElicitation = resolve;
+        });
       },
     };
-    const perm = initPermission(makeCtx({ getRemoteApprovalClients: () => [{ name: "telegram", client: remoteClient }] }));
+    const perm = initPermission(
+      makeCtx({ getRemoteApprovalClients: () => [{ name: "telegram", client: remoteClient }] })
+    );
     // Exercise the same normalization performed by /permission before the
     // request reaches permission.js. Q1 is clamped server-side; Q2 keeps its
     // internal CRLF/line-end spaces there, while Telegram rewrites both for
@@ -468,7 +493,7 @@ describe("permission telegram remote approval", () => {
 
     resolveElicitation({
       type: "elicitation-submit",
-      answers: { "0": "方案A", "1": "继续" },
+      answers: { 0: "方案A", 1: "继续" },
     });
     await flush();
     await flush();
@@ -495,12 +520,17 @@ describe("permission telegram remote approval", () => {
       requestApproval: () => {
         throw new Error("normal approval should not be used for elicitation");
       },
-      requestElicitation: () => new Promise((resolve) => { resolveElicitation = resolve; }),
+      requestElicitation: () =>
+        new Promise((resolve) => {
+          resolveElicitation = resolve;
+        }),
     };
-    const perm = initPermission(makeCtx({
-      getRemoteApprovalClients: () => [{ name: "feishu", client: feishuClient }],
-      focusTerminalForSession: (sessionId) => focusCalls.push(sessionId),
-    }));
+    const perm = initPermission(
+      makeCtx({
+        getRemoteApprovalClients: () => [{ name: "feishu", client: feishuClient }],
+        focusTerminalForSession: (sessionId) => focusCalls.push(sessionId),
+      })
+    );
     const entry = makePermEntry({
       isElicitation: true,
       isHermes: true,
@@ -530,11 +560,16 @@ describe("permission telegram remote approval", () => {
       requestApproval: () => {
         throw new Error("normal approval should not be used for elicitation");
       },
-      requestElicitation: () => new Promise((resolve) => { resolveElicitation = resolve; }),
+      requestElicitation: () =>
+        new Promise((resolve) => {
+          resolveElicitation = resolve;
+        }),
     };
-    const perm = initPermission(makeCtx({
-      getRemoteApprovalClients: () => [{ name: "feishu", client: feishuClient }],
-    }));
+    const perm = initPermission(
+      makeCtx({
+        getRemoteApprovalClients: () => [{ name: "feishu", client: feishuClient }],
+      })
+    );
     const entry = makePermEntry({
       isElicitation: true,
       toolName: "AskUserQuestion",
@@ -566,7 +601,9 @@ describe("permission telegram remote approval", () => {
         return true;
       },
     };
-    const perm = initPermission(makeCtx({ getRemoteApprovalClients: () => [{ name: "feishu", client: feishuClient }] }));
+    const perm = initPermission(
+      makeCtx({ getRemoteApprovalClients: () => [{ name: "feishu", client: feishuClient }] })
+    );
     const entry = makePermEntry();
     perm.pendingPermissions.push(entry);
 
@@ -596,24 +633,32 @@ describe("permission telegram remote approval", () => {
       idType: "open_id",
       terminalCardReplayDelayMs: 0,
       larkClient: {
-        im: { v1: { message: {
-          create: async (payload) => {
-            sent.push(payload);
-            return { data: { message_id: "om_permission_race" } };
+        im: {
+          v1: {
+            message: {
+              create: async (payload) => {
+                sent.push(payload);
+                return { data: { message_id: "om_permission_race" } };
+              },
+              patch: async (payload) => {
+                patches.push(payload);
+                if (patches.length === 1) {
+                  return new Promise((resolve) => {
+                    resolveFirstPatch = resolve;
+                  });
+                }
+                return { data: {} };
+              },
+            },
           },
-          patch: async (payload) => {
-            patches.push(payload);
-            if (patches.length === 1) {
-              return new Promise((resolve) => { resolveFirstPatch = resolve; });
-            }
-            return { data: {} };
-          },
-        } } },
+        },
       },
     });
-    const perm = initPermission(makeCtx({
-      getRemoteApprovalClients: () => [{ name: "feishu", client: feishuClient }],
-    }));
+    const perm = initPermission(
+      makeCtx({
+        getRemoteApprovalClients: () => [{ name: "feishu", client: feishuClient }],
+      })
+    );
     const entry = makePermEntry();
     perm.pendingPermissions.push(entry);
 
@@ -626,10 +671,14 @@ describe("permission telegram remote approval", () => {
     assert.equal(JSON.parse(entry.res.captured.body).hookSpecificOutput.decision.behavior, "allow");
     await flush();
     assert.equal(patches.length, 1, "the desktop terminal patch starts first");
-    assert.equal(feishuClient.handleCardAction({
-      operator: { open_id: "ou_1" },
-      action: { value: { requestId, decision: "deny" } },
-    }), false, "the late Lark click must not become a second decision");
+    assert.equal(
+      feishuClient.handleCardAction({
+        operator: { open_id: "ou_1" },
+        action: { value: { requestId, decision: "deny" } },
+      }),
+      false,
+      "the late Lark click must not become a second decision"
+    );
 
     resolveFirstPatch({ data: {} });
     await feishuClient.close();
@@ -817,7 +866,9 @@ describe("permission telegram remote approval", () => {
       isEnabled: () => true,
       requestApproval: () => Promise.resolve("terminal"),
     };
-    const perm = initPermission(makeCtx({ getRemoteApprovalClients: () => [{ name: "feishu", client }] }));
+    const perm = initPermission(
+      makeCtx({ getRemoteApprovalClients: () => [{ name: "feishu", client }] })
+    );
     // remoteOnly: true means there is no desktop bubble for the user to act
     // on locally (server-route-permission.js's tryRemoteOnlyApproval sets
     // this when bubbles are disabled) — dismissPermissionForTerminal's usual
@@ -844,14 +895,17 @@ describe("permission telegram remote approval", () => {
         return Promise.resolve({ action: "session-trust", cardHandle });
       },
     };
-    const perm = initPermission(makeCtx({
-      getRemoteApprovalClients: () => [{ name: "telegram", client }],
-      canOfferRemoteSessionTrust: () => true,
-      requestRemoteSessionTrust: (entry, remote) => {
-        calls.push(["coordinator", entry, remote]);
-        return Promise.resolve({ status: "applied" });
-      },
-    }));
+    const perm = initPermission(
+      makeCtx({
+        getRemoteApprovalClients: () => [{ name: "telegram", client }],
+        canOfferRemoteSessionTrust: () => true,
+        // biome-ignore lint/suspicious/noShadow: pre-existing
+        requestRemoteSessionTrust: (entry, remote) => {
+          calls.push(["coordinator", entry, remote]);
+          return Promise.resolve({ status: "applied" });
+        },
+      })
+    );
     const entry = makePermEntry();
     perm.pendingPermissions.push(entry);
 
@@ -864,8 +918,11 @@ describe("permission telegram remote approval", () => {
     assert.equal(calls[1][2].clientName, "telegram");
     assert.equal(calls[1][2].client, client);
     assert.equal(calls[1][2].cardHandle, cardHandle);
-    assert.equal(perm.pendingPermissions.includes(entry), true,
-      "only the coordinator may commit and resolve after the preparing edit");
+    assert.equal(
+      perm.pendingPermissions.includes(entry),
+      true,
+      "only the coordinator may commit and resolve after the preparing edit"
+    );
   });
 
   it("does not advertise session trust when the aggregate remote capability gate is closed", async () => {
@@ -877,10 +934,12 @@ describe("permission telegram remote approval", () => {
         return Promise.resolve(null);
       },
     };
-    const perm = initPermission(makeCtx({
-      getRemoteApprovalClients: () => [{ name: "feishu", client }],
-      canOfferRemoteSessionTrust: () => false,
-    }));
+    const perm = initPermission(
+      makeCtx({
+        getRemoteApprovalClients: () => [{ name: "feishu", client }],
+        canOfferRemoteSessionTrust: () => false,
+      })
+    );
     const entry = makePermEntry();
     perm.pendingPermissions.push(entry);
 
@@ -902,11 +961,13 @@ describe("permission telegram remote approval", () => {
         return true;
       },
     };
-    const perm = initPermission(makeCtx({
-      getRemoteApprovalClients: () => [{ name: "telegram", client }],
-      canOfferRemoteSessionTrust: () => true,
-      requestRemoteSessionTrust: () => Promise.resolve({ status: "full" }),
-    }));
+    const perm = initPermission(
+      makeCtx({
+        getRemoteApprovalClients: () => [{ name: "telegram", client }],
+        canOfferRemoteSessionTrust: () => true,
+        requestRemoteSessionTrust: () => Promise.resolve({ status: "full" }),
+      })
+    );
     const entry = makePermEntry({ bubble: null, remoteOnly: true });
     perm.pendingPermissions.push(entry);
 
@@ -917,9 +978,14 @@ describe("permission telegram remote approval", () => {
     assert.equal(perm.pendingPermissions.includes(entry), false);
     assert.equal(entry.res.destroyed, true);
     assert.equal(entry.res.captured.body, "");
-    assert.deepStrictEqual(discarded, [[cardHandle, {
-      reason: "session-trust-unavailable",
-    }]]);
+    assert.deepStrictEqual(discarded, [
+      [
+        cardHandle,
+        {
+          reason: "session-trust-unavailable",
+        },
+      ],
+    ]);
   });
 
   it("releases an unconsumed session-trust card handle when another source wins first", async () => {
@@ -933,13 +999,15 @@ describe("permission telegram remote approval", () => {
         return true;
       },
     };
-    const perm = initPermission(makeCtx({
-      getRemoteApprovalClients: () => [{ name: "feishu", client }],
-      canOfferRemoteSessionTrust: () => true,
-      requestRemoteSessionTrust: () => {
-        throw new Error("the coordinator must not run after the entry is resolved");
-      },
-    }));
+    const perm = initPermission(
+      makeCtx({
+        getRemoteApprovalClients: () => [{ name: "feishu", client }],
+        canOfferRemoteSessionTrust: () => true,
+        requestRemoteSessionTrust: () => {
+          throw new Error("the coordinator must not run after the entry is resolved");
+        },
+      })
+    );
     const entry = makePermEntry();
     perm.pendingPermissions.push(entry);
 
@@ -947,16 +1015,24 @@ describe("permission telegram remote approval", () => {
     perm.resolvePermissionEntry(entry, "deny");
     await flush();
 
-    assert.deepStrictEqual(discarded, [[cardHandle, {
-      reason: "permission-resolved",
-    }]]);
+    assert.deepStrictEqual(discarded, [
+      [
+        cardHandle,
+        {
+          reason: "permission-resolved",
+        },
+      ],
+    ]);
   });
 
   it("cancels an entry-local remote candidate before ordinary resolution aborts siblings", () => {
     const calls = [];
-    const perm = initPermission(makeCtx({
-      cancelSessionTrustCandidate: (entry, options) => calls.push([entry, options]),
-    }));
+    const perm = initPermission(
+      makeCtx({
+        // biome-ignore lint/suspicious/noShadow: pre-existing
+        cancelSessionTrustCandidate: (entry, options) => calls.push([entry, options]),
+      })
+    );
     const entry = makePermEntry({ sessionTrustCandidate: { grantId: "candidate" } });
     perm.pendingPermissions.push(entry);
 

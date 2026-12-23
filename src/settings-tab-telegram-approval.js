@@ -183,7 +183,7 @@
     if (outcome === "timeout") {
       return t("telegramApprovalVerificationTimeout");
     }
-    const key = Object.prototype.hasOwnProperty.call(TELEGRAM_VERIFICATION_ERROR_KEYS, errorCode)
+    const key = Object.hasOwn(TELEGRAM_VERIFICATION_ERROR_KEYS, errorCode)
       ? TELEGRAM_VERIFICATION_ERROR_KEYS[errorCode]
       : "";
     if (key) return t(key);
@@ -282,8 +282,7 @@
   }
 
   function allowlistedFeishuLookupErrorCode(code, fallback = "missing-credentials") {
-    return typeof code === "string" &&
-      Object.prototype.hasOwnProperty.call(FEISHU_APPROVER_LOOKUP_ERROR_KEYS, code)
+    return typeof code === "string" && Object.hasOwn(FEISHU_APPROVER_LOOKUP_ERROR_KEYS, code)
       ? code
       : fallback;
   }
@@ -2767,7 +2766,7 @@
   function clearSubmittedSlackSecretDraft(payload) {
     const draft = getSlackFormDraft();
     for (const field of ["webhookUrl", "botToken"]) {
-      if (!Object.prototype.hasOwnProperty.call(payload, field)) continue;
+      if (!Object.hasOwn(payload, field)) continue;
       if (draft[field].trim() === payload[field]) {
         draft[field] = "";
         slackView.formDirty[field] = false;

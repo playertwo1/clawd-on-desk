@@ -230,11 +230,19 @@ describe("Codex Pet fixture", () => {
       const usedColumns = USED_COLUMNS_BY_ROW[row];
       const activeX = (usedColumns - 1) * FRAME_WIDTH + Math.floor(FRAME_WIDTH / 2);
       const activeY = row * FRAME_HEIGHT + Math.floor(FRAME_HEIGHT / 2);
-      assert.strictEqual(alphaAt(png, activeX, activeY), 255, `row ${row} active cells should be visible`);
+      assert.strictEqual(
+        alphaAt(png, activeX, activeY),
+        255,
+        `row ${row} active cells should be visible`
+      );
 
       if (usedColumns < COLUMNS) {
         const unusedX = usedColumns * FRAME_WIDTH + Math.floor(FRAME_WIDTH / 2);
-        assert.strictEqual(alphaAt(png, unusedX, activeY), 0, `row ${row} unused cells should be transparent`);
+        assert.strictEqual(
+          alphaAt(png, unusedX, activeY),
+          0,
+          `row ${row} unused cells should be transparent`
+        );
       }
     }
   });
@@ -285,7 +293,10 @@ describe("codex-pet-adapter package validation", () => {
     assert.strictEqual(result.packageInfo.displayName.length, adapter.MAX_DISPLAY_NAME_LENGTH);
     assert.strictEqual(result.packageInfo.description.length, adapter.MAX_DESCRIPTION_LENGTH);
 
-    const materialized = adapter.materializeCodexPetTheme(result.packageInfo, path.join(root, "userData", "themes"));
+    const materialized = adapter.materializeCodexPetTheme(
+      result.packageInfo,
+      path.join(root, "userData", "themes")
+    );
     const themeJson = readJson(path.join(materialized.themeDir, "theme.json"));
     assert.strictEqual(themeJson.name.length, adapter.MAX_DISPLAY_NAME_LENGTH);
     assert.strictEqual(themeJson.description.length, adapter.MAX_DESCRIPTION_LENGTH);
@@ -295,7 +306,10 @@ describe("codex-pet-adapter package validation", () => {
     const root = makeTempDir();
     const missingDir = path.join(root, "missing");
     fs.mkdirSync(missingDir, { recursive: true });
-    assert.match(adapter.validateCodexPetPackage(missingDir).errors.join("; "), /missing pet\.json/);
+    assert.match(
+      adapter.validateCodexPetPackage(missingDir).errors.join("; "),
+      /missing pet\.json/
+    );
 
     const badDir = path.join(root, "bad");
     fs.mkdirSync(badDir, { recursive: true });
@@ -336,7 +350,10 @@ describe("codex-pet-adapter package validation", () => {
       id: "absolute",
       spritesheetPath: "C:\\outside\\spritesheet.png",
     });
-    assert.match(adapter.validateCodexPetPackage(absoluteDir).errors.join("; "), /must be relative/);
+    assert.match(
+      adapter.validateCodexPetPackage(absoluteDir).errors.join("; "),
+      /must be relative/
+    );
 
     const traversalDir = path.join(root, "traversal");
     fs.mkdirSync(traversalDir, { recursive: true });
@@ -365,7 +382,10 @@ describe("codex-pet-adapter package validation", () => {
 
     const result = adapter.validateCodexPetPackage(packageDir);
     assert.strictEqual(result.ok, false);
-    assert.match(result.errors.join("; "), /spriteVersionNumber 1 must be 1536x1872, got 1535x1872/);
+    assert.match(
+      result.errors.join("; "),
+      /spriteVersionNumber 1 must be 1536x1872, got 1535x1872/
+    );
   });
 
   it("accepts V2 PNG atlases and preserves both gaze rows as active cells", () => {
@@ -513,12 +533,9 @@ describe("codex-pet-adapter package validation", () => {
     assert.match(unsupportedResult.errors.join("; "), /spriteVersionNumber must be 1 or 2/);
     assert.doesNotMatch(unsupportedResult.errors.join("; "), /spritesheet for spriteVersionNumber/);
 
-    const explicitNull = writeWebpPackage(
-      root,
-      "null-version",
-      makeVp8xWebp(),
-      { spriteVersionNumber: null }
-    );
+    const explicitNull = writeWebpPackage(root, "null-version", makeVp8xWebp(), {
+      spriteVersionNumber: null,
+    });
     const explicitNullResult = adapter.validateCodexPetPackage(explicitNull);
     assert.strictEqual(explicitNullResult.ok, false);
     assert.match(explicitNullResult.errors.join("; "), /spriteVersionNumber must be 1 or 2/);
@@ -541,12 +558,9 @@ describe("codex-pet-adapter package validation", () => {
     assert.strictEqual(vp8l.ok, true, vp8l.errors.join("; "));
     assert.strictEqual(vp8l.packageInfo.image.encoding, "VP8L");
 
-    const v2Vp8lDir = writeWebpPackage(
-      root,
-      "v2-vp8l",
-      makeVp8lWebp({ height: V2_ATLAS_HEIGHT }),
-      { spriteVersionNumber: 2 }
-    );
+    const v2Vp8lDir = writeWebpPackage(root, "v2-vp8l", makeVp8lWebp({ height: V2_ATLAS_HEIGHT }), {
+      spriteVersionNumber: 2,
+    });
     const v2Vp8l = adapter.validateCodexPetPackage(v2Vp8lDir);
     assert.strictEqual(v2Vp8l.ok, true, v2Vp8l.errors.join("; "));
     assert.strictEqual(v2Vp8l.packageInfo.image.encoding, "VP8L");
@@ -556,33 +570,53 @@ describe("codex-pet-adapter package validation", () => {
   it("rejects malformed WebP headers and non-alpha WebP variants", () => {
     const root = makeTempDir();
     const badRiffDir = writeWebpPackage(root, "bad-riff", Buffer.from("not-webp"));
-    assert.match(adapter.validateCodexPetPackage(badRiffDir).errors.join("; "), /invalid RIFF\/WEBP header/);
+    assert.match(
+      adapter.validateCodexPetPackage(badRiffDir).errors.join("; "),
+      /invalid RIFF\/WEBP header/
+    );
 
-    const missingChunkDir = writeWebpPackage(root, "missing-chunk", buildWebpBuffer([
-      { type: "EXIF", data: Buffer.from([1, 2, 3, 4]) },
-    ]));
-    assert.match(adapter.validateCodexPetPackage(missingChunkDir).errors.join("; "), /missing a VP8\/VP8L\/VP8X/);
+    const missingChunkDir = writeWebpPackage(
+      root,
+      "missing-chunk",
+      buildWebpBuffer([{ type: "EXIF", data: Buffer.from([1, 2, 3, 4]) }])
+    );
+    assert.match(
+      adapter.validateCodexPetPackage(missingChunkDir).errors.join("; "),
+      /missing a VP8\/VP8L\/VP8X/
+    );
 
     const vp8xNoAlphaDir = writeWebpPackage(root, "vp8x-no-alpha", makeVp8xWebp({ alpha: false }));
-    assert.match(adapter.validateCodexPetPackage(vp8xNoAlphaDir).errors.join("; "), /must include an alpha channel/);
+    assert.match(
+      adapter.validateCodexPetPackage(vp8xNoAlphaDir).errors.join("; "),
+      /must include an alpha channel/
+    );
 
     const vp8Dir = writeWebpPackage(root, "vp8", makeVp8Webp());
-    assert.match(adapter.validateCodexPetPackage(vp8Dir).errors.join("; "), /must include an alpha channel/);
+    assert.match(
+      adapter.validateCodexPetPackage(vp8Dir).errors.join("; "),
+      /must include an alpha channel/
+    );
   });
 });
 
 describe("codex-pet-adapter wrapper generation and materialization", () => {
   it("keeps the renderer Codex Pet visual map aligned with generated wrappers", () => {
-    const rendererSource = fs.readFileSync(path.join(__dirname, "..", "src", "renderer.js"), "utf8");
+    const rendererSource = fs.readFileSync(
+      path.join(__dirname, "..", "src", "renderer.js"),
+      "utf8"
+    );
     const mapBlock = rendererSource.match(
       /const CODEX_PET_VISUAL_BY_FILE = Object\.freeze\(\{([\s\S]*?)\}\);/
     );
     assert.ok(mapBlock, "renderer Codex Pet visual map should remain discoverable");
 
-    const rendererEntries = [...mapBlock[1].matchAll(/"([^"]+)"\s*:\s*"([^"]+)"/g)]
-      .map((match) => [match[1], match[2]]);
-    const generatedEntries = [...adapter.WRAPPER_SPECS, adapter.DIRECTIONAL_DRAG_SPEC]
-      .map(({ filename, visual }) => [filename, visual]);
+    const rendererEntries = [...mapBlock[1].matchAll(/"([^"]+)"\s*:\s*"([^"]+)"/g)].map((match) => [
+      match[1],
+      match[2],
+    ]);
+    const generatedEntries = [...adapter.WRAPPER_SPECS, adapter.DIRECTIONAL_DRAG_SPEC].map(
+      ({ filename, visual }) => [filename, visual]
+    );
 
     assert.deepStrictEqual(
       Object.fromEntries(rendererEntries),
@@ -622,22 +656,17 @@ describe("codex-pet-adapter wrapper generation and materialization", () => {
     const rightRow = adapter.ATLAS_ROWS.find((row) => row.key === "running-right");
     assert.strictEqual(adapter.assertDirectionalTimingParity(leftRow, rightRow), true);
     assert.throws(
-      () => adapter.assertDirectionalTimingParity(
-        { durations: [120, 220] },
-        { durations: [120, 120] }
-      ),
+      () =>
+        adapter.assertDirectionalTimingParity({ durations: [120, 220] }, { durations: [120, 120] }),
       /identical frame durations/
     );
     assert.throws(
-      () => adapter.assertDirectionalTimingParity(
-        { durations: [120] },
-        { durations: [120, 220] }
-      ),
+      () => adapter.assertDirectionalTimingParity({ durations: [120] }, { durations: [120, 220] }),
       /identical frame durations/
     );
 
     const svg = adapter.generateDirectionalDragWrapperSvg({
-      spritesheetHref: "sprite&amp;\".png",
+      spritesheetHref: 'sprite&amp;".png',
     });
     assert.match(svg, /viewBox="0 0 192 208" width="192" height="208"/);
     assert.match(svg, /<image class="atlas"[^>]+width="1536" height="1872"/);
@@ -647,9 +676,17 @@ describe("codex-pet-adapter wrapper generation and materialization", () => {
     assert.match(svg, /data-clawd-drag-directional="v1"/);
     assert.match(svg, /data-clawd-drag-direction="right"/);
     assert.match(svg, /<g class="visual-row" transform="translate\(0,-208\)">/);
-    assert.match(svg, /\[data-clawd-codex-pet-visual=drag-directional\] \.visual-row \{\s+transform: translate\(0px, -208px\)/);
-    assert.match(svg, /\[data-clawd-codex-pet-visual=drag-directional\]\[data-clawd-drag-direction=left\] \.visual-row \{\s+transform: translate\(0px, -416px\)/);
-    const keyframeBlocks = [...svg.matchAll(/@keyframes [^{]+\{([\s\S]*?)\n\s*\}/g)].map((match) => match[1]);
+    assert.match(
+      svg,
+      /\[data-clawd-codex-pet-visual=drag-directional\] \.visual-row \{\s+transform: translate\(0px, -208px\)/
+    );
+    assert.match(
+      svg,
+      /\[data-clawd-codex-pet-visual=drag-directional\]\[data-clawd-drag-direction=left\] \.visual-row \{\s+transform: translate\(0px, -416px\)/
+    );
+    const keyframeBlocks = [...svg.matchAll(/@keyframes [^{]+\{([\s\S]*?)\n\s*\}/g)].map(
+      (match) => match[1]
+    );
     assert.ok(keyframeBlocks.length > 0);
     assert.ok(keyframeBlocks.every((block) => !/translate\([^,]+,\s*-(?:208|416)px\)/.test(block)));
     assert.ok(!/\b(?:display|visibility|opacity)\s*:/.test(svg));
@@ -662,7 +699,10 @@ describe("codex-pet-adapter wrapper generation and materialization", () => {
     assert.match(sanitized, /data-clawd-codex-pet-visual="drag-directional"/);
     assert.match(sanitized, /data-clawd-drag-directional="v1"/);
     assert.match(sanitized, /data-clawd-drag-direction="right"/);
-    assert.match(sanitizedStyle, /\[data-clawd-codex-pet-visual=(?:drag-directional|"drag-directional")\]/);
+    assert.match(
+      sanitizedStyle,
+      /\[data-clawd-codex-pet-visual=(?:drag-directional|"drag-directional")\]/
+    );
     assert.match(sanitizedStyle, /\[data-clawd-drag-direction=(?:left|"left")\] \.visual-row/);
     assert.match(sanitized, /transform="translate\(0,-208\)"/);
     assert.match(sanitizedStyle, /animation-name: codex-pet-visual-drag-directional/);
@@ -676,10 +716,11 @@ describe("codex-pet-adapter wrapper generation and materialization", () => {
     assert.match(idleSvg, /animation-name: codex-pet-visual-waving-once/);
     assert.match(idleSvg, /animation-iteration-count: 1/);
     assert.throws(
-      () => adapter.generateUniversalWrapperSvg({
-        initialFilename: "not-a-codex-pet-wrapper.svg",
-        spritesheetHref: "spritesheet.png",
-      }),
+      () =>
+        adapter.generateUniversalWrapperSvg({
+          initialFilename: "not-a-codex-pet-wrapper.svg",
+          spritesheetHref: "spritesheet.png",
+        }),
       /unknown Codex Pet wrapper file/
     );
 
@@ -702,14 +743,32 @@ describe("codex-pet-adapter wrapper generation and materialization", () => {
     const materialized = adapter.materializeCodexPetTheme(validation.packageInfo, userThemesDir);
 
     assert.strictEqual(materialized.themeId, "codex-pet-tiny-atlas-png");
-    assert.strictEqual(fs.existsSync(path.join(materialized.themeDir, "assets", "spritesheet.png")), true);
-    assert.strictEqual(fs.existsSync(path.join(materialized.themeDir, "assets", "codex-pet-jumping-once.svg")), true);
-    assert.strictEqual(fs.existsSync(path.join(materialized.themeDir, "assets", adapter.DIRECTIONAL_DRAG_WRAPPER)), true);
-    assert.strictEqual(fs.existsSync(path.join(materialized.themeDir, "assets", "codex-pet-running-left-loop.svg")), false);
-    assert.strictEqual(fs.existsSync(path.join(materialized.themeDir, "assets", "codex-pet-running-right-loop.svg")), false);
+    assert.strictEqual(
+      fs.existsSync(path.join(materialized.themeDir, "assets", "spritesheet.png")),
+      true
+    );
+    assert.strictEqual(
+      fs.existsSync(path.join(materialized.themeDir, "assets", "codex-pet-jumping-once.svg")),
+      true
+    );
+    assert.strictEqual(
+      fs.existsSync(path.join(materialized.themeDir, "assets", adapter.DIRECTIONAL_DRAG_WRAPPER)),
+      true
+    );
+    assert.strictEqual(
+      fs.existsSync(path.join(materialized.themeDir, "assets", "codex-pet-running-left-loop.svg")),
+      false
+    );
+    assert.strictEqual(
+      fs.existsSync(path.join(materialized.themeDir, "assets", "codex-pet-running-right-loop.svg")),
+      false
+    );
 
     for (const spec of adapter.WRAPPER_SPECS) {
-      const wrapper = fs.readFileSync(path.join(materialized.themeDir, "assets", spec.filename), "utf8");
+      const wrapper = fs.readFileSync(
+        path.join(materialized.themeDir, "assets", spec.filename),
+        "utf8"
+      );
       assert.match(wrapper, /data-clawd-codex-pet-visuals="v1"/);
       assert.match(wrapper, new RegExp(`data-clawd-codex-pet-visual="${spec.visual}"`));
       assert.strictEqual((wrapper.match(/<image\b/g) || []).length, 1);
@@ -734,7 +793,7 @@ describe("codex-pet-adapter wrapper generation and materialization", () => {
     assert.strictEqual(themeJson.reactions.drag.file, "codex-pet-running-loop.svg");
     assert.strictEqual(themeJson.reactions.drag.fileLeft, adapter.DIRECTIONAL_DRAG_WRAPPER);
     assert.strictEqual(themeJson.reactions.drag.fileRight, adapter.DIRECTIONAL_DRAG_WRAPPER);
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(themeJson, "objectScale"), false);
+    assert.strictEqual(Object.hasOwn(themeJson, "objectScale"), false);
 
     const marker = readJson(path.join(materialized.themeDir, adapter.MARKER_FILENAME));
     assert.strictEqual(marker.adapterVersion, adapter.ADAPTER_VERSION);
@@ -797,14 +856,17 @@ describe("codex-pet-adapter wrapper generation and materialization", () => {
     const userThemesDir = path.join(root, "userData", "themes");
     const unmanagedDir = path.join(userThemesDir, "codex-pet-tiny-atlas-png");
     fs.mkdirSync(unmanagedDir, { recursive: true });
-    fs.writeFileSync(path.join(unmanagedDir, "theme.json"), "{\"name\":\"User Theme\"}\n", "utf8");
+    fs.writeFileSync(path.join(unmanagedDir, "theme.json"), '{"name":"User Theme"}\n', "utf8");
 
     const first = adapter.materializeCodexPetTheme(validation.packageInfo, userThemesDir);
     const second = adapter.materializeCodexPetTheme(validation.packageInfo, userThemesDir);
 
     assert.strictEqual(first.themeId, "codex-pet-tiny-atlas-png-2");
     assert.strictEqual(second.themeId, "codex-pet-tiny-atlas-png-2");
-    assert.strictEqual(fs.readFileSync(path.join(unmanagedDir, "theme.json"), "utf8"), "{\"name\":\"User Theme\"}\n");
+    assert.strictEqual(
+      fs.readFileSync(path.join(unmanagedDir, "theme.json"), "utf8"),
+      '{"name":"User Theme"}\n'
+    );
   });
 
   it("recovers a partial first-time materialization without changing the theme id", () => {
@@ -823,7 +885,10 @@ describe("codex-pet-adapter wrapper generation and materialization", () => {
     assert.strictEqual(materialized.operation, "created");
     assert.strictEqual(marker.inProgress, undefined);
     assert.strictEqual(fs.existsSync(path.join(partialDir, "assets", "half-written.svg")), false);
-    assert.strictEqual(fs.existsSync(path.join(partialDir, "assets", "codex-pet-idle-loop.svg")), true);
+    assert.strictEqual(
+      fs.existsSync(path.join(partialDir, "assets", "codex-pet-idle-loop.svg")),
+      true
+    );
   });
 
   it("keeps unmanaged theme IDs with real theme.json protected", () => {
@@ -860,7 +925,10 @@ describe("codex-pet-adapter wrapper generation and materialization", () => {
     assert.strictEqual(summary.updated, 0);
     assert.strictEqual(summary.unchanged, 0);
     assert.strictEqual(summary.invalid, 1);
-    assert.deepStrictEqual(summary.themes.map((theme) => theme.themeId), ["codex-pet-tiny-atlas-png"]);
+    assert.deepStrictEqual(
+      summary.themes.map((theme) => theme.themeId),
+      ["codex-pet-tiny-atlas-png"]
+    );
     assert.match(summary.diagnostics[0].errors.join("; "), /missing pet\.json/);
   });
 
@@ -907,7 +975,7 @@ describe("codex-pet-adapter wrapper generation and materialization", () => {
     const userThemesDir = path.join(userDataDir, "themes");
     const unmanagedDir = path.join(userThemesDir, "codex-pet-tiny-atlas-png");
     fs.mkdirSync(unmanagedDir, { recursive: true });
-    fs.writeFileSync(path.join(unmanagedDir, "theme.json"), "{\"name\":\"User Theme\"}\n", "utf8");
+    fs.writeFileSync(path.join(unmanagedDir, "theme.json"), '{"name":"User Theme"}\n', "utf8");
 
     const first = adapter.syncCodexPetThemes({ codexPetsDir: petsDir, userDataDir });
     const themeId = first.themes[0].themeId;
@@ -924,11 +992,20 @@ describe("codex-pet-adapter wrapper generation and materialization", () => {
     const upgraded = adapter.syncCodexPetThemes({ codexPetsDir: petsDir, userDataDir });
     assert.strictEqual(upgraded.updated, 1);
     assert.strictEqual(upgraded.themes[0].themeId, themeId);
-    assert.strictEqual(fs.readFileSync(path.join(unmanagedDir, "theme.json"), "utf8"), "{\"name\":\"User Theme\"}\n");
+    assert.strictEqual(
+      fs.readFileSync(path.join(unmanagedDir, "theme.json"), "utf8"),
+      '{"name":"User Theme"}\n'
+    );
     assert.strictEqual(readJson(markerPath).adapterVersion, 7);
     assert.strictEqual(fs.existsSync(path.join(assetsDir, adapter.DIRECTIONAL_DRAG_WRAPPER)), true);
-    assert.strictEqual(fs.existsSync(path.join(assetsDir, "codex-pet-running-left-loop.svg")), false);
-    assert.strictEqual(fs.existsSync(path.join(assetsDir, "codex-pet-running-right-loop.svg")), false);
+    assert.strictEqual(
+      fs.existsSync(path.join(assetsDir, "codex-pet-running-left-loop.svg")),
+      false
+    );
+    assert.strictEqual(
+      fs.existsSync(path.join(assetsDir, "codex-pet-running-right-loop.svg")),
+      false
+    );
     const themeJson = readJson(path.join(themeDir, "theme.json"));
     assert.strictEqual(themeJson.reactions.drag.fileLeft, adapter.DIRECTIONAL_DRAG_WRAPPER);
     assert.strictEqual(themeJson.reactions.drag.fileRight, adapter.DIRECTIONAL_DRAG_WRAPPER);
@@ -1102,11 +1179,18 @@ describe("codex-pet-adapter wrapper generation and materialization", () => {
     const themeDir = path.join(userDataDir, "themes", themeId);
 
     fs.rmSync(packageDir, { recursive: true, force: true });
-    const second = adapter.syncCodexPetThemes({ codexPetsDir: petsDir, userDataDir, activeThemeId: themeId });
+    const second = adapter.syncCodexPetThemes({
+      codexPetsDir: petsDir,
+      userDataDir,
+      activeThemeId: themeId,
+    });
 
     assert.strictEqual(second.removed, 0);
     assert.deepStrictEqual(second.activeOrphanThemeIds, [themeId]);
     assert.strictEqual(fs.existsSync(themeDir), true);
-    assert.match(second.diagnostics[0].errors.join("; "), /source package is missing but theme is active/);
+    assert.match(
+      second.diagnostics[0].errors.join("; "),
+      /source package is missing but theme is active/
+    );
   });
 });

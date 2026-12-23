@@ -8,6 +8,7 @@ const facingStage = document.getElementById("pet-facing-stage") || container;
 const motionStage = document.getElementById("pet-motion-stage") || container;
 const assetDirectionStage = document.getElementById("pet-asset-direction-stage") || container;
 const mediaLayer = document.getElementById("pet-media-layer") || container;
+// biome-ignore lint/correctness/noUnusedVariables: pre-existing
 const accessoryLayer = document.getElementById("pet-accessory-layer") || container;
 const particleLayer = document.getElementById("pet-particle-layer") || container;
 const accessoryEl = document.getElementById("clawd-accessory");
@@ -115,12 +116,19 @@ function initWithConfig(cfg) {
   _layout = tc.layout || null;
   _assetsPath = tc.assetsPath || "../assets/svg";
   _sourceAssetsPath = tc.sourceAssetsPath || null;
-  _eyeIds = (tc.eyeTracking && tc.eyeTracking.ids) || { eyes: "eyes-js", body: "body-js", shadow: "shadow-js", dozeEyes: "eyes-doze" };
+  _eyeIds = (tc.eyeTracking && tc.eyeTracking.ids) || {
+    eyes: "eyes-js",
+    body: "body-js",
+    shadow: "shadow-js",
+    dozeEyes: "eyes-doze",
+  };
   _bodyScale = (tc.eyeTracking && tc.eyeTracking.bodyScale) || 0.33;
   _shadowStretch = (tc.eyeTracking && tc.eyeTracking.shadowStretch) || 0.15;
   _shadowShift = (tc.eyeTracking && tc.eyeTracking.shadowShift) || 0.3;
-  _eyeTrackingStates = (tc.eyeTrackingStates) || ["idle", "dozing", "mini-idle"];
-  _trustedScriptedSvgFiles = new Set(Array.isArray(tc.trustedScriptedSvgFiles) ? tc.trustedScriptedSvgFiles : []);
+  _eyeTrackingStates = tc.eyeTrackingStates || ["idle", "dozing", "mini-idle"];
+  _trustedScriptedSvgFiles = new Set(
+    Array.isArray(tc.trustedScriptedSvgFiles) ? tc.trustedScriptedSvgFiles : []
+  );
   _forceSvgObjectChannel = !!(tc.rendering && tc.rendering.svgChannel === "object");
   _objectChannelFiles = new Set(
     tc.rendering && Array.isArray(tc.rendering.objectChannelFiles)
@@ -128,36 +136,39 @@ function initWithConfig(cfg) {
       : []
   );
   _discreteSampling = new Map(
-    tc.rendering && tc.rendering.discreteSampling && typeof tc.rendering.discreteSampling === "object"
+    tc.rendering &&
+      tc.rendering.discreteSampling &&
+      typeof tc.rendering.discreteSampling === "object"
       ? Object.entries(tc.rendering.discreteSampling)
       : []
   );
   _lowPowerStaticImageOverrides = (tc.rendering && tc.rendering.lowPowerStaticImageOverrides) || {};
   _petTintSupported = tc.petTintSupported === true;
-  if (Object.prototype.hasOwnProperty.call(tc, "petTintPayload")) {
+  if (Object.hasOwn(tc, "petTintPayload")) {
     _petTintPayload = normalizePetTintPayload(tc.petTintPayload);
   }
-  const configuredSlots = tc.accessorySlots && typeof tc.accessorySlots === "object"
-    ? tc.accessorySlots
-    : null;
-  _accessoryThemeId = configuredSlots
-    && (configuredSlots.themeId === null || typeof configuredSlots.themeId === "string")
-    ? configuredSlots.themeId
-    : null;
-  _lastAccessoryGeneration = configuredSlots
-    && Number.isSafeInteger(configuredSlots.accessoryGeneration)
-    && configuredSlots.accessoryGeneration >= 0
-    ? configuredSlots.accessoryGeneration
-    : 0;
+  const configuredSlots =
+    tc.accessorySlots && typeof tc.accessorySlots === "object" ? tc.accessorySlots : null;
+  _accessoryThemeId =
+    configuredSlots &&
+    (configuredSlots.themeId === null || typeof configuredSlots.themeId === "string")
+      ? configuredSlots.themeId
+      : null;
+  _lastAccessoryGeneration =
+    configuredSlots &&
+    Number.isSafeInteger(configuredSlots.accessoryGeneration) &&
+    configuredSlots.accessoryGeneration >= 0
+      ? configuredSlots.accessoryGeneration
+      : 0;
   for (const slotName of ACCESSORY_SLOT_NAMES) {
     const slot = _accessorySlots[slotName];
     const configured = configuredSlots && configuredSlots[slotName];
     const legacyHead = slotName === "head" && !configuredSlots;
     slot.supported = configured
       ? configured.supported === true
-      : (legacyHead && tc.accessorySupported === true);
+      : legacyHead && tc.accessorySupported === true;
     slot.attachments = slot.supported
-      ? ((configured && configured.attachments) || (legacyHead && tc.accessoryAttachments) || null)
+      ? (configured && configured.attachments) || (legacyHead && tc.accessoryAttachments) || null
       : null;
     slot.payload = normalizeAccessoryPayload(
       (configured && configured.payload) || (legacyHead && tc.accessoryPayload)
@@ -182,16 +193,21 @@ function initWithConfig(cfg) {
   _themeMaxOffset = (tc.eyeTracking && tc.eyeTracking.maxOffset) || 20;
 
   // objectScale — applied via element.style in swapToFile() (CSP blocks <style> injection)
-  const os = tc.objectScale || { widthRatio: 1.9, heightRatio: 1.3, offsetX: -0.45, offsetY: -0.25 };
+  const os = tc.objectScale || {
+    widthRatio: 1.9,
+    heightRatio: 1.3,
+    offsetX: -0.45,
+    offsetY: -0.25,
+  };
   _objectScaleCSS = {
-    width:  `${os.widthRatio * 100}%`,
+    width: `${os.widthRatio * 100}%`,
     height: `${os.heightRatio * 100}%`,
     imgWidthBase: (os.imgWidthRatio || os.widthRatio) * 100,
-    left:   `${os.offsetX * 100}%`,
+    left: `${os.offsetX * 100}%`,
     imgLeft: `${(os.imgOffsetX != null ? os.imgOffsetX : os.offsetX) * 100}%`,
     // Unified bottom-anchored positioning for both <object> and <img>
     // Theme can override objBottom directly; otherwise derive from offsetY + heightRatio
-    objBottom: `${(os.objBottom != null ? os.objBottom : (1 - os.offsetY - os.heightRatio)) * 100}%`,
+    objBottom: `${(os.objBottom != null ? os.objBottom : 1 - os.offsetY - os.heightRatio) * 100}%`,
     imgBottom: `${(os.imgBottom != null ? os.imgBottom : 0.05) * 100}%`,
   };
   _fileScales = os.fileScales || {};
@@ -342,8 +358,10 @@ function setCurrentScriptedSvgLowPowerPaused(paused) {
 }
 
 function shouldPauseAnimationsForState(state) {
-  return DEEP_SLEEP_PAUSE_STATES.has(state)
-    || (lowPowerIdleMode && LOW_POWER_OPTIONAL_PAUSE_STATES.has(state));
+  return (
+    DEEP_SLEEP_PAUSE_STATES.has(state) ||
+    (lowPowerIdleMode && LOW_POWER_OPTIONAL_PAUSE_STATES.has(state))
+  );
 }
 
 function shouldPauseForLowPower() {
@@ -383,7 +401,8 @@ function getLowPowerAnimationBoundaryDelayMs(root) {
 
   let delayMs = 0;
   for (const animation of animations) {
-    if (!animation || animation.playState === "paused" || animation.playState === "finished") continue;
+    if (!animation || animation.playState === "paused" || animation.playState === "finished")
+      continue;
     const effect = animation.effect;
     if (!effect || typeof effect.getComputedTiming !== "function") continue;
 
@@ -397,7 +416,9 @@ function getLowPowerAnimationBoundaryDelayMs(root) {
 
     const localTime = Number.isFinite(timing.localTime)
       ? timing.localTime
-      : (Number.isFinite(animation.currentTime) ? animation.currentTime : null);
+      : Number.isFinite(animation.currentTime)
+        ? animation.currentTime
+        : null;
     if (!Number.isFinite(localTime) || localTime < 0) continue;
 
     // endTime is the end of the whole effect and already includes any delay;
@@ -410,7 +431,9 @@ function getLowPowerAnimationBoundaryDelayMs(root) {
 
     const activeDuration = Number.isFinite(timing.activeDuration)
       ? timing.activeDuration
-      : (Number.isFinite(timing.endTime) ? timing.endTime : null);
+      : Number.isFinite(timing.endTime)
+        ? timing.endTime
+        : null;
     if (Number.isFinite(activeDuration) && activeDuration > localTime) {
       delayMs = Math.max(delayMs, activeDuration - localTime);
       continue;
@@ -432,7 +455,8 @@ function getLowPowerAnimationBoundaryDelayMs(root) {
       const rawTiming = typeof effect.getTiming === "function" ? effect.getTiming() : null;
       if (rawTiming && rawTiming.direction) direction = rawTiming.direction;
     } catch {}
-    const loopDuration = duration * ((direction === "alternate" || direction === "alternate-reverse") ? 2 : 1);
+    const loopDuration =
+      duration * (direction === "alternate" || direction === "alternate-reverse" ? 2 : 1);
     const progress = localTime % loopDuration;
     const remaining = progress <= LOW_POWER_BOUNDARY_EPSILON_MS ? 0 : loopDuration - progress;
     delayMs = Math.max(delayMs, remaining);
@@ -522,11 +546,7 @@ function resolveViewBox(state, file) {
 }
 
 function viewBoxEquals(a, b) {
-  return !!(a && b
-    && a.x === b.x
-    && a.y === b.y
-    && a.width === b.width
-    && a.height === b.height);
+  return !!(a && b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height);
 }
 
 function hasRootViewBoxFileOverride(file) {
@@ -549,15 +569,16 @@ function applyNormalizedLayoutStyle(el, file, state) {
   const oy = fo ? fo.y : 0;
   const scale = (file && _fileScales[file]) || 1.0;
   const cb = _layout.contentBox;
-  const centerX = _layout.centerX != null ? _layout.centerX : (cb.x + cb.width / 2);
-  const baselineY = _layout.baselineY != null ? _layout.baselineY : (cb.y + cb.height);
+  const centerX = _layout.centerX != null ? _layout.centerX : cb.x + cb.width / 2;
+  const baselineY = _layout.baselineY != null ? _layout.baselineY : cb.y + cb.height;
   const unitRatio = ((_layout.visibleHeightRatio || 0.58) * scale) / cb.height;
   const widthRatio = viewBox.width * unitRatio;
   const heightRatio = viewBox.height * unitRatio;
-  const leftRatio = (_layout.centerXRatio != null ? _layout.centerXRatio : 0.5)
-    - ((centerX - viewBox.x) * unitRatio);
-  const bottomRatio = (_layout.baselineBottomRatio != null ? _layout.baselineBottomRatio : 0.05)
-    - ((viewBox.y + viewBox.height - baselineY) * unitRatio);
+  const leftRatio =
+    (_layout.centerXRatio != null ? _layout.centerXRatio : 0.5) - (centerX - viewBox.x) * unitRatio;
+  const bottomRatio =
+    (_layout.baselineBottomRatio != null ? _layout.baselineBottomRatio : 0.05) -
+    (viewBox.y + viewBox.height - baselineY) * unitRatio;
 
   if (el.tagName === "IMG") {
     el.style.width = `${widthRatio * 100}%`;
@@ -603,9 +624,9 @@ let _glyphFlipDefs;
 let _objectScaleCSS;
 let _fileScales = {};
 let _fileOffsets = {};
-let _transitions = {};  // per-file fade config: { "file.apng": { in: 400, out: 400 } }
+let _transitions = {}; // per-file fade config: { "file.apng": { in: 400, out: 400 } }
 let _miniFlipAssets = false; // theme's mini assets drawn in reverse direction
-let _hasRoamVisual = false;  // theme binds a dedicated roam visual (≠ idle)
+let _hasRoamVisual = false; // theme binds a dedicated roam visual (≠ idle)
 let _roamFlipAssets = false; // theme's roam visual is drawn facing left, not right
 let _roamHeadingLeft = false; // current walk direction; roam visuals are drawn facing right
 let _rightSideMirrorFiles = []; // idle animations mirrored while the pet sits on the right half
@@ -702,17 +723,16 @@ function applyMiniFlip(el, state = currentState) {
   // their fading position and orientation stay visually unchanged.
   const stageWidth = assetDirectionStage.clientWidth || assetDirectionStage.offsetWidth;
   for (const child of getPetMediaElements()) {
-    const childFlip = child === el
-      ? activeFlip
-      : child.__clawdAssetDirectionFlip === true;
+    const childFlip = child === el ? activeFlip : child.__clawdAssetDirectionFlip === true;
     if (childFlip === activeFlip) {
       child.style.scale = "none";
       child.style.transformOrigin = "";
       continue;
     }
-    const originX = Number.isFinite(stageWidth) && Number.isFinite(child.offsetLeft)
-      ? (stageWidth / 2) - child.offsetLeft
-      : null;
+    const originX =
+      Number.isFinite(stageWidth) && Number.isFinite(child.offsetLeft)
+        ? stageWidth / 2 - child.offsetLeft
+        : null;
     child.style.transformOrigin = originX == null ? "50% 50%" : `${originX}px 50%`;
     child.style.scale = "-1 1";
   }
@@ -720,13 +740,13 @@ function applyMiniFlip(el, state = currentState) {
 
 // ── Layered tracking state (multi-layer eye/head/body tracking) ──
 let _useLayeredTracking = false;
-let _trackingLayersConfig = null;  // raw config from theme.json
-let _themeMaxOffset = 20;          // theme-level maxOffset for normalization
-let _trackingLayers = null;        // { name: { wrappers: [], maxOffset, ease, x, y } }
-let _layerTargetDx = 0;           // raw dx from tick.js (scaled to _themeMaxOffset)
-let _layerTargetDy = 0;           // raw dy from tick.js
-let _layerAnimFrame = null;        // requestAnimationFrame handle
-let _layeredTrackingObj = null;    // the <object> element currently tracked (guard against re-init)
+let _trackingLayersConfig = null; // raw config from theme.json
+let _themeMaxOffset = 20; // theme-level maxOffset for normalization
+let _trackingLayers = null; // { name: { wrappers: [], maxOffset, ease, x, y } }
+let _layerTargetDx = 0; // raw dx from tick.js (scaled to _themeMaxOffset)
+let _layerTargetDy = 0; // raw dy from tick.js
+let _layerAnimFrame = null; // requestAnimationFrame handle
+let _layeredTrackingObj = null; // the <object> element currently tracked (guard against re-init)
 let _layeredTrackingDocument = null;
 const LAYER_SETTLE_EPSILON = 0.02;
 
@@ -774,12 +794,10 @@ function normalizePetTintPayload(payload) {
 
 function applyPetTintToElement(element) {
   if (!element) return;
-  const isPetObject = element.tagName === "OBJECT"
-    && element.classList
-    && element.classList.contains("clawd-object");
-  const isPetImg = element.tagName === "IMG"
-    && element.classList
-    && element.classList.contains("clawd-img");
+  const isPetObject =
+    element.tagName === "OBJECT" && element.classList && element.classList.contains("clawd-object");
+  const isPetImg =
+    element.tagName === "IMG" && element.classList && element.classList.contains("clawd-img");
   if (!isPetObject && !isPetImg) return;
   element.style.filter = _petTintSupported ? _petTintPayload.filter : "";
 }
@@ -853,9 +871,8 @@ function hideAccessory(slotName, { syncFront = true } = {}) {
   // A document-backed accessory that is still loading must stay mounted;
   // otherwise a fast state change to a hidden pose can abort its first load
   // and leave the slot unable to recover when a visible pose returns.
-  slot.element.style.display = (
-    slot.element.tagName === "OBJECT" && !slot.assetSettled
-  ) ? "block" : "none";
+  slot.element.style.display =
+    slot.element.tagName === "OBJECT" && !slot.assetSettled ? "block" : "none";
   slot.element.style.transform = "";
   // Hidden document-backed accessories must not keep advancing their SMIL
   // timeline behind a sprite that declares the slot hidden.
@@ -916,13 +933,16 @@ function noteAccessoryDiagnostic(slotName, file, reason) {
   const key = `${file || "unknown"}|${reason}`;
   if (slot.diagnostics.has(key)) return;
   slot.diagnostics.add(key);
-  try { console.warn(`Clawd: ${slotName} accessory fallback for ${file || "unknown"}: ${reason}`); } catch {}
+  try {
+    console.warn(`Clawd: ${slotName} accessory fallback for ${file || "unknown"}: ${reason}`);
+  } catch {}
 }
 
 function getAccessoryDescriptor(slotName, file, state) {
   const slot = getAccessorySlot(slotName);
   if (!slot || !slot.supported || !slot.attachments || !file) return null;
-  if (!accessoryDescriptor || typeof accessoryDescriptor.resolveAccessoryDescriptor !== "function") return null;
+  if (!accessoryDescriptor || typeof accessoryDescriptor.resolveAccessoryDescriptor !== "function")
+    return null;
   return accessoryDescriptor.resolveAccessoryDescriptor({
     attachments: slot.attachments,
     slot: slotName,
@@ -933,8 +953,10 @@ function getAccessoryDescriptor(slotName, file, state) {
 }
 
 function getAccessoryStageSize() {
-  const width = assetDirectionStage && (assetDirectionStage.clientWidth || assetDirectionStage.offsetWidth);
-  const height = assetDirectionStage && (assetDirectionStage.clientHeight || assetDirectionStage.offsetHeight);
+  const width =
+    assetDirectionStage && (assetDirectionStage.clientWidth || assetDirectionStage.offsetWidth);
+  const height =
+    assetDirectionStage && (assetDirectionStage.clientHeight || assetDirectionStage.offsetHeight);
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null;
   return { width, height };
 }
@@ -1010,9 +1032,9 @@ function shouldWaitForAccessoryAsset(slotName, file, state) {
 }
 
 function deferSwapUntilAccessorySettles(file, state, next, callback) {
-  const waitingSlots = ACCESSORY_SLOT_NAMES.filter((slotName) => (
+  const waitingSlots = ACCESSORY_SLOT_NAMES.filter((slotName) =>
     shouldWaitForAccessoryAsset(slotName, file, state)
-  ));
+  );
   if (waitingSlots.length === 0) return false;
   if (next.__clawdWaitingForAccessory) return true;
   next.__clawdWaitingForAccessory = true;
@@ -1059,7 +1081,8 @@ function getCurrentAccessoryContext(slotName) {
 }
 
 function computeStaticAccessoryLayout(context) {
-  if (!accessoryLayout || typeof accessoryLayout.computeStaticAccessoryLayout !== "function") return null;
+  if (!accessoryLayout || typeof accessoryLayout.computeStaticAccessoryLayout !== "function")
+    return null;
   const frame = context.descriptor.staticFrame;
   const mediaBox = getMediaLayoutBox(context.media);
   const viewBox = resolveViewBox(context.state, context.file);
@@ -1090,7 +1113,8 @@ function scaleCtmToPagePixels(matrix, svgDoc) {
 }
 
 function computeFollowAccessoryLayout(context) {
-  if (!accessoryLayout || typeof accessoryLayout.computeDynamicAccessoryLayout !== "function") return null;
+  if (!accessoryLayout || typeof accessoryLayout.computeDynamicAccessoryLayout !== "function")
+    return null;
   const followTarget = context.descriptor.followTarget;
   if (!followTarget || !followTarget.frame) return null;
   if (!/^[A-Za-z_][A-Za-z0-9_.:-]{0,127}$/.test(followTarget.id || "")) return null;
@@ -1122,15 +1146,15 @@ function computeFollowAccessoryLayout(context) {
 function applyAccessoryLayout(context, layout) {
   const slot = context && context.slot;
   if (!slot || !slot.element || !slot.assetReady || !layout) return false;
-  const unchanged = accessoryLayout
-    && typeof accessoryLayout.layoutsEqual === "function"
-    && accessoryLayout.layoutsEqual(slot.lastLayout, layout);
+  const unchanged =
+    accessoryLayout &&
+    typeof accessoryLayout.layoutsEqual === "function" &&
+    accessoryLayout.layoutsEqual(slot.lastLayout, layout);
   if (!unchanged) {
     const matrix = layout.matrix;
     slot.element.style.width = `${layout.width}px`;
     slot.element.style.height = `${layout.height}px`;
-    slot.element.style.transform =
-      `matrix(${matrix.a}, ${matrix.b}, ${matrix.c}, ${matrix.d}, ${matrix.e}, ${matrix.f})`;
+    slot.element.style.transform = `matrix(${matrix.a}, ${matrix.b}, ${matrix.c}, ${matrix.d}, ${matrix.e}, ${matrix.f})`;
     slot.lastLayout = layout;
   }
   slot.element.style.filter = "none";
@@ -1149,9 +1173,8 @@ function getSampledMediaDelayMs(media) {
     if (!sampled || _useLayeredTracking) return null;
     // Cursor tracking moves the body through a transition between grid points.
     // A one-shot that stays in the list after it finished no longer moves it.
-    const bodyAnimations = bodyTarget && bodyTarget.ownerDocument === doc
-      ? bodyTarget.getAnimations()
-      : [];
+    const bodyAnimations =
+      bodyTarget && bodyTarget.ownerDocument === doc ? bodyTarget.getAnimations() : [];
     if (bodyAnimations.some((entry) => entry.playState !== "finished")) return null;
     const { animation, oneShots, stepMs } = sampled;
     // One-shot entrances move the document until they land; afterwards the
@@ -1175,9 +1198,7 @@ function accessoryFollowTick(slotName, expectedKey) {
     return;
   }
   const follow = context.descriptor.followTarget;
-  const key = follow
-    ? `${context.file}|${slot.payload.id}|${follow.id}`
-    : null;
+  const key = follow ? `${context.file}|${slot.payload.id}|${follow.id}` : null;
   if (!key || key !== expectedKey || key !== slot.followKey) {
     refreshAccessoryLayout(slotName);
     return;
@@ -1254,7 +1275,8 @@ function headAccessoryVisibleNow() {
 
 function getJugglingFrontMedia() {
   if (!clawdEl || clawdEl.tagName !== "OBJECT" || !clawdEl.isConnected) return null;
-  if (currentDisplayedAssetUrl !== JUGGLING_SOURCE_URL || jugglingFront.failed === clawdEl) return null;
+  if (currentDisplayedAssetUrl !== JUGGLING_SOURCE_URL || jugglingFront.failed === clawdEl)
+    return null;
   return headAccessoryVisibleNow() ? clawdEl : null;
 }
 
@@ -1306,7 +1328,9 @@ function stopJugglingFrontLayer() {
     hideJugglingFrontObject(front);
     front.onload = null;
     front.onerror = null;
-    try { front.data = ""; } catch {}
+    try {
+      front.data = "";
+    } catch {}
   }
 }
 
@@ -1338,11 +1362,19 @@ function bindJugglingFrontLayer(media, layer, front) {
   // Chromium needs a mounted object to create its document. Hide the object
   // itself until all three positions have been copied.
   layer.style.display = "block";
-  try { front.data = JUGGLING_FRONT_URL + "?_t=" + loadToken; } catch { failJugglingFrontLayer(); }
+  try {
+    front.data = JUGGLING_FRONT_URL + "?_t=" + loadToken;
+  } catch {
+    failJugglingFrontLayer();
+  }
 }
 
 function getJugglingDocument(object) {
-  try { return object.contentDocument; } catch { return null; }
+  try {
+    return object.contentDocument;
+  } catch {
+    return null;
+  }
 }
 
 function getJugglingFrontPackets(front) {
@@ -1407,7 +1439,8 @@ function jugglingFrontTick(front, token) {
   }
 
   const targetPackets = getJugglingFrontPackets(front);
-  const copied = sourceDocument && targetPackets && copyJugglingPackets(sourceDocument, targetPackets);
+  const copied =
+    sourceDocument && targetPackets && copyJugglingPackets(sourceDocument, targetPackets);
   if (!copied) {
     hideJugglingFrontObject(front);
     // A committed object may expose its SVG document after the commit, just
@@ -1524,7 +1557,8 @@ function applyAccessorySlotPayload(slotName, payload) {
 function setAccessorySlotsSnapshot(snapshot) {
   if (!snapshot || typeof snapshot !== "object") return false;
   if (snapshot.themeId !== _accessoryThemeId) return false;
-  if (!Number.isSafeInteger(snapshot.accessoryGeneration) || snapshot.accessoryGeneration < 0) return false;
+  if (!Number.isSafeInteger(snapshot.accessoryGeneration) || snapshot.accessoryGeneration < 0)
+    return false;
   if (snapshot.accessoryGeneration < _lastAccessoryGeneration) return false;
   if (!snapshot.payloads || typeof snapshot.payloads !== "object") return false;
   _lastAccessoryGeneration = snapshot.accessoryGeneration;
@@ -1568,7 +1602,9 @@ let testShakeTimer = null;
 function clearTestConfetti() {
   for (const [particle, timer] of testConfettiTimers) {
     if (timer) clearTimeout(timer);
-    try { particle.remove(); } catch {}
+    try {
+      particle.remove();
+    } catch {}
   }
   testConfettiTimers.clear();
 }
@@ -1593,7 +1629,7 @@ function burstTestConfetti() {
   for (let i = 0; i < count; i++) {
     const particle = document.createElement("div");
     const startX = 30 + Math.floor((i / count) * 40);
-    const dx = (i % 2 === 0 ? 1 : -1) * (10 + (i * 7) % 60);
+    const dx = (i % 2 === 0 ? 1 : -1) * (10 + ((i * 7) % 60));
     const delay = (i % 6) * 40;
     particle.className = "clawd-test-confetti";
     particle.style.left = `${startX}%`;
@@ -1603,7 +1639,9 @@ function burstTestConfetti() {
     particleLayer.appendChild(particle);
     const timer = setTimeout(() => {
       testConfettiTimers.delete(particle);
-      try { particle.remove(); } catch {}
+      try {
+        particle.remove();
+      } catch {}
     }, 1500 + delay);
     testConfettiTimers.set(particle, timer);
   }
@@ -1617,7 +1655,9 @@ function shakePetForTestFailure() {
   facingStage.classList.add("clawd-test-shake");
   testShakeTimer = setTimeout(() => {
     testShakeTimer = null;
-    try { facingStage.classList.remove("clawd-test-shake"); } catch {}
+    try {
+      facingStage.classList.remove("clawd-test-shake");
+    } catch {}
   }, 650);
 }
 
@@ -1635,14 +1675,18 @@ if (window.electronAPI && typeof window.electronAPI.onPlayTestReaction === "func
 // (stops CSS animations and frees the internal frame), then remove from DOM.
 function releaseObject(el) {
   if (!el) return;
-  try { el.data = ""; } catch {}
+  try {
+    el.data = "";
+  } catch {}
   el.remove();
 }
 
 // Release an <img> element from DOM
 function releaseImg(el) {
   if (!el) return;
-  try { el.src = ""; } catch {}
+  try {
+    el.src = "";
+  } catch {}
   el.remove();
 }
 
@@ -1650,8 +1694,9 @@ function releaseImg(el) {
 let isReacting = false;
 let reactTimer = null;
 let isSettingsPreviewReaction = false;
-let currentIdleSvg = null;    // tracks which SVG is currently showing
-let currentState = null;      // last state name received from main (for re-pulse)
+// biome-ignore lint/correctness/noUnusedVariables: pre-existing
+let currentIdleSvg = null; // tracks which SVG is currently showing
+let currentState = null; // last state name received from main (for re-pulse)
 let lastCloudlingPointerPayload = null;
 let dndEnabled = false;
 let miniLeftFlip = false;
@@ -1694,7 +1739,10 @@ window.electronAPI.onMiniModeChange((enabled, edge, options) => {
     removeGlyphFlipCompensation(clawdEl);
   }
   if (!enabled) applyMiniClip(null);
-  if (shouldUseCloudlingPointerBridge(currentState, currentDisplayedSvg) && lastCloudlingPointerPayload) {
+  if (
+    shouldUseCloudlingPointerBridge(currentState, currentDisplayedSvg) &&
+    lastCloudlingPointerPayload
+  ) {
     applyCloudlingPointerBridge(lastCloudlingPointerPayload);
   }
   refreshAccessoryLayout();
@@ -1766,9 +1814,10 @@ function removeGlyphFlipCompensation(objectEl) {
 
 function getObjectSvgName(objectEl) {
   if (!objectEl) return null;
-  const data = (objectEl.tagName === "OBJECT")
-    ? (objectEl.getAttribute("data") || objectEl.data || "")
-    : (objectEl.getAttribute("src") || objectEl.src || "");
+  const data =
+    objectEl.tagName === "OBJECT"
+      ? objectEl.getAttribute("data") || objectEl.data || ""
+      : objectEl.getAttribute("src") || objectEl.src || "";
   if (!data) return null;
   const clean = data.split(/[?#]/)[0];
   const parts = clean.split("/");
@@ -1809,6 +1858,7 @@ function needsObjectChannel(state, file) {
     const descriptor = getAccessoryDescriptor(slotName, file, state);
     return !!(slot && slot.payload.id !== "none" && descriptor && descriptor.followTarget);
   });
+  // biome-ignore format: exact source-text assertion in test/renderer-low-power.test.js
   return _forceSvgObjectChannel
     || _objectChannelFiles.has(file)
     || needsEyeTracking(state)
@@ -1921,7 +1971,9 @@ function getAssetUrl(file) {
 }
 
 // --- IPC-triggered reactions (from hit window via main relay) ---
-window.electronAPI.onStartDragReaction((requestOrDirection, legacyDirection) => startDragReaction(requestOrDirection, legacyDirection));
+window.electronAPI.onStartDragReaction((requestOrDirection, legacyDirection) =>
+  startDragReaction(requestOrDirection, legacyDirection)
+);
 window.electronAPI.onEndDragReaction(() => endDragReaction());
 
 // Gravity: squash on landing, scaled by the impact
@@ -1935,20 +1987,24 @@ function playGravityLandSquash(intensity) {
   if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   if (gravityLandAnimation) gravityLandAnimation.cancel();
   // Pivot on the feet line so the pet squashes onto the floor, not toward its middle.
-  const feetFromBottom = _layout && _layout.baselineBottomRatio != null ? _layout.baselineBottomRatio : 0.05;
+  const feetFromBottom =
+    _layout && _layout.baselineBottomRatio != null ? _layout.baselineBottomRatio : 0.05;
   motionStage.style.transformOrigin = `50% ${(1 - feetFromBottom) * 100}%`;
   const squash = (x, y, offset) => ({
     scale: `${1 + (x - 1) * intensity} ${1 + (y - 1) * intensity}`,
     ...(offset != null ? { offset } : {}),
   });
-  const animation = motionStage.animate([
-    squash(1, 1),
-    squash(1.35, 0.45, 0.1),
-    squash(1.25, 0.6, 0.35),
-    squash(1.08, 0.88, 0.65),
-    squash(0.97, 1.04, 0.85),
-    squash(1, 1),
-  ], { duration: Math.round(200 + 160 * intensity) });
+  const animation = motionStage.animate(
+    [
+      squash(1, 1),
+      squash(1.35, 0.45, 0.1),
+      squash(1.25, 0.6, 0.35),
+      squash(1.08, 0.88, 0.65),
+      squash(0.97, 1.04, 0.85),
+      squash(1, 1),
+    ],
+    { duration: Math.round(200 + 160 * intensity) }
+  );
   gravityLandAnimation = animation;
   const done = () => {
     if (gravityLandAnimation !== animation) return;
@@ -1983,14 +2039,19 @@ function gravityBodyCenterOrigin() {
   const unit = (_layout.visibleHeightRatio || 0.58) / box.height;
   const centerX = _layout.centerX != null ? _layout.centerX : box.x + box.width / 2;
   const baselineY = _layout.baselineY != null ? _layout.baselineY : box.y + box.height;
-  const x = (_layout.centerXRatio != null ? _layout.centerXRatio : 0.5) + (box.x + box.width / 2 - centerX) * unit;
-  const y = 1 - (_layout.baselineBottomRatio != null ? _layout.baselineBottomRatio : 0.05)
-    - (baselineY - (box.y + box.height / 2)) * unit;
+  const x =
+    (_layout.centerXRatio != null ? _layout.centerXRatio : 0.5) +
+    (box.x + box.width / 2 - centerX) * unit;
+  const y =
+    1 -
+    (_layout.baselineBottomRatio != null ? _layout.baselineBottomRatio : 0.05) -
+    (baselineY - (box.y + box.height / 2)) * unit;
   return `${x * 100}% calc(${y * 100}% - ${_viewportOffsetY || 0}px)`;
 }
 function applyGravityRotation(degrees) {
   if (!motionStage) return;
-  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced =
+    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!degrees || reduced || dndEnabled) {
     motionStage.style.rotate = "";
     if (!gravityLandAnimation) motionStage.style.transformOrigin = "";
@@ -2002,7 +2063,9 @@ function applyGravityRotation(degrees) {
 if (typeof window.electronAPI.onGravityRotation === "function") {
   window.electronAPI.onGravityRotation((degrees) => applyGravityRotation(degrees));
 }
-window.electronAPI.onPlayClickReaction((svg, duration, options) => playReaction(svg, duration, options));
+window.electronAPI.onPlayClickReaction((svg, duration, options) =>
+  playReaction(svg, duration, options)
+);
 // Settings cancels its own reaction preview when it closes; without this the
 // pet would hold the reaction visual, and its paused cursor polling, until the
 // clip's own timer fired. A reaction the user started by clicking the pet runs
@@ -2010,7 +2073,10 @@ window.electronAPI.onPlayClickReaction((svg, duration, options) => playReaction(
 // cancelled here.
 window.electronAPI.onCancelClickReaction(() => {
   if (!isSettingsPreviewReaction) return;
-  if (reactTimer) { clearTimeout(reactTimer); reactTimer = null; }
+  if (reactTimer) {
+    clearTimeout(reactTimer);
+    reactTimer = null;
+  }
   endReaction();
 });
 
@@ -2018,7 +2084,10 @@ function playReaction(requestOrFile, durationMs, options) {
   // A reaction preview now runs as long as the clip, so the next one can start
   // while this timer is still pending. Clearing it first keeps the old timer
   // from firing mid-clip and ending the new reaction early.
-  if (reactTimer) { clearTimeout(reactTimer); reactTimer = null; }
+  if (reactTimer) {
+    clearTimeout(reactTimer);
+    reactTimer = null;
+  }
   const visualRequest = normalizeVisualRequest(requestOrFile);
   const svgFile = visualRequest ? visualRequest.file : requestOrFile;
   isSettingsPreviewReaction = !!(options && options.settingsPreview);
@@ -2047,7 +2116,10 @@ function endReaction() {
 
 function cancelReaction() {
   if (isReacting) {
-    if (reactTimer) { clearTimeout(reactTimer); reactTimer = null; }
+    if (reactTimer) {
+      clearTimeout(reactTimer);
+      reactTimer = null;
+    }
     isReacting = false;
     isSettingsPreviewReaction = false;
   }
@@ -2064,17 +2136,15 @@ function normalizeDragDirection(direction) {
 }
 
 function usesDirectionalDragBridge(file) {
-  return !!(
-    file
-    && _dragSvgs.left === file
-    && _dragSvgs.right === file
-  );
+  return !!(file && _dragSvgs.left === file && _dragSvgs.right === file);
 }
 
 function warnDirectionalDragBridgeOnce(reason) {
   if (directionalDragBridgeWarnings.has(reason)) return;
   directionalDragBridgeWarnings.add(reason);
-  console.warn(`Clawd: directional drag bridge unavailable (${reason}); keeping the fallback direction.`);
+  console.warn(
+    `Clawd: directional drag bridge unavailable (${reason}); keeping the fallback direction.`
+  );
 }
 
 function applyDirectionalDragToObject(objectEl, direction, options = {}) {
@@ -2135,7 +2205,9 @@ function restartCodexPetVisualAnimation(root) {
 function warnCodexPetVisualBridgeOnce(reason) {
   if (codexPetVisualBridgeWarnings.has(reason)) return;
   codexPetVisualBridgeWarnings.add(reason);
-  console.warn(`Clawd: Codex Pet visual bridge unavailable (${reason}); using a normal media swap.`);
+  console.warn(
+    `Clawd: Codex Pet visual bridge unavailable (${reason}); using a normal media swap.`
+  );
 }
 
 function applyCodexPetVisualToObject(objectEl, file, options = {}) {
@@ -2186,7 +2258,7 @@ function startDragReaction(requestOrDirection, legacyDirection) {
   const normalizedDirection = normalizeDragDirection(direction);
   const dragSvg = visualRequest
     ? visualRequest.file
-    : ((normalizedDirection && _dragSvgs[normalizedDirection]) || _dragSvg);
+    : (normalizedDirection && _dragSvgs[normalizedDirection]) || _dragSvg;
   if (!dragSvg) return;
   currentDragDirection = normalizedDirection;
   if (isDragReacting && currentDragSvg === dragSvg) {
@@ -2212,7 +2284,10 @@ function startDragReaction(requestOrDirection, legacyDirection) {
   }
 
   if (!isDragReacting && isReacting) {
-    if (reactTimer) { clearTimeout(reactTimer); reactTimer = null; }
+    if (reactTimer) {
+      clearTimeout(reactTimer);
+      reactTimer = null;
+    }
     isReacting = false;
     isSettingsPreviewReaction = false;
   }
@@ -2257,15 +2332,16 @@ function notifyPetVisualReadyOnce() {
 function normalizeVisualRequest(value) {
   if (!value || typeof value !== "object") return null;
   if (
-    (value.themeId !== null && typeof value.themeId !== "string")
-    || typeof value.logicalState !== "string"
-    || typeof value.displayState !== "string"
-    || typeof value.file !== "string"
-    || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$/.test(value.file)
-    || typeof value.source !== "string"
-    || !Number.isSafeInteger(value.visualGeneration)
-    || value.visualGeneration <= 0
-  ) return null;
+    (value.themeId !== null && typeof value.themeId !== "string") ||
+    typeof value.logicalState !== "string" ||
+    typeof value.displayState !== "string" ||
+    typeof value.file !== "string" ||
+    !/^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$/.test(value.file) ||
+    typeof value.source !== "string" ||
+    !Number.isSafeInteger(value.visualGeneration) ||
+    value.visualGeneration <= 0
+  )
+    return null;
   return Object.freeze({
     themeId: value.themeId,
     logicalState: value.logicalState,
@@ -2280,7 +2356,8 @@ function normalizeVisualRequest(value) {
 const settledVisualGenerations = new Set();
 function notifyVisualSettlement(request, outcome, options = {}) {
   if (!request || settledVisualGenerations.has(request.visualGeneration)) return false;
-  if (!window.electronAPI || typeof window.electronAPI.notifyPetVisualSettled !== "function") return false;
+  if (!window.electronAPI || typeof window.electronAPI.notifyPetVisualSettled !== "function")
+    return false;
   const channel = options.channel;
   if (!["object", "img", "bridge"].includes(channel)) return false;
   const actualFile = typeof options.actualFile === "string" ? options.actualFile : null;
@@ -2303,9 +2380,7 @@ function notifyVisualSettlement(request, outcome, options = {}) {
 
 function settleSuccessfulVisual(request, actualFile, channel, options = {}) {
   if (!request) return false;
-  const outcome = options.fallback === true || actualFile !== request.file
-    ? "fallback"
-    : "swapped";
+  const outcome = options.fallback === true || actualFile !== request.file ? "fallback" : "swapped";
   return notifyVisualSettlement(request, outcome, {
     actualFile,
     channel,
@@ -2353,10 +2428,7 @@ function isCssAnimation(animation, contentWindow) {
 function readSampleableAnimation(animation, contentWindow) {
   if (!animation || !animation.effect) return null;
   const effect = animation.effect;
-  if (
-    typeof effect.getComputedTiming !== "function"
-    || typeof effect.updateTiming !== "function"
-  ) {
+  if (typeof effect.getComputedTiming !== "function" || typeof effect.updateTiming !== "function") {
     return null;
   }
   if (!isCssAnimation(animation, contentWindow)) return null;
@@ -2585,7 +2657,12 @@ function applyDiscreteSampling(objectEl, file) {
       }
     };
 
-    const sampled = alignDiscreteSamplingAnimations(animations, contentWindow, rate, isSameDocument);
+    const sampled = alignDiscreteSamplingAnimations(
+      animations,
+      contentWindow,
+      rate,
+      isSameDocument
+    );
     if (sampled) {
       discreteSamplingFollowByDocument.set(contentDocument, {
         animation: sampled.animation,
@@ -2650,7 +2727,10 @@ function clearSwapVisibilityRescueTimer() {
 
 function getSwapVisibilityRescueDelay(file) {
   const fadeInMs = (_transitions[file] && _transitions[file].in) || 0;
-  return Math.max(SWAP_LOAD_FALLBACK_MS + SWAP_VISIBILITY_RESCUE_BUFFER_MS, fadeInMs + SWAP_VISIBILITY_RESCUE_BUFFER_MS);
+  return Math.max(
+    SWAP_LOAD_FALLBACK_MS + SWAP_VISIBILITY_RESCUE_BUFFER_MS,
+    fadeInMs + SWAP_VISIBILITY_RESCUE_BUFFER_MS
+  );
 }
 
 function scheduleSwapVisibilityRescue(token, file, state) {
@@ -2677,10 +2757,7 @@ function scheduleSwapVisibilityRescue(token, file, state) {
 }
 
 function getPendingSwapState(next, fallbackState) {
-  if (
-    next
-    && Object.prototype.hasOwnProperty.call(next, "__clawdPendingState")
-  ) {
+  if (next && Object.hasOwn(next, "__clawdPendingState")) {
     return next.__clawdPendingState;
   }
   return fallbackState;
@@ -2706,9 +2783,9 @@ function cancelPendingSwap(reason = "superseded", options = {}) {
   const visualRequest = normalizeVisualRequest(next.__clawdVisualRequest);
   const retainedRequest = normalizeVisualRequest(options.retainedRequest);
   const requestRetained = !!(
-    visualRequest
-    && retainedRequest
-    && visualRequest.visualGeneration === retainedRequest.visualGeneration
+    visualRequest &&
+    retainedRequest &&
+    visualRequest.visualGeneration === retainedRequest.visualGeneration
   );
   if (typeof next.__clawdSwapCancelled === "function") {
     next.__clawdSwapCancelled(reason);
@@ -2737,13 +2814,15 @@ function cancelPendingSwap(reason = "superseded", options = {}) {
 function swapToFile(file, state, useObjectChannel, options = {}) {
   const allowImageFallback = options.allowImageFallback !== false;
   const visualRequest = normalizeVisualRequest(options.visualRequest);
-  const useObj = useObjectChannel !== undefined ? useObjectChannel : needsObjectChannel(state, file);
+  const useObj =
+    useObjectChannel !== undefined ? useObjectChannel : needsObjectChannel(state, file);
   const url = getAssetUrl(file);
-  const canReuseCodexPetDocument = useObj
-    && options.forceDocumentReload !== true
-    && currentDisplayedAssetUrl
-    && getAssetDirectoryUrl(currentDisplayedAssetUrl) === getAssetDirectoryUrl(url)
-    && applyCodexPetVisualToObject(clawdEl, file, {
+  const canReuseCodexPetDocument =
+    useObj &&
+    options.forceDocumentReload !== true &&
+    currentDisplayedAssetUrl &&
+    getAssetDirectoryUrl(currentDisplayedAssetUrl) === getAssetDirectoryUrl(url) &&
+    applyCodexPetVisualToObject(clawdEl, file, {
       direction: isDragReacting && currentDragSvg === file ? currentDragDirection : null,
       restart: true,
       warn: true,
@@ -2809,7 +2888,11 @@ function swapToFile(file, state, useObjectChannel, options = {}) {
       if (deferSwapUntilAccessorySettles(file, commitState, next, swap)) return;
       if (swapToken === activeSwapToken) clearSwapVisibilityRescueTimer();
       const fadeInMs = (_transitions[file] && _transitions[file].in) || 0;
-      const fadeOutMs = (currentDisplayedSvg && _transitions[currentDisplayedSvg] && _transitions[currentDisplayedSvg].out) || 0;
+      const fadeOutMs =
+        (currentDisplayedSvg &&
+          _transitions[currentDisplayedSvg] &&
+          _transitions[currentDisplayedSvg].out) ||
+        0;
 
       if (fadeInMs > 0) {
         next.style.transition = `opacity ${fadeInMs}ms ease-in`;
@@ -2852,7 +2935,10 @@ function swapToFile(file, state, useObjectChannel, options = {}) {
       }
       if (miniLeftFlip) applyGlyphFlipCompensation(next);
       if (shouldUseCloudlingPointerBridge(currentState, file) && lastCloudlingPointerPayload) {
-        callCloudlingPointerBridge(next, getDisplayedCloudlingPointerPayload(lastCloudlingPointerPayload));
+        callCloudlingPointerBridge(
+          next,
+          getDisplayedCloudlingPointerPayload(lastCloudlingPointerPayload)
+        );
       }
       scheduleLowPowerIdlePause();
       finishSwapReady();
@@ -2868,11 +2954,15 @@ function swapToFile(file, state, useObjectChannel, options = {}) {
         pendingSvgFile = null;
         pendingAssetUrl = null;
       }
-      if (!pendingNext && forceImageChannelReload(file, retryState, allowImageFallback, {
-        visualRequest: retryRequest,
-        onReady: options.onReady,
-        onError: options.onError,
-      })) return;
+      if (
+        !pendingNext &&
+        forceImageChannelReload(file, retryState, allowImageFallback, {
+          visualRequest: retryRequest,
+          onReady: options.onReady,
+          onError: options.onError,
+        })
+      )
+        return;
       finishSwapError(reason);
       notifyVisualSettlement(retryRequest, "failed", {
         actualFile: currentDisplayedSvg || null,
@@ -2931,7 +3021,11 @@ function swapToFile(file, state, useObjectChannel, options = {}) {
       }
       if (swapToken === activeSwapToken) clearSwapVisibilityRescueTimer();
       const fadeInMs = (_transitions[file] && _transitions[file].in) || 0;
-      const fadeOutMs = (currentDisplayedSvg && _transitions[currentDisplayedSvg] && _transitions[currentDisplayedSvg].out) || 0;
+      const fadeOutMs =
+        (currentDisplayedSvg &&
+          _transitions[currentDisplayedSvg] &&
+          _transitions[currentDisplayedSvg].out) ||
+        0;
 
       if (fadeInMs > 0) {
         next.style.transition = `opacity ${fadeInMs}ms ease-in`;
@@ -3015,7 +3109,9 @@ function swapToFile(file, state, useObjectChannel, options = {}) {
 function renderStateFile(requestOrState, legacySvg) {
   const visualRequest = normalizeVisualRequest(requestOrState);
   if (requestOrState && typeof requestOrState === "object" && !visualRequest) {
-    try { console.warn("Clawd: ignored malformed visual request"); } catch {}
+    try {
+      console.warn("Clawd: ignored malformed visual request");
+    } catch {}
     return;
   }
   const state = visualRequest ? visualRequest.displayState : requestOrState;
@@ -3046,16 +3142,20 @@ function renderStateFile(requestOrState, legacySvg) {
   // Dedup only when the same file resolves to the same asset URL. Imported
   // Codex Pet themes reuse filenames, so filename-only dedup can keep showing
   // the previous theme until a drag/click forces a different animation.
+  // biome-ignore format: exact source-text assertion in test/renderer-low-power.test.js
   const desiredObjectChannel = lowPowerStaticImageOverride ? false : needsObjectChannel(state, effectiveSvg);
   const desiredAssetUrl = getAssetUrl(effectiveSvg);
-  const alreadyDisplayed = clawdEl && clawdEl.isConnected
-    && currentDisplayedSvg === effectiveSvg
-    && currentDisplayedAssetUrl === desiredAssetUrl;
-  const displayedChannelMatches = !alreadyDisplayed || ((clawdEl.tagName === "OBJECT") === desiredObjectChannel);
-  const alreadyPending = pendingSvgFile === effectiveSvg
-    && pendingNext
-    && pendingAssetUrl === desiredAssetUrl;
-  const pendingChannelMatches = !alreadyPending || ((pendingNext.tagName === "OBJECT") === desiredObjectChannel);
+  const alreadyDisplayed =
+    clawdEl &&
+    clawdEl.isConnected &&
+    currentDisplayedSvg === effectiveSvg &&
+    currentDisplayedAssetUrl === desiredAssetUrl;
+  const displayedChannelMatches =
+    !alreadyDisplayed || (clawdEl.tagName === "OBJECT") === desiredObjectChannel;
+  const alreadyPending =
+    pendingSvgFile === effectiveSvg && pendingNext && pendingAssetUrl === desiredAssetUrl;
+  const pendingChannelMatches =
+    !alreadyPending || (pendingNext.tagName === "OBJECT") === desiredObjectChannel;
 
   if (alreadyPending && !pendingChannelMatches) {
     cancelPendingSwap("channel-mismatch", { retainedRequest: visualRequest });
@@ -3066,18 +3166,20 @@ function renderStateFile(requestOrState, legacySvg) {
   // before acknowledging the displayed request; otherwise its later load
   // event can overwrite the visual after the `already-displayed` ACK.
   if (
-    alreadyDisplayed
-    && displayedChannelMatches
-    && pendingNext
-    && !(alreadyPending && pendingChannelMatches)
+    alreadyDisplayed &&
+    displayedChannelMatches &&
+    pendingNext &&
+    !(alreadyPending && pendingChannelMatches)
   ) {
     cancelPendingSwap("superseded");
   }
 
   // A new cue can intentionally replay the same file (compaction completion
   // after PreCompact). Give it a fresh timeline and normal settlement ACK.
-  if (!visualRequest?.restartAnimation
-    && ((alreadyDisplayed && displayedChannelMatches) || (alreadyPending && pendingChannelMatches))) {
+  if (
+    !visualRequest?.restartAnimation &&
+    ((alreadyDisplayed && displayedChannelMatches) || (alreadyPending && pendingChannelMatches))
+  ) {
     // Same file, no swap — but the flip is state-dependent (mini flip vs roam
     // heading), so re-apply it for the incoming state. E.g. a leftward roam
     // entering mini pre-entry reuses the same crabwalk asset; without this the
@@ -3110,13 +3212,15 @@ function renderStateFile(requestOrState, legacySvg) {
     currentIdleSvg = effectiveSvg;
     if (alreadyDisplayed) {
       const channel = clawdEl.tagName === "OBJECT" ? "object" : "img";
-      notifyVisualSettlement(visualRequest, effectiveSvg === visualRequest?.file
-        ? "already-displayed"
-        : "fallback", {
-        actualFile: effectiveSvg,
-        channel,
-        verified: true,
-      });
+      notifyVisualSettlement(
+        visualRequest,
+        effectiveSvg === visualRequest?.file ? "already-displayed" : "fallback",
+        {
+          actualFile: effectiveSvg,
+          channel,
+          verified: true,
+        }
+      );
     }
     return;
   }
@@ -3231,8 +3335,9 @@ function _getLayerTarget(layer, rawDx, rawDy) {
 
 function _layerNeedsAnimation(layer, rawDx, rawDy) {
   const [tx, ty] = _getLayerTarget(layer, rawDx, rawDy);
-  return Math.abs(layer.x - tx) >= LAYER_SETTLE_EPSILON
-    || Math.abs(layer.y - ty) >= LAYER_SETTLE_EPSILON;
+  return (
+    Math.abs(layer.x - tx) >= LAYER_SETTLE_EPSILON || Math.abs(layer.y - ty) >= LAYER_SETTLE_EPSILON
+  );
 }
 
 /**
@@ -3278,7 +3383,11 @@ function _initLayeredTracking(svgDoc) {
 
   _layerTargetDx = lastEyeDx;
   _layerTargetDy = lastEyeDy;
-  if (Object.values(_trackingLayers).some(layer => _layerNeedsAnimation(layer, _layerTargetDx, _layerTargetDy))) {
+  if (
+    Object.values(_trackingLayers).some((layer) =>
+      _layerNeedsAnimation(layer, _layerTargetDx, _layerTargetDy)
+    )
+  ) {
     _startLayerAnimLoop();
   }
 }
@@ -3290,7 +3399,11 @@ function _startLayerAnimLoop() {
   if (_layerAnimFrame) return; // already running
 
   function tick() {
-    if (!_trackingLayers) { _layerAnimFrame = null; return; }
+    if (!_trackingLayers) {
+      _layerAnimFrame = null;
+      return;
+    }
+    // biome-ignore format: exact source-text assertion in test/renderer-low-power.test.js
     if (shouldSuppressPassiveTrackingForLowPower()) { _layerAnimFrame = null; return; }
 
     const rawDx = _layerTargetDx;
@@ -3381,7 +3494,8 @@ function attachEyeTracking(objectEl) {
     try {
       const svgDoc = objectEl.contentDocument;
       if (!svgDoc) {
-        if (attempt < EYE_ATTACH_MAX_ATTEMPTS) setTimeout(() => tryAttach(attempt + 1), EYE_ATTACH_RETRY_MS);
+        if (attempt < EYE_ATTACH_MAX_ATTEMPTS)
+          setTimeout(() => tryAttach(attempt + 1), EYE_ATTACH_RETRY_MS);
         return;
       }
 
@@ -3441,9 +3555,11 @@ function isEyeTrackingReady() {
   if (_trackingLayers && _layeredTrackingObj === clawdEl) {
     return _layeredTrackingDocument === currentDocument;
   }
-  return !!(eyeTarget
-    && eyeTarget.ownerDocument === currentDocument
-    && eyeTarget.ownerDocument.defaultView);
+  return !!(
+    eyeTarget &&
+    eyeTarget.ownerDocument === currentDocument &&
+    eyeTarget.ownerDocument.defaultView
+  );
 }
 
 function waitForWakeEyeTrackingReady(callback, attempt = 0) {
@@ -3503,11 +3619,8 @@ function recoverFromSystemWake(payload) {
   scheduleLowPowerIdlePause();
 
   const needsEyes = tracksEyesForFile(currentState, currentDisplayedSvg);
-  const shouldReloadEyeObject = lowPowerIdleMode
-    && needsEyes
-    && clawdEl
-    && clawdEl.tagName === "OBJECT"
-    && currentDisplayedSvg;
+  const shouldReloadEyeObject =
+    lowPowerIdleMode && needsEyes && clawdEl && clawdEl.tagName === "OBJECT" && currentDisplayedSvg;
 
   if (shouldReloadEyeObject) {
     const wakeContext = {
@@ -3522,9 +3635,10 @@ function recoverFromSystemWake(payload) {
     const finishWakeEyeObjectReload = (objectEl) => {
       waitForWakeEyeTrackingReady((eyeTrackingReady) => {
         if (pendingSystemWakeId !== wakeContext.id) return;
-        const stillCurrentWakeObject = clawdEl === objectEl
-          && currentDisplayedSvg === wakeContext.wakeSvg
-          && currentState === wakeContext.wakeState;
+        const stillCurrentWakeObject =
+          clawdEl === objectEl &&
+          currentDisplayedSvg === wakeContext.wakeSvg &&
+          currentState === wakeContext.wakeState;
         const ready = stillCurrentWakeObject && eyeTrackingReady;
         finishSystemWake({
           id: wakeContext.id,
@@ -3569,7 +3683,10 @@ function recoverFromSystemWake(payload) {
         onReady: finishWakeEyeObjectReload,
         onError: (reason) => {
           if (pendingSystemWakeId !== wakeContext.id) return;
-          if (reason === "object-document-unavailable" && reloadAttempt < WAKE_OBJECT_RELOAD_RETRIES) {
+          if (
+            reason === "object-document-unavailable" &&
+            reloadAttempt < WAKE_OBJECT_RELOAD_RETRIES
+          ) {
             reloadWakeObject(reloadAttempt + 1);
             return;
           }
@@ -3607,7 +3724,10 @@ function recoverFromSystemWake(payload) {
 
 function scheduleDisplayScaleReload() {
   if (displayScaleReloadTimer) clearTimeout(displayScaleReloadTimer);
-  displayScaleReloadTimer = setTimeout(reloadSvgDocumentForDisplayScale, DISPLAY_SCALE_RELOAD_DEBOUNCE_MS);
+  displayScaleReloadTimer = setTimeout(
+    reloadSvgDocumentForDisplayScale,
+    DISPLAY_SCALE_RELOAD_DEBOUNCE_MS
+  );
 }
 
 function reloadSvgDocumentForDisplayScale() {
@@ -3619,11 +3739,18 @@ function reloadSvgDocumentForDisplayScale() {
     return;
   }
   const file = currentDisplayedSvg;
-  if (!_discreteSampling.has(file) || !clawdEl || clawdEl.tagName !== "OBJECT" || !clawdEl.isConnected) return;
+  if (
+    !_discreteSampling.has(file) ||
+    !clawdEl ||
+    clawdEl.tagName !== "OBJECT" ||
+    !clawdEl.isConnected
+  )
+    return;
   const scale = window.devicePixelRatio;
   try {
     const svgDoc = clawdEl.contentDocument;
-    if (!svgDoc || displayScaleZoomByDocument.get(svgDoc) === (scale === 1 ? undefined : 1 / scale)) return;
+    if (!svgDoc || displayScaleZoomByDocument.get(svgDoc) === (scale === 1 ? undefined : 1 / scale))
+      return;
   } catch {
     return;
   }
@@ -3641,8 +3768,13 @@ function reloadSvgDocumentForDisplayScale() {
         scheduleDisplayScaleReload();
         return;
       }
-      if (clawdEl && clawdEl.tagName === "OBJECT" && clawdEl.isConnected
-        && tracksEyesForFile(currentDisplayedState, currentDisplayedSvg)) attachEyeTracking(clawdEl);
+      if (
+        clawdEl &&
+        clawdEl.tagName === "OBJECT" &&
+        clawdEl.isConnected &&
+        tracksEyesForFile(currentDisplayedState, currentDisplayedSvg)
+      )
+        attachEyeTracking(clawdEl);
     },
   });
 }
@@ -3650,10 +3782,14 @@ function reloadSvgDocumentForDisplayScale() {
 function watchDisplayScale() {
   if (typeof window.matchMedia !== "function") return;
   // The query only describes the scale it was built for, so rebuild it each time.
-  window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener("change", () => {
-    scheduleDisplayScaleReload();
-    watchDisplayScale();
-  }, { once: true });
+  window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener(
+    "change",
+    () => {
+      scheduleDisplayScaleReload();
+      watchDisplayScale();
+    },
+    { once: true }
+  );
 }
 
 window.electronAPI.onEyeMove((dx, dy) => {
@@ -3670,8 +3806,13 @@ window.electronAPI.onEyeMove((dx, dy) => {
 
   if ((eyeTarget || _trackingLayers) && !isEyeTrackingReady()) {
     detachEyeTracking();
-    if (clawdEl && clawdEl.isConnected && clawdEl.tagName === "OBJECT"
-      && tracksEyesForFile(currentState, currentDisplayedSvg)) attachEyeTracking(clawdEl);
+    if (
+      clawdEl &&
+      clawdEl.isConnected &&
+      clawdEl.tagName === "OBJECT" &&
+      tracksEyesForFile(currentState, currentDisplayedSvg)
+    )
+      attachEyeTracking(clawdEl);
     return;
   }
 
@@ -3729,7 +3870,9 @@ function reportSoundPlaybackError(phase, err) {
     window.electronAPI.reportSoundPlaybackError({ phase, message });
     return;
   }
-  try { console.warn(`Clawd sound ${phase} failed:`, message); } catch {}
+  try {
+    console.warn(`Clawd sound ${phase} failed:`, message);
+  } catch {}
 }
 
 function cacheAudio(url) {
@@ -3742,7 +3885,9 @@ function cacheAudio(url) {
     _audioCache[url] = audio;
   }
   if (created) {
-    try { audio.load(); } catch {}
+    try {
+      audio.load();
+    } catch {}
   }
   return audio;
 }
@@ -3750,7 +3895,9 @@ function cacheAudio(url) {
 function normalizeSoundUrls(payload) {
   const raw = Array.isArray(payload)
     ? payload
-    : (payload && Array.isArray(payload.urls) ? payload.urls : []);
+    : payload && Array.isArray(payload.urls)
+      ? payload.urls
+      : [];
   return raw.filter((url) => typeof url === "string" && url);
 }
 
@@ -3765,13 +3912,19 @@ function warmAudioOutput(url, { force = false } = {}) {
   const primer = new Audio(url);
   primer.preload = "auto";
   primer.volume = AUDIO_WARMUP_VOLUME;
-  return primer.play()
-    .then(() => new Promise((resolve) => {
-      setTimeout(() => {
-        try { primer.pause(); } catch {}
-        resolve();
-      }, AUDIO_WARMUP_DELAY_MS);
-    }))
+  return primer
+    .play()
+    .then(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => {
+            try {
+              primer.pause();
+            } catch {}
+            resolve();
+          }, AUDIO_WARMUP_DELAY_MS);
+        })
+    )
     .catch((err) => {
       reportSoundPlaybackError("warmup", err);
     });
@@ -3780,15 +3933,17 @@ function warmAudioOutput(url, { force = false } = {}) {
 if (window.electronAPI && typeof window.electronAPI.onPreloadSounds === "function") {
   window.electronAPI.onPreloadSounds((payload) => {
     const urls = normalizeSoundUrls(payload);
+    // biome-ignore lint/suspicious/useIterableCallbackReturn: pre-existing
     urls.forEach((url) => cacheAudio(url));
   });
 }
 
 window.electronAPI.onPlaySound((payload) => {
   const url = typeof payload === "string" ? payload : payload && payload.url;
-  const volume = typeof payload === "object" && payload && typeof payload.volume === "number"
-    ? Math.max(0, Math.min(1, payload.volume))
-    : 1;
+  const volume =
+    typeof payload === "object" && payload && typeof payload.volume === "number"
+      ? Math.max(0, Math.min(1, payload.volume))
+      : 1;
   if (!url) return;
   // Preview URLs carry a `_t=` cache-buster so every click is a fresh URL;
   // caching them would grow the map unboundedly (one entry per preview click)
@@ -3817,6 +3972,7 @@ window.electronAPI.onWakeFromDoze(() => {
     try {
       const eyes = clawdEl.contentDocument.getElementById(_eyeIds.dozeEyes || "eyes-doze");
       if (eyes) eyes.style.transform = "scaleY(1)";
+      // biome-ignore lint/correctness/noUnusedVariables: pre-existing
     } catch (e) {}
   }
 });

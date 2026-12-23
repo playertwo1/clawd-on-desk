@@ -22,7 +22,7 @@ function fakeFs({ dirs = [], files = [], contents = null } = {}) {
   // skips the source scan when readFileSync is absent.
   if (contents) {
     impl.readFileSync = (entry) => {
-      if (Object.prototype.hasOwnProperty.call(contents, entry)) return contents[entry];
+      if (Object.hasOwn(contents, entry)) return contents[entry];
       const err = new Error("missing");
       err.code = "ENOENT";
       throw err;
@@ -33,10 +33,10 @@ function fakeFs({ dirs = [], files = [], contents = null } = {}) {
 
 describe("validateOpencodeEntry", () => {
   it("rejects relative entries", () => {
-    assert.deepStrictEqual(
-      validateOpencodeEntry("plugins/opencode-plugin"),
-      { ok: false, reason: "not-absolute" }
-    );
+    assert.deepStrictEqual(validateOpencodeEntry("plugins/opencode-plugin"), {
+      ok: false,
+      reason: "not-absolute",
+    });
   });
 
   it("reports missing plugin directories", () => {
@@ -48,18 +48,18 @@ describe("validateOpencodeEntry", () => {
 
   it("reports entries that are not directories", () => {
     const entry = "/opt/clawd/hooks/opencode-plugin";
-    assert.deepStrictEqual(
-      validateOpencodeEntry(entry, { fs: fakeFs({ files: [entry] }) }),
-      { ok: false, reason: "not-a-directory" }
-    );
+    assert.deepStrictEqual(validateOpencodeEntry(entry, { fs: fakeFs({ files: [entry] }) }), {
+      ok: false,
+      reason: "not-a-directory",
+    });
   });
 
   it("reports missing index.mjs", () => {
     const entry = "/opt/clawd/hooks/opencode-plugin";
-    assert.deepStrictEqual(
-      validateOpencodeEntry(entry, { fs: fakeFs({ dirs: [entry] }) }),
-      { ok: false, reason: "index-mjs-missing" }
-    );
+    assert.deepStrictEqual(validateOpencodeEntry(entry, { fs: fakeFs({ dirs: [entry] }) }), {
+      ok: false,
+      reason: "index-mjs-missing",
+    });
   });
 
   // The thin entry's fixed shared-dependency closure (plan §3.4): the doctor
@@ -68,6 +68,9 @@ describe("validateOpencodeEntry", () => {
     return [
       path.join(entry, "..", "opencode-family-plugin", "core.mjs"),
       path.join(entry, "..", "opencode-family-plugin", "session-ids.mjs"),
+      path.join(entry, "..", "opencode-family-plugin", "runtime-transport.mjs"),
+      path.join(entry, "..", "opencode-family-plugin", "v1-factory.mjs"),
+      path.join(entry, "..", "opencode-family-plugin", "v2-factory.mjs"),
     ];
   }
 

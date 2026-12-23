@@ -48,7 +48,9 @@ function startChildKiroCrewLock(lockPath, { directory = false } = {}) {
         resolve(child);
       }
     });
-    child.stderr.on("data", (chunk) => { stderr += chunk.toString(); });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk.toString();
+    });
     child.once("error", (error) => {
       clearTimeout(timer);
       reject(error);
@@ -128,29 +130,45 @@ describe("KiroCrew hook installer", () => {
   it("recognizes only exact two-token Node bridge commands", () => {
     const owns = __test.isOwnedKiroCrewCommand;
     assert.strictEqual(owns('"/usr/local/bin/node" "/old/path/kirocrew-hook.js"'), true);
-    assert.strictEqual(owns('node /old/path/kirocrew-hook.js'), true);
+    assert.strictEqual(owns("node /old/path/kirocrew-hook.js"), true);
     for (const platform of ["darwin", "linux", "win32"]) {
       const command = __test.formatHookCommand(
         platform === "win32" ? "C:/Program Files/nodejs/node.exe" : "/usr/local/bin/node",
-        platform === "win32" ? "C:/Users/鹿鹿 User/hooks/kirocrew-hook.js" : "/Users/鹿鹿 User/hooks/kirocrew-hook.js",
+        platform === "win32"
+          ? "C:/Users/鹿鹿 User/hooks/kirocrew-hook.js"
+          : "/Users/鹿鹿 User/hooks/kirocrew-hook.js",
         platform
       );
-      assert.strictEqual(owns(command), true, `${platform} formatter output is recognized: ${command}`);
+      assert.strictEqual(
+        owns(command),
+        true,
+        `${platform} formatter output is recognized: ${command}`
+      );
     }
     assert.strictEqual(owns("node /user/kirocrew-hook.js.backup"), false);
     assert.strictEqual(owns("echo kirocrew-hook.js"), false);
     assert.strictEqual(owns("node /user/kirocrew-hook.js --extra"), false);
     assert.strictEqual(owns("node /user/kirocrew-hook.js && echo foreign"), false);
     assert.strictEqual(owns('"$(echo /usr/bin)/node" "/user/kirocrew-hook.js"'), false);
-    assert.strictEqual(owns('cmd /d /s /c ""%NODE_HOME%/node.exe" "C:/old/kirocrew-hook.js""'), false);
-    assert.strictEqual(owns('cmd /d /s /c ""C:/Program Files/node.exe" "C:/User&Other/kirocrew-hook.js""'), false);
+    assert.strictEqual(
+      owns('cmd /d /s /c ""%NODE_HOME%/node.exe" "C:/old/kirocrew-hook.js""'),
+      false
+    );
+    assert.strictEqual(
+      owns('cmd /d /s /c ""C:/Program Files/node.exe" "C:/User&Other/kirocrew-hook.js""'),
+      false
+    );
   });
 
   it("registers one hook per gateway event into hooks.json", () => {
     const { hooksPath } = makeTempCrewHome();
     fs.writeFileSync(hooksPath, JSON.stringify({ hooks: [] }));
 
-    const result = registerKiroCrewHooks({ hooksPath, nodeBin: "/usr/local/bin/node", silent: true });
+    const result = registerKiroCrewHooks({
+      hooksPath,
+      nodeBin: "/usr/local/bin/node",
+      silent: true,
+    });
     assert.strictEqual(result.added, KIROCREW_HOOK_EVENTS.length);
     assert.strictEqual(result.updated, 0);
     assert.strictEqual(result.gatewayRunning, false);
@@ -167,7 +185,11 @@ describe("KiroCrew hook installer", () => {
       assert.ok(typeof h.id === "string" && h.id.length > 0);
     }
     if (process.platform !== "win32") {
-      assert.strictEqual(fs.statSync(hooksPath).mode & 0o777, 0o600, "published hooks.json remains owner-only");
+      assert.strictEqual(
+        fs.statSync(hooksPath).mode & 0o777,
+        0o600,
+        "published hooks.json remains owner-only"
+      );
     }
   });
 
@@ -188,7 +210,11 @@ describe("KiroCrew hook installer", () => {
       silent: true,
     });
     const preserved = readJson(hooksPath);
-    assert.strictEqual(startup.updated, 1, "the command is still repaired while enabled=false is preserved");
+    assert.strictEqual(
+      startup.updated,
+      1,
+      "the command is still repaired while enabled=false is preserved"
+    );
     assert.ok(preserved.hooks.every((hook) => hook.enabled === false));
     assert.ok(preserved.hooks.every((hook) => hook.command.includes(__test.MARKER)));
 
@@ -200,7 +226,11 @@ describe("KiroCrew hook installer", () => {
     const { hooksPath } = makeTempCrewHome();
     const original = { webhooks: [{ name: "agent" }], extra: { keep: true } };
     fs.writeFileSync(hooksPath, JSON.stringify(original));
-    const result = registerKiroCrewHooks({ hooksPath, nodeBin: "/usr/local/bin/node", silent: true });
+    const result = registerKiroCrewHooks({
+      hooksPath,
+      nodeBin: "/usr/local/bin/node",
+      silent: true,
+    });
     assert.strictEqual(result.status, "ok");
     const store = readJson(hooksPath);
     assert.deepStrictEqual(store.webhooks, original.webhooks);
@@ -209,16 +239,26 @@ describe("KiroCrew hook installer", () => {
   });
 
   it("fails closed on malformed root/hooks shapes without changing bytes", () => {
-    for (const raw of ["[]", "null", "{\"hooks\":{}}", "{\"hooks\":null}", "{ nope"]) {
+    for (const raw of ["[]", "null", '{"hooks":{}}', '{"hooks":null}', "{ nope"]) {
       const { hooksPath } = makeTempCrewHome();
       fs.writeFileSync(hooksPath, raw);
-      const result = registerKiroCrewHooks({ hooksPath, nodeBin: "/usr/local/bin/node", silent: true });
+      const result = registerKiroCrewHooks({
+        hooksPath,
+        nodeBin: "/usr/local/bin/node",
+        silent: true,
+      });
       assert.strictEqual(result.status, "error", raw);
-      assert.strictEqual(fs.readFileSync(hooksPath, "utf8"), raw, "malformed store bytes remain untouched");
+      assert.strictEqual(
+        fs.readFileSync(hooksPath, "utf8"),
+        raw,
+        "malformed store bytes remain untouched"
+      );
     }
   });
 
-  it("refuses symlinked hooks.json without changing the target", { skip: process.platform === "win32" }, () => {
+  it("refuses symlinked hooks.json without changing the target", {
+    skip: process.platform === "win32",
+  }, () => {
     const { crewDir, hooksPath } = makeTempCrewHome();
     const target = path.join(crewDir, "user-hooks.json");
     const before = '{"hooks":[],"foreign":true}\n';
@@ -226,7 +266,11 @@ describe("KiroCrew hook installer", () => {
     fs.symlinkSync(target, hooksPath);
     const originalMode = fs.statSync(target).mode & 0o777;
 
-    const result = registerKiroCrewHooks({ hooksPath, nodeBin: "/usr/local/bin/node", silent: true });
+    const result = registerKiroCrewHooks({
+      hooksPath,
+      nodeBin: "/usr/local/bin/node",
+      silent: true,
+    });
     assert.strictEqual(result.status, "error");
     assert.strictEqual(fs.lstatSync(hooksPath).isSymbolicLink(), true);
     assert.strictEqual(fs.readFileSync(target, "utf8"), before);
@@ -235,12 +279,21 @@ describe("KiroCrew hook installer", () => {
 
   it("removes the obsolete owned PreToolUse entry while preserving foreign entries", () => {
     const { hooksPath } = makeTempCrewHome();
-    fs.writeFileSync(hooksPath, JSON.stringify({ hooks: [
-      { event: "PreToolUse", command: '"/node" "/old/kirocrew-hook.js"' },
-      { event: "PreToolUse", command: "echo foreign", name: "user" },
-      { event: "PreToolUse", command: "node /user/kirocrew-hook.js.backup", id: "suffix" },
-    ] }));
-    const result = registerKiroCrewHooks({ hooksPath, nodeBin: "/usr/local/bin/node", silent: true });
+    fs.writeFileSync(
+      hooksPath,
+      JSON.stringify({
+        hooks: [
+          { event: "PreToolUse", command: '"/node" "/old/kirocrew-hook.js"' },
+          { event: "PreToolUse", command: "echo foreign", name: "user" },
+          { event: "PreToolUse", command: "node /user/kirocrew-hook.js.backup", id: "suffix" },
+        ],
+      })
+    );
+    const result = registerKiroCrewHooks({
+      hooksPath,
+      nodeBin: "/usr/local/bin/node",
+      silent: true,
+    });
     assert.strictEqual(result.status, "ok");
     assert.strictEqual(result.removedObsolete, 1);
     const hooks = readJson(hooksPath).hooks;
@@ -250,7 +303,11 @@ describe("KiroCrew hook installer", () => {
       { event: "PreToolUse", command: "node /user/kirocrew-hook.js.backup", id: "suffix" },
       "a marker suffix is not proof of ownership"
     );
-    assert.ok(!hooks.some((hook) => hook.event === "PreToolUse" && __test.isOwnedKiroCrewCommand(hook.command)));
+    assert.ok(
+      !hooks.some(
+        (hook) => hook.event === "PreToolUse" && __test.isOwnedKiroCrewCommand(hook.command)
+      )
+    );
   });
 
   it("preserves marker-like foreign commands during install and uninstall", () => {
@@ -258,16 +315,27 @@ describe("KiroCrew hook installer", () => {
     const foreign = [
       { id: "suffix", event: "PreToolUse", command: "node /user/kirocrew-hook.js.backup" },
       { id: "echo", event: "Stop", command: "echo kirocrew-hook.js" },
-      { id: "composed", event: "AgentSpawn", command: "node /user/kirocrew-hook.js && echo foreign" },
+      {
+        id: "composed",
+        event: "AgentSpawn",
+        command: "node /user/kirocrew-hook.js && echo foreign",
+      },
     ];
     fs.writeFileSync(hooksPath, JSON.stringify({ hooks: foreign }));
 
-    const installed = registerKiroCrewHooks({ hooksPath, nodeBin: "/usr/local/bin/node", silent: true });
+    const installed = registerKiroCrewHooks({
+      hooksPath,
+      nodeBin: "/usr/local/bin/node",
+      silent: true,
+    });
     assert.strictEqual(installed.status, "ok");
     assert.strictEqual(installed.added, KIROCREW_HOOK_EVENTS.length);
     let hooks = readJson(hooksPath).hooks;
     for (const original of foreign) {
-      assert.deepStrictEqual(hooks.find((entry) => entry.id === original.id), original);
+      assert.deepStrictEqual(
+        hooks.find((entry) => entry.id === original.id),
+        original
+      );
     }
 
     const removed = unregisterKiroCrewHooks({ hooksPath, silent: true });
@@ -281,7 +349,11 @@ describe("KiroCrew hook installer", () => {
     const { hooksPath } = makeTempCrewHome();
     fs.writeFileSync(hooksPath, JSON.stringify({ hooks: [] }));
     registerKiroCrewHooks({ hooksPath, nodeBin: "/usr/local/bin/node", silent: true });
-    const second = registerKiroCrewHooks({ hooksPath, nodeBin: "/usr/local/bin/node", silent: true });
+    const second = registerKiroCrewHooks({
+      hooksPath,
+      nodeBin: "/usr/local/bin/node",
+      silent: true,
+    });
     assert.strictEqual(second.added, 0);
     assert.strictEqual(second.updated, 0);
     assert.strictEqual(second.skipped, KIROCREW_HOOK_EVENTS.length);
@@ -291,12 +363,19 @@ describe("KiroCrew hook installer", () => {
   it("tightens permissions on an already-current store without losing unknown keys", () => {
     const { hooksPath } = makeTempCrewHome();
     const command = __test.formatHookCommand("/usr/local/bin/node", __test.getHookScriptPath());
-    fs.writeFileSync(hooksPath, JSON.stringify({
-      hooks: KIROCREW_HOOK_EVENTS.map((event) => __test.makeHookEntry(event, command)),
-      gatewayOptions: { preserve: true },
-    }));
+    fs.writeFileSync(
+      hooksPath,
+      JSON.stringify({
+        hooks: KIROCREW_HOOK_EVENTS.map((event) => __test.makeHookEntry(event, command)),
+        gatewayOptions: { preserve: true },
+      })
+    );
     if (process.platform !== "win32") fs.chmodSync(hooksPath, 0o644);
-    const result = registerKiroCrewHooks({ hooksPath, nodeBin: "/usr/local/bin/node", silent: true });
+    const result = registerKiroCrewHooks({
+      hooksPath,
+      nodeBin: "/usr/local/bin/node",
+      silent: true,
+    });
     assert.strictEqual(result.status, "ok");
     assert.strictEqual(result.skipped, KIROCREW_HOOK_EVENTS.length);
     if (process.platform !== "win32") {
@@ -315,7 +394,11 @@ describe("KiroCrew hook installer", () => {
     stop.command = "node /old/path/kirocrew-hook.js";
     fs.writeFileSync(hooksPath, JSON.stringify(store));
 
-    const result = registerKiroCrewHooks({ hooksPath, nodeBin: "/usr/local/bin/node", silent: true });
+    const result = registerKiroCrewHooks({
+      hooksPath,
+      nodeBin: "/usr/local/bin/node",
+      silent: true,
+    });
     assert.strictEqual(result.updated, 1);
     assert.strictEqual(result.added, 0);
     assert.strictEqual(readJson(hooksPath).hooks.length, KIROCREW_HOOK_EVENTS.length);
@@ -337,7 +420,10 @@ describe("KiroCrew hook installer", () => {
     const after = readJson(hooksPath).hooks.find((h) => h.event === "Stop").command;
     assert.strictEqual(after, original, "existing command preserved");
     for (const h of readJson(hooksPath).hooks) {
-      assert.ok(!/(^|["\s])node(["\s]|$)/.test(h.command) || h.command.includes("/"), "no bare node");
+      assert.ok(
+        !/(^|["\s])node(["\s]|$)/.test(h.command) || h.command.includes("/"),
+        "no bare node"
+      );
     }
   });
 
@@ -375,7 +461,9 @@ describe("KiroCrew hook installer", () => {
     fs.writeFileSync(
       hooksPath,
       JSON.stringify({
-        hooks: [{ id: "user0001", name: "my hook", event: "Stop", command: "echo hi", enabled: true }],
+        hooks: [
+          { id: "user0001", name: "my hook", event: "Stop", command: "echo hi", enabled: true },
+        ],
       })
     );
     registerKiroCrewHooks({ hooksPath, nodeBin: "/usr/local/bin/node", silent: true });
@@ -404,12 +492,20 @@ describe("KiroCrew hook installer", () => {
     // A live PID: this very test process is guaranteed alive.
     fs.writeFileSync(path.join(crewDir, "gateway.lock"), String(process.pid));
 
-    const result = registerKiroCrewHooks({ hooksPath, nodeBin: "/usr/local/bin/node", silent: true });
+    const result = registerKiroCrewHooks({
+      hooksPath,
+      nodeBin: "/usr/local/bin/node",
+      silent: true,
+    });
     assert.strictEqual(result.added, 0);
     assert.strictEqual(result.gatewayRunning, true);
     assert.strictEqual(result.blocked, "gateway-running");
     assert.strictEqual(result.status, "error");
-    assert.strictEqual(readJson(hooksPath).hooks.length, 0, "nothing written under a running gateway");
+    assert.strictEqual(
+      readJson(hooksPath).hooks.length,
+      0,
+      "nothing written under a running gateway"
+    );
 
     const un = unregisterKiroCrewHooks({ hooksPath, silent: true });
     assert.strictEqual(un.gatewayRunning, true);
@@ -432,7 +528,11 @@ describe("KiroCrew hook installer", () => {
     fs.writeFileSync(hooksPath, before);
     const child = await startChildKiroCrewLock(`${hooksPath}.lock`);
     try {
-      const result = registerKiroCrewHooks({ hooksPath, nodeBin: "/usr/local/bin/node", silent: true });
+      const result = registerKiroCrewHooks({
+        hooksPath,
+        nodeBin: "/usr/local/bin/node",
+        silent: true,
+      });
       assert.strictEqual(result.status, "error");
       assert.strictEqual(result.blocked, "locked");
       assert.strictEqual(fs.readFileSync(hooksPath, "utf8"), before);
@@ -454,7 +554,11 @@ describe("KiroCrew hook installer", () => {
     fs.writeFileSync(gatewayLockPath, "");
     const child = await startChildKiroCrewLock(gatewayLockPath);
     try {
-      const result = registerKiroCrewHooks({ hooksPath, nodeBin: "/usr/local/bin/node", silent: true });
+      const result = registerKiroCrewHooks({
+        hooksPath,
+        nodeBin: "/usr/local/bin/node",
+        silent: true,
+      });
       assert.strictEqual(result.status, "error");
       assert.strictEqual(result.blocked, "gateway-running");
       assert.strictEqual(result.gatewayRunning, true);
@@ -468,13 +572,19 @@ describe("KiroCrew hook installer", () => {
     }
   });
 
-  it("respects another process holding the upstream POSIX KiroCrew-home directory lock", { skip: process.platform === "win32" }, async () => {
+  it("respects another process holding the upstream POSIX KiroCrew-home directory lock", {
+    skip: process.platform === "win32",
+  }, async () => {
     const { crewDir, hooksPath } = makeTempCrewHome();
     const before = '{"hooks":[],"foreign":true}\n';
     fs.writeFileSync(hooksPath, before);
     const child = await startChildKiroCrewLock(crewDir, { directory: true });
     try {
-      const result = registerKiroCrewHooks({ hooksPath, nodeBin: "/usr/local/bin/node", silent: true });
+      const result = registerKiroCrewHooks({
+        hooksPath,
+        nodeBin: "/usr/local/bin/node",
+        silent: true,
+      });
       assert.strictEqual(result.status, "error");
       assert.strictEqual(result.blocked, "gateway-running");
       assert.strictEqual(fs.readFileSync(hooksPath, "utf8"), before);
@@ -490,7 +600,11 @@ describe("KiroCrew hook installer", () => {
     // certainly dead so kill(pid,0) throws ESRCH → gateway considered down.
     fs.writeFileSync(path.join(crewDir, "gateway.lock"), "2147483646");
 
-    const result = registerKiroCrewHooks({ hooksPath, nodeBin: "/usr/local/bin/node", silent: true });
+    const result = registerKiroCrewHooks({
+      hooksPath,
+      nodeBin: "/usr/local/bin/node",
+      silent: true,
+    });
     assert.strictEqual(result.gatewayRunning, false);
     assert.strictEqual(result.added, KIROCREW_HOOK_EVENTS.length);
   });
@@ -500,7 +614,12 @@ describe("KiroCrew hook installer", () => {
     fs.writeFileSync(hooksPath, JSON.stringify({ hooks: [] }));
     fs.writeFileSync(path.join(crewDir, "gateway.lock"), String(process.pid));
 
-    const result = registerKiroCrewHooks({ hooksPath, nodeBin: "/usr/local/bin/node", silent: true, force: true });
+    const result = registerKiroCrewHooks({
+      hooksPath,
+      nodeBin: "/usr/local/bin/node",
+      silent: true,
+      force: true,
+    });
     assert.strictEqual(result.added, KIROCREW_HOOK_EVENTS.length);
   });
 });
@@ -514,14 +633,17 @@ describe("KiroCrew hook bridge", () => {
     tempDirs.push(root);
     const capturePath = path.join(root, "payload.json");
     const preloadPath = path.join(root, "capture.js");
-    fs.writeFileSync(preloadPath, [
-      'const fs = require("fs");',
-      `const config = require(${JSON.stringify(SERVER_CONFIG)});`,
-      'config.postStateToRunningServer = (body, options, callback) => {',
-      '  fs.writeFileSync(process.env.KIROCREW_TEST_CAPTURE, body, "utf8");',
-      '  callback();',
-      '};',
-    ].join("\n"));
+    fs.writeFileSync(
+      preloadPath,
+      [
+        'const fs = require("fs");',
+        `const config = require(${JSON.stringify(SERVER_CONFIG)});`,
+        "config.postStateToRunningServer = (body, options, callback) => {",
+        '  fs.writeFileSync(process.env.KIROCREW_TEST_CAPTURE, body, "utf8");',
+        "  callback();",
+        "};",
+      ].join("\n")
+    );
     const env = {
       PATH: process.env.PATH || "",
       HOME: root,
@@ -544,12 +666,20 @@ describe("KiroCrew hook bridge", () => {
   }
 
   it("posts a mapped event through the isolated capture transport without project cwd", () => {
-    const run = runBridge("PostToolUse", JSON.stringify({
-      hook_event_name: "PostToolUse", session_key: "session-a", cwd: "/gateway/root",
-    }));
+    const run = runBridge(
+      "PostToolUse",
+      JSON.stringify({
+        hook_event_name: "PostToolUse",
+        session_key: "session-a",
+        cwd: "/gateway/root",
+      })
+    );
     assert.strictEqual(run.status, 0);
     assert.deepStrictEqual(JSON.parse(fs.readFileSync(run.capturePath, "utf8")), {
-      state: "working", session_id: "session-a", event: "PostToolUse", agent_id: "kirocrew",
+      state: "working",
+      session_id: "session-a",
+      event: "PostToolUse",
+      agent_id: "kirocrew",
     });
   });
 
@@ -569,7 +699,10 @@ describe("KiroCrew hook bridge", () => {
     const run = runBridge("Stop", "not json");
     assert.strictEqual(run.status, 0);
     assert.deepStrictEqual(JSON.parse(fs.readFileSync(run.capturePath, "utf8")), {
-      state: "attention", session_id: "default", event: "Stop", agent_id: "kirocrew",
+      state: "attention",
+      session_id: "default",
+      event: "Stop",
+      agent_id: "kirocrew",
     });
   });
 });
@@ -582,7 +715,10 @@ describe("KiroCrew bridge session + host attribution", () => {
   const resolveSessionId = require("../hooks/kirocrew-hook-session");
 
   it("prefers session_key, then parent_session_key, then session_id", () => {
-    assert.strictEqual(resolveSessionId({ session_key: "A", parent_session_key: "B", session_id: "C" }), "A");
+    assert.strictEqual(
+      resolveSessionId({ session_key: "A", parent_session_key: "B", session_id: "C" }),
+      "A"
+    );
     assert.strictEqual(resolveSessionId({ parent_session_key: "B", session_id: "C" }), "B");
     assert.strictEqual(resolveSessionId({ session_id: "C" }), "C");
     assert.strictEqual(resolveSessionId({}), "default");
@@ -595,12 +731,20 @@ describe("KiroCrew bridge session + host attribution", () => {
   it("drops explicit subagent events but keeps parent-only main-chat events", () => {
     for (const eventName of ["PostToolUse", "Stop", "UserPromptSubmit"]) {
       assert.strictEqual(
-        buildKiroCrewHookPayload({ hook_event_name: eventName, parent_session_key: "parent", subagent_id: "child" }),
-        null,
+        buildKiroCrewHookPayload({
+          hook_event_name: eventName,
+          parent_session_key: "parent",
+          subagent_id: "child",
+        }),
+        null
       );
       assert.strictEqual(
-        buildKiroCrewHookPayload({ hook_event_name: eventName, parent_session_key: "parent", subagentId: "child" }),
-        null,
+        buildKiroCrewHookPayload({
+          hook_event_name: eventName,
+          parent_session_key: "parent",
+          subagentId: "child",
+        }),
+        null
       );
     }
     const main = buildKiroCrewHookPayload({
@@ -613,10 +757,12 @@ describe("KiroCrew bridge session + host attribution", () => {
 
   it("does not trust gateway cwd and ignores inherited object-property event names", () => {
     const body = buildKiroCrewHookPayload({
-      hook_event_name: "AgentSpawn", session_key: "A", cwd: "/gateway/root",
+      hook_event_name: "AgentSpawn",
+      session_key: "A",
+      cwd: "/gateway/root",
     });
     assert.strictEqual(body.session_id, "A");
-    assert.ok(!Object.prototype.hasOwnProperty.call(body, "cwd"));
+    assert.ok(!Object.hasOwn(body, "cwd"));
     assert.strictEqual(buildKiroCrewHookPayload({ hook_event_name: "toString" }), null);
   });
 });

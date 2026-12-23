@@ -29,7 +29,9 @@ class FakeElement {
     this.scrollTop = 0;
     const self = this;
     this.classList = {
+      // biome-ignore lint/suspicious/useIterableCallbackReturn: pre-existing
       add: (...names) => names.forEach((n) => self._classList.add(n)),
+      // biome-ignore lint/suspicious/useIterableCallbackReturn: pre-existing
       remove: (...names) => names.forEach((n) => self._classList.delete(n)),
       toggle: (name, force) => {
         const on = force === undefined ? !self._classList.has(name) : !!force;
@@ -41,7 +43,9 @@ class FakeElement {
     };
   }
 
-  get className() { return [...this._classList].join(" "); }
+  get className() {
+    return [...this._classList].join(" ");
+  }
   set className(value) {
     this._classList = new Set(String(value).split(/\s+/).filter(Boolean));
   }
@@ -59,13 +63,21 @@ class FakeElement {
     this._text = String(value);
   }
 
-  setAttribute(name, value) { this.attributes[name] = String(value); }
-  getAttribute(name) {
-    return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name] : null;
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
   }
-  removeAttribute(name) { delete this.attributes[name]; }
-  addEventListener(type, cb) { this.listeners.set(type, cb); }
-  removeEventListener(type) { this.listeners.delete(type); }
+  getAttribute(name) {
+    return Object.hasOwn(this.attributes, name) ? this.attributes[name] : null;
+  }
+  removeAttribute(name) {
+    delete this.attributes[name];
+  }
+  addEventListener(type, cb) {
+    this.listeners.set(type, cb);
+  }
+  removeEventListener(type) {
+    this.listeners.delete(type);
+  }
 
   appendChild(child) {
     if (child.parentNode) child.parentNode.removeChild(child);
@@ -79,10 +91,19 @@ class FakeElement {
     child.parentNode = null;
     return child;
   }
-  remove() { if (this.parentNode) this.parentNode.removeChild(this); }
-  get firstChild() { return this.children[0] || null; }
-  set innerHTML(value) { this.textContent = String(value).replace(/<[^>]*>/g, ""); this._html = value; }
-  get innerHTML() { return this._html || ""; }
+  remove() {
+    if (this.parentNode) this.parentNode.removeChild(this);
+  }
+  get firstChild() {
+    return this.children[0] || null;
+  }
+  set innerHTML(value) {
+    this.textContent = String(value).replace(/<[^>]*>/g, "");
+    this._html = value;
+  }
+  get innerHTML() {
+    return this._html || "";
+  }
 
   contains(node) {
     if (!node) return false;
@@ -149,7 +170,10 @@ async function settle() {
 function deferred() {
   let resolve;
   let reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
   return { promise, resolve, reject };
 }
 
@@ -167,11 +191,14 @@ function createHarness(options = {}) {
   const timers = new Map();
   let nextTimerId = 1;
   const fakeSetTimeout = (fn, ms) => {
-    const id = nextTimerId += 1;
+    // biome-ignore lint/suspicious/noAssignInExpressions: pre-existing
+    const id = (nextTimerId += 1);
     timers.set(id, { fn, ms });
     return id;
   };
-  const fakeClearTimeout = (id) => { timers.delete(id); };
+  const fakeClearTimeout = (id) => {
+    timers.delete(id);
+  };
 
   const sandbox = {
     document,
@@ -185,7 +212,9 @@ function createHarness(options = {}) {
   sandbox.globalThis = sandbox;
 
   for (const file of ["settings-i18n.js", "settings-size-slider.js", "settings-ui-core.js"]) {
-    vm.runInNewContext(fs.readFileSync(path.join(SRC_DIR, file), "utf8"), sandbox, { filename: file });
+    vm.runInNewContext(fs.readFileSync(path.join(SRC_DIR, file), "utf8"), sandbox, {
+      filename: file,
+    });
   }
 
   const core = sandbox.ClawdSettingsCore;
@@ -223,7 +252,11 @@ function createHarness(options = {}) {
     core.tabs.theme.render(content);
   };
 
-  vm.runInNewContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-theme.js"), "utf8"), sandbox, { filename: "settings-tab-theme.js" });
+  vm.runInNewContext(
+    fs.readFileSync(path.join(SRC_DIR, "settings-tab-theme.js"), "utf8"),
+    sandbox,
+    { filename: "settings-tab-theme.js" }
+  );
   sandbox.ClawdSettingsTabTheme.init(core);
 
   return {
@@ -232,8 +265,12 @@ function createHarness(options = {}) {
     content,
     renderLog,
     t: (key) => core.helpers.t(key),
-    get listOfficialThemesCalls() { return listOfficialThemesCalls; },
-    setListOfficialThemes(fn) { listOfficialThemesFn = fn; },
+    get listOfficialThemesCalls() {
+      return listOfficialThemesCalls;
+    },
+    setListOfficialThemes(fn) {
+      listOfficialThemesFn = fn;
+    },
     mount() {
       content.textContent = "";
       core.tabs.theme.render(content);
@@ -267,7 +304,7 @@ describe("official catalog offline banner", () => {
     assert.ok(banner);
     assert.strictEqual(
       h.content.querySelector(".theme-official-offline-message").textContent,
-      h.t("themeOfficialOfflineWithList"),
+      h.t("themeOfficialOfflineWithList")
     );
     assert.ok(h.content.querySelector(".theme-card"));
   });
@@ -279,7 +316,7 @@ describe("official catalog offline banner", () => {
     assert.ok(h.content.querySelector(".theme-official-offline-banner"));
     assert.strictEqual(
       h.content.querySelector(".theme-official-offline-message").textContent,
-      h.t("themeOfficialOfflineNoList"),
+      h.t("themeOfficialOfflineNoList")
     );
   });
 
@@ -296,7 +333,12 @@ describe("official catalog offline banner", () => {
     assert.ok(button);
 
     let resolveOfficial;
-    h.setListOfficialThemes(() => new Promise((resolve) => { resolveOfficial = resolve; }));
+    h.setListOfficialThemes(
+      () =>
+        new Promise((resolve) => {
+          resolveOfficial = resolve;
+        })
+    );
     h.click(button);
 
     assert.strictEqual(button.disabled, true);
@@ -360,7 +402,11 @@ describe("official catalog offline banner", () => {
     h.fireTimer(30000);
     await settle();
     assert.strictEqual(h.listOfficialThemesCalls - before, 2);
-    assert.deepStrictEqual(h.timerDelays(), [], "the second episode is also limited to two retries");
+    assert.deepStrictEqual(
+      h.timerDelays(),
+      [],
+      "the second episode is also limited to two retries"
+    );
   });
 
   test("a manual retry cancels the pending automatic retry", async () => {
@@ -401,7 +447,11 @@ describe("official catalog offline banner", () => {
 
     h.fireTimer(10000);
     await flush();
-    assert.strictEqual(h.listOfficialThemesCalls, 1, "the automatic retry reuses the in-flight read");
+    assert.strictEqual(
+      h.listOfficialThemesCalls,
+      1,
+      "the automatic retry reuses the in-flight read"
+    );
 
     pending.resolve({ status: "ok", catalogStatus: "offline", themes: [] });
     await settle();

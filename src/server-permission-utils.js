@@ -378,7 +378,7 @@ function findPendingPermissionForStateEvent(pendingPermissions, options) {
     typeof options.sessionId === "string" && options.sessionId ? options.sessionId : "default";
   const sourceAgentId =
     typeof options.agentId === "string" && options.agentId ? options.agentId : null;
-  const hasSubagentScope = Object.prototype.hasOwnProperty.call(options, "subagentId");
+  const hasSubagentScope = Object.hasOwn(options, "subagentId");
   const sourceSubagentId =
     typeof options.subagentId === "string" && options.subagentId ? options.subagentId : null;
   const sessionPending = pendingPermissions.filter(

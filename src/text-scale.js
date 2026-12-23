@@ -123,7 +123,7 @@ function resolveTextScaleForKey(byDisplay, fallback, key) {
   const map =
     byDisplay && typeof byDisplay === "object" && !Array.isArray(byDisplay) ? byDisplay : {};
   const k = typeof key === "string" && key ? key : null;
-  if (k && Object.prototype.hasOwnProperty.call(map, k)) return clampTextScale(map[k]);
+  if (k && Object.hasOwn(map, k)) return clampTextScale(map[k]);
   return clampTextScale(fallback);
 }
 

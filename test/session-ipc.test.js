@@ -67,9 +67,18 @@ function createHarness(overrides = {}) {
   const quickMode = {
     isSupported: () => overrides.quickSupported !== false,
     getPendingRevision: () => 7,
-    enter: (payload) => { calls.push(["quickEnter", payload]); return { status: "ok" }; },
-    ready: (payload) => { calls.push(["quickReady", payload]); return { status: "ok" }; },
-    activate: (payload) => { calls.push(["quickActivate", payload]); return { status: "submitted" }; },
+    enter: (payload) => {
+      calls.push(["quickEnter", payload]);
+      return { status: "ok" };
+    },
+    ready: (payload) => {
+      calls.push(["quickReady", payload]);
+      return { status: "ok" };
+    },
+    activate: (payload) => {
+      calls.push(["quickActivate", payload]);
+      return { status: "submitted" };
+    },
     dismissFromRenderer: (payload) => {
       calls.push(["quickDismiss", payload]);
       return { status: "ok" };
@@ -79,64 +88,89 @@ function createHarness(overrides = {}) {
     ipcMain,
     getSessionSnapshot: overrides.getSessionSnapshot || (() => ({ sessions: [{ id: "s1" }] })),
     getI18n: overrides.getI18n || (() => ({ lang: "en", translations: { title: "Sessions" } })),
-    focusSession: overrides.focusSession || ((sessionId, options) => {
-      calls.push(["focusSession", sessionId, options]);
-    }),
-    hideSession: overrides.hideSession || ((sessionId) => {
-      calls.push(["hideSession", sessionId]);
-      return { status: "ok", hidden: sessionId };
-    }),
-    setSessionAlias: overrides.setSessionAlias || (async (payload) => {
-      calls.push(["setSessionAlias", payload]);
-      return { status: "ok", alias: payload.alias };
-    }),
-    showDashboard: overrides.showDashboard || ((options) => {
-      calls.push(["showDashboard", options]);
-    }),
-    setSessionHudPinned: overrides.setSessionHudPinned || ((value) => {
-      calls.push(["setSessionHudPinned", value]);
-    }),
-    ackSessionCompletion: overrides.ackSessionCompletion || ((sessionId) => {
-      calls.push(["ackSessionCompletion", sessionId]);
-      return true;
-    }),
-    openSessionFolder: overrides.openSessionFolder || (async (sessionId) => {
-      calls.push(["openSessionFolder", sessionId]);
-      return { status: "ok" };
-    }),
-    setSessionAutomationOverride: overrides.setSessionAutomationOverride || (async (payload, context) => {
-      calls.push(["setSessionAutomationOverride", payload, context]);
-      return { status: "applied" };
-    }),
-    clearSessionAutomationGrant: overrides.clearSessionAutomationGrant || ((payload) => {
-      calls.push(["clearSessionAutomationGrant", payload]);
-      return { status: "applied" };
-    }),
-    getSessionHistory: overrides.getSessionHistory || (() => {
-      calls.push(["getSessionHistory"]);
-      return [{ agentId: "claude-code", sessionId: "h1", cwd: "/work" }];
-    }),
-    resumeSessionFromHistory: overrides.resumeSessionFromHistory || ((payload) => {
-      calls.push(["resumeSessionFromHistory", payload]);
-      return { status: "ok" };
-    }),
-    ...(overrides.openSessionInTerminal ? { openSessionInTerminal: overrides.openSessionInTerminal } : {}),
-    getDashboardWebContents: overrides.getDashboardWebContents
-      || (() => dashboardWebContents),
-    quickMode: Object.prototype.hasOwnProperty.call(overrides, "quickMode")
-      ? overrides.quickMode
-      : quickMode,
-    getKimiQuotaStatus: overrides.getKimiQuotaStatus || (() => ({
-      status: "ok",
-      configured: true,
-      decryptable: true,
-      collectionEnabled: true,
-      agentEnabled: true,
-    })),
-    refreshKimiQuota: overrides.refreshKimiQuota || (() => {
-      calls.push(["refreshKimiQuota"]);
-      return { status: "ok" };
-    }),
+    focusSession:
+      overrides.focusSession ||
+      ((sessionId, options) => {
+        calls.push(["focusSession", sessionId, options]);
+      }),
+    hideSession:
+      overrides.hideSession ||
+      ((sessionId) => {
+        calls.push(["hideSession", sessionId]);
+        return { status: "ok", hidden: sessionId };
+      }),
+    setSessionAlias:
+      overrides.setSessionAlias ||
+      (async (payload) => {
+        calls.push(["setSessionAlias", payload]);
+        return { status: "ok", alias: payload.alias };
+      }),
+    showDashboard:
+      overrides.showDashboard ||
+      ((options) => {
+        calls.push(["showDashboard", options]);
+      }),
+    setSessionHudPinned:
+      overrides.setSessionHudPinned ||
+      ((value) => {
+        calls.push(["setSessionHudPinned", value]);
+      }),
+    ackSessionCompletion:
+      overrides.ackSessionCompletion ||
+      ((sessionId) => {
+        calls.push(["ackSessionCompletion", sessionId]);
+        return true;
+      }),
+    openSessionFolder:
+      overrides.openSessionFolder ||
+      (async (sessionId) => {
+        calls.push(["openSessionFolder", sessionId]);
+        return { status: "ok" };
+      }),
+    setSessionAutomationOverride:
+      overrides.setSessionAutomationOverride ||
+      (async (payload, context) => {
+        calls.push(["setSessionAutomationOverride", payload, context]);
+        return { status: "applied" };
+      }),
+    clearSessionAutomationGrant:
+      overrides.clearSessionAutomationGrant ||
+      ((payload) => {
+        calls.push(["clearSessionAutomationGrant", payload]);
+        return { status: "applied" };
+      }),
+    getSessionHistory:
+      overrides.getSessionHistory ||
+      (() => {
+        calls.push(["getSessionHistory"]);
+        return [{ agentId: "claude-code", sessionId: "h1", cwd: "/work" }];
+      }),
+    resumeSessionFromHistory:
+      overrides.resumeSessionFromHistory ||
+      ((payload) => {
+        calls.push(["resumeSessionFromHistory", payload]);
+        return { status: "ok" };
+      }),
+    ...(overrides.openSessionInTerminal
+      ? { openSessionInTerminal: overrides.openSessionInTerminal }
+      : {}),
+    getDashboardWebContents: overrides.getDashboardWebContents || (() => dashboardWebContents),
+    quickMode: Object.hasOwn(overrides, "quickMode") ? overrides.quickMode : quickMode,
+    getKimiQuotaStatus:
+      overrides.getKimiQuotaStatus ||
+      (() => ({
+        status: "ok",
+        configured: true,
+        decryptable: true,
+        collectionEnabled: true,
+        agentEnabled: true,
+      })),
+    refreshKimiQuota:
+      overrides.refreshKimiQuota ||
+      (() => {
+        calls.push(["refreshKimiQuota"]);
+        return { status: "ok" };
+      }),
   });
   return {
     ipcMain,
@@ -190,7 +224,9 @@ test("session IPC registers owned channels and disposes them", () => {
 
 test("an unsupported platform never registers the keyboard-mode channels", () => {
   const { ipcMain } = createHarness({ quickSupported: false });
-  const quickChannels = [...ipcMain.handlers.keys()].filter((c) => c.startsWith("dashboard:quick-"));
+  const quickChannels = [...ipcMain.handlers.keys()].filter((c) =>
+    c.startsWith("dashboard:quick-")
+  );
 
   // Not registered at all: there is no capability to reach, rather than a
   // handler that politely answers "unsupported".
@@ -203,20 +239,40 @@ test("an unsupported platform never registers the keyboard-mode channels", () =>
 
 test("attach IPC is restricted to the owned Dashboard main frame and a session ID", async () => {
   const called = [];
-  const {ipcMain, trustedDashboardEvent, runtime} = createHarness({
-    openSessionInTerminal: id => { called.push(id); return {status:"ok"}; },
+  const { ipcMain, trustedDashboardEvent, runtime } = createHarness({
+    openSessionInTerminal: (id) => {
+      called.push(id);
+      return { status: "ok" };
+    },
   });
   const channel = "dashboard:open-session-terminal";
-  assert.deepStrictEqual(await ipcMain.invokeFrom(trustedDashboardEvent, channel, "s"), {status:"ok"});
-  for (const event of [{sender:{}}, {sender:trustedDashboardEvent.sender,senderFrame:{...trustedDashboardEvent.senderFrame}},
-    {sender:trustedDashboardEvent.sender}]) {
-    assert.strictEqual((await ipcMain.invokeFrom(event,channel,"s")).reason,"untrusted-dashboard-sender");
+  assert.deepStrictEqual(await ipcMain.invokeFrom(trustedDashboardEvent, channel, "s"), {
+    status: "ok",
+  });
+  for (const event of [
+    { sender: {} },
+    { sender: trustedDashboardEvent.sender, senderFrame: { ...trustedDashboardEvent.senderFrame } },
+    { sender: trustedDashboardEvent.sender },
+  ]) {
+    assert.strictEqual(
+      (await ipcMain.invokeFrom(event, channel, "s")).reason,
+      "untrusted-dashboard-sender"
+    );
   }
-  for (const args of [[{sessionId:"s",url:"http://localhost/"}], ["s","command"], [""], [null]]) {
-    assert.strictEqual((await ipcMain.invokeFrom(trustedDashboardEvent, channel,...args)).status,"invalid");
+  for (const args of [
+    [{ sessionId: "s", url: "http://localhost/" }],
+    ["s", "command"],
+    [""],
+    [null],
+  ]) {
+    assert.strictEqual(
+      (await ipcMain.invokeFrom(trustedDashboardEvent, channel, ...args)).status,
+      "invalid"
+    );
   }
-  assert.deepStrictEqual(called,["s"]);
-  runtime.dispose(); assert.strictEqual(ipcMain.handlers.has(channel),false);
+  assert.deepStrictEqual(called, ["s"]);
+  runtime.dispose();
+  assert.strictEqual(ipcMain.handlers.has(channel), false);
 });
 
 test("keyword-mode channels reach the owner only from the trusted page", async () => {
@@ -228,18 +284,15 @@ test("keyword-mode channels reach the owner only from the trusted page", async (
   );
   await ipcMain.invokeFrom(trustedDashboardEvent, "dashboard:quick-enter", { revision: 7 });
   await ipcMain.invokeFrom(trustedDashboardEvent, "dashboard:quick-ready", { revision: 7 });
-  await ipcMain.invokeFrom(
-    trustedDashboardEvent,
-    "dashboard:quick-activate",
-    { sessionId: "s1", revision: 7 }
-  );
+  await ipcMain.invokeFrom(trustedDashboardEvent, "dashboard:quick-activate", {
+    sessionId: "s1",
+    revision: 7,
+  });
   await ipcMain.invokeFrom(trustedDashboardEvent, "dashboard:quick-dismiss", { revision: 7 });
-  assert.deepStrictEqual(calls.map(([name]) => name), [
-    "quickEnter",
-    "quickReady",
-    "quickActivate",
-    "quickDismiss",
-  ]);
+  assert.deepStrictEqual(
+    calls.map(([name]) => name),
+    ["quickEnter", "quickReady", "quickActivate", "quickDismiss"]
+  );
 
   // An untrusted sender is refused before the owner is consulted.
   calls.length = 0;
@@ -282,10 +335,9 @@ test("session IPC delegates dashboard and HUD behavior", async () => {
     await ipcMain.invoke("dashboard:set-session-alias", { sessionId: "s1", alias: "Frontend" }),
     { status: "ok", alias: "Frontend" }
   );
-  assert.deepStrictEqual(
-    await ipcMain.invoke("dashboard:open-session-folder", "folder-session"),
-    { status: "ok" }
-  );
+  assert.deepStrictEqual(await ipcMain.invoke("dashboard:open-session-folder", "folder-session"), {
+    status: "ok",
+  });
   assert.deepStrictEqual(
     await ipcMain.invoke("session-hud:open-session-folder", "hud-folder-session"),
     { status: "ok" }
@@ -338,10 +390,10 @@ test("Kimi quota Dashboard IPC accepts only the real Dashboard main frame", asyn
     { sender: {}, senderFrame: trustedDashboardEvent.senderFrame },
     { sender: trustedDashboardEvent.sender, senderFrame: { ...trustedDashboardEvent.senderFrame } },
   ]) {
-    assert.deepStrictEqual(
-      await ipcMain.invokeFrom(event, "dashboard:refresh-kimi-quota"),
-      { status: "error", reason: "untrusted-dashboard-sender" }
-    );
+    assert.deepStrictEqual(await ipcMain.invokeFrom(event, "dashboard:refresh-kimi-quota"), {
+      status: "error",
+      reason: "untrusted-dashboard-sender",
+    });
   }
   assert.deepStrictEqual(calls, [["refreshKimiQuota"]]);
 });
@@ -355,11 +407,10 @@ test("session history IPC accepts only the real Dashboard main frame", async () 
     [{ agentId: "claude-code", sessionId: "h1", cwd: "/work" }]
   );
   assert.deepStrictEqual(
-    await ipcMain.invokeFrom(
-      trustedDashboardEvent,
-      "dashboard:resume-session",
-      { agentId: "claude-code", historyKey }
-    ),
+    await ipcMain.invokeFrom(trustedDashboardEvent, "dashboard:resume-session", {
+      agentId: "claude-code",
+      historyKey,
+    }),
     { status: "ok" }
   );
   assert.deepStrictEqual(calls, [
@@ -447,10 +498,9 @@ test("session automation IPC accepts only the two narrow renderer payloads", asy
     { sessionId: "s1", mode: "unattended" },
     { mode: "off" },
   ]) {
-    assert.deepStrictEqual(
-      await ipcMain.invoke("dashboard:set-session-automation", payload),
-      { status: "invalid" }
-    );
+    assert.deepStrictEqual(await ipcMain.invoke("dashboard:set-session-automation", payload), {
+      status: "invalid",
+    });
   }
   assert.deepStrictEqual(
     await ipcMain.invoke("dashboard:clear-session-automation-grant", {
@@ -491,7 +541,9 @@ test("session:ack-completion returns noop when session missing or unflagged", as
 
 test("session:ack-completion returns error when ackSessionCompletion throws", async () => {
   const { ipcMain } = createHarness({
-    ackSessionCompletion: () => { throw new Error("boom"); },
+    ackSessionCompletion: () => {
+      throw new Error("boom");
+    },
   });
   const result = await ipcMain.invoke("session:ack-completion", "s1");
   assert.strictEqual(result.status, "error");
@@ -508,20 +560,21 @@ test("session:ack-completion validates sessionId payload", async () => {
 
 test("registerSessionIpc requires ackSessionCompletion dep", () => {
   assert.throws(
-    () => registerSessionIpc({
-      ipcMain: new FakeIpcMain(),
-      getSessionSnapshot: () => ({}),
-      getI18n: () => ({}),
-      focusSession: () => {},
-      hideSession: () => {},
-      setSessionAlias: () => {},
-      showDashboard: () => {},
-      setSessionHudPinned: () => {},
-      openSessionFolder: () => {},
-      setSessionAutomationOverride: () => {},
-      clearSessionAutomationGrant: () => {},
-      // ackSessionCompletion intentionally absent
-    }),
+    () =>
+      registerSessionIpc({
+        ipcMain: new FakeIpcMain(),
+        getSessionSnapshot: () => ({}),
+        getI18n: () => ({}),
+        focusSession: () => {},
+        hideSession: () => {},
+        setSessionAlias: () => {},
+        showDashboard: () => {},
+        setSessionHudPinned: () => {},
+        openSessionFolder: () => {},
+        setSessionAutomationOverride: () => {},
+        clearSessionAutomationGrant: () => {},
+        // ackSessionCompletion intentionally absent
+      }),
     /ackSessionCompletion/
   );
 });
@@ -537,29 +590,43 @@ test("dashboard renderer wires the Mark-read button + ackCompletion fallback (so
     path.join(__dirname, "..", "src", "dashboard-renderer.js"),
     "utf8"
   );
-  assert.ok(rendererSrc.includes("session.requiresCompletionAck === true"),
-    "Mark-read button visibility must gate on requiresCompletionAck");
-  assert.ok(rendererSrc.includes("createMarkReadButton"),
-    "Mark-read button helper missing");
-  assert.ok(rendererSrc.includes("dashboardAPI.ackCompletion"),
-    "Renderer must call dashboardAPI.ackCompletion");
+  assert.ok(
+    rendererSrc.includes("session.requiresCompletionAck === true"),
+    "Mark-read button visibility must gate on requiresCompletionAck"
+  );
+  assert.ok(rendererSrc.includes("createMarkReadButton"), "Mark-read button helper missing");
+  assert.ok(
+    rendererSrc.includes("dashboardAPI.ackCompletion"),
+    "Renderer must call dashboardAPI.ackCompletion"
+  );
   // Failure path re-enables the button so the user can retry
-  assert.ok(/result\.status !== "ok"[\s\S]+button\.disabled = false/.test(rendererSrc),
-    "Mark-read click must re-enable button on ack failure");
+  assert.ok(
+    /result\.status !== "ok"[\s\S]+button\.disabled = false/.test(rendererSrc),
+    "Mark-read click must re-enable button on ack failure"
+  );
 
   const i18nSrc = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.js"), "utf8");
   // Both new keys must appear once in every supported language table.
   for (const key of ["dashboardMarkRead", "dashboardMarkReadTitle"]) {
     const matches = i18nSrc.match(new RegExp(`\\b${key}:`, "g"));
     const matchCount = matches ? matches.length : 0;
-    assert.strictEqual(matchCount, SUPPORTED_LANGS.length,
-      `${key} should appear in all ${SUPPORTED_LANGS.length} supported language tables (saw ${matchCount})`);
+    assert.strictEqual(
+      matchCount,
+      SUPPORTED_LANGS.length,
+      `${key} should appear in all ${SUPPORTED_LANGS.length} supported language tables (saw ${matchCount})`
+    );
   }
 });
 
 test("Dashboard exposes the trusted Kimi quota refresh bridge and localized action", () => {
-  const rendererSrc = fs.readFileSync(path.join(__dirname, "..", "src", "dashboard-renderer.js"), "utf8");
-  const preloadSrc = fs.readFileSync(path.join(__dirname, "..", "src", "preload-dashboard.js"), "utf8");
+  const rendererSrc = fs.readFileSync(
+    path.join(__dirname, "..", "src", "dashboard-renderer.js"),
+    "utf8"
+  );
+  const preloadSrc = fs.readFileSync(
+    path.join(__dirname, "..", "src", "preload-dashboard.js"),
+    "utf8"
+  );
   const htmlSrc = fs.readFileSync(path.join(__dirname, "..", "src", "dashboard.html"), "utf8");
   const i18nSrc = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.js"), "utf8");
 
@@ -616,18 +683,21 @@ test("dashboard:get-session-history resolves asynchronously with zero fs.*Sync c
   fs.mkdirSync(encodedDir, { recursive: true });
   fs.writeFileSync(
     path.join(encodedDir, "ipc-async-session.jsonl"),
-    `${JSON.stringify({ type: "user", message: { role: "user", content: "Async IPC prompt" } })}\n`,
+    `${JSON.stringify({ type: "user", message: { role: "user", content: "Async IPC prompt" } })}\n`
   );
 
   const now = Date.now();
-  recordSessionHistoryFromStateBody({
-    agent_id: "claude-code",
-    session_id: "ipc-async-session",
-    event: "UserPromptSubmit",
-    state: "working",
-    cwd: projectCwd,
-    session_title: "",
-  }, { historyDir, eventAt: now - 1000, env: {} });
+  recordSessionHistoryFromStateBody(
+    {
+      agent_id: "claude-code",
+      session_id: "ipc-async-session",
+      event: "UserPromptSubmit",
+      state: "working",
+      cwd: projectCwd,
+      session_title: "",
+    },
+    { historyDir, eventAt: now - 1000, env: {} }
+  );
 
   const historyRuntime = createSessionHistoryRuntime({
     getSessions: () => new Map(),

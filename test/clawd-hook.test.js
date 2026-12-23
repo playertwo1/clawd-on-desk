@@ -44,7 +44,9 @@ describe("buildStateBody Claude profile folder (#1250)", () => {
 
   it("reports CLAUDE_CONFIG_DIR for Claude Code sessions", () => {
     const configDir = path.join(os.tmpdir(), ".claude-work");
-    const body = buildStateBody("UserPromptSubmit", payload, mockResolve, { env: { CLAUDE_CONFIG_DIR: `${configDir}${path.sep}` } });
+    const body = buildStateBody("UserPromptSubmit", payload, mockResolve, {
+      env: { CLAUDE_CONFIG_DIR: `${configDir}${path.sep}` },
+    });
     assert.strictEqual(body.agent_id, "claude-code");
     assert.strictEqual(body.claude_config_dir, configDir);
   });
@@ -52,14 +54,19 @@ describe("buildStateBody Claude profile folder (#1250)", () => {
   it("sends nothing for the default folder or an unusable value", () => {
     for (const env of [{}, { CLAUDE_CONFIG_DIR: "" }, { CLAUDE_CONFIG_DIR: "relative/dir" }]) {
       const body = buildStateBody("UserPromptSubmit", payload, mockResolve, { env });
-      assert.strictEqual(Object.prototype.hasOwnProperty.call(body, "claude_config_dir"), false, JSON.stringify(env));
+      assert.strictEqual(Object.hasOwn(body, "claude_config_dir"), false, JSON.stringify(env));
     }
   });
 
   it("does not tag other agents that reuse the Claude hook", () => {
-    const body = buildStateBody("UserPromptSubmit", { ...payload, cursor_version: "1.0.0" }, mockResolve, {
-      env: { CLAUDE_CONFIG_DIR: path.join(os.tmpdir(), ".claude-work") },
-    });
+    const body = buildStateBody(
+      "UserPromptSubmit",
+      { ...payload, cursor_version: "1.0.0" },
+      mockResolve,
+      {
+        env: { CLAUDE_CONFIG_DIR: path.join(os.tmpdir(), ".claude-work") },
+      }
+    );
     assert.notStrictEqual(body.agent_id, "claude-code");
     assert.strictEqual(body.claude_config_dir, undefined);
   });
@@ -94,24 +101,34 @@ describe("buildStateBody Claude desktop entrypoint (issue #1365)", () => {
       { CLAUDE_CODE_ENTRYPOINT: 42 },
     ]) {
       const body = buildStateBody("UserPromptSubmit", payload, mockResolve, { env });
-      assert.strictEqual(Object.prototype.hasOwnProperty.call(body, "claude_entrypoint"), false, JSON.stringify(env));
+      assert.strictEqual(Object.hasOwn(body, "claude_entrypoint"), false, JSON.stringify(env));
     }
   });
 
   it("issue #1365: does not tag the Cursor compatibility path", () => {
-    const body = buildStateBody("UserPromptSubmit", { ...payload, cursor_version: "1.0.0" }, mockResolve, {
-      env: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
-    });
+    const body = buildStateBody(
+      "UserPromptSubmit",
+      { ...payload, cursor_version: "1.0.0" },
+      mockResolve,
+      {
+        env: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
+      }
+    );
     assert.notStrictEqual(body.agent_id, "claude-code");
     assert.strictEqual(body.claude_entrypoint, undefined);
   });
 
   it("issue #1365: does not add the field to the minimal PostToolBatch body", () => {
-    const body = buildStateBody("PostToolBatch", {
-      session_id: "batch-entrypoint",
-      prompt_id: "prompt-1",
-      tool_calls: [{ tool_use_id: "tool-1" }],
-    }, mockResolve, { env: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" } });
+    const body = buildStateBody(
+      "PostToolBatch",
+      {
+        session_id: "batch-entrypoint",
+        prompt_id: "prompt-1",
+        tool_calls: [{ tool_use_id: "tool-1" }],
+      },
+      mockResolve,
+      { env: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" } }
+    );
     assert.strictEqual(body.event, "PostToolBatch");
     assert.strictEqual(body.claude_entrypoint, undefined);
   });
@@ -119,26 +136,55 @@ describe("buildStateBody Claude desktop entrypoint (issue #1365)", () => {
 
 describe("buildStateBody", () => {
   it("reports a parent tool batch as a minimal phase event without tool content or process probing", () => {
-    const body = buildStateBody("PostToolBatch", {
-      session_id: "batch-session", prompt_id: "prompt-1", cwd: "/private/project",
-      transcript_path: "/private/transcript", tool_calls: [{
-        tool_name: "Read", tool_use_id: "tool-1", tool_input: { secret: "input" },
-        tool_response: "private response",
-      }],
-    }, () => { throw new Error("a phase event must not probe processes"); });
-    assert.deepStrictEqual(body, { state: "thinking", event: "PostToolBatch", agent_id: "claude-code",
-      session_id: "batch-session", prompt_id: "prompt-1", tool_use_ids: ["tool-1"] });
+    const body = buildStateBody(
+      "PostToolBatch",
+      {
+        session_id: "batch-session",
+        prompt_id: "prompt-1",
+        cwd: "/private/project",
+        transcript_path: "/private/transcript",
+        tool_calls: [
+          {
+            tool_name: "Read",
+            tool_use_id: "tool-1",
+            tool_input: { secret: "input" },
+            tool_response: "private response",
+          },
+        ],
+      },
+      () => {
+        throw new Error("a phase event must not probe processes");
+      }
+    );
+    assert.deepStrictEqual(body, {
+      state: "thinking",
+      event: "PostToolBatch",
+      agent_id: "claude-code",
+      session_id: "batch-session",
+      prompt_id: "prompt-1",
+      tool_use_ids: ["tool-1"],
+    });
   });
 
   it("drops batches with no prompt correlation, invalid tool identities, or child provenance", () => {
-    const payload = { session_id: "batch-session", prompt_id: "prompt-1",
-      tool_calls: [{ tool_use_id: "tool-1" }] };
-    for (const extra of [{ prompt_id: null }, { agent_id: "child-1" }, { tool_calls: [] },
+    const payload = {
+      session_id: "batch-session",
+      prompt_id: "prompt-1",
+      tool_calls: [{ tool_use_id: "tool-1" }],
+    };
+    for (const extra of [
+      { prompt_id: null },
+      { agent_id: "child-1" },
+      { tool_calls: [] },
       { tool_calls: [{ tool_use_id: "tool-1" }, { tool_use_id: "tool-1" }] },
-      { tool_calls: [{ tool_use_id: "x".repeat(129) }] }]) {
+      { tool_calls: [{ tool_use_id: "x".repeat(129) }] },
+    ]) {
       assert.equal(buildStateBody("PostToolBatch", { ...payload, ...extra }, mockResolve), null);
     }
-    assert.equal(buildStateBody("PreToolUse", { ...payload, tool_name: "Read" }, mockResolve).prompt_id, "prompt-1");
+    assert.equal(
+      buildStateBody("PreToolUse", { ...payload, tool_name: "Read" }, mockResolve).prompt_id,
+      "prompt-1"
+    );
   });
   it("returns null for unknown events", () => {
     assert.strictEqual(buildStateBody("UnknownEvent", {}, mockResolve), null);
@@ -334,11 +380,7 @@ describe("buildStateBody", () => {
   });
 
   it("keeps non-subagent PreToolUse as working", () => {
-    const body = buildStateBody(
-      "PreToolUse",
-      { session_id: "s", tool_name: "Bash" },
-      mockResolve
-    );
+    const body = buildStateBody("PreToolUse", { session_id: "s", tool_name: "Bash" }, mockResolve);
     assert.strictEqual(body.state, "working");
     assert.strictEqual(body.event, "PreToolUse");
     assert.strictEqual(body.tool_name, "Bash");
@@ -374,11 +416,7 @@ describe("buildStateBody", () => {
   });
 
   it("maps PostCompact (manual /compact) to idle (#406)", () => {
-    const body = buildStateBody(
-      "PostCompact",
-      { session_id: "s", trigger: "manual" },
-      mockResolve
-    );
+    const body = buildStateBody("PostCompact", { session_id: "s", trigger: "manual" }, mockResolve);
     assert.strictEqual(body.state, "idle");
   });
 
@@ -423,21 +461,17 @@ describe("buildStateBody", () => {
     );
     assert.strictEqual(knownZero.background_subagents_count, 0);
 
-    const empty = buildStateBody(
-      "Stop",
-      { session_id: "s", background_tasks: [] },
-      mockResolve
-    );
+    const empty = buildStateBody("Stop", { session_id: "s", background_tasks: [] }, mockResolve);
     assert.strictEqual(empty.background_subagents_count, 0);
 
     const absent = buildStateBody("Stop", { session_id: "s" }, mockResolve);
-    assert.ok(!Object.prototype.hasOwnProperty.call(absent, "background_subagents_count"));
+    assert.ok(!Object.hasOwn(absent, "background_subagents_count"));
     const malformed = buildStateBody(
       "Stop",
       { session_id: "s", background_tasks: { type: "subagent" } },
       mockResolve
     );
-    assert.ok(!Object.prototype.hasOwnProperty.call(malformed, "background_subagents_count"));
+    assert.ok(!Object.hasOwn(malformed, "background_subagents_count"));
   });
 
   it("derives the typed aggregate on SubagentStop without forwarding task details (#952)", () => {
@@ -460,14 +494,16 @@ describe("buildStateBody", () => {
       "Stop",
       {
         session_id: "s",
-        background_tasks: [{
-          type: "teammate",
-          id: "secret-task-id",
-          agent_type: "secret-agent-type",
-          status: "secret-status",
-          command: "npm run secret-dev",
-          description: "do not leak",
-        }],
+        background_tasks: [
+          {
+            type: "teammate",
+            id: "secret-task-id",
+            agent_type: "secret-agent-type",
+            status: "secret-status",
+            command: "npm run secret-dev",
+            description: "do not leak",
+          },
+        ],
       },
       mockResolve
     );
@@ -519,11 +555,7 @@ describe("buildStateBody", () => {
   });
 
   it("keeps SessionEnd as sleeping when source is not clear", () => {
-    const body = buildStateBody(
-      "SessionEnd",
-      { session_id: "sid-1", source: "user" },
-      mockResolve
-    );
+    const body = buildStateBody("SessionEnd", { session_id: "sid-1", source: "user" }, mockResolve);
     assert.strictEqual(body.state, "sleeping");
   });
 
@@ -596,9 +628,19 @@ describe("buildStateBody", () => {
     const promptBody = buildStateBody("UserPromptSubmit", { session_id: "s" }, resolveByLifecycle);
     const stopBody = buildStateBody("Stop", { session_id: "s" }, resolveByLifecycle);
 
-    assert.strictEqual(startBody.wt_hwnd, "123456", "SessionStart (start) surfaces the fresh handle");
-    assert.ok(!("wt_hwnd" in promptBody), "prompt is cache-only; the hook never reports wt_hwnd (server samples it)");
-    assert.ok(!("wt_hwnd" in stopBody), "Stop is not a foreground-safe event even when a handle is present");
+    assert.strictEqual(
+      startBody.wt_hwnd,
+      "123456",
+      "SessionStart (start) surfaces the fresh handle"
+    );
+    assert.ok(
+      !("wt_hwnd" in promptBody),
+      "prompt is cache-only; the hook never reports wt_hwnd (server samples it)"
+    );
+    assert.ok(
+      !("wt_hwnd" in stopBody),
+      "Stop is not a foreground-safe event even when a handle is present"
+    );
   });
 
   // #681 split this in two. The -p/--print predicate moved out of the adapter
@@ -627,8 +669,16 @@ describe("buildStateBody", () => {
   });
 
   describe("agentPid and headless wiring", () => {
-    const makeResolve = (agentPid, extra = {}) =>
-      () => ({ stablePid: 1, agentPid, agentCommandLine: "", detectedEditor: null, pidChain: [], ...extra });
+    const makeResolve =
+      (agentPid, extra = {}) =>
+      () => ({
+        stablePid: 1,
+        agentPid,
+        agentCommandLine: "",
+        detectedEditor: null,
+        pidChain: [],
+        ...extra,
+      });
 
     it("sets agent_pid and claude_pid when agentPid is present", () => {
       const body = buildStateBody("PreToolUse", { session_id: "s" }, makeResolve(42));
@@ -643,12 +693,20 @@ describe("buildStateBody", () => {
     });
 
     it("sets headless from the resolver's derived boolean", () => {
-      const body = buildStateBody("PreToolUse", { session_id: "s" }, makeResolve(99, { headless: true }));
+      const body = buildStateBody(
+        "PreToolUse",
+        { session_id: "s" },
+        makeResolve(99, { headless: true })
+      );
       assert.strictEqual(body.headless, true);
     });
 
     it("omits headless when the resolver says false", () => {
-      const body = buildStateBody("PreToolUse", { session_id: "s" }, makeResolve(99, { headless: false }));
+      const body = buildStateBody(
+        "PreToolUse",
+        { session_id: "s" },
+        makeResolve(99, { headless: false })
+      );
       assert.ok(!("headless" in body));
     });
 
@@ -663,13 +721,23 @@ describe("buildStateBody", () => {
       // still parsed the line, headless would be lost on every cached event; if
       // it parsed a line that IS present on a fresh result, the two paths could
       // disagree. Only the resolver decides.
-      const body = buildStateBody("PreToolUse", { session_id: "s" },
-        () => ({ stablePid: 1, agentPid: 99, agentCommandLine: "node claude-code --print", headless: false, detectedEditor: null, pidChain: [] }));
+      const body = buildStateBody("PreToolUse", { session_id: "s" }, () => ({
+        stablePid: 1,
+        agentPid: 99,
+        agentCommandLine: "node claude-code --print",
+        headless: false,
+        detectedEditor: null,
+        pidChain: [],
+      }));
       assert.ok(!("headless" in body));
     });
 
     it("headless needs an agentPid — no agent, no claim about how it runs", () => {
-      const body = buildStateBody("PreToolUse", { session_id: "s" }, makeResolve(null, { headless: true }));
+      const body = buildStateBody(
+        "PreToolUse",
+        { session_id: "s" },
+        makeResolve(null, { headless: true })
+      );
       assert.ok(!("headless" in body));
     });
   });
@@ -718,10 +786,14 @@ describe("buildStateBody", () => {
       },
     ]);
 
-    const body = buildStateBody("PostToolUse", {
-      session_id: "s",
-      transcript_path: transcript,
-    }, mockResolve);
+    const body = buildStateBody(
+      "PostToolUse",
+      {
+        session_id: "s",
+        transcript_path: transcript,
+      },
+      mockResolve
+    );
 
     assert.deepStrictEqual(body.context_usage, {
       used: 4400,
@@ -734,10 +806,14 @@ describe("buildStateBody", () => {
   it("omits context_usage when transcript has no usage", () => {
     const transcript = writeTmpJsonl([{ type: "user", message: { content: "hi" } }]);
 
-    const body = buildStateBody("PostToolUse", {
-      session_id: "s",
-      transcript_path: transcript,
-    }, mockResolve);
+    const body = buildStateBody(
+      "PostToolUse",
+      {
+        session_id: "s",
+        transcript_path: transcript,
+      },
+      mockResolve
+    );
 
     assert.ok(!("context_usage" in body));
   });
@@ -757,10 +833,14 @@ describe("buildStateBody", () => {
       },
     ]);
 
-    const body = buildStateBody("PostToolUse", {
-      session_id: "s",
-      transcript_path: transcript,
-    }, mockResolve);
+    const body = buildStateBody(
+      "PostToolUse",
+      {
+        session_id: "s",
+        transcript_path: transcript,
+      },
+      mockResolve
+    );
 
     assert.deepStrictEqual(body.context_usage, {
       used: 150000,
@@ -771,12 +851,16 @@ describe("buildStateBody", () => {
   });
 
   it("accepts camelCase tool_use_id aliases", () => {
-    const body = buildStateBody("PreToolUse", {
-      session_id: "s",
-      tool_name: "Bash",
-      toolUseId: "toolu_alias",
-      tool_input: { command: "npm test" },
-    }, mockResolve);
+    const body = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "s",
+        tool_name: "Bash",
+        toolUseId: "toolu_alias",
+        tool_input: { command: "npm test" },
+      },
+      mockResolve
+    );
     assert.strictEqual(body.tool_use_id, "toolu_alias");
   });
 
@@ -808,37 +892,60 @@ describe("buildStateBody", () => {
 
     it("classifies positive and failure summaries with failures taking precedence", () => {
       const base = { tool_name: "Bash", tool_input: { command: "npm test" } };
-      assert.strictEqual(classifyTestResult("PostToolUse", {
-        ...base,
-        tool_response: { stdout: "Tests: 12 passed, 12 total" },
-      }), "pass");
-      assert.strictEqual(classifyTestResult("PostToolUse", {
-        ...base,
-        tool_response: { stdout: "Tests: 11 passed, 1 failed, 12 total" },
-      }), "fail");
-      assert.strictEqual(classifyTestResult("PostToolUse", {
-        ...base,
-        tool_response: { stdout: "0 errors in setup\nTests: 11 passed, 1 failed, 12 total" },
-      }), "fail");
-      assert.strictEqual(classifyTestResult("PostToolUse", {
-        ...base,
-        tool_response: { content: [{ type: "text", text: "test result: ok. 3 passed; 0 failed" }] },
-      }), "pass");
-      assert.strictEqual(classifyTestResult("PostToolUse", {
-        ...base,
-        tool_response: { stderr: "Traceback (most recent call last):\nAssertionError" },
-      }), "fail");
+      assert.strictEqual(
+        classifyTestResult("PostToolUse", {
+          ...base,
+          tool_response: { stdout: "Tests: 12 passed, 12 total" },
+        }),
+        "pass"
+      );
+      assert.strictEqual(
+        classifyTestResult("PostToolUse", {
+          ...base,
+          tool_response: { stdout: "Tests: 11 passed, 1 failed, 12 total" },
+        }),
+        "fail"
+      );
+      assert.strictEqual(
+        classifyTestResult("PostToolUse", {
+          ...base,
+          tool_response: { stdout: "0 errors in setup\nTests: 11 passed, 1 failed, 12 total" },
+        }),
+        "fail"
+      );
+      assert.strictEqual(
+        classifyTestResult("PostToolUse", {
+          ...base,
+          tool_response: {
+            content: [{ type: "text", text: "test result: ok. 3 passed; 0 failed" }],
+          },
+        }),
+        "pass"
+      );
+      assert.strictEqual(
+        classifyTestResult("PostToolUse", {
+          ...base,
+          tool_response: { stderr: "Traceback (most recent call last):\nAssertionError" },
+        }),
+        "fail"
+      );
     });
 
     it("treats a recognized PostToolUseFailure as fail even without output", () => {
-      assert.strictEqual(classifyTestResult("PostToolUseFailure", {
-        tool_name: "Bash",
-        tool_input: { command: "pytest" },
-      }), "fail");
-      assert.strictEqual(classifyTestResult("PostToolUseFailure", {
-        tool_name: "Bash",
-        tool_input: { command: "cd app && npm test" },
-      }), "fail");
+      assert.strictEqual(
+        classifyTestResult("PostToolUseFailure", {
+          tool_name: "Bash",
+          tool_input: { command: "pytest" },
+        }),
+        "fail"
+      );
+      assert.strictEqual(
+        classifyTestResult("PostToolUseFailure", {
+          tool_name: "Bash",
+          tool_input: { command: "cd app && npm test" },
+        }),
+        "fail"
+      );
     });
 
     it("does not blame a test for another segment's failure", () => {
@@ -848,51 +955,71 @@ describe("buildStateBody", () => {
         "npm test && python scripts/package.py",
         "npm test | tee test.log",
       ]) {
-        assert.strictEqual(classifyTestResult("PostToolUseFailure", {
-          tool_name: "Bash",
-          tool_input: { command },
-          tool_response: {
-            stderr: command.includes("package.py")
-              ? "Traceback (most recent call last):\nAssertionError"
-              : "BUILD FAILED: 1 error",
-          },
-        }), null, command);
+        assert.strictEqual(
+          classifyTestResult("PostToolUseFailure", {
+            tool_name: "Bash",
+            tool_input: { command },
+            tool_response: {
+              stderr: command.includes("package.py")
+                ? "Traceback (most recent call last):\nAssertionError"
+                : "BUILD FAILED: 1 error",
+            },
+          }),
+          null,
+          command
+        );
       }
     });
 
     it("accepts a test-specific failure summary from a compound command", () => {
-      assert.strictEqual(classifyTestResult("PostToolUseFailure", {
-        tool_name: "Bash",
-        tool_input: { command: "npm test && npm run lint" },
-        tool_response: { stderr: "Tests: 1 failed, 11 passed, 12 total" },
-      }), "fail");
+      assert.strictEqual(
+        classifyTestResult("PostToolUseFailure", {
+          tool_name: "Bash",
+          tool_input: { command: "npm test && npm run lint" },
+          tool_response: { stderr: "Tests: 1 failed, 11 passed, 12 total" },
+        }),
+        "fail"
+      );
     });
 
     it("requires Bash, a recognized command, and a confident successful summary", () => {
-      assert.strictEqual(classifyTestResult("PostToolUse", {
-        tool_name: "Read",
-        tool_input: { command: "npm test" },
-        tool_response: "12 passed",
-      }), null);
-      assert.strictEqual(classifyTestResult("PostToolUse", {
-        tool_name: "Bash",
-        tool_input: { command: "echo npm test" },
-        tool_response: "12 passed",
-      }), null);
-      assert.strictEqual(classifyTestResult("PostToolUse", {
-        tool_name: "Bash",
-        tool_input: { command: "npm test" },
-        tool_response: "command finished",
-      }), null);
+      assert.strictEqual(
+        classifyTestResult("PostToolUse", {
+          tool_name: "Read",
+          tool_input: { command: "npm test" },
+          tool_response: "12 passed",
+        }),
+        null
+      );
+      assert.strictEqual(
+        classifyTestResult("PostToolUse", {
+          tool_name: "Bash",
+          tool_input: { command: "echo npm test" },
+          tool_response: "12 passed",
+        }),
+        null
+      );
+      assert.strictEqual(
+        classifyTestResult("PostToolUse", {
+          tool_name: "Bash",
+          tool_input: { command: "npm test" },
+          tool_response: "command finished",
+        }),
+        null
+      );
     });
 
     it("adds only the pass/fail tag to the state body", () => {
-      const body = buildStateBody("PostToolUse", {
-        session_id: "test-session",
-        tool_name: "Bash",
-        tool_input: { command: "node --test" },
-        tool_response: "# tests 4\n# pass 4\n# fail 0",
-      }, mockResolve);
+      const body = buildStateBody(
+        "PostToolUse",
+        {
+          session_id: "test-session",
+          tool_name: "Bash",
+          tool_input: { command: "node --test" },
+          tool_response: "# tests 4\n# pass 4\n# fail 0",
+        },
+        mockResolve
+      );
       assert.strictEqual(body.test_result, "pass");
       assert.ok(!JSON.stringify(body).includes("# tests 4"));
     });
@@ -926,6 +1053,7 @@ describe("buildStateBody", () => {
       assert.strictEqual(body.session_title.startsWith("Fix login bug "), true);
       assert.strictEqual(body.session_title.length, 80);
       assert.strictEqual(body.session_title.endsWith("…"), true);
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: pre-existing
       assert.strictEqual(/[\u0000-\u001F\u007F-\u009F]/.test(body.session_title), false);
     });
 
@@ -985,9 +1113,7 @@ describe("buildStateBody", () => {
     });
 
     it("prefers payload.session_title over transcript", () => {
-      const file = writeTmpJsonl([
-        { type: "custom-title", customTitle: "Transcript Title" },
-      ]);
+      const file = writeTmpJsonl([{ type: "custom-title", customTitle: "Transcript Title" }]);
       const body = buildStateBody(
         "SessionStart",
         { session_id: "s", session_title: "Payload Title", transcript_path: file },
@@ -997,9 +1123,7 @@ describe("buildStateBody", () => {
     });
 
     it("prefers transcript title over prompt fallback", () => {
-      const file = writeTmpJsonl([
-        { type: "custom-title", customTitle: "Transcript Title" },
-      ]);
+      const file = writeTmpJsonl([{ type: "custom-title", customTitle: "Transcript Title" }]);
       const body = buildStateBody(
         "UserPromptSubmit",
         { session_id: "s", prompt: "Prompt Title", transcript_path: file },
@@ -1009,9 +1133,7 @@ describe("buildStateBody", () => {
     });
 
     it("ignores non-string session_title and falls back to transcript", () => {
-      const file = writeTmpJsonl([
-        { type: "custom-title", customTitle: "Transcript Title" },
-      ]);
+      const file = writeTmpJsonl([{ type: "custom-title", customTitle: "Transcript Title" }]);
       const body = buildStateBody(
         "SessionStart",
         { session_id: "s", session_title: 123, transcript_path: file },
@@ -1117,8 +1239,12 @@ describe("buildStateBody", () => {
   });
 
   describe("remote mode (CLAWD_REMOTE=1)", () => {
-    before(() => { process.env.CLAWD_REMOTE = "1"; });
-    after(() => { delete process.env.CLAWD_REMOTE; });
+    before(() => {
+      process.env.CLAWD_REMOTE = "1";
+    });
+    after(() => {
+      delete process.env.CLAWD_REMOTE;
+    });
 
     it("includes host prefix instead of source_pid", () => {
       const body = buildStateBody("SessionStart", { session_id: "sid-1" }, mockResolve);
@@ -1163,30 +1289,22 @@ describe("extractSessionTitleFromTranscript", () => {
   });
 
   it("supports custom_title (snake_case) variant", () => {
-    const file = writeTmpJsonl([
-      { type: "custom-title", custom_title: "Snake Title" },
-    ]);
+    const file = writeTmpJsonl([{ type: "custom-title", custom_title: "Snake Title" }]);
     assert.strictEqual(extractSessionTitleFromTranscript(file), "Snake Title");
   });
 
   it("supports agent_name (snake_case) variant", () => {
-    const file = writeTmpJsonl([
-      { type: "agent-name", agent_name: "Snake Agent" },
-    ]);
+    const file = writeTmpJsonl([{ type: "agent-name", agent_name: "Snake Agent" }]);
     assert.strictEqual(extractSessionTitleFromTranscript(file), "Snake Agent");
   });
 
   it("supports plain title field", () => {
-    const file = writeTmpJsonl([
-      { type: "custom-title", title: "Plain Title Field" },
-    ]);
+    const file = writeTmpJsonl([{ type: "custom-title", title: "Plain Title Field" }]);
     assert.strictEqual(extractSessionTitleFromTranscript(file), "Plain Title Field");
   });
 
   it("trims whitespace on extracted title", () => {
-    const file = writeTmpJsonl([
-      { type: "custom-title", customTitle: "  Padded  " },
-    ]);
+    const file = writeTmpJsonl([{ type: "custom-title", customTitle: "  Padded  " }]);
     assert.strictEqual(extractSessionTitleFromTranscript(file), "Padded");
   });
 
@@ -1198,6 +1316,7 @@ describe("extractSessionTitleFromTranscript", () => {
     assert.strictEqual(title.startsWith("Fix login bug "), true);
     assert.strictEqual(title.length, 80);
     assert.strictEqual(title.endsWith("…"), true);
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: pre-existing
     assert.strictEqual(/[\u0000-\u001F\u007F-\u009F]/.test(title), false);
   });
 
@@ -1223,9 +1342,7 @@ describe("extractSessionTitleFromTranscript", () => {
   });
 
   it("returns an ai-title entry (#1125)", () => {
-    const file = writeTmpJsonl([
-      { type: "ai-title", aiTitle: "Generated Title", sessionId: "s" },
-    ]);
+    const file = writeTmpJsonl([{ type: "ai-title", aiTitle: "Generated Title", sessionId: "s" }]);
     assert.strictEqual(extractSessionTitleFromTranscript(file, "s"), "Generated Title");
   });
 
@@ -1259,9 +1376,7 @@ describe("extractSessionTitleFromTranscript", () => {
   });
 
   it("accepts ai-title entries without a sessionId or without a requested session id (#1125)", () => {
-    const withoutEntryId = writeTmpJsonl([
-      { type: "ai-title", aiTitle: "No Entry Id" },
-    ]);
+    const withoutEntryId = writeTmpJsonl([{ type: "ai-title", aiTitle: "No Entry Id" }]);
     const withoutRequestedId = writeTmpJsonl([
       { type: "ai-title", aiTitle: "No Requested Id", sessionId: "s" },
     ]);
@@ -1309,21 +1424,24 @@ describe("extractSessionTitleFromTranscript", () => {
 
 describe("extractLastAssistantTextFromEntries", () => {
   it("extracts only text blocks from the latest assistant entry", () => {
-    const result = extractLastAssistantTextFromEntries([
-      { type: "assistant", sessionId: "sid-1", message: { content: "older" } },
-      {
-        type: "assistant",
-        sessionId: "sid-1",
-        message: {
-          content: [
-            { type: "tool_use", name: "Read", input: { file_path: "secret.txt" } },
-            { type: "text", text: "Done with the fix." },
-            { type: "server_tool_use", name: "WebSearch" },
-            { type: "text", text: "Tests pass." },
-          ],
+    const result = extractLastAssistantTextFromEntries(
+      [
+        { type: "assistant", sessionId: "sid-1", message: { content: "older" } },
+        {
+          type: "assistant",
+          sessionId: "sid-1",
+          message: {
+            content: [
+              { type: "tool_use", name: "Read", input: { file_path: "secret.txt" } },
+              { type: "text", text: "Done with the fix." },
+              { type: "server_tool_use", name: "WebSearch" },
+              { type: "text", text: "Tests pass." },
+            ],
+          },
         },
-      },
-    ], "sid-1");
+      ],
+      "sid-1"
+    );
 
     assert.deepStrictEqual(result, {
       text: "Done with the fix.\n\nTests pass.",
@@ -1332,46 +1450,71 @@ describe("extractLastAssistantTextFromEntries", () => {
   });
 
   it("skips API error, subagent, and other-session assistant entries", () => {
-    const result = extractLastAssistantTextFromEntries([
-      { type: "assistant", sessionId: "sid-1", message: { content: "root output" } },
-      { type: "assistant", sessionId: "sid-2", message: { content: "wrong session" } },
-      { type: "assistant", sessionId: "sid-1", isSidechain: true, message: { content: "subagent" } },
-      { type: "assistant", sessionId: "sid-1", isApiErrorMessage: true, message: { content: "API Error" } },
-    ], "sid-1");
+    const result = extractLastAssistantTextFromEntries(
+      [
+        { type: "assistant", sessionId: "sid-1", message: { content: "root output" } },
+        { type: "assistant", sessionId: "sid-2", message: { content: "wrong session" } },
+        {
+          type: "assistant",
+          sessionId: "sid-1",
+          isSidechain: true,
+          message: { content: "subagent" },
+        },
+        {
+          type: "assistant",
+          sessionId: "sid-1",
+          isApiErrorMessage: true,
+          message: { content: "API Error" },
+        },
+      ],
+      "sid-1"
+    );
 
     assert.deepStrictEqual(result, { text: "root output", truncated: false });
   });
 
   it("returns null when the latest assistant messages only contain tool calls", () => {
-    const result = extractLastAssistantTextFromEntries([
-      {
-        type: "assistant",
-        sessionId: "sid-1",
-        message: { content: [{ type: "tool_use", name: "Bash", input: { command: "npm test" } }] },
-      },
-    ], "sid-1");
+    const result = extractLastAssistantTextFromEntries(
+      [
+        {
+          type: "assistant",
+          sessionId: "sid-1",
+          message: {
+            content: [{ type: "tool_use", name: "Bash", input: { command: "npm test" } }],
+          },
+        },
+      ],
+      "sid-1"
+    );
 
     assert.strictEqual(result, null);
   });
 
   it("does not cross a user boundary to reuse an older assistant answer", () => {
-    const result = extractLastAssistantTextFromEntries([
-      { type: "assistant", sessionId: "sid-1", message: { content: "older answer" } },
-      { type: "user", sessionId: "sid-1", message: { content: "new prompt" } },
-      {
-        type: "assistant",
-        sessionId: "sid-1",
-        message: { content: [{ type: "tool_use", name: "Bash", input: { command: "npm test" } }] },
-      },
-    ], "sid-1");
+    const result = extractLastAssistantTextFromEntries(
+      [
+        { type: "assistant", sessionId: "sid-1", message: { content: "older answer" } },
+        { type: "user", sessionId: "sid-1", message: { content: "new prompt" } },
+        {
+          type: "assistant",
+          sessionId: "sid-1",
+          message: {
+            content: [{ type: "tool_use", name: "Bash", input: { command: "npm test" } }],
+          },
+        },
+      ],
+      "sid-1"
+    );
 
     assert.strictEqual(result, null);
   });
 
   it("clamps long assistant text with a truncation marker", () => {
-    const result = extractLastAssistantTextFromEntries([
-      { type: "assistant", sessionId: "sid-1", message: { content: "a".repeat(100) + "TAIL" } },
-    ], "sid-1", { maxLen: 40 });
+    const result = extractLastAssistantTextFromEntries(
+      [{ type: "assistant", sessionId: "sid-1", message: { content: "a".repeat(100) + "TAIL" } }],
+      "sid-1",
+      { maxLen: 40 }
+    );
 
     assert.strictEqual(result.truncated, true);
     assert.ok(result.text.includes("...[truncated]..."));
@@ -1415,24 +1558,20 @@ describe("extractApiErrorFromEntries", () => {
       makeApiErrorEntry({ sessionId: "sid-1", error: "rate_limit", uuid: "e1" }),
       { type: "system", parentUuid: "e1", sessionId: "sid-1" },
     ];
-    assert.deepStrictEqual(
-      extractApiErrorFromEntries(entries, "sid-1"),
-      { api_error_type: "rate_limit" }
-    );
+    assert.deepStrictEqual(extractApiErrorFromEntries(entries, "sid-1"), {
+      api_error_type: "rate_limit",
+    });
   });
 
   it("hits when error is the only entry (no metadata yet)", () => {
     const entries = [makeApiErrorEntry({ sessionId: "sid-1", error: "server_error" })];
-    assert.deepStrictEqual(
-      extractApiErrorFromEntries(entries, "sid-1"),
-      { api_error_type: "server_error" }
-    );
+    assert.deepStrictEqual(extractApiErrorFromEntries(entries, "sid-1"), {
+      api_error_type: "server_error",
+    });
   });
 
   it("ignores error from a different sessionId (cross-session contamination guard)", () => {
-    const entries = [
-      makeApiErrorEntry({ sessionId: "other-session", error: "unknown" }),
-    ];
+    const entries = [makeApiErrorEntry({ sessionId: "other-session", error: "unknown" })];
     assert.strictEqual(extractApiErrorFromEntries(entries, "sid-1"), null);
   });
 
@@ -1460,10 +1599,9 @@ describe("extractApiErrorFromEntries", () => {
       { type: "last-prompt", sessionId: "sid-1" },
       { type: "file-history-snapshot", sessionId: "sid-1" },
     ];
-    assert.deepStrictEqual(
-      extractApiErrorFromEntries(entries, "sid-1"),
-      { api_error_type: "invalid_request" }
-    );
+    assert.deepStrictEqual(extractApiErrorFromEntries(entries, "sid-1"), {
+      api_error_type: "invalid_request",
+    });
   });
 
   it("returns the latest current-turn error when multiple errors are stacked (same turn)", () => {
@@ -1475,20 +1613,16 @@ describe("extractApiErrorFromEntries", () => {
       makeApiErrorEntry({ sessionId: "sid-1", error: "server_error", uuid: "e2" }),
       { type: "system", parentUuid: "e2", sessionId: "sid-1" },
     ];
-    assert.deepStrictEqual(
-      extractApiErrorFromEntries(entries, "sid-1"),
-      { api_error_type: "server_error" }
-    );
+    assert.deepStrictEqual(extractApiErrorFromEntries(entries, "sid-1"), {
+      api_error_type: "server_error",
+    });
   });
 
   it("falls back to 'unknown' for error types outside the known enum", () => {
-    const entries = [
-      makeApiErrorEntry({ sessionId: "sid-1", error: "some_future_value" }),
-    ];
-    assert.deepStrictEqual(
-      extractApiErrorFromEntries(entries, "sid-1"),
-      { api_error_type: "unknown" }
-    );
+    const entries = [makeApiErrorEntry({ sessionId: "sid-1", error: "some_future_value" })];
+    assert.deepStrictEqual(extractApiErrorFromEntries(entries, "sid-1"), {
+      api_error_type: "unknown",
+    });
   });
 
   it("falls back to 'unknown' when error field is missing entirely", () => {
@@ -1500,17 +1634,22 @@ describe("extractApiErrorFromEntries", () => {
         message: { content: [{ type: "text", text: "No response requested." }] },
       },
     ];
-    assert.deepStrictEqual(
-      extractApiErrorFromEntries(entries, "sid-1"),
-      { api_error_type: "unknown" }
-    );
+    assert.deepStrictEqual(extractApiErrorFromEntries(entries, "sid-1"), {
+      api_error_type: "unknown",
+    });
   });
 
   it("supports all 9 enum values observed in claude.exe 2.1.150", () => {
     const enumValues = [
-      "authentication_failed", "oauth_org_not_allowed", "billing_error",
-      "rate_limit", "invalid_request", "model_not_found", "server_error",
-      "unknown", "max_output_tokens",
+      "authentication_failed",
+      "oauth_org_not_allowed",
+      "billing_error",
+      "rate_limit",
+      "invalid_request",
+      "model_not_found",
+      "server_error",
+      "unknown",
+      "max_output_tokens",
     ];
     for (const t of enumValues) {
       const entries = [makeApiErrorEntry({ sessionId: "sid-1", error: t })];
@@ -1526,7 +1665,11 @@ describe("extractApiErrorFromEntries", () => {
 describe("buildStateBody — Stop → ApiError upgrade", () => {
   it("adds assistant_last_output on normal Stop when transcript has final assistant text", () => {
     const file = writeTmpJsonl([
-      { type: "assistant", sessionId: "sid-1", message: { content: "Implemented the fix.\nTests pass." } },
+      {
+        type: "assistant",
+        sessionId: "sid-1",
+        message: { content: "Implemented the fix.\nTests pass." },
+      },
     ]);
     const body = buildStateBody(
       "Stop",
@@ -1605,9 +1748,7 @@ describe("buildStateBody — Stop → ApiError upgrade", () => {
   it("does NOT upgrade synthetic SubagentStart (PreToolUse Task)", () => {
     // PreToolUse Task is remapped to SubagentStart; even if a transcript error
     // exists, ApiError detection should not run for non-Stop branches.
-    const file = writeTmpJsonl([
-      makeApiErrorEntry({ sessionId: "sid-1", error: "unknown" }),
-    ]);
+    const file = writeTmpJsonl([makeApiErrorEntry({ sessionId: "sid-1", error: "unknown" })]);
     const body = buildStateBody(
       "PreToolUse",
       { session_id: "sid-1", tool_name: "Task", transcript_path: file },
@@ -1642,9 +1783,7 @@ describe("buildStateBody — Stop → ApiError upgrade", () => {
   });
 
   it("ignores error from a different session (no upgrade)", () => {
-    const file = writeTmpJsonl([
-      makeApiErrorEntry({ sessionId: "other-sid", error: "unknown" }),
-    ]);
+    const file = writeTmpJsonl([makeApiErrorEntry({ sessionId: "other-sid", error: "unknown" })]);
     const body = buildStateBody(
       "Stop",
       { session_id: "sid-1", transcript_path: file },
@@ -1659,9 +1798,11 @@ describe("buildStateBody — Stop → ApiError upgrade", () => {
     const file = path.join(dir, "corrupt.jsonl");
     const errEntry = makeApiErrorEntry({ sessionId: "sid-1", error: "server_error", uuid: "e1" });
     const body =
-      JSON.stringify(errEntry) + "\n" +
+      JSON.stringify(errEntry) +
+      "\n" +
       "{not-valid-json}\n" +
-      JSON.stringify({ type: "system", parentUuid: "e1", sessionId: "sid-1" }) + "\n";
+      JSON.stringify({ type: "system", parentUuid: "e1", sessionId: "sid-1" }) +
+      "\n";
     fs.writeFileSync(file, body);
     const result = buildStateBody(
       "Stop",
@@ -1673,11 +1814,7 @@ describe("buildStateBody — Stop → ApiError upgrade", () => {
   });
 
   it("falls back to Stop when transcript path is missing", () => {
-    const body = buildStateBody(
-      "Stop",
-      { session_id: "sid-1" },
-      mockResolve
-    );
+    const body = buildStateBody("Stop", { session_id: "sid-1" }, mockResolve);
     assert.strictEqual(body.event, "Stop");
     assert.strictEqual(body.state, "attention");
   });
@@ -1760,20 +1897,34 @@ describe("issue #1316: explicit remote hook execution", () => {
     const hooksDir = path.join(dir, "hooks");
     fs.cpSync(path.resolve(__dirname, "../hooks"), hooksDir, { recursive: true });
     const identity = {
-      version: 2, layoutVersion: 1, runtimeKey: "remote-a", profileId: "profile-a",
-      installId: "a".repeat(64), remotePort: 23334, routingNonce: "b".repeat(32), deployedAt: 1,
+      version: 2,
+      layoutVersion: 1,
+      runtimeKey: "remote-a",
+      profileId: "profile-a",
+      installId: "a".repeat(64),
+      remotePort: 23334,
+      routingNonce: "b".repeat(32),
+      deployedAt: 1,
     };
     if (!["identity-missing", "identity-and-marker-missing", "local"].includes(mode)) {
-      fs.writeFileSync(path.join(hooksDir, "clawd-remote.json"), mode === "identity-corrupt" ? "{bad" : JSON.stringify(identity));
+      fs.writeFileSync(
+        path.join(hooksDir, "clawd-remote.json"),
+        mode === "identity-corrupt" ? "{bad" : JSON.stringify(identity)
+      );
     }
     if (!["marker-missing", "identity-and-marker-missing", "local"].includes(mode)) {
-      fs.writeFileSync(path.join(hooksDir, "clawd-ssh-secure-v1"), mode === "marker-corrupt" ? "foreign" : "clawd-ssh-secure-v1");
+      fs.writeFileSync(
+        path.join(hooksDir, "clawd-ssh-secure-v1"),
+        mode === "marker-corrupt" ? "foreign" : "clawd-ssh-secure-v1"
+      );
     }
     fs.writeFileSync(path.join(hooksDir, "clawd-host-prefix"), "remote-host");
     const capturePath = path.join(dir, "capture.js");
     const capturesPath = path.join(dir, "captures.json");
     const attemptsPath = path.join(dir, "attempts.json");
-    fs.writeFileSync(capturePath, `
+    fs.writeFileSync(
+      capturePath,
+      `
       const fs = require('fs');
       const calls = [];
       require(${JSON.stringify(path.join(hooksDir, "session-history.js"))}).recordSessionHistoryFromStateBody =
@@ -1783,18 +1934,27 @@ describe("issue #1316: explicit remote hook execution", () => {
       require(${JSON.stringify(path.join(hooksDir, "shared-process.js"))}).createPidResolver =
         () => () => { calls.push({ helper: 'resolve' }); return {}; };
       process.on('exit', () => fs.writeFileSync(${JSON.stringify(capturesPath)}, JSON.stringify(calls)));
-    `);
+    `
+    );
     const env = { ...process.env };
-    for (const key of Object.keys(env)) if (key.startsWith("CLAWD_") || key === "NODE_OPTIONS") delete env[key];
+    for (const key of Object.keys(env))
+      if (key.startsWith("CLAWD_") || key === "NODE_OPTIONS") delete env[key];
     Object.assign(env, {
-      HOME: dir, USERPROFILE: dir, CLAWD_POST_OUT: attemptsPath, CLAWD_POST_RECORDER_SUCCEED: "1",
-      CLAWD_RECORD_RUNTIME_READS: "1", GROK_HOOK_EVENT: "",
+      HOME: dir,
+      USERPROFILE: dir,
+      CLAWD_POST_OUT: attemptsPath,
+      CLAWD_POST_RECORDER_SUCCEED: "1",
+      CLAWD_RECORD_RUNTIME_READS: "1",
+      GROK_HOOK_EVENT: "",
     });
     if (mode !== "local") {
       // These valid-looking inherited paths must never override the flag's colocated paths.
       const foreignDir = path.join(dir, "foreign");
       fs.mkdirSync(foreignDir);
-      fs.writeFileSync(path.join(foreignDir, "identity.json"), JSON.stringify({ ...identity, remotePort: 23335 }));
+      fs.writeFileSync(
+        path.join(foreignDir, "identity.json"),
+        JSON.stringify({ ...identity, remotePort: 23335 })
+      );
       Object.assign(env, {
         CLAWD_REMOTE_IDENTITY_PATH: path.join(foreignDir, "identity.json"),
         CLAWD_SSH_SECURE_MARKER_PATH: path.join(foreignDir, "marker"),
@@ -1804,22 +1964,37 @@ describe("issue #1316: explicit remote hook execution", () => {
     }
     if (mode === "env-remote") {
       Object.assign(env, {
-        CLAWD_REMOTE: "1", CLAWD_SSH_REMOTE: "1",
+        CLAWD_REMOTE: "1",
+        CLAWD_SSH_REMOTE: "1",
         CLAWD_REMOTE_IDENTITY_PATH: path.join(hooksDir, "clawd-remote.json"),
         CLAWD_SSH_SECURE_MARKER_PATH: path.join(hooksDir, "clawd-ssh-secure-v1"),
         CLAWD_HOST_PREFIX_PATH: path.join(hooksDir, "clawd-host-prefix"),
       });
     }
-    const result = spawnSync(process.execPath, [
-      "--require", path.resolve(__dirname, "helpers/hook-post-recorder.js"),
-      "--require", capturePath, path.join(hooksDir, "clawd-hook.js"), "SessionStart",
-      ...(["local", "env-remote"].includes(mode) ? [] : ["--clawd-ssh-remote"]),
-    ], { env, input: JSON.stringify({ session_id: "remote-session", cwd: "C:\\Users\\test\\project" }), encoding: "utf8", timeout: 10000 });
+    const result = spawnSync(
+      process.execPath,
+      [
+        "--require",
+        path.resolve(__dirname, "helpers/hook-post-recorder.js"),
+        "--require",
+        capturePath,
+        path.join(hooksDir, "clawd-hook.js"),
+        "SessionStart",
+        ...(["local", "env-remote"].includes(mode) ? [] : ["--clawd-ssh-remote"]),
+      ],
+      {
+        env,
+        input: JSON.stringify({ session_id: "remote-session", cwd: "C:\\Users\\test\\project" }),
+        encoding: "utf8",
+        timeout: 10000,
+      }
+    );
     assert.strictEqual(result.status, 0, result.stderr);
     assert.strictEqual(result.stdout, "");
     assert.strictEqual(result.stderr, "");
     return {
-      dir, attempts: JSON.parse(fs.readFileSync(attemptsPath, "utf8")),
+      dir,
+      attempts: JSON.parse(fs.readFileSync(attemptsPath, "utf8")),
       calls: JSON.parse(fs.readFileSync(capturesPath, "utf8")),
     };
   }
@@ -1831,18 +2006,30 @@ describe("issue #1316: explicit remote hook execution", () => {
     assert.strictEqual(attempts[0].port, 23334);
     assert.strictEqual(attempts[0].headers["x-clawd-routing-nonce"], "b".repeat(32));
     assert.strictEqual(JSON.parse(attempts[0].body).host, "remote-host");
-    assert.deepStrictEqual(calls.map((call) => call.helper), ["lease", "history"]);
+    assert.deepStrictEqual(
+      calls.map((call) => call.helper),
+      ["lease", "history"]
+    );
     for (const call of calls) {
       assert.strictEqual(call.options.remote, true);
       assert.strictEqual(typeof call.options.eventAt, "number");
     }
   });
 
-  for (const mode of ["identity-missing", "identity-corrupt", "marker-missing", "marker-corrupt", "identity-and-marker-missing"]) {
+  for (const mode of [
+    "identity-missing",
+    "identity-corrupt",
+    "marker-missing",
+    "marker-corrupt",
+    "identity-and-marker-missing",
+  ]) {
     it(`issue #1316: remote flag with ${mode} makes zero HTTP or local discovery attempts`, (t) => {
       const { dir, attempts, calls } = runHook(t, mode);
       assert.deepStrictEqual(attempts, []);
-      assert.deepStrictEqual(calls.map((call) => call.helper), ["lease", "history"]);
+      assert.deepStrictEqual(
+        calls.map((call) => call.helper),
+        ["lease", "history"]
+      );
       const log = fs.readFileSync(path.join(dir, ".clawd", "remote-last-error.log"), "utf8");
       assert.match(log, /identity-(?:unreadable|invalid)\n$/);
       assert.strictEqual(fs.existsSync(path.join(dir, "foreign", "error.log")), false);
@@ -1854,7 +2041,10 @@ describe("issue #1316: explicit remote hook execution", () => {
     assert.strictEqual(attempts.length, 1);
     assert.strictEqual(attempts[0].port, 23334);
     assert.strictEqual(attempts[0].headers["x-clawd-routing-nonce"], "b".repeat(32));
-    assert.deepStrictEqual(calls.map((call) => call.helper), ["lease", "history"]);
+    assert.deepStrictEqual(
+      calls.map((call) => call.helper),
+      ["lease", "history"]
+    );
     for (const call of calls) assert.strictEqual(call.options.remote, true);
   });
 
@@ -1862,6 +2052,7 @@ describe("issue #1316: explicit remote hook execution", () => {
     const { attempts, calls } = runHook(t, "local");
     assert.ok(attempts.length > 0);
     assert.ok(calls.some((call) => call.helper === "resolve"));
+    // biome-ignore lint/suspicious/noShadow: pre-existing
     for (const call of calls.filter((call) => call.options)) {
       assert.deepStrictEqual(Object.keys(call.options), ["eventAt"]);
     }

@@ -22,7 +22,10 @@ function makeTempHome(t) {
 function writeCodexRollout(codexHome) {
   const sessionDir = path.join(codexHome, "sessions", "2026", "04", "28");
   fs.mkdirSync(sessionDir, { recursive: true });
-  fs.writeFileSync(path.join(sessionDir, "rollout-2026-04-28T00-00-00-11111111-2222-3333-4444-555555555555.jsonl"), "{}\n");
+  fs.writeFileSync(
+    path.join(sessionDir, "rollout-2026-04-28T00-00-00-11111111-2222-3333-4444-555555555555.jsonl"),
+    "{}\n"
+  );
 }
 
 describe("doctor hook activity connection test", () => {
@@ -38,11 +41,13 @@ describe("doctor hook activity connection test", () => {
 
   it("uses the resolved custom application name in summaries", () => {
     const result = evaluateConnectionTest({
-      events: [{
-        agentId: "custom-nova-0123456789ab",
-        route: "state",
-        outcome: "accepted",
-      }],
+      events: [
+        {
+          agentId: "custom-nova-0123456789ab",
+          route: "state",
+          outcome: "accepted",
+        },
+      ],
       resolveAgentDisplayName: () => "Nova AI",
     });
 
@@ -69,7 +74,11 @@ describe("doctor hook activity connection test", () => {
     const result = evaluateConnectionTest({
       events: [
         { agentId: "rejected-custom", route: "state", outcome: "dropped-invalid-agent" },
-        { agentId: "custom-nova-0123456789ab", route: "permission", outcome: "dropped-unsupported" },
+        {
+          agentId: "custom-nova-0123456789ab",
+          route: "permission",
+          outcome: "dropped-unsupported",
+        },
       ],
     });
 
@@ -132,14 +141,20 @@ describe("doctor hook activity connection test", () => {
   it("requires matching Codex activity before using its hook review state", () => {
     const health = { signature: "needs-review", status: "needs-review" };
     assert.strictEqual(evaluateConnectionTest({ codexHookHealth: health }).status, "no-activity");
-    assert.strictEqual(evaluateConnectionTest({
-      fileActivity: [{ agentId: "claude-code", source: "file-mtime", count: 1 }],
-      codexHookHealth: health,
-    }).status, "http-blocked");
-    assert.strictEqual(evaluateConnectionTest({
-      fileActivity: [{ agentId: "codex", source: "file-mtime", count: 1 }],
-      codexHookHealth: { signature: null, status: "ok" },
-    }).status, "http-blocked");
+    assert.strictEqual(
+      evaluateConnectionTest({
+        fileActivity: [{ agentId: "claude-code", source: "file-mtime", count: 1 }],
+        codexHookHealth: health,
+      }).status,
+      "http-blocked"
+    );
+    assert.strictEqual(
+      evaluateConnectionTest({
+        fileActivity: [{ agentId: "codex", source: "file-mtime", count: 1 }],
+        codexHookHealth: { signature: null, status: "ok" },
+      }).status,
+      "http-blocked"
+    );
   });
 
   it("warns when nothing changed during the window", () => {
@@ -159,7 +174,7 @@ describe("doctor hook activity connection test", () => {
     const activity = scanFileMtimeActivity({ homeDir, env: {}, since: 0 });
 
     assert.deepStrictEqual(activity.map((entry) => entry.agentId).sort(), ["codex"]);
-    assert.ok(activity.every((entry) => !Object.prototype.hasOwnProperty.call(entry, "path")));
+    assert.ok(activity.every((entry) => !Object.hasOwn(entry, "path")));
   });
 
   it("PR #1196 follow-up: finds rollout activity in an absolute CODEX_HOME", (t) => {
@@ -169,7 +184,10 @@ describe("doctor hook activity connection test", () => {
 
     const activity = scanFileMtimeActivity({ homeDir, env: { CODEX_HOME: codexHome }, since: 0 });
 
-    assert.deepStrictEqual(activity.map((entry) => entry.agentId), ["codex"]);
+    assert.deepStrictEqual(
+      activity.map((entry) => entry.agentId),
+      ["codex"]
+    );
   });
 
   it("PR #1196 follow-up: skips the default home when CODEX_HOME is set", (t) => {
@@ -189,8 +207,11 @@ describe("doctor hook activity connection test", () => {
 
     for (const env of [{}, { CODEX_HOME: "" }, { CODEX_HOME: " \t " }]) {
       const activity = scanFileMtimeActivity({ homeDir, env, since: 0 });
-      assert.deepStrictEqual(activity.map((entry) => entry.agentId), ["codex"],
-        `CODEX_HOME=${JSON.stringify(env.CODEX_HOME)}`);
+      assert.deepStrictEqual(
+        activity.map((entry) => entry.agentId),
+        ["codex"],
+        `CODEX_HOME=${JSON.stringify(env.CODEX_HOME)}`
+      );
     }
   });
 
@@ -199,9 +220,16 @@ describe("doctor hook activity connection test", () => {
     const codexHome = path.join(homeDir, "codex-dev");
     writeCodexRollout(codexHome);
 
-    const activity = scanFileMtimeActivity({ homeDir, env: { CODEX_HOME: ` \t${codexHome} \t` }, since: 0 });
+    const activity = scanFileMtimeActivity({
+      homeDir,
+      env: { CODEX_HOME: ` \t${codexHome} \t` },
+      since: 0,
+    });
 
-    assert.deepStrictEqual(activity.map((entry) => entry.agentId), ["codex"]);
+    assert.deepStrictEqual(
+      activity.map((entry) => entry.agentId),
+      ["codex"]
+    );
   });
 
   it("PR #1196 follow-up: preserves relative and literal tilde CODEX_HOME paths", (t) => {
@@ -240,7 +268,10 @@ describe("doctor hook activity connection test", () => {
     const extraProfileResult = await runConnectionTest({ ...options, env: {} });
     assert.strictEqual(extraProfileResult.status, "no-activity");
 
-    const hookHomeResult = await runConnectionTest({ ...options, env: { CODEX_HOME: profileHome } });
+    const hookHomeResult = await runConnectionTest({
+      ...options,
+      env: { CODEX_HOME: profileHome },
+    });
     assert.strictEqual(hookHomeResult.status, "http-blocked");
   });
 
@@ -300,14 +331,17 @@ describe("doctor hook activity connection test", () => {
     let calls = 0;
     const resolvers = [];
     const completed = [];
-    const runGuarded = createConnectionTestDeduper((input) => {
-      calls++;
-      return new Promise((resolve) => {
-        resolvers.push(() => resolve({ status: "ok", marker: input.marker }));
-      });
-    }, {
-      onResult: (result) => completed.push(result.marker),
-    });
+    const runGuarded = createConnectionTestDeduper(
+      (input) => {
+        calls++;
+        return new Promise((resolve) => {
+          resolvers.push(() => resolve({ status: "ok", marker: input.marker }));
+        });
+      },
+      {
+        onResult: (result) => completed.push(result.marker),
+      }
+    );
 
     const first = runGuarded({ marker: "first" });
     const second = runGuarded({ marker: "second" });
@@ -328,16 +362,18 @@ describe("doctor hook activity connection test", () => {
 
   it("runs the live hook-health probe once for a single-flighted test", async () => {
     let healthCalls = 0;
-    const runGuarded = createConnectionTestDeduper((input) => runConnectionTest({
-      ...input,
-      durationMs: 1000,
-      setTimeout: (fn) => fn(),
-      fileActivity: [{ agentId: "codex", source: "file-mtime", count: 1 }],
-      getCodexHookHealth: () => {
-        healthCalls++;
-        return { signature: "needs-review", status: "needs-review" };
-      },
-    }));
+    const runGuarded = createConnectionTestDeduper((input) =>
+      runConnectionTest({
+        ...input,
+        durationMs: 1000,
+        setTimeout: (fn) => fn(),
+        fileActivity: [{ agentId: "codex", source: "file-mtime", count: 1 }],
+        getCodexHookHealth: () => {
+          healthCalls++;
+          return { signature: "needs-review", status: "needs-review" };
+        },
+      })
+    );
 
     const first = runGuarded({ marker: "first" });
     const second = runGuarded({ marker: "second" });
