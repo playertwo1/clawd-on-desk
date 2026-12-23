@@ -72,7 +72,8 @@ describe("ntfyNotify preferences & validation", () => {
     assert.strictEqual(ntfySettings.isValidTopic("bad\ntopic"), false);
 
     assert.strictEqual(
-      ntfySettings.validateNtfyNotify({ enabled: true, serverUrl: "https://ntfy.sh", topic: "" }).status,
+      ntfySettings.validateNtfyNotify({ enabled: true, serverUrl: "https://ntfy.sh", topic: "" })
+        .status,
       "error"
     );
     assert.strictEqual(
@@ -86,10 +87,147 @@ describe("ntfyNotify preferences & validation", () => {
       }).status,
       "ok"
     );
+    assert.strictEqual(ntfySettings.normalizeServerUrl("https://ntfy.sh///"), "https://ntfy.sh");
+  });
+
+  it("defaults empty or unset serverUrl to https://ntfy.sh and strips trailing slashes from valid URLs", () => {
+    assert.strictEqual(ntfySettings.normalizeServerUrl(undefined), "https://ntfy.sh");
+    assert.strictEqual(ntfySettings.normalizeServerUrl(""), "https://ntfy.sh");
+    assert.strictEqual(ntfySettings.normalizeServerUrl("   "), "https://ntfy.sh");
     assert.strictEqual(
-      ntfySettings.normalizeServerUrl("https://ntfy.sh///"),
+      ntfySettings.normalizeServerUrl("  https://ntfy.example.com///  "),
+      "https://ntfy.example.com"
+    );
+
+    assert.strictEqual(ntfySettings.normalizeNtfyNotify({}).serverUrl, "https://ntfy.sh");
+    assert.strictEqual(
+      ntfySettings.normalizeNtfyNotify({ serverUrl: undefined }).serverUrl,
       "https://ntfy.sh"
     );
+    assert.strictEqual(
+      ntfySettings.normalizeNtfyNotify({ serverUrl: "" }).serverUrl,
+      "https://ntfy.sh"
+    );
+    assert.strictEqual(
+      ntfySettings.normalizeNtfyNotify({ serverUrl: "   " }).serverUrl,
+      "https://ntfy.sh"
+    );
+
+    for (const cfg of [
+      { enabled: true, topic: "my-topic" },
+      { enabled: true, serverUrl: undefined, topic: "my-topic" },
+      { enabled: true, serverUrl: "", topic: "my-topic" },
+      { enabled: true, serverUrl: "   ", topic: "my-topic" },
+    ]) {
+      const state = ntfySettings.readiness(cfg);
+      assert.strictEqual(state.ready, true);
+      assert.strictEqual(state.config.serverUrl, "https://ntfy.sh");
+      assert.strictEqual(state.endpointUrl, "https://ntfy.sh/my-topic");
+    }
+  });
+
+  it("fails closed on invalid string and non-string serverUrl values across normalize, prefs.validate, and readiness", () => {
+    const invalidStrings = [
+      "not-a-url",
+      "///",
+      "http://",
+      "ftp://ntfy.internal",
+      "javascript:alert(1)",
+      "file:///etc/passwd",
+      "https://user:pass@ntfy.internal",
+      "https://ntfy.sh\n",
+      "https://ntfy.internal\r\n",
+      "\n",
+      `https://ntfy.sh${" ".repeat(2040)}\n`,
+    ];
+
+    for (const bad of invalidStrings) {
+      const normalizedUrl = ntfySettings.normalizeServerUrl(bad);
+      assert.notStrictEqual(
+        normalizedUrl,
+        "https://ntfy.sh",
+        `must not fall back to https://ntfy.sh for ${JSON.stringify(bad)}`
+      );
+      assert.strictEqual(typeof normalizedUrl, "string");
+      assert.ok(normalizedUrl.length > 0 && normalizedUrl.length <= 2048);
+      assert.strictEqual(ntfySettings.isValidServerUrl(normalizedUrl), false);
+
+      const normalizedCfg = ntfySettings.normalizeNtfyNotify({
+        enabled: true,
+        serverUrl: bad,
+        topic: "private-topic",
+      });
+      assert.notStrictEqual(normalizedCfg.serverUrl, "https://ntfy.sh");
+      assert.strictEqual(ntfySettings.isValidServerUrl(normalizedCfg.serverUrl), false);
+
+      const validatedPrefs = prefs.validate({
+        ntfyNotify: {
+          enabled: true,
+          serverUrl: bad,
+          topic: "private-topic",
+        },
+      });
+      assert.notStrictEqual(validatedPrefs.ntfyNotify.serverUrl, "https://ntfy.sh");
+      assert.strictEqual(ntfySettings.isValidServerUrl(validatedPrefs.ntfyNotify.serverUrl), false);
+
+      const state = ntfySettings.readiness(validatedPrefs.ntfyNotify);
+      assert.strictEqual(state.ready, false);
+      assert.strictEqual(state.reason, "invalid-server-url");
+    }
+
+    // Trimmed invalid strings are preserved and bounded to 2048 characters for form repair
+    assert.strictEqual(
+      ntfySettings.normalizeServerUrl("  ftp://ntfy.internal  "),
+      "ftp://ntfy.internal"
+    );
+    const longInvalid = `  ${"x".repeat(2500)}  `;
+    const boundedInvalid = ntfySettings.normalizeServerUrl(longInvalid);
+    assert.strictEqual(boundedInvalid.length, 2048);
+    assert.strictEqual(boundedInvalid, "x".repeat(2048));
+    assert.strictEqual(ntfySettings.isValidServerUrl(boundedInvalid), false);
+
+    // Non-string, non-undefined values coerce to a non-empty invalid marker string
+    const nonStrings = [123, 0, true, false, null, {}, ["https://ntfy.internal"]];
+    for (const bad of nonStrings) {
+      const normalizedUrl = ntfySettings.normalizeServerUrl(bad);
+      assert.strictEqual(typeof normalizedUrl, "string");
+      assert.ok(normalizedUrl.length > 0);
+      assert.notStrictEqual(normalizedUrl, "https://ntfy.sh");
+      assert.strictEqual(ntfySettings.isValidServerUrl(normalizedUrl), false);
+
+      const normalizedCfg = ntfySettings.normalizeNtfyNotify({
+        enabled: true,
+        serverUrl: bad,
+        topic: "private-topic",
+      });
+      assert.strictEqual(typeof normalizedCfg.serverUrl, "string");
+      assert.ok(normalizedCfg.serverUrl.length > 0);
+      assert.notStrictEqual(normalizedCfg.serverUrl, "https://ntfy.sh");
+      assert.strictEqual(ntfySettings.isValidServerUrl(normalizedCfg.serverUrl), false);
+
+      const validatedPrefs = prefs.validate({
+        ntfyNotify: {
+          enabled: true,
+          serverUrl: bad,
+          topic: "private-topic",
+        },
+      });
+      assert.notStrictEqual(validatedPrefs.ntfyNotify.serverUrl, "https://ntfy.sh");
+      assert.strictEqual(ntfySettings.isValidServerUrl(validatedPrefs.ntfyNotify.serverUrl), false);
+
+      const state = ntfySettings.readiness(validatedPrefs.ntfyNotify);
+      assert.strictEqual(state.ready, false);
+      assert.strictEqual(state.reason, "invalid-server-url");
+
+      // Also surfaces invalid-server-url when disabled
+      const disabledState = ntfySettings.readiness({
+        enabled: false,
+        serverUrl: bad,
+        topic: "private-topic",
+      });
+      assert.strictEqual(disabledState.ready, false);
+      assert.strictEqual(disabledState.reason, "invalid-server-url");
+    }
   });
 });
 
@@ -135,7 +273,10 @@ describe("ntfy token store", () => {
     assert.strictEqual(fs.existsSync(recordPath), true);
 
     const rawOnDisk = fs.readFileSync(recordPath, "utf8");
-    assert.ok(!rawOnDisk.includes("tk_super_secret_token_9876"), "disk file must not store plaintext token");
+    assert.ok(
+      !rawOnDisk.includes("tk_super_secret_token_9876"),
+      "disk file must not store plaintext token"
+    );
 
     const maskedInfo = store.readMaskedToken();
     assert.strictEqual(maskedInfo.configured, true);

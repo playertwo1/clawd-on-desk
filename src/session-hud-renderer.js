@@ -731,6 +731,18 @@ function updateElapsedLabels() {
   }
 }
 
+function syncDocumentLang(lang) {
+  const helper = globalThis.ClawdDocumentLang;
+  if (helper && typeof helper.syncDocumentLang === "function") {
+    return helper.syncDocumentLang(lang, document);
+  }
+  const next = typeof lang === "string" && lang.trim() ? lang.trim() : "en";
+  if (typeof document !== "undefined" && document && document.documentElement) {
+    if (document.documentElement.lang !== next) document.documentElement.lang = next;
+  }
+  return next;
+}
+
 let hudListenersBound = false;
 let hudElapsedTimer = null;
 
@@ -769,6 +781,7 @@ async function init() {
     hudListenersBound = true;
     window.sessionHudAPI.onLangChange((payload) => {
       i18nPayload = payload || i18nPayload;
+      syncDocumentLang(i18nPayload && i18nPayload.lang);
       render();
     });
     window.sessionHudAPI.onSessionSnapshot((nextSnapshot) => {
@@ -778,6 +791,7 @@ async function init() {
   }
 
   i18nPayload = (await window.sessionHudAPI.getI18n()) || i18nPayload;
+  syncDocumentLang(i18nPayload && i18nPayload.lang);
   render();
   if (!hudElapsedTimer) {
     hudElapsedTimer = setInterval(updateElapsedLabels, 1000);

@@ -158,8 +158,20 @@ function rowActionLabel(lang, action) {
   return text(lang, "viewRequest");
 }
 
+function syncDocumentLang(lang) {
+  const helper = globalThis.ClawdDocumentLang;
+  if (helper && typeof helper.syncDocumentLang === "function") {
+    return helper.syncDocumentLang(lang, document);
+  }
+  const next = typeof lang === "string" && lang.trim() ? lang.trim() : "en";
+  if (typeof document !== "undefined" && document && document.documentElement) {
+    if (document.documentElement.lang !== next) document.documentElement.lang = next;
+  }
+  return next;
+}
+
 function renderDrawer(payload) {
-  const lang = payload.lang || "en";
+  const lang = syncDocumentLang(payload.lang || "en");
   title.textContent = text(lang, "title", {
     total: payload.totalCount,
     hidden: payload.hiddenCount,
@@ -248,7 +260,7 @@ function render(payload) {
       ? focusHelper.containsActiveElement(list, document)
       : false;
   currentPayload = payload;
-  const lang = payload.lang || "en";
+  const lang = syncDocumentLang(payload.lang || "en");
   const pendingText = text(lang, "pending", { count: payload.hiddenCount });
   const actionText = payload.switchingLocked ? text(lang, "locked") : text(lang, "view");
   const accessibleAction = payload.switchingLocked

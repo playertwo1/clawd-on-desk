@@ -13,6 +13,8 @@
       mergePosterCacheIntoAnimationData,
       applyAnimationPosterPayloadToRuntime,
       getShortcutValue,
+      getLang,
+      syncDocumentLang,
       t,
       showToast,
       disposeMountedDisposables,
@@ -33,6 +35,9 @@
 
     function applyBootstrap(snapshotValue) {
       state.snapshot = snapshotValue || {};
+      if (typeof syncDocumentLang === "function") {
+        syncDocumentLang(typeof getLang === "function" ? getLang() : state.snapshot.lang);
+      }
       syncReducedMotionAttribute(state.snapshot);
       requestRender({ sidebar: true, content: true, modal: true });
       restoreActiveTabScrollPosition();
@@ -608,6 +613,9 @@
         state.snapshot = { ...state.snapshot, ...payload.changes };
       }
       if (!state.snapshot) return;
+      if (typeof syncDocumentLang === "function") {
+        syncDocumentLang(typeof getLang === "function" ? getLang() : state.snapshot.lang);
+      }
       syncReducedMotionAttribute(state.snapshot);
 
       const changes = payload && payload.changes;

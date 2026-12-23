@@ -45,7 +45,11 @@ function classifyTransportError(err) {
 function retryAfterMsFrom(headers, maxDelayMs = 60000) {
   if (!headers || typeof headers.get !== "function") return 0;
   let raw = null;
-  try { raw = headers.get("retry-after"); } catch { return 0; }
+  try {
+    raw = headers.get("retry-after");
+  } catch {
+    return 0;
+  }
   const seconds = Number(String(raw || "").trim());
   if (!Number.isFinite(seconds) || seconds <= 0) return 0;
   return Math.min(seconds * 1000, maxDelayMs);
@@ -133,7 +137,10 @@ function createNtfyNotifyClient({
 
   function computeDestinationKey(endpointUrl, token) {
     return endpointUrl
-      ? crypto.createHash("sha256").update(JSON.stringify([endpointUrl, token])).digest("hex")
+      ? crypto
+          .createHash("sha256")
+          .update(JSON.stringify([endpointUrl, token]))
+          .digest("hex")
       : "";
   }
 
@@ -141,8 +148,13 @@ function createNtfyNotifyClient({
     const config = readConfigSafe();
     const token = readTokenSafe();
     const state = settings.readiness(config);
-    const destinationKey = computeDestinationKey(state.endpointUrl, token);
-    return { config, token, state, destinationKey };
+    const safeState = settings.isValidServerUrl(config.serverUrl)
+      ? state
+      : { ready: false, reason: "invalid-server-url", message: "Server URL is invalid", config };
+    const destinationKey = safeState.ready
+      ? computeDestinationKey(safeState.endpointUrl, token)
+      : "";
+    return { config, token, state: safeState, destinationKey };
   }
 
   function pruneRateWindow(currentNow) {
@@ -157,7 +169,9 @@ function createNtfyNotifyClient({
     const nextKey = nextError ? `${nextError.code}:${nextError.message}` : "";
     lastError = nextError;
     if (prevKey !== nextKey) {
-      try { onStatusChange(); } catch {}
+      try {
+        onStatusChange();
+      } catch {}
     }
   }
 
@@ -180,11 +194,14 @@ function createNtfyNotifyClient({
     }
 
     const controller = typeof AbortController === "function" ? new AbortController() : null;
-    const timer = controller && timeoutMs > 0
-      ? setTimeout(() => {
-        try { controller.abort(); } catch {}
-      }, timeoutMs)
-      : null;
+    const timer =
+      controller && timeoutMs > 0
+        ? setTimeout(() => {
+            try {
+              controller.abort();
+            } catch {}
+          }, timeoutMs)
+        : null;
 
     try {
       const response = await fetchImpl(endpointUrl, {
@@ -219,7 +236,11 @@ function createNtfyNotifyClient({
       lastNotified.set(item.id, item.key);
       recordSentTurnKey(item.key);
       setLastError(null);
-    } else if (res && res.errorClass && !["disabled", "stale-config", "not-configured"].includes(res.errorClass)) {
+    } else if (
+      res &&
+      res.errorClass &&
+      !["disabled", "stale-config", "not-configured"].includes(res.errorClass)
+    ) {
       lastNotified.set(item.id, item.key);
       recordSentTurnKey(item.key);
       if (["unauthorized", "not-found", "rate-limited"].includes(res.errorClass)) {
@@ -232,7 +253,9 @@ function createNtfyNotifyClient({
       });
     }
     if (typeof item.resolve === "function") {
-      try { item.resolve({ ...res, ...extra }); } catch {}
+      try {
+        item.resolve({ ...res, ...extra });
+      } catch {}
     }
   }
 
@@ -245,7 +268,10 @@ function createNtfyNotifyClient({
 
       const delivery = readDeliveryContext();
       if (delivery.destinationKey !== item.destinationKey) {
-        settleItem(item, "cancelled (destination changed)", { ok: false, errorClass: "stale-config" });
+        settleItem(item, "cancelled (destination changed)", {
+          ok: false,
+          errorClass: "stale-config",
+        });
         continue;
       }
       if (item.carriesOutput === true && delivery.config.outputMode !== "full") {
@@ -257,7 +283,10 @@ function createNtfyNotifyClient({
         continue;
       }
       const interrupted = item.interrupted === true;
-      if ((interrupted && !delivery.config.notifyOnError) || (!interrupted && !delivery.config.notifyOnDone)) {
+      if (
+        (interrupted && !delivery.config.notifyOnError) ||
+        (!interrupted && !delivery.config.notifyOnDone)
+      ) {
         settleItem(item, "cancelled (event gate off)", { ok: false, errorClass: "disabled" });
         continue;
       }
@@ -265,7 +294,10 @@ function createNtfyNotifyClient({
         safeLog("warn", "ntfy rate-limited; dropped completion push without retry", {
           errorClass: "rate-limited",
         });
-        settleItem(item, "dropped (server rate-limited)", { ok: false, errorClass: "rate-limited" });
+        settleItem(item, "dropped (server rate-limited)", {
+          ok: false,
+          errorClass: "rate-limited",
+        });
         continue;
       }
       if (sendTimestamps.length >= maxPerMinute) {
@@ -274,7 +306,10 @@ function createNtfyNotifyClient({
         safeLog("warn", "ntfy per-minute rate limit reached; dropped excess completion", {
           errorClass: "rate-limited",
         });
-        settleItem(item, "dropped (per-minute rate limit)", { ok: false, errorClass: "rate-limited" });
+        settleItem(item, "dropped (per-minute rate limit)", {
+          ok: false,
+          errorClass: "rate-limited",
+        });
         continue;
       }
 
@@ -284,7 +319,11 @@ function createNtfyNotifyClient({
         const waitMs = res.retryAfterMs > 0 ? res.retryAfterMs : rateWindowMs;
         rateLimitedUntil = now() + waitMs;
       }
-      settleItem(item, res && res.ok ? "sent" : "failed", res || { ok: false, errorClass: "network" });
+      settleItem(
+        item,
+        res && res.ok ? "sent" : "failed",
+        res || { ok: false, errorClass: "network" }
+      );
     }
     activeItem = null;
   }
@@ -293,7 +332,9 @@ function createNtfyNotifyClient({
     if (draining) return draining;
     draining = drainQueue()
       .catch((err) => {
-        safeLog("warn", "ntfy drain failed", { error: err && err.message ? err.message : String(err) });
+        safeLog("warn", "ntfy drain failed", {
+          error: err && err.message ? err.message : String(err),
+        });
       })
       .finally(() => {
         activeItem = null;
@@ -337,7 +378,7 @@ function createNtfyNotifyClient({
     const sessions = snapshot && Array.isArray(snapshot.sessions) ? snapshot.sessions : [];
     const config = readConfigSafe();
     const state = settings.readiness(config);
-    const ready = state.ready === true;
+    const ready = state.ready === true && settings.isValidServerUrl(config.serverUrl);
     const priming = !primed;
     const seenIds = new Set();
     const toSend = [];
@@ -423,7 +464,10 @@ function createNtfyNotifyClient({
     if (["unauthorized", "not-found", "rate-limited"].includes(code)) {
       setLastError({ code, message: (res && res.error) || code, at: now() });
     }
-    safeLog("warn", "ntfy test failed", { errorClass: code, error: res && res.error ? res.error : "" });
+    safeLog("warn", "ntfy test failed", {
+      errorClass: code,
+      error: res && res.error ? res.error : "",
+    });
     return {
       status: "error",
       code,

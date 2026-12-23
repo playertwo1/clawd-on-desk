@@ -293,6 +293,18 @@
     return (state.snapshot && state.snapshot.lang) || "en";
   }
 
+  function syncDocumentLang(lang) {
+    const helper = root.ClawdDocumentLang;
+    if (helper && typeof helper.syncDocumentLang === "function") {
+      return helper.syncDocumentLang(lang, document);
+    }
+    const next = typeof lang === "string" && lang.trim() ? lang.trim() : "en";
+    if (typeof document !== "undefined" && document && document.documentElement) {
+      if (document.documentElement.lang !== next) document.documentElement.lang = next;
+    }
+    return next;
+  }
+
   function readThemeOverrideMap(themeId) {
     const all = state.snapshot && state.snapshot.themeOverrides;
     const map = all && all[themeId];
@@ -438,6 +450,8 @@
     mergePosterCacheIntoAnimationData,
     applyAnimationPosterPayloadToRuntime,
     getShortcutValue,
+    getLang,
+    syncDocumentLang,
     t,
     showToast,
     disposeMountedDisposables: primitives.disposeMountedDisposables,
@@ -482,6 +496,7 @@
     buildShortcutButton: primitives.buildShortcutButton,
     buildNumberInputRow: primitives.buildNumberInputRow,
     openExternalSafe: navigation.openExternalSafe,
+    syncDocumentLang,
     SIZE_UI_MIN,
     SIZE_UI_MAX,
     SIZE_TICK_VALUES,
