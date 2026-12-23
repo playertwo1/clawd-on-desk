@@ -249,6 +249,10 @@
 
     agentNotice = null;
     for (const id of ids) busy.add(id);
+    const busyAnnouncer = window.ClawdLiveAnnouncer;
+    if (busyAnnouncer && typeof busyAnnouncer.announce === "function") {
+      busyAnnouncer.announce(i18n("tutorialWorking", "Working…"), { priority: "polite" });
+    }
     render();
 
     let ok = 0;
@@ -262,18 +266,38 @@
             kind === "cleanup"
               ? api.uninstallAgent
                 ? await api.uninstallAgent(id)
-                : { status: "error", message: "uninstall not wired" }
+                : {
+                    status: "error",
+                    message: i18n(
+                      "tutorialAgentsUnavailable",
+                      "This action is currently unavailable."
+                    ),
+                  }
               : api.installAgent
                 ? await api.installAgent(id)
-                : { status: "error", message: "install not wired" };
+                : {
+                    status: "error",
+                    message: i18n(
+                      "tutorialAgentsUnavailable",
+                      "This action is currently unavailable."
+                    ),
+                  };
         } catch (err) {
-          result = { status: "error", message: err && err.message };
+          console.warn("tutorial agent batch failed:", err);
+          result = {
+            status: "error",
+            message: i18n("tutorialUnknownError", "Something went wrong. Please try again."),
+          };
         }
         if (result && result.status === "ok") {
           ok++;
         } else {
           failed++;
-          if (!firstError) firstError = (result && result.message) || "unknown error";
+          if (!firstError) {
+            firstError =
+              (result && result.message) ||
+              i18n("tutorialUnknownError", "Something went wrong. Please try again.");
+          }
         }
       }
       if (failed > 0) {
@@ -753,18 +777,34 @@
     );
   }
 
+  function announceShortcutStatus(text, priority) {
+    if (!text) return;
+    const announcer = window.ClawdLiveAnnouncer;
+    if (announcer && typeof announcer.announce === "function") {
+      announcer.announce(text, { priority: priority === "assertive" ? "assertive" : "polite" });
+    }
+  }
+
   function beginShortcutRecording(actionId) {
     if (shortcutSavingActionId) return;
     shortcutRecordingActionId = actionId;
     shortcutRecordingPartial = [];
     shortcutRecordingError = "";
     shortcutFeedback = null;
+    announceShortcutStatus(
+      i18n("shortcutPressPrompt", "Press new shortcut… Esc to cancel"),
+      "polite"
+    );
     render({ focusKey: "shortcut:" + actionId + ":change" });
   }
 
   async function handleShortcutCommit(actionId, accelerator) {
     if (!api.registerShortcut) {
-      shortcutRecordingError = "tutorial shortcut API unavailable";
+      shortcutRecordingError = i18n(
+        "tutorialShortcutUnavailable",
+        "Shortcuts cannot be changed right now."
+      );
+      announceShortcutStatus(shortcutRecordingError, "assertive");
       render({ focusKey: "shortcut:" + actionId + ":row" });
       return;
     }
@@ -774,19 +814,27 @@
     try {
       const result = await api.registerShortcut({ actionId, accelerator });
       if (result && result.status === "ok") {
+        const savedText = i18n("shortcutToastSaved", "Saved.");
         shortcutFeedback = {
           actionId,
           tone: "ok",
-          text: i18n("shortcutToastSaved", "Saved."),
+          text: savedText,
         };
         shortcutRecordingActionId = null;
         shortcutRecordingPartial = [];
         shortcutRecordingError = "";
+        announceShortcutStatus(savedText, "polite");
         return;
       }
       shortcutRecordingError = translateShortcutError(result && result.message);
+      announceShortcutStatus(shortcutRecordingError, "assertive");
     } catch (err) {
-      shortcutRecordingError = (err && err.message) || "unknown error";
+      console.warn("tutorial shortcut commit failed:", err);
+      shortcutRecordingError = i18n(
+        "tutorialUnknownError",
+        "Something went wrong. Please try again."
+      );
+      announceShortcutStatus(shortcutRecordingError, "assertive");
     } finally {
       shortcutSavingActionId = null;
       render({
@@ -803,7 +851,11 @@
     event.stopPropagation();
     if (shortcutSavingActionId) return;
     if (!shortcutActions.buildAcceleratorFromEvent) {
-      shortcutRecordingError = "shortcut recorder unavailable";
+      shortcutRecordingError = i18n(
+        "tutorialShortcutUnavailable",
+        "Shortcuts cannot be changed right now."
+      );
+      announceShortcutStatus(shortcutRecordingError, "assertive");
       render();
       return;
     }
@@ -822,6 +874,7 @@
     if (built.action === "reject") {
       shortcutRecordingPartial = [];
       shortcutRecordingError = translateShortcutError(built.reason);
+      announceShortcutStatus(shortcutRecordingError, "assertive");
       render();
       return;
     }
@@ -838,24 +891,31 @@
     try {
       const result = await api.resetShortcut({ actionId });
       if (result && result.status === "ok") {
+        const savedText = i18n("shortcutToastSaved", "Saved.");
         shortcutFeedback = {
           actionId,
           tone: "ok",
-          text: i18n("shortcutToastSaved", "Saved."),
+          text: savedText,
         };
+        announceShortcutStatus(savedText, "polite");
       } else {
+        const errText = translateShortcutError(result && result.message);
         shortcutFeedback = {
           actionId,
           tone: "error",
-          text: translateShortcutError(result && result.message),
+          text: errText,
         };
+        announceShortcutStatus(errText, "assertive");
       }
     } catch (err) {
+      console.warn("tutorial shortcut reset failed:", err);
+      const errText = i18n("tutorialUnknownError", "Something went wrong. Please try again.");
       shortcutFeedback = {
         actionId,
         tone: "error",
-        text: (err && err.message) || "unknown error",
+        text: errText,
       };
+      announceShortcutStatus(errText, "assertive");
     } finally {
       shortcutSavingActionId = null;
       render({ focusKey: "shortcut:" + actionId + ":reset" });

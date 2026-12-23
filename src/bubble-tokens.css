@@ -1,0 +1,38 @@
+/* Shared AA-verified bubble color tokens and spring easing curve for
+ * Permission Bubble, Permission Queue, and Update Bubble windows. */
+:root {
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --bubble-primary-bg: #b44d2a;
+  --bubble-primary-hover-bg: #9d3f20;
+  --bubble-pill-orange: #b04623;
+  --bubble-pill-teal: #2a717d;
+  --bubble-pill-green: #2e7346;
+  --bubble-pill-blue: #2e62b5;
+  --bubble-pill-purple: #6656ad;
+  --bubble-pill-pink: #9e476e;
+  --bubble-pill-error: #b91c1c;
+  --bubble-pill-indigo: #1d4ed8;
+  --queue-accent: #a84422;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --queue-accent: #f18a65;
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --bubble-primary-bg: Highlight;
+    --bubble-primary-hover-bg: Highlight;
+    --bubble-pill-orange: ButtonFace;
+    --bubble-pill-teal: ButtonFace;
+    --bubble-pill-green: ButtonFace;
+    --bubble-pill-blue: ButtonFace;
+    --bubble-pill-purple: ButtonFace;
+    --bubble-pill-pink: ButtonFace;
+    --bubble-pill-error: ButtonFace;
+    --bubble-pill-indigo: ButtonFace;
+    --queue-accent: Highlight;
+  }
+}

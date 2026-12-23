@@ -6,6 +6,7 @@ const path = require("path");
 const { clampTextScale, scaleWidth, scaleHeight, applyZoomToWebContents } = require("./text-scale");
 const { createDashboardHost } = require("./dashboard-host");
 const { createDashboardQuickMode } = require("./dashboard-quick-mode");
+const { getAgentLabelMap } = require("../agents/registry");
 
 const DEFAULT_WIDTH = 480;
 const DEFAULT_HEIGHT = 600;
@@ -440,6 +441,7 @@ module.exports = function initDashboard(ctx) {
     if (!dashboardWindow || dashboardWindow.isDestroyed()) return;
     sendToPage("dashboard:session-snapshot", {
       ...(snapshot || {}),
+      agentLabels: getAgentLabelMap(),
       showStateElapsed: ctx.sessionHudShowStateElapsed === true,
     });
   }

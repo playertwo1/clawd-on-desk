@@ -3,10 +3,19 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const sessionHudHtml = fs.readFileSync(path.join(__dirname, "..", "src", "session-hud.html"), "utf8");
-const sessionHudRenderer = fs.readFileSync(path.join(__dirname, "..", "src", "session-hud-renderer.js"), "utf8");
+const sessionHudHtml = fs.readFileSync(
+  path.join(__dirname, "..", "src", "session-hud.html"),
+  "utf8"
+);
+const sessionHudRenderer = fs.readFileSync(
+  path.join(__dirname, "..", "src", "session-hud-renderer.js"),
+  "utf8"
+);
 const quotaRingHtml = fs.readFileSync(path.join(__dirname, "..", "src", "quota-ring.html"), "utf8");
-const quotaRingRenderer = fs.readFileSync(path.join(__dirname, "..", "src", "quota-ring-renderer.js"), "utf8");
+const quotaRingRenderer = fs.readFileSync(
+  path.join(__dirname, "..", "src", "quota-ring-renderer.js"),
+  "utf8"
+);
 
 describe("session HUD is sessions-only (quota moved to the ring)", () => {
   it("no longer renders an account-quota strip inside the HUD", () => {
@@ -41,12 +50,14 @@ describe("pet-attached quota ring", () => {
     const providers = require("../src/quota-ring-geometry").RING_PROVIDERS;
     const providerKeys = providers.map((provider) => provider.key);
     assert.ok(providerKeys.length >= 3, `expected the ring providers, got ${providerKeys}`);
-    const valueOf = (name, slot) =>
-      (quotaRingHtml.match(new RegExp(`--id-${name}-${slot}\\s*:\\s*(#[0-9a-fA-F]{3,8})`)) || [])[1];
+    const tokenColor = (name, slot) =>
+      (quotaRingHtml.match(new RegExp(`--id-${name}-${slot}\\s*:\\s*(#[0-9a-fA-F]{3,8})`)) ||
+        [])[1];
     for (const key of providerKeys) {
       const name = key.replace(/Quota$/, "").toLowerCase();
       const slots = providers.find((provider) => provider.key === key).inner.length
-        ? ["outer", "inner"] : ["outer"];
+        ? ["outer", "inner"]
+        : ["outer"];
       for (const slot of slots) {
         assert.ok(
           declared.has(`${name}-${slot}`),
@@ -62,10 +73,12 @@ describe("pet-attached quota ring", () => {
       // are tellable apart. Identical values would sail past the checks above
       // and reinstate the exact "two healthy windows merge into one thick ring"
       // bug this palette exists to fix.
-      if (slots.length === 2) assert.notStrictEqual(
-        valueOf(name, "outer"), valueOf(name, "inner"),
-        `${key} paints its outer and inner rings the same color`
-      );
+      if (slots.length === 2)
+        assert.notStrictEqual(
+          tokenColor(name, "outer"),
+          tokenColor(name, "inner"),
+          `${key} paints its outer and inner rings the same color`
+        );
     }
   });
 
@@ -151,11 +164,14 @@ describe("pet-attached quota ring", () => {
     assert.doesNotMatch(quotaRingHtml, /\.overflow/);
   });
 
-  it("does not advertise unreachable keyboard controls in the non-focusable ring panel", () => {
-    assert.match(quotaRingHtml, /id="cluster"[^>]*aria-hidden="true"/);
-    assert.doesNotMatch(quotaRingRenderer, /tabindex/);
-    assert.doesNotMatch(quotaRingRenderer, /addEventListener\("keydown"/);
-    assert.doesNotMatch(quotaRingRenderer, /setAttribute\("role", "button"\)/);
+  it("renders interactive coin rows as native accessible buttons outside aria-hidden", () => {
+    assert.doesNotMatch(quotaRingHtml, /id="cluster"[^>]*aria-hidden="true"/);
+    assert.match(quotaRingHtml, /<link rel="stylesheet" href="focus-tokens\.css">/);
+    assert.match(quotaRingHtml, /\.coin-row:focus-visible/);
+    assert.match(quotaRingRenderer, /document\.createElement\("button"\)/);
+    assert.match(quotaRingRenderer, /row\.type = "button"/);
+    assert.match(quotaRingRenderer, /row\.setAttribute\("aria-label"/);
+    assert.match(quotaRingRenderer, /coinSvg\.setAttribute\("aria-hidden", "true"\)/);
   });
 
   it("honors reduced motion for the near-exhausted pulse", () => {
@@ -173,14 +189,26 @@ describe("session HUD visual shell", () => {
 
   it("keeps the rounded card while switching to a bottom-biased shadow", () => {
     assert.match(sessionHudHtml, /\.hud\s*\{[\s\S]*border-radius:\s*8px;[\s\S]*\}/);
-    assert.match(sessionHudHtml, /\.hud\s*\{[\s\S]*box-shadow:\s*0 8px 18px -12px var\(--shadow\),\s*0 2px 4px rgba\(0,\s*0,\s*0,\s*0\.10\);[\s\S]*\}/);
-    assert.doesNotMatch(sessionHudHtml, /\.hud\s*\{[\s\S]*box-shadow:\s*0 4px 14px var\(--shadow\);[\s\S]*\}/);
+    assert.match(
+      sessionHudHtml,
+      /\.hud\s*\{[\s\S]*box-shadow:\s*0 8px 18px -12px var\(--shadow\),\s*0 2px 4px rgba\(0,\s*0,\s*0,\s*0\.10\);[\s\S]*\}/
+    );
+    assert.doesNotMatch(
+      sessionHudHtml,
+      /\.hud\s*\{[\s\S]*box-shadow:\s*0 4px 14px var\(--shadow\);[\s\S]*\}/
+    );
     assert.match(sessionHudHtml, /\.hud\s*\{[\s\S]*background:\s*var\(--hud-bg\);[\s\S]*\}/);
   });
 
   it("reserves row-level space for the auto-hide pin button", () => {
-    assert.match(sessionHudHtml, /\.hud\.has-pin\s+\.row\s*\{[\s\S]*padding-right:\s*28px;[\s\S]*\}/);
-    assert.doesNotMatch(sessionHudHtml, /\.hud\.has-pin\s+\.row\s+\.right\s*\{[\s\S]*padding-right:/);
+    assert.match(
+      sessionHudHtml,
+      /\.hud\.has-pin\s+\.row\s*\{[\s\S]*padding-right:\s*28px;[\s\S]*\}/
+    );
+    assert.doesNotMatch(
+      sessionHudHtml,
+      /\.hud\.has-pin\s+\.row\s+\.right\s*\{[\s\S]*padding-right:/
+    );
   });
 
   it("marks non-focusable HUD sessions without attempting terminal focus", () => {
@@ -195,7 +223,10 @@ describe("session HUD visual shell", () => {
     assert.match(sessionHudHtml, /\.session-inline-feedback\s*\{/);
     assert.doesNotMatch(sessionHudHtml, /\.session-action-feedback\s*\{/);
     assert.match(sessionHudRenderer, /SESSION_ACTION_FEEDBACK_MS\s*=\s*4000/);
-    assert.match(sessionHudRenderer, /title\.className = feedbackText \? "title session-inline-feedback"/);
+    assert.match(
+      sessionHudRenderer,
+      /title\.className = feedbackText \? "title session-inline-feedback"/
+    );
   });
 
   it("renders state labels without replacing unread completed-session bells", () => {
@@ -208,10 +239,16 @@ describe("session HUD visual shell", () => {
     assert.match(sessionHudRenderer, /PermissionRequest:\s*\{ key: "sessionNotification"/);
     assert.match(sessionHudRenderer, /PreCompact:\s*\{ key: "sessionSweeping"/);
     assert.match(sessionHudRenderer, /WorktreeCreate:\s*\{ key: "sessionWorktree"/);
-    assert.match(sessionHudRenderer, /session\.badge === "done" && unreadSessions\.has\(session\.id\)/);
+    assert.match(
+      sessionHudRenderer,
+      /session\.badge === "done" && unreadSessions\.has\(session\.id\)/
+    );
     assert.match(sessionHudRenderer, /bell\.className = "completion-bell unread-bell"/);
     assert.match(sessionHudRenderer, /RECENT_DONE_UNREAD_MS\s*=\s*60 \* 1000/);
-    assert.match(sessionHudRenderer, /prev === undefined[\s\S]{0,180}unreadSessions\.add\(session\.id\)/);
+    assert.match(
+      sessionHudRenderer,
+      /prev === undefined[\s\S]{0,180}unreadSessions\.add\(session\.id\)/
+    );
     assert.doesNotMatch(sessionHudRenderer, /sessionBadgeDone[\s\S]{0,80}chip-done/);
     assert.doesNotMatch(sessionHudRenderer, /sessionCarrying/);
   });
@@ -244,7 +281,9 @@ describe("session HUD visual shell", () => {
     assert.match(track[0], /position:\s*absolute/);
     assert.match(track[0], /pointer-events:\s*none/);
     assert.match(sessionHudHtml, /\.row\s*\{\s*position:\s*relative/);
-    const planBranch = sessionHudRenderer.match(/if \(!feedbackText && session\.planProgress\)\s*\{[\s\S]*?row\.title =/);
+    const planBranch = sessionHudRenderer.match(
+      /if \(!feedbackText && session\.planProgress\)\s*\{[\s\S]*?row\.title =/
+    );
     assert.ok(planBranch);
     assert.match(planBranch[0], /row\.appendChild\(track\)/);
     assert.doesNotMatch(planBranch[0], /right\.appendChild\(/);
@@ -266,17 +305,32 @@ describe("session HUD visual shell", () => {
     // .right shrinks below its chips under squeeze and its own overflow
     // clipping cuts them mid-glyph. The elapsed span keeps min-width: 0 so it
     // contributes nothing to that floor and truncates first.
-    assert.match(sessionHudHtml, /\.right\s*\{[\s\S]*?flex:\s*0 1 auto;[\s\S]*?max-width:\s*58%;[\s\S]*?min-width:\s*min-content;[\s\S]*?overflow:\s*hidden;[\s\S]*?\}/);
+    assert.match(
+      sessionHudHtml,
+      /\.right\s*\{[\s\S]*?flex:\s*0 1 auto;[\s\S]*?max-width:\s*58%;[\s\S]*?min-width:\s*min-content;[\s\S]*?overflow:\s*hidden;[\s\S]*?\}/
+    );
     const rightBlock = sessionHudHtml.match(/\.right\s*\{[\s\S]*?\}/);
     assert.ok(rightBlock, "session-hud.html should define a .right rule");
     assert.doesNotMatch(rightBlock[0], /min-width:\s*0\b/, ".right must not zero its width floor");
-    assert.match(sessionHudHtml, /\.elapsed\s*\{[\s\S]*min-width:\s*0;[\s\S]*text-overflow:\s*ellipsis;[\s\S]*\}/);
-    assert.match(sessionHudHtml, /\.usage-chip\s*\{[\s\S]*flex:\s*0 0 auto;[\s\S]*white-space:\s*nowrap;[\s\S]*\}/);
+    assert.match(
+      sessionHudHtml,
+      /\.elapsed\s*\{[\s\S]*min-width:\s*0;[\s\S]*text-overflow:\s*ellipsis;[\s\S]*\}/
+    );
+    assert.match(
+      sessionHudHtml,
+      /\.usage-chip\s*\{[\s\S]*flex:\s*0 0 auto;[\s\S]*white-space:\s*nowrap;[\s\S]*\}/
+    );
   });
 
   it("honors reduced motion for HUD animations", () => {
-    assert.match(sessionHudHtml, /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*\.dot-running\s*\{[\s\S]*animation:\s*none;/);
-    assert.match(sessionHudHtml, /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*\.unread-bell svg\s*\{[\s\S]*animation:\s*none;/);
+    assert.match(
+      sessionHudHtml,
+      /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*\.dot-running\s*\{[\s\S]*animation:\s*none;/
+    );
+    assert.match(
+      sessionHudHtml,
+      /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*\.unread-bell svg\s*\{[\s\S]*animation:\s*none;/
+    );
   });
 });
 
@@ -287,31 +341,38 @@ describe("session HUD visual shell", () => {
 // framed. This pins the per-provider zoom against the exporter's own manifest,
 // so adding a ring provider cannot silently inherit the wrong one.
 describe("quota ring glyph zoom follows the exporter's artwork ratio", () => {
-  const manifest = JSON.parse(fs.readFileSync(
-    path.join(__dirname, "..", "assets", "source", "agent-icons", "source-manifest.json"), "utf8"
-  ));
+  const manifest = JSON.parse(
+    fs.readFileSync(
+      path.join(__dirname, "..", "assets", "source", "agent-icons", "source-manifest.json"),
+      "utf8"
+    )
+  );
   const snapshotSource = fs.readFileSync(
-    path.join(__dirname, "..", "src", "state-session-snapshot.js"), "utf8"
+    path.join(__dirname, "..", "src", "state-session-snapshot.js"),
+    "utf8"
   );
 
   it("zooms tiled marks to their artwork, not to the plate", () => {
     // providerKey -> agent id, straight from the snapshot that feeds the ring.
     const block = snapshotSource.match(/quotaAgentIcons: \(\(\) => \{[\s\S]*?\n    \}\)\(\)/);
     assert.ok(block, "could not locate the quotaAgentIcons block");
-    const mapping = [...block[0].matchAll(/(\w+Quota):\s*iconFor\("([\w-]+)"\)/g)]
-      .map((m) => ({ providerKey: m[1], agentId: m[2] }));
+    const mapping = [...block[0].matchAll(/(\w+Quota):\s*iconFor\("([\w-]+)"\)/g)].map((m) => ({
+      providerKey: m[1],
+      agentId: m[2],
+    }));
     assert.ok(mapping.length >= 3, `expected the ring providers, got ${JSON.stringify(mapping)}`);
 
     const zoomBlock = quotaRingRenderer.match(/GLYPH_ZOOM_BY_PROVIDER = \{[\s\S]*?\}/);
     assert.ok(zoomBlock, "no GLYPH_ZOOM_BY_PROVIDER");
     const zooms = Object.fromEntries(
-      [...zoomBlock[0].matchAll(/(\w+Quota):\s*64\s*\/\s*([\d.]+)/g)].map((m) => [m[1], Number(m[2])])
+      [...zoomBlock[0].matchAll(/(\w+Quota):\s*64\s*\/\s*([\d.]+)/g)].map((m) => [
+        m[1],
+        Number(m[2]),
+      ])
     );
 
     // Only providers the ring actually draws; RING_PROVIDERS is the authority.
-    const drawn = new Set(
-      [...quotaRingRenderer.matchAll(/key:\s*"(\w+Quota)"/g)].map((m) => m[1])
-    );
+    const drawn = new Set([...quotaRingRenderer.matchAll(/key:\s*"(\w+Quota)"/g)].map((m) => m[1]));
 
     for (const { providerKey, agentId } of mapping) {
       if (!drawn.has(providerKey)) continue;
@@ -319,8 +380,8 @@ describe("quota ring glyph zoom follows the exporter's artwork ratio", () => {
       const divisor = zooms[providerKey];
       assert.ok(
         divisor !== undefined,
-        `${providerKey} (${agentId}) has no entry in GLYPH_ZOOM_BY_PROVIDER; it would fall back to `
-        + "the shared zoom, which fits neither artwork size"
+        `${providerKey} (${agentId}) has no entry in GLYPH_ZOOM_BY_PROVIDER; it would fall back to ` +
+          "the shared zoom, which fits neither artwork size"
       );
       if (tiled) {
         // Artwork is 40 of 64, inside a 56px plate. The divisor may exceed 40 to
@@ -328,12 +389,13 @@ describe("quota ring glyph zoom follows the exporter's artwork ratio", () => {
         // the plate's edge back inside the clip as a visible frame.
         assert.ok(
           divisor >= 40 && divisor <= 46,
-          `${providerKey} (${agentId}) is contrast-tiled — its artwork fills 40 of 64, so the divisor `
-          + `should sit between 40 (flush) and ~46 (before the plate shows), got ${divisor}`
+          `${providerKey} (${agentId}) is contrast-tiled — its artwork fills 40 of 64, so the divisor ` +
+            `should sit between 40 (flush) and ~46 (before the plate shows), got ${divisor}`
         );
       } else {
         assert.strictEqual(
-          divisor, 56,
+          divisor,
+          56,
           `${providerKey} (${agentId}) is not contrast-tiled, so its glyph fills 56 of 64`
         );
       }
@@ -343,13 +405,17 @@ describe("quota ring glyph zoom follows the exporter's artwork ratio", () => {
 
 describe("Kimi quota freshness policy mirrors across browser renderers", () => {
   const dashboardRenderer = fs.readFileSync(
-    path.join(__dirname, "..", "src", "dashboard-renderer.js"), "utf8"
+    path.join(__dirname, "..", "src", "dashboard-renderer.js"),
+    "utf8"
   );
 
   it("keeps Kimi at seven minutes and every other provider at five", () => {
     for (const source of [quotaRingRenderer, dashboardRenderer]) {
       assert.match(source, /DEFAULT_QUOTA_STALE_AFTER_MS\s*=\s*5\s*\*\s*60\s*\*\s*1000/);
-      assert.match(source, /PROVIDER_STALE_AFTER_MS\s*=\s*Object\.freeze\(\{[\s\S]*?kimiQuota:\s*7\s*\*\s*60\s*\*\s*1000/);
+      assert.match(
+        source,
+        /PROVIDER_STALE_AFTER_MS\s*=\s*Object\.freeze\(\{[\s\S]*?kimiQuota:\s*7\s*\*\s*60\s*\*\s*1000/
+      );
     }
   });
 });
