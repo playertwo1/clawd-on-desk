@@ -23,14 +23,19 @@ const ALLOWED_KEYS = new Set([
   "outputMode",
 ]);
 const TOPIC_RE = /^[A-Za-z0-9_-]{1,128}$/;
+const INVALID_SERVER_URL_MARKER = "invalid-server-url";
 
 function isPlainObject(value) {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 function hasControlChars(value) {
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: pre-existing
-  return typeof value === "string" && /[\u0000-\u001f\u007f]/.test(value);
+  if (typeof value !== "string") return false;
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
 }
 
 function trimString(value, maxLen = 512) {
@@ -39,10 +44,19 @@ function trimString(value, maxLen = 512) {
 }
 
 function normalizeServerUrl(value, fallback = DEFAULT_NTFY_NOTIFY.serverUrl) {
-  if (typeof value !== "string" || hasControlChars(value)) return fallback;
-  const raw = trimString(value, 2048).replace(/\/+$/, "");
-  if (!raw || !isValidServerUrl(raw)) return fallback;
-  return raw;
+  if (value === undefined) return fallback;
+  if (typeof value !== "string") return INVALID_SERVER_URL_MARKER;
+  if (hasControlChars(value)) {
+    const bounded = value.slice(0, 2048);
+    return hasControlChars(bounded) || !isValidServerUrl(bounded)
+      ? bounded
+      : INVALID_SERVER_URL_MARKER;
+  }
+  const trimmed = trimString(value, 2048);
+  if (!trimmed) return fallback;
+  const stripped = trimmed.replace(/\/+$/, "");
+  if (isValidServerUrl(stripped)) return stripped;
+  return trimmed;
 }
 
 function isValidServerUrl(value) {
@@ -95,7 +109,7 @@ function normalizeNtfyNotify(value, defaultsValue = DEFAULT_NTFY_NOTIFY) {
   };
   if (!isPlainObject(value)) return out;
   if (typeof value.enabled === "boolean") out.enabled = value.enabled;
-  if (typeof value.serverUrl === "string") {
+  if (value.serverUrl !== undefined) {
     out.serverUrl = normalizeServerUrl(value.serverUrl, out.serverUrl);
   }
   if (typeof value.topic === "string") {
@@ -167,24 +181,22 @@ function validateNtfyNotify(value) {
 }
 
 function readiness(config) {
+  const normalized = normalizeNtfyNotify(config);
+  if (!isValidServerUrl(normalized.serverUrl)) {
+    return {
+      ready: false,
+      reason: "invalid-server-url",
+      message: "Server URL must be a valid http or https URL",
+      config: normalized,
+    };
+  }
   if (isPlainObject(config)) {
-    if (
-      typeof config.serverUrl === "string" &&
-      (hasControlChars(config.serverUrl) || !isValidServerUrl(config.serverUrl))
-    ) {
-      return {
-        ready: false,
-        reason: "invalid-server-url",
-        message: "Server URL must be a valid http or https URL",
-        config: normalizeNtfyNotify(config),
-      };
-    }
     if (typeof config.topic === "string" && hasControlChars(config.topic)) {
       return {
         ready: false,
         reason: "invalid-topic",
         message: "Topic must not contain control characters",
-        config: normalizeNtfyNotify(config),
+        config: normalized,
       };
     }
     if (typeof config.topic === "string" && config.topic.trim() && !isValidTopic(config.topic)) {
@@ -192,21 +204,12 @@ function readiness(config) {
         ready: false,
         reason: "invalid-topic",
         message: "Topic may only contain letters, numbers, underscores, and hyphens",
-        config: normalizeNtfyNotify(config),
+        config: normalized,
       };
     }
   }
-  const normalized = normalizeNtfyNotify(config);
   if (!normalized.enabled) {
     return { ready: false, reason: "disabled", config: normalized };
-  }
-  if (!isValidServerUrl(normalized.serverUrl)) {
-    return {
-      ready: false,
-      reason: "invalid-server-url",
-      message: "Server URL is invalid",
-      config: normalized,
-    };
   }
   if (!isValidTopic(normalized.topic)) {
     return {

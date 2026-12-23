@@ -129,7 +129,13 @@ describe("ntfyNotify client with local fake HTTP server", () => {
     client.onSnapshot({ sessions: [doneEntry] });
     // Duplicate snapshots for the same turn (even with updated event timestamp) must dedupe
     client.onSnapshot({
-      sessions: [makeCompletedEntry({ id: "sess-1", turnId: "turn-101", lastEvent: { rawEvent: "Stop", at: 2000 } })],
+      sessions: [
+        makeCompletedEntry({
+          id: "sess-1",
+          turnId: "turn-101",
+          lastEvent: { rawEvent: "Stop", at: 2000 },
+        }),
+      ],
     });
     await client.drained();
 
@@ -146,7 +152,13 @@ describe("ntfyNotify client with local fake HTTP server", () => {
 
     // Next turn on same session sends again
     client.onSnapshot({
-      sessions: [makeCompletedEntry({ id: "sess-1", turnId: "turn-102", lastEvent: { rawEvent: "Stop", at: 3000 } })],
+      sessions: [
+        makeCompletedEntry({
+          id: "sess-1",
+          turnId: "turn-102",
+          lastEvent: { rawEvent: "Stop", at: 3000 },
+        }),
+      ],
     });
     await client.drained();
     assert.strictEqual(requests.length, 2);
@@ -183,7 +195,10 @@ describe("ntfyNotify client with local fake HTTP server", () => {
     // Hanging server to trigger timeout
     const slowSrv = await startFakeServer(({ res }) => {
       setTimeout(() => {
-        try { res.writeHead(200); res.end("late"); } catch {}
+        try {
+          res.writeHead(200);
+          res.end("late");
+        } catch {}
       }, 500);
     });
 
@@ -320,6 +335,106 @@ describe("ntfyNotify client with local fake HTTP server", () => {
     assert.strictEqual(hits429, 1);
   });
 
+  it("fails closed with zero fetchImpl calls in sendTest() and onSnapshot() for every invalid serverUrl", async () => {
+    const invalidServerUrls = [
+      "not-a-url",
+      "///",
+      "ftp://ntfy.internal",
+      "https://user:supersecretpass@ntfy.internal",
+      "https://ntfy.sh\n",
+      "\n",
+      123,
+      true,
+      null,
+      {},
+      ["https://ntfy.internal"],
+    ];
+
+    for (const badServerUrl of invalidServerUrls) {
+      const fetchCalls = [];
+      const logs = [];
+      const client = createNtfyNotifyClient({
+        getConfig: () => ({
+          enabled: true,
+          serverUrl: badServerUrl,
+          topic: "private-self-hosted-topic",
+          notifyOnDone: true,
+          notifyOnError: true,
+          outputMode: "off",
+        }),
+        getToken: () => "tk_private_bearer_secret",
+        fetchImpl: async (url, init) => {
+          fetchCalls.push({ url, init });
+          return { ok: true, status: 200 };
+        },
+        log: (level, msg, meta) => logs.push({ level, msg, meta }),
+      });
+
+      const testRes = await client.sendTest();
+      assert.strictEqual(
+        testRes.status,
+        "error",
+        `sendTest must fail for ${JSON.stringify(badServerUrl)}`
+      );
+      assert.strictEqual(
+        testRes.code,
+        "invalid-server-url",
+        `sendTest code must be invalid-server-url for ${JSON.stringify(badServerUrl)}`
+      );
+      assert.strictEqual(
+        fetchCalls.length,
+        0,
+        `sendTest must make zero fetch calls for ${JSON.stringify(badServerUrl)}`
+      );
+
+      client.onSnapshot({ sessions: [] });
+      client.onSnapshot({ sessions: [makeCompletedEntry({ id: "sess-bad", turnId: "turn-bad" })] });
+      await client.drained();
+      assert.strictEqual(
+        fetchCalls.length,
+        0,
+        `onSnapshot must make zero fetch calls for ${JSON.stringify(badServerUrl)}`
+      );
+
+      const serializedLogs = JSON.stringify(logs);
+      assert.ok(!serializedLogs.includes("tk_private_bearer_secret"));
+      assert.ok(!serializedLogs.includes("supersecretpass"));
+    }
+  });
+
+  it("resolves empty or omitted serverUrl to https://ntfy.sh in sendTest() and onSnapshot()", async () => {
+    for (const cfgServerUrl of [undefined, "", "   "]) {
+      const fetchCalls = [];
+      const cfg = {
+        enabled: true,
+        topic: "default-public-topic",
+        notifyOnDone: true,
+        notifyOnError: true,
+        outputMode: "off",
+      };
+      if (cfgServerUrl !== undefined) cfg.serverUrl = cfgServerUrl;
+
+      const client = createNtfyNotifyClient({
+        getConfig: () => cfg,
+        fetchImpl: async (url, init) => {
+          fetchCalls.push({ url, init });
+          return { ok: true, status: 200 };
+        },
+      });
+
+      const testRes = await client.sendTest();
+      assert.strictEqual(testRes.status, "ok");
+      assert.strictEqual(fetchCalls.length, 1);
+      assert.strictEqual(fetchCalls[0].url, "https://ntfy.sh/default-public-topic");
+
+      client.onSnapshot({ sessions: [] });
+      client.onSnapshot({ sessions: [makeCompletedEntry({ id: "sess-ok", turnId: "turn-ok" })] });
+      await client.drained();
+      assert.strictEqual(fetchCalls.length, 2);
+      assert.strictEqual(fetchCalls[1].url, "https://ntfy.sh/default-public-topic");
+    }
+  });
+
   it("defers getToken reads on disabled, priming, non-completion, duplicate, and event-gated snapshots while preserving dedupe", async () => {
     const requests = [];
     const srv = await startFakeServer(({ headers, body, res }) => {
@@ -370,9 +485,13 @@ describe("ntfyNotify client with local fake HTTP server", () => {
     }
     // Event-gated completion (notifyOnDone: false) must not read token and stays deduped
     cfg = { ...cfg, notifyOnDone: false };
-    client.onSnapshot({ sessions: [makeCompletedEntry({ id: "sess-gated", turnId: "turn-gated" })] });
+    client.onSnapshot({
+      sessions: [makeCompletedEntry({ id: "sess-gated", turnId: "turn-gated" })],
+    });
     cfg = { ...cfg, notifyOnDone: true };
-    client.onSnapshot({ sessions: [makeCompletedEntry({ id: "sess-gated", turnId: "turn-gated" })] });
+    client.onSnapshot({
+      sessions: [makeCompletedEntry({ id: "sess-gated", turnId: "turn-gated" })],
+    });
     await client.drained();
     assert.strictEqual(tokenReads, 0);
     assert.strictEqual(requests.length, 0);
