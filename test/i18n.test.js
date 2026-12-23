@@ -864,3 +864,278 @@ describe("i18n locales", () => {
     assert.strictEqual(strings.en.mobileChannelName, "LAN Preview");
   });
 });
+
+describe("document-lang helper and language picker lang support", () => {
+  const documentLang = require("../src/document-lang");
+
+  function createPickerDom() {
+    function createEl(tag) {
+      const attrs = new Map();
+      const classes = new Set();
+      const listeners = new Map();
+      const node = {
+        tagName: String(tag).toUpperCase(),
+        children: [],
+        parentNode: null,
+        textContent: "",
+        tabIndex: 0,
+        disabled: false,
+        id: "",
+        style: {},
+        classList: {
+          add(...names) {
+            for (const name of names) classes.add(name);
+          },
+          remove(...names) {
+            for (const name of names) classes.delete(name);
+          },
+          toggle(name, force) {
+            if (force === undefined) {
+              if (classes.has(name)) {
+                classes.delete(name);
+                return false;
+              }
+              classes.add(name);
+              return true;
+            }
+            if (force) classes.add(name);
+            else classes.delete(name);
+            return Boolean(force);
+          },
+          contains(name) {
+            return classes.has(name);
+          },
+        },
+        get className() {
+          return Array.from(classes).join(" ");
+        },
+        set className(val) {
+          classes.clear();
+          for (const part of String(val || "")
+            .split(/\s+/)
+            .filter(Boolean))
+            classes.add(part);
+        },
+        setAttribute(name, value) {
+          attrs.set(name, String(value));
+        },
+        getAttribute(name) {
+          return attrs.has(name) ? attrs.get(name) : null;
+        },
+        hasAttribute(name) {
+          return attrs.has(name);
+        },
+        removeAttribute(name) {
+          attrs.delete(name);
+        },
+        appendChild(child) {
+          child.parentNode = node;
+          node.children.push(child);
+          return child;
+        },
+        addEventListener(type, fn) {
+          if (!listeners.has(type)) listeners.set(type, new Set());
+          listeners.get(type).add(fn);
+        },
+        removeEventListener(type, fn) {
+          if (listeners.has(type)) listeners.get(type).delete(fn);
+        },
+        contains(other) {
+          let cur = other;
+          while (cur) {
+            if (cur === node) return true;
+            cur = cur.parentNode;
+          }
+          return false;
+        },
+        closest() {
+          return null;
+        },
+        focus() {},
+        getBoundingClientRect() {
+          return { top: 0, bottom: 32, left: 0, right: 160, width: 160, height: 32 };
+        },
+      };
+      return node;
+    }
+
+    const doc = {
+      documentElement: { lang: "en" },
+      body: createEl("body"),
+      createElement: createEl,
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    const context = {
+      document: doc,
+      window: null,
+      addEventListener() {},
+      removeEventListener() {},
+      setTimeout,
+      clearTimeout,
+    };
+    context.window = context;
+    context.globalThis = context;
+    const source = fs.readFileSync(path.join(ROOT, "src", "language-picker.js"), "utf8");
+    vm.runInNewContext(source, context, { filename: "language-picker.js" });
+    return context.ClawdLanguagePicker;
+  }
+
+  it("normalizeHtmlLang accepts all supported locales and falls back to en", () => {
+    for (const lang of SUPPORTED_LANGS) {
+      assert.strictEqual(documentLang.normalizeHtmlLang(lang), lang);
+      assert.strictEqual(documentLang.normalizeHtmlLang(`  ${lang}  `), lang);
+    }
+    for (const invalid of ["", "   ", null, undefined, 42, {}, "fr", "zh-CN", "en-US"]) {
+      assert.strictEqual(documentLang.normalizeHtmlLang(invalid), "en");
+    }
+  });
+
+  it("syncDocumentLang updates doc.documentElement.lang only when changed and works as a browser global", () => {
+    let writes = 0;
+    let current = "en";
+    const doc = {
+      documentElement: {
+        get lang() {
+          return current;
+        },
+        set lang(value) {
+          writes += 1;
+          current = value;
+        },
+      },
+    };
+
+    assert.strictEqual(documentLang.syncDocumentLang("en", doc), "en");
+    assert.strictEqual(writes, 0, "should not rewrite identical lang");
+
+    for (const lang of SUPPORTED_LANGS) {
+      const before = writes;
+      const expectedWrites = current === lang ? before : before + 1;
+      assert.strictEqual(documentLang.syncDocumentLang(lang, doc), lang);
+      assert.strictEqual(doc.documentElement.lang, lang);
+      assert.strictEqual(writes, expectedWrites);
+    }
+
+    assert.strictEqual(documentLang.syncDocumentLang("unsupported", doc), "en");
+    assert.strictEqual(doc.documentElement.lang, "en");
+    assert.strictEqual(documentLang.syncDocumentLang("ja", null), "ja");
+
+    const browserDoc = { documentElement: { lang: "en" } };
+    const browserCtx = { document: browserDoc };
+    browserCtx.globalThis = browserCtx;
+    vm.runInNewContext(
+      fs.readFileSync(path.join(ROOT, "src", "document-lang.js"), "utf8"),
+      browserCtx,
+      { filename: "document-lang.js" }
+    );
+    assert.ok(browserCtx.ClawdDocumentLang, "should attach globalThis.ClawdDocumentLang");
+    assert.strictEqual(browserCtx.ClawdDocumentLang.syncDocumentLang("pt-BR"), "pt-BR");
+    assert.strictEqual(browserDoc.documentElement.lang, "pt-BR");
+  });
+
+  it("createLanguagePicker sets HTML lang on options and value when option.lang is provided", () => {
+    const pickerApi = createPickerDom();
+    const labels = {
+      en: "English",
+      zh: "简体中文",
+      "zh-TW": "繁體中文",
+      ko: "한국어",
+      ja: "日本語",
+      "pt-BR": "Português (Brasil)",
+      es: "Español",
+    };
+    const control = pickerApi.createLanguagePicker({
+      value: "ja",
+      options: SUPPORTED_LANGS.map((code) => ({
+        value: code,
+        label: labels[code],
+        lang: code,
+      })),
+      ariaLabel: "Language",
+    });
+
+    const trigger = control.element.children[0];
+    const valueEl = trigger.children[0];
+    const menu = control.element.children[1];
+    assert.strictEqual(menu.children.length, SUPPORTED_LANGS.length);
+    for (let i = 0; i < SUPPORTED_LANGS.length; i += 1) {
+      const code = SUPPORTED_LANGS[i];
+      const optionEl = menu.children[i];
+      assert.strictEqual(optionEl.getAttribute("data-lang"), code);
+      assert.strictEqual(optionEl.getAttribute("lang"), code);
+    }
+    assert.strictEqual(valueEl.getAttribute("lang"), "ja");
+
+    for (const code of SUPPORTED_LANGS) {
+      control.setValue(code);
+      assert.strictEqual(valueEl.getAttribute("lang"), code);
+    }
+    control.dispose();
+  });
+
+  it("createSettingsSelect omits HTML lang when option.lang is absent and clears it on mixed options", () => {
+    const pickerApi = createPickerDom();
+    const nonLangControl = pickerApi.createSettingsSelect({
+      value: "claude",
+      options: [
+        { value: "claude", label: "Claude" },
+        { value: "codex", label: "Codex" },
+        "plain-string",
+      ],
+      ariaLabel: "Agent",
+    });
+    const trigger = nonLangControl.element.children[0];
+    const valueEl = trigger.children[0];
+    const menu = nonLangControl.element.children[1];
+    for (const optionEl of menu.children) {
+      assert.strictEqual(optionEl.hasAttribute("lang"), false);
+    }
+    assert.strictEqual(valueEl.hasAttribute("lang"), false);
+    nonLangControl.dispose();
+
+    const mixedControl = pickerApi.createLanguagePicker({
+      value: "ja",
+      options: [
+        { value: "ja", label: "日本語", lang: "ja" },
+        { value: "auto", label: "Auto" },
+      ],
+    });
+    const mixedValueEl = mixedControl.element.children[0].children[0];
+    assert.strictEqual(mixedValueEl.getAttribute("lang"), "ja");
+    mixedControl.setValue("auto");
+    assert.strictEqual(mixedValueEl.hasAttribute("lang"), false);
+    mixedControl.dispose();
+  });
+
+  it("loads document-lang.js before renderer scripts in all eight localized HTML windows and sets lang on Resume Session modal", () => {
+    const windows = [
+      ["settings.html", "settings-ui-core.js"],
+      ["dashboard.html", "dashboard-renderer.js"],
+      ["tutorial.html", "tutorial-renderer.js"],
+      ["bubble.html", "bubble-renderer.js"],
+      ["permission-queue.html", "permission-queue-renderer.js"],
+      ["session-hud.html", "session-hud-renderer.js"],
+      ["quota-ring.html", "quota-ring-renderer.js"],
+      ["update-bubble.html", "<script>"],
+    ];
+    for (const [htmlFile, rendererMarker] of windows) {
+      const markup = fs.readFileSync(path.join(ROOT, "src", htmlFile), "utf8");
+      const helperIndex = markup.indexOf("document-lang.js");
+      const rendererIndex = markup.indexOf(rendererMarker);
+      assert.notStrictEqual(helperIndex, -1, `${htmlFile} should load document-lang.js`);
+      assert.notStrictEqual(rendererIndex, -1, `${htmlFile} should contain ${rendererMarker}`);
+      assert.ok(
+        helperIndex < rendererIndex,
+        `${htmlFile} should load document-lang.js before ${rendererMarker}`
+      );
+    }
+
+    const mainSource = fs.readFileSync(path.join(ROOT, "src", "main.js"), "utf8");
+    assert.match(
+      mainSource,
+      /<!DOCTYPE html><html lang="\$\{normalizeHtmlLang\(lang\)\}">/,
+      "src/main.js Resume Session modal should set lang via normalizeHtmlLang(lang)"
+    );
+  });
+});

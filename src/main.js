@@ -356,6 +356,7 @@ const {
   loadOrCreateInstallationIdentity,
 } = require("./remote-ssh-identity");
 const { createTranslator, i18n, SUPPORTED_LANGS } = require("./i18n");
+const { normalizeHtmlLang } = require("./document-lang");
 const { setClaudeCollectionWithConsent } = require("./claude-statusline-consent");
 const {
   getBubblePolicy,
@@ -3783,7 +3784,7 @@ function showResumeInput(t) {
     const hint = t("resumeSessionHint") || "Enter Session ID";
     const confirmLabel = t("confirm") || "OK";
     const cancelLabel = t("dismiss") || "Cancel";
-    const html = `<!DOCTYPE html><html><head><style>
+    const html = `<!DOCTYPE html><html lang="${normalizeHtmlLang(lang)}"><head><style>
       *{margin:0;padding:0;box-sizing:border-box}
       body{zoom:${resumeScale};font-family:system-ui,-apple-system,sans-serif;background:#1e1e2e;color:#cdd6f4;display:flex;flex-direction:column;height:calc(100vh / ${resumeScale});padding:16px;border-radius:12px;overflow:hidden}
       .title{font-size:14px;font-weight:600;margin-bottom:12px}

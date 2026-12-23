@@ -30,6 +30,11 @@ function getTabIcon(tabId) {
 let sidebarTabs = null;
 
 function renderSidebar() {
+  if (typeof core.helpers.syncDocumentLang === "function") {
+    core.helpers.syncDocumentLang(core.readers.getLang());
+  } else if (typeof document !== "undefined" && document && document.documentElement) {
+    document.documentElement.lang = core.readers.getLang() || "en";
+  }
   document.title = core.helpers.t("settingsWindowTitle");
   const sidebar = document.getElementById("sidebar");
   if (!sidebar) return;

@@ -4446,7 +4446,7 @@ const i18n = {
   },
 };
 
-const SUPPORTED_LANGS = Object.freeze(["en", "zh", "zh-TW", "ko", "ja", "pt-BR", "es"]);
+const { SUPPORTED_LANGS } = require("./document-lang");
 
 function createTranslator(getLang) {
   if (typeof getLang !== "function") {

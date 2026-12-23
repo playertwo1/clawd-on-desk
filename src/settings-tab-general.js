@@ -153,7 +153,7 @@
     const getLabel = (lang) => t(LANGUAGE_LABEL_KEYS[lang] || "langEnglish");
     const pickerControl = helpers.buildSettingsSelect({
       value: currentLang,
-      options: LANGUAGE_OPTIONS.map((lang) => ({ value: lang, label: getLabel(lang) })),
+      options: LANGUAGE_OPTIONS.map((lang) => ({ value: lang, label: getLabel(lang), lang })),
       ariaLabel: t("rowLanguage"),
       className: "settings-language-select",
       onChange: (next) => {
