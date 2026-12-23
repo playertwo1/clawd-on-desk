@@ -31,7 +31,9 @@ jobs:
         run: npm ci
       - name: Lint changed files (pull request)
         if: github.event_name == 'pull_request'
-        run: npm run lint:changed -- --since=origin/${{ github.base_ref }}
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+        run: npm run lint:changed
       - name: Lint and format check full repository (main)
         if: github.event_name != 'pull_request'
         run: |
