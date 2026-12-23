@@ -31,12 +31,32 @@ const RING_PROVIDERS = [
     key: "antigravityQuota",
     label: "Antigravity",
     outer: [
-      { field: "geminiFiveHour", fallback: "5h", familyKey: "dashboardQuotaGroupGemini", shortFamily: "G" },
-      { field: "thirdPartyFiveHour", fallback: "5h", familyKey: "dashboardQuotaGroupThirdParty", shortFamily: "C/G" },
+      {
+        field: "geminiFiveHour",
+        fallback: "5h",
+        familyKey: "dashboardQuotaGroupGemini",
+        shortFamily: "G",
+      },
+      {
+        field: "thirdPartyFiveHour",
+        fallback: "5h",
+        familyKey: "dashboardQuotaGroupThirdParty",
+        shortFamily: "C/G",
+      },
     ],
     inner: [
-      { field: "geminiWeekly", fallback: "7d", familyKey: "dashboardQuotaGroupGemini", shortFamily: "G" },
-      { field: "thirdPartyWeekly", fallback: "7d", familyKey: "dashboardQuotaGroupThirdParty", shortFamily: "C/G" },
+      {
+        field: "geminiWeekly",
+        fallback: "7d",
+        familyKey: "dashboardQuotaGroupGemini",
+        shortFamily: "G",
+      },
+      {
+        field: "thirdPartyWeekly",
+        fallback: "7d",
+        familyKey: "dashboardQuotaGroupThirdParty",
+        shortFamily: "C/G",
+      },
     ],
   },
   {
@@ -73,8 +93,6 @@ const OUTER_R = 11;
 const OUTER_SW = 3;
 const INNER_R = 6.8;
 const INNER_SW = 2.6;
-const OUTER_C = 2 * Math.PI * OUTER_R;
-const INNER_C = 2 * Math.PI * INNER_R;
 // Provider logos are square PNGs with their own padding. Clip them to a circle
 // (avatar mask) and oversize past the clip so the mark fills the circle instead
 // of floating small inside the PNG's whitespace.
@@ -200,10 +218,12 @@ function providerHasDrawableQuota(source, def) {
   if (!group) return false;
   if (def.kind === "balance") {
     return def.outer.some((candidate) =>
-      globalThis.ClawdQuotaBalance.isDrawableBalanceBucket(group[candidate.field]));
+      globalThis.ClawdQuotaBalance.isDrawableBalanceBucket(group[candidate.field])
+    );
   }
-  return [...def.outer, ...def.inner].some((candidate) =>
-    group[candidate.field] && typeof group[candidate.field] === "object");
+  return [...def.outer, ...def.inner].some(
+    (candidate) => group[candidate.field] && typeof group[candidate.field] === "object"
+  );
 }
 
 // Select one candidate for a physical ring. A live bucket always beats a reset
@@ -220,10 +240,12 @@ function selectRingWindow(group, candidates, now, ring, providerSeenAtValue, pro
     const bucketSeenAt = Number(bucket.lastSeenAt);
     const seenAt = Number.isFinite(bucketSeenAt) ? bucketSeenAt : providerSeenAtValue;
     const stale = Number.isFinite(seenAt) && now - seenAt > staleAfterMs(providerKey);
-    if (!selected
-        || (selected.reset && !reset)
-        || (selected.reset === reset && selected.stale && !stale)
-        || (selected.reset === reset && selected.stale === stale && pct > selected.pct)) {
+    if (
+      !selected ||
+      (selected.reset && !reset) ||
+      (selected.reset === reset && selected.stale && !stale) ||
+      (selected.reset === reset && selected.stale === stale && pct > selected.pct)
+    ) {
       selected = { bucket, candidate, reset, pct, stale, seenAt };
     }
   }
@@ -280,26 +302,23 @@ function buildCoinModel(source, def, now, multiSource, hasExtraCodexProfile) {
   // left color as the sole carrier of the alert, which fails anyone with a
   // color-vision deficiency, fails a glance that reads the digits, and (in the
   // 60-85 band, where nothing pulses) has no other channel at all.
-  const restingWindow = (outer && !outer.stale)
-    ? outer
-    : ((inner && !inner.stale) ? inner : (outer || inner));
-  const displayWindow = (binding && binding.pct >= WARN_AT && binding !== restingWindow)
-    ? binding
-    : restingWindow;
+  const restingWindow =
+    outer && !outer.stale ? outer : inner && !inner.stale ? inner : outer || inner;
+  const displayWindow =
+    binding && binding.pct >= WARN_AT && binding !== restingWindow ? binding : restingWindow;
   const stale = windows.every((w) => w.stale);
-  const state = allReset ? "reset" : (stale ? "stale" : "live");
+  const state = allReset ? "reset" : stale ? "stale" : "live";
   const near = state === "live" && binding && binding.pct > HOT_AT;
 
-  const localSourceLabel = hasExtraCodexProfile && def.key === "codexQuota"
-    ? t("dashboardQuotaSectionCodex")
-    : t("dashboardQuotaSourceLocal");
+  const localSourceLabel =
+    hasExtraCodexProfile && def.key === "codexQuota"
+      ? t("dashboardQuotaSectionCodex")
+      : t("dashboardQuotaSourceLocal");
   // An additional local Codex profile must identify itself even when the
   // default profile has no quota to render.
-  const namedLocalCodex = typeof source.sourceKey === "string"
-    && source.sourceKey.startsWith("codex-profile:");
-  const visibleHost = (multiSource || namedLocalCodex)
-    ? (source.host || localSourceLabel)
-    : null;
+  const namedLocalCodex =
+    typeof source.sourceKey === "string" && source.sourceKey.startsWith("codex-profile:");
+  const visibleHost = multiSource || namedLocalCodex ? source.host || localSourceLabel : null;
   return {
     providerKey: def.key,
     kind: def.kind || "window",
@@ -329,8 +348,12 @@ function buildCoinModel(source, def, now, multiSource, hasExtraCodexProfile) {
 // host markers count only the sources that survive the cap and actually draw.
 function collectCoins(now) {
   const sources = Array.isArray(payload.accountQuota) ? payload.accountQuota : [];
-  const shown = Array.isArray(payload.shownQuotaProviders) ? new Set(payload.shownQuotaProviders) : null;
-  const hidden = new Set(Array.isArray(payload.hiddenQuotaProviders) ? payload.hiddenQuotaProviders : []);
+  const shown = Array.isArray(payload.shownQuotaProviders)
+    ? new Set(payload.shownQuotaProviders)
+    : null;
+  const hidden = new Set(
+    Array.isArray(payload.hiddenQuotaProviders) ? payload.hiddenQuotaProviders : []
+  );
   const entries = [];
   for (const def of RING_PROVIDERS) {
     if (shown ? !shown.has(def.key) : hidden.has(def.key)) continue;
@@ -342,8 +365,10 @@ function collectCoins(now) {
     if (entries.length === MAX_COINS) break;
   }
   const multiSource = new Set(entries.map(({ source }) => source)).size > 1;
-  const hasExtraCodexProfile = entries.some(({ source }) => typeof source.sourceKey === "string"
-    && source.sourceKey.startsWith("codex-profile:"));
+  const hasExtraCodexProfile = entries.some(
+    ({ source }) =>
+      typeof source.sourceKey === "string" && source.sourceKey.startsWith("codex-profile:")
+  );
   // Both sides use providerHasDrawableQuota, so accepted buckets produce the
   // same count. Keep the null guard as a backstop for future model changes.
   return entries
@@ -361,9 +386,19 @@ function ringCircle(cls, r, sw, dashFill) {
   c.setAttribute("stroke-width", String(sw));
   if (dashFill) {
     const circ = 2 * Math.PI * r;
-    const filled = Math.max(0, Math.min(100, dashFill.pct)) / 100 * circ;
-    c.setAttribute("stroke-linecap", "round");
-    c.setAttribute("stroke-dasharray", `${filled.toFixed(2)} ${circ.toFixed(2)}`);
+    const filled = (Math.max(0, Math.min(100, dashFill.pct)) / 100) * circ;
+    if (dashFill.stale) {
+      const statusApi = globalThis.ClawdStatusIndicator;
+      const dashArray =
+        statusApi && typeof statusApi.buildStaleArcDasharray === "function"
+          ? statusApi.buildStaleArcDasharray(filled, circ)
+          : `${filled.toFixed(2)} ${circ.toFixed(2)}`;
+      c.setAttribute("stroke-linecap", "butt");
+      c.setAttribute("stroke-dasharray", dashArray);
+    } else {
+      c.setAttribute("stroke-linecap", "round");
+      c.setAttribute("stroke-dasharray", `${filled.toFixed(2)} ${circ.toFixed(2)}`);
+    }
     c.setAttribute("transform", `rotate(-90 ${CX} ${CY})`);
   }
   return c;
@@ -395,32 +430,51 @@ function buildCoinSvg(model) {
   // Identity classes come from each window's LOGICAL slot (outer.ring), so a
   // single-window provider drawn at the outer radius still wears the hue of
   // the window it is actually reporting (see identityClass).
-  svg.appendChild(ringCircle(
-    `track ${identityClass(model.providerKey, outer.ring)}${bedOnly(outer) ? " is-reset-bed" : ""}${staleClass(outer)}`,
-    OUTER_R, OUTER_SW, null));
+  svg.appendChild(
+    ringCircle(
+      `track ${identityClass(model.providerKey, outer.ring)}${bedOnly(outer) ? " is-reset-bed" : ""}${staleClass(outer)}`,
+      OUTER_R,
+      OUTER_SW,
+      null
+    )
+  );
   if (outer && (!outer.reset || quotaDisplayMode() === "remaining")) {
     const outerNear = !outer.reset && model.near && model.binding === outer;
     const f = ringCircle(
       `fill ${outer.reset ? "sev-reset" : severityClass(outer.pct)}${outerNear ? " is-near" : ""} ${identityClass(model.providerKey, outer.ring)}${staleClass(outer)}`,
       OUTER_R,
       OUTER_SW,
-      { pct: model.kind === "balance" ? 100 - outer.pct
-        : (outer.reset ? 100 : quotaDisplayPercent(outer.pct)) }
+      {
+        pct:
+          model.kind === "balance"
+            ? 100 - outer.pct
+            : outer.reset
+              ? 100
+              : quotaDisplayPercent(outer.pct),
+        stale: outer.stale === true,
+      }
     );
     svg.appendChild(f);
   }
   if (dual) {
-    svg.appendChild(ringCircle(
-      `track ${identityClass(model.providerKey, inner.ring)}${bedOnly(inner) ? " is-reset-bed" : ""}${staleClass(inner)}`,
-      INNER_R, INNER_SW, null));
-    if (inner && (!inner.reset || quotaDisplayMode() === "remaining")) {
-      const innerNear = !inner.reset && model.near && model.binding === inner;
-      svg.appendChild(ringCircle(
-        `fill ${inner.reset ? "sev-reset" : severityClass(inner.pct)}${innerNear ? " is-near" : ""} ${identityClass(model.providerKey, inner.ring)}${staleClass(inner)}`,
+    svg.appendChild(
+      ringCircle(
+        `track ${identityClass(model.providerKey, inner.ring)}${bedOnly(inner) ? " is-reset-bed" : ""}${staleClass(inner)}`,
         INNER_R,
         INNER_SW,
-        { pct: inner.reset ? 100 : quotaDisplayPercent(inner.pct) }
-      ));
+        null
+      )
+    );
+    if (inner && (!inner.reset || quotaDisplayMode() === "remaining")) {
+      const innerNear = !inner.reset && model.near && model.binding === inner;
+      svg.appendChild(
+        ringCircle(
+          `fill ${inner.reset ? "sev-reset" : severityClass(inner.pct)}${innerNear ? " is-near" : ""} ${identityClass(model.providerKey, inner.ring)}${staleClass(inner)}`,
+          INNER_R,
+          INNER_SW,
+          { pct: inner.reset ? 100 : quotaDisplayPercent(inner.pct), stale: inner.stale === true }
+        )
+      );
     }
   }
 
@@ -471,12 +525,10 @@ function formatBalanceAmount(amount, currency) {
   return symbol + (amount >= 100 ? Math.round(amount).toString() : amount.toFixed(2));
 }
 
-function buildCoinRow(model, now = Date.now()) {
-  const row = document.createElement("div");
+function buildCoinRow(model, _now = Date.now()) {
+  const row = document.createElement("button");
+  row.type = "button";
   row.className = `coin-row is-${model.state}`;
-  // The hosting Electron panel is intentionally non-focusable so checking
-  // quota never steals focus from the terminal. Treat the ring as a decorative
-  // pointer convenience; keyboard/screen-reader access remains in Dashboard.
   row.addEventListener("click", () => window.quotaRingAPI.openDashboard());
 
   const readout = document.createElement("div");
@@ -497,6 +549,24 @@ function buildCoinRow(model, now = Date.now()) {
     win.textContent = t("quotaRingReset");
   } else if (shown) {
     pct.textContent = `${Math.round(quotaDisplayPercent(shown.pct))}%`;
+    if (!shown.stale) {
+      const sevClass = severityClass(shown.pct);
+      const statusApi = globalThis.ClawdStatusIndicator;
+      if (
+        (sevClass === "sev-warn" || sevClass === "sev-hot") &&
+        statusApi &&
+        typeof statusApi.quotaSeverityIndicator === "function"
+      ) {
+        const indicator = statusApi.quotaSeverityIndicator(sevClass);
+        if (indicator && indicator.svg) {
+          const glyph = document.createElement("span");
+          glyph.className = `quota-severity-glyph ${indicator.className}`;
+          glyph.setAttribute("aria-hidden", "true");
+          glyph.innerHTML = indicator.svg;
+          pct.appendChild(glyph);
+        }
+      }
+    }
     win.textContent = shown.label;
   } else {
     pct.textContent = "—";
@@ -506,7 +576,14 @@ function buildCoinRow(model, now = Date.now()) {
   const foot = buildReadoutFoot(model);
   if (foot) readout.appendChild(foot);
 
-  row.append(readout, buildCoinSvg(model));
+  const providerLabel =
+    model.label || model.providerName || String(model.providerKey || "Quota").replace(/Quota$/, "");
+  const labelParts = [providerLabel, pct.textContent, win.textContent].filter(Boolean);
+  row.setAttribute("aria-label", labelParts.join(" "));
+
+  const coinSvg = buildCoinSvg(model);
+  coinSvg.setAttribute("aria-hidden", "true");
+  row.append(readout, coinSvg);
   return row;
 }
 
@@ -571,9 +648,7 @@ function coinKey(model) {
 // A coin only has something to flash back TO when the alert took the headline
 // from a different window.
 function flashCandidate(model) {
-  return model.restingWindow
-    && model.displayWindow
-    && model.restingWindow !== model.displayWindow
+  return model.restingWindow && model.displayWindow && model.restingWindow !== model.displayWindow
     ? model.restingWindow
     : null;
 }
@@ -659,12 +734,15 @@ function scheduleFlashEnd(now) {
   if (flashTimer) clearTimeout(flashTimer);
   flashTimer = null;
   if (!Number.isFinite(earliest)) return;
-  flashTimer = setTimeout(() => {
-    flashTimer = null;
-    render();
-    // Another coin may still be mid-flash with a later expiry.
-    scheduleFlashEnd(Date.now());
-  }, Math.max(0, earliest - now) + 30);
+  flashTimer = setTimeout(
+    () => {
+      flashTimer = null;
+      render();
+      // Another coin may still be mid-flash with a later expiry.
+      scheduleFlashEnd(Date.now());
+    },
+    Math.max(0, earliest - now) + 30
+  );
 }
 
 // Digest of everything time flips WITHOUT a new snapshot (bucket expiry, source
@@ -673,21 +751,25 @@ function scheduleFlashEnd(now) {
 let lastFingerprint = "";
 function fingerprint(now) {
   const coins = collectCoins(now);
-  const digest = coins.map((m) => {
-    const windows = m.windows.map((w) => {
-      const resetIn = Number.isFinite(w.resetAt) && w.resetAt > now
-        ? Math.ceil((w.resetAt - now) / 60000)
-        : 0;
-      const staleAge = w.stale && Number.isFinite(w.seenAt)
-        ? Math.floor((now - w.seenAt) / 60000)
-        : 0;
-      return `${w.ring}:${w.field}:${w.pct}:${w.reset ? 1 : 0}:${resetIn}:${w.stale ? 1 : 0}:${staleAge}`;
-    }).join(",");
-    // Include the flash so the 1s tick can repaint when one expires, as a
-    // backstop for the precise timer. (It cannot recover a panel that was
-    // destroyed and rebuilt mid-flash — that takes the whole Map with it.)
-    return `${m.providerKey}:${m.host || ""}:${m.state}:${isFlashing(m, now) ? 1 : 0}:${windows}`;
-  }).join("|");
+  const digest = coins
+    .map((m) => {
+      const windows = m.windows
+        .map((w) => {
+          const resetIn =
+            Number.isFinite(w.resetAt) && w.resetAt > now
+              ? Math.ceil((w.resetAt - now) / 60000)
+              : 0;
+          const staleAge =
+            w.stale && Number.isFinite(w.seenAt) ? Math.floor((now - w.seenAt) / 60000) : 0;
+          return `${w.ring}:${w.field}:${w.pct}:${w.reset ? 1 : 0}:${resetIn}:${w.stale ? 1 : 0}:${staleAge}`;
+        })
+        .join(",");
+      // Include the flash so the 1s tick can repaint when one expires, as a
+      // backstop for the precise timer. (It cannot recover a panel that was
+      // destroyed and rebuilt mid-flash — that takes the whole Map with it.)
+      return `${m.providerKey}:${m.host || ""}:${m.state}:${isFlashing(m, now) ? 1 : 0}:${windows}`;
+    })
+    .join("|");
   return `${quotaDisplayMode()}|${digest}`;
 }
 

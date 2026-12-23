@@ -203,19 +203,39 @@ p {
 
 input[type="checkbox"] {
   appearance: none;
+  position: relative;
   display: grid;
   flex: 0 0 auto;
   place-content: center;
-  width: 17px;
-  height: 17px;
-  margin: 0;
-  border: 1.5px solid var(--border-strong);
-  border-radius: 5px;
-  background: var(--surface);
+  min-width: var(--a11y-target-min, 24px);
+  min-height: var(--a11y-target-min, 24px);
+  width: var(--a11y-target-min, 24px);
+  height: var(--a11y-target-min, 24px);
+  margin: -3px 0 -3px -3px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   cursor: pointer;
 }
 
+input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+}
+
 input[type="checkbox"]::before {
+  position: relative;
+  z-index: 1;
   width: 9px;
   height: 5px;
   border-bottom: 2px solid #ffffff;
@@ -226,7 +246,7 @@ input[type="checkbox"]::before {
   transition: opacity 0.1s ease, transform 0.12s ease;
 }
 
-input[type="checkbox"]:checked {
+input[type="checkbox"]:checked::after {
   border-color: var(--accent);
   background: var(--accent);
 }
@@ -307,7 +327,8 @@ input[type="checkbox"]:checked::before {
 
   .brand-icon { filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.32)); }
   .actions button:hover { border-color: rgba(255, 255, 255, 0.25); background: #323238; }
-  input[type="checkbox"] { background: #202024; }
+  input[type="checkbox"]::after { background: #202024; }
+  input[type="checkbox"]:checked::after { background: var(--accent); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -317,3 +338,9 @@ input[type="checkbox"]:checked::before {
   input[type="checkbox"]::before,
   .actions button { transition: none; }
 }
+
+:root[data-reduced-motion="true"] .dialog { animation: none; }
+:root[data-reduced-motion="true"] .icon-button,
+:root[data-reduced-motion="true"] .checkbox-row,
+:root[data-reduced-motion="true"] input[type="checkbox"]::before,
+:root[data-reduced-motion="true"] .actions button { transition: none; }

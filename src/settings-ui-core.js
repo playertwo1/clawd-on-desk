@@ -26,21 +26,31 @@
   }
 
   const animMergeApi = root.ClawdSettingsAnimOverridesMerge || {};
-  const mergePosterCacheIntoAnimationData = animMergeApi.mergePosterCacheIntoAnimationData
-    || ((data) => data);
-  const applyAnimationPosterPayloadToRuntime = animMergeApi.applyAnimationPosterPayload
-    || (() => ({ valid: false, stored: false, applied: false }));
+  const mergePosterCacheIntoAnimationData =
+    animMergeApi.mergePosterCacheIntoAnimationData || ((data) => data);
+  const applyAnimationPosterPayloadToRuntime =
+    animMergeApi.applyAnimationPosterPayload ||
+    (() => ({ valid: false, stored: false, applied: false }));
   const selectPickerApi = root.ClawdLanguagePicker || {};
 
   const shortcutApi = root.ClawdShortcutActions || {};
   const SHORTCUT_ACTIONS = shortcutApi.SHORTCUT_ACTIONS || {};
   const SHORTCUT_ACTION_IDS = shortcutApi.SHORTCUT_ACTION_IDS || Object.keys(SHORTCUT_ACTIONS);
-  const buildAcceleratorFromEvent = shortcutApi.buildAcceleratorFromEvent
-    || (() => ({ action: "reject", reason: "That key combination is not supported." }));
-  const formatAcceleratorLabel = shortcutApi.formatAcceleratorLabel
-    || ((value) => value || "— unassigned —");
-  const formatAcceleratorPartial = shortcutApi.formatAcceleratorPartial
-    || (() => "");
+  const buildAcceleratorFromEvent =
+    shortcutApi.buildAcceleratorFromEvent ||
+    (() => ({ action: "reject", reason: "That key combination is not supported." }));
+  const formatAcceleratorLabel =
+    shortcutApi.formatAcceleratorLabel || ((value) => value || "— unassigned —");
+  const formatAcceleratorPartial = shortcutApi.formatAcceleratorPartial || (() => "");
+  const formatShortcutButtonAriaLabel =
+    shortcutApi.formatShortcutButtonAriaLabel ||
+    ((buttonLabel, actionLabel) => {
+      const buttonText = typeof buttonLabel === "string" ? buttonLabel.trim() : "";
+      const actionText = typeof actionLabel === "string" ? actionLabel.trim() : "";
+      if (!buttonText) return actionText;
+      if (!actionText) return buttonText;
+      return `${buttonText}: ${actionText}`;
+    });
 
   // startsWith("Mac") not /\bMac\b/ — "MacIntel" has \w after "c", fails \b (regression #135).
   const IS_MAC = (navigator.platform || "").startsWith("Mac");
@@ -49,11 +59,11 @@
   // support from the same navigator probe. Anything we cannot positively
   // identify as darwin/win32 is treated as unsupported, which is the safe
   // direction for a gate that must stay closed on Linux.
-  const SHORTCUT_PLATFORM = IS_MAC ? "darwin" : (IS_WIN ? "win32" : "linux");
-  const isShortcutActionSupported = shortcutApi.isShortcutActionSupported
-    || (() => true);
+  const SHORTCUT_PLATFORM = IS_MAC ? "darwin" : IS_WIN ? "win32" : "linux";
+  const isShortcutActionSupported = shortcutApi.isShortcutActionSupported || (() => true);
   const SUPPORTED_SHORTCUT_ACTION_IDS = SHORTCUT_ACTION_IDS.filter((actionId) =>
-    isShortcutActionSupported(actionId, SHORTCUT_PLATFORM));
+    isShortcutActionSupported(actionId, SHORTCUT_PLATFORM)
+  );
   const COLLAPSED_GROUPS_STORAGE_KEY = "clawd.settings.collapsedGroups.v1";
   const NAVIGATION_STORAGE_KEY = "clawd.settings.navigation.v1";
   const MAX_PERSISTED_SCROLL_TOP = 10_000_000;
@@ -100,6 +110,7 @@
       settingsSelects: new Set(),
       segmentedRadios: new Set(),
       formFields: new Set(),
+      sliders: new Set(),
       disposableScopes: new Map(),
       quotaRingDisplayMode: null,
       permissionAutomationMode: null,
@@ -164,6 +175,7 @@
     // null = not chosen yet; the Agents tab resolves it from what is connected.
     agentsSubtab: null,
     agentsUnavailableQuery: "",
+    notificationsSubtab: "desktop",
     permissionsSubtab: "local",
     expandedOverrideRowIds: new Set(),
     assetPicker: {
@@ -252,13 +264,17 @@
   function readCustomToolDetectionResults() {
     const hints = runtime.agentInstallationHints;
     const value = hints && hints.customTools;
-    return Array.isArray(value) ? value.filter((item) => item && typeof item.path === "string") : [];
+    return Array.isArray(value)
+      ? value.filter((item) => item && typeof item.path === "string")
+      : [];
   }
 
   function readCustomAgentDetectionResults() {
     const hints = runtime.agentInstallationHints;
     const value = hints && hints.customAgents;
-    return Array.isArray(value) ? value.filter((item) => item && typeof item.agentId === "string") : [];
+    return Array.isArray(value)
+      ? value.filter((item) => item && typeof item.agentId === "string")
+      : [];
   }
 
   function readCustomApplications() {
@@ -318,8 +334,9 @@
   }
 
   function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+    return String(s).replace(
+      /[&<>"']/g,
+      (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
     );
   }
 
@@ -348,7 +365,9 @@
     if (isButton) element.type = "button";
     element.setAttribute("role", "switch");
     visualElement.classList.add("switch");
-    for (const name of String(config.className || "").split(/\s+/).filter(Boolean)) {
+    for (const name of String(config.className || "")
+      .split(/\s+/)
+      .filter(Boolean)) {
       visualElement.classList.add(name);
     }
 
@@ -414,9 +433,12 @@
       getChecked: () => checked,
       setState(patch = {}) {
         if (disposed) return control;
-        if (Object.prototype.hasOwnProperty.call(patch, "checked")) checked = patch.checked === true;
-        if (Object.prototype.hasOwnProperty.call(patch, "disabled")) disabled = patch.disabled === true;
-        if (Object.prototype.hasOwnProperty.call(patch, "pending")) pending = patch.pending === true;
+        if (Object.prototype.hasOwnProperty.call(patch, "checked"))
+          checked = patch.checked === true;
+        if (Object.prototype.hasOwnProperty.call(patch, "disabled"))
+          disabled = patch.disabled === true;
+        if (Object.prototype.hasOwnProperty.call(patch, "pending"))
+          pending = patch.pending === true;
         syncAccessibleName(patch);
         syncState();
         return control;
@@ -444,13 +466,10 @@
     return registerMountedDisposable(control);
   }
 
-  function attachOptimisticSwitch(control, {
-    getCommittedVisual,
-    getTransientState,
-    setTransientState,
-    clearTransientState,
-    invoke,
-  }) {
+  function attachOptimisticSwitch(
+    control,
+    { getCommittedVisual, getTransientState, setTransientState, clearTransientState, invoke }
+  ) {
     control.setOnToggle(() => {
       const currentVisual = getCommittedVisual();
       const nextVisual = !currentVisual;
@@ -537,8 +556,8 @@
     }
     const next = { ...current };
     if (
-      Object.prototype.hasOwnProperty.call(patch, "label")
-      || Object.prototype.hasOwnProperty.call(patch, "labelKey")
+      Object.prototype.hasOwnProperty.call(patch, "label") ||
+      Object.prototype.hasOwnProperty.call(patch, "labelKey")
     ) {
       next.label = resolveButtonLabel(patch);
     }
@@ -561,9 +580,7 @@
     const tone = ["neutral", "accent", "danger", "quiet"].includes(config.tone)
       ? config.tone
       : "neutral";
-    const size = ["compact", "regular", "large"].includes(config.size)
-      ? config.size
-      : "regular";
+    const size = ["compact", "regular", "large"].includes(config.size) ? config.size : "regular";
     button.type = config.type || "button";
     button.className = [
       "soft-btn",
@@ -571,7 +588,9 @@
       `settings-button-${size}`,
       tone === "neutral" ? "" : tone,
       config.className || "",
-    ].filter(Boolean).join(" ");
+    ]
+      .filter(Boolean)
+      .join(" ");
 
     if (config.icon != null) {
       if (!isDomNode(config.icon)) {
@@ -631,7 +650,8 @@
 
   function ensureSettingsTooltip() {
     if (settingsTooltip) return settingsTooltip;
-    if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
+    if (typeof document === "undefined" || typeof document.createElement !== "function")
+      return null;
     const host = document.body || document.documentElement;
     if (!host || typeof host.appendChild !== "function") return null;
     const tooltip = document.createElement("div");
@@ -645,9 +665,9 @@
 
   function settingsViewportSize() {
     const view = typeof window === "undefined" ? null : window;
-    const root = document && document.documentElement ? document.documentElement : null;
-    const width = (view && Number(view.innerWidth)) || (root && Number(root.clientWidth)) || 0;
-    const height = (view && Number(view.innerHeight)) || (root && Number(root.clientHeight)) || 0;
+    const docEl = document && document.documentElement ? document.documentElement : null;
+    const width = (view && Number(view.innerWidth)) || (docEl && Number(docEl.clientWidth)) || 0;
+    const height = (view && Number(view.innerHeight)) || (docEl && Number(docEl.clientHeight)) || 0;
     return { width, height };
   }
 
@@ -661,13 +681,15 @@
       const numeric = Number.parseFloat(value);
       return Number.isFinite(numeric) && numeric > 0 ? numeric : 0;
     };
-    const root = document && document.documentElement ? document.documentElement : null;
-    if (root && typeof getComputedStyle === "function") {
-      const style = getComputedStyle(root);
+    const docEl = document && document.documentElement ? document.documentElement : null;
+    if (docEl && typeof getComputedStyle === "function") {
+      const style = getComputedStyle(docEl);
       if (style) {
         const zoom = asZoom(style.zoom);
         if (zoom) return zoom;
-        const custom = asZoom(style.getPropertyValue && style.getPropertyValue("--clawd-text-zoom"));
+        const custom = asZoom(
+          style.getPropertyValue && style.getPropertyValue("--clawd-text-zoom")
+        );
         if (custom) return custom;
       }
     }
@@ -720,9 +742,13 @@
       view.addEventListener("blur", hideSettingsTooltip);
     }
     if (document && typeof document.addEventListener === "function") {
-      document.addEventListener("keydown", (event) => {
-        if (event && event.key === "Escape") hideSettingsTooltip();
-      }, true);
+      document.addEventListener(
+        "keydown",
+        (event) => {
+          if (event && event.key === "Escape") hideSettingsTooltip();
+        },
+        true
+      );
     }
   }
 
@@ -741,9 +767,10 @@
 
   function populateDescriptionDisclosureIcon(toggle) {
     toggle.textContent = "i";
-    const createSvgElement = typeof document.createElementNS === "function"
-      ? (tagName) => document.createElementNS("http://www.w3.org/2000/svg", tagName)
-      : (tagName) => document.createElement(tagName);
+    const createSvgElement =
+      typeof document.createElementNS === "function"
+        ? (tagName) => document.createElementNS("http://www.w3.org/2000/svg", tagName)
+        : (tagName) => document.createElement(tagName);
     const svg = createSvgElement("svg");
     svg.setAttribute("viewBox", "0 0 14 14");
     svg.setAttribute("aria-hidden", "true");
@@ -784,7 +811,9 @@
     if (!desc.id) desc.id = createSettingsDomId("row-desc");
     desc.classList.add("row-desc-collapsed");
     const extras = includeExtra
-      ? Array.from(text.querySelectorAll(".row-desc-extra")).filter((candidate) => candidate !== desc)
+      ? Array.from(text.querySelectorAll(".row-desc-extra")).filter(
+          (candidate) => candidate !== desc
+        )
       : [];
     for (const extra of extras) {
       if (!extra.id) extra.id = createSettingsDomId("row-desc");
@@ -876,15 +905,17 @@
     const labelElement = document.createElement("span");
     labelElement.className = "row-label";
     labelElement.id = createSettingsDomId("row-label");
-    labelElement.textContent = config.label != null
-      ? String(config.label)
-      : (config.labelKey ? t(config.labelKey) : "");
+    labelElement.textContent =
+      config.label != null ? String(config.label) : config.labelKey ? t(config.labelKey) : "";
     textElement.appendChild(labelElement);
 
     let descriptionElement = null;
-    const description = config.description != null
-      ? String(config.description)
-      : (config.descriptionKey ? t(config.descriptionKey) : "");
+    const description =
+      config.description != null
+        ? String(config.description)
+        : config.descriptionKey
+          ? t(config.descriptionKey)
+          : "";
     if (description) {
       descriptionElement = document.createElement("span");
       descriptionElement.className = "row-desc";
@@ -895,7 +926,8 @@
 
     const controlElement = document.createElement("div");
     controlElement.className = ["row-control", config.controlClassName || ""]
-      .filter(Boolean).join(" ");
+      .filter(Boolean)
+      .join(" ");
     element.appendChild(textElement);
     element.appendChild(controlElement);
     return { element, textElement, labelElement, descriptionElement, controlElement };
@@ -920,7 +952,9 @@
       "settings-text-input",
       `settings-text-input-${size}`,
       config.className || "",
-    ].filter(Boolean).join(" ");
+    ]
+      .filter(Boolean)
+      .join(" ");
     if (config.placeholder != null) element.placeholder = String(config.placeholder);
     if (config.autocomplete != null) element.autocomplete = String(config.autocomplete);
     if (config.spellcheck != null) element.spellcheck = config.spellcheck === true;
@@ -956,7 +990,9 @@
     }
 
     function syncAccessibleDescription() {
-      const ids = String(fieldState.ariaDescribedBy || "").split(/\s+/).filter(Boolean);
+      const ids = String(fieldState.ariaDescribedBy || "")
+        .split(/\s+/)
+        .filter(Boolean);
       if (fieldState.validationMessage) ids.push(validationElement.id);
       const describedBy = [...new Set(ids)].join(" ");
       if (describedBy) element.setAttribute("aria-describedby", describedBy);
@@ -976,7 +1012,8 @@
           if (element.value !== nextValue) element.value = nextValue;
         }
         for (const key of ["disabled", "pending", "invalid"]) {
-          if (Object.prototype.hasOwnProperty.call(patch, key)) fieldState[key] = patch[key] === true;
+          if (Object.prototype.hasOwnProperty.call(patch, key))
+            fieldState[key] = patch[key] === true;
         }
         for (const key of ["ariaLabel", "ariaLabelledBy", "ariaDescribedBy", "validationMessage"]) {
           if (Object.prototype.hasOwnProperty.call(patch, key)) {
@@ -992,7 +1029,8 @@
         element.setAttribute("aria-invalid", fieldState.invalid ? "true" : "false");
         if (fieldState.ariaLabel) element.setAttribute("aria-label", fieldState.ariaLabel);
         else element.removeAttribute("aria-label");
-        if (fieldState.ariaLabelledBy) element.setAttribute("aria-labelledby", fieldState.ariaLabelledBy);
+        if (fieldState.ariaLabelledBy)
+          element.setAttribute("aria-labelledby", fieldState.ariaLabelledBy);
         else element.removeAttribute("aria-labelledby");
         validationElement.textContent = fieldState.validationMessage;
         validationElement.hidden = !fieldState.validationMessage;
@@ -1005,7 +1043,8 @@
       dispose() {
         if (disposed) return;
         disposed = true;
-        for (const [typeName, listener] of listeners) element.removeEventListener(typeName, listener);
+        for (const [typeName, listener] of listeners)
+          element.removeEventListener(typeName, listener);
         listeners.length = 0;
         validationElement.remove();
         state.mountedControls.formFields.delete(control);
@@ -1046,6 +1085,398 @@
     return control;
   }
 
+  function buildSlider(config = {}) {
+    const ariaLabel = config.ariaLabel != null ? String(config.ariaLabel) : "";
+    const ariaLabelledBy = resolveCanonicalOrAlias(config, "ariaLabelledBy", "labelledBy");
+    if (!ariaLabel && !ariaLabelledBy) {
+      throw new Error("Settings sliders require ariaLabel or ariaLabelledBy");
+    }
+    const ariaDescribedBy = resolveCanonicalOrAlias(config, "ariaDescribedBy", "describedBy");
+
+    const element = document.createElement("input");
+    element.type = "range";
+    if (config.className) element.className = String(config.className);
+
+    let sliderMin = config.min != null ? Number(config.min) : 0;
+    let sliderMax = config.max != null ? Number(config.max) : 100;
+    let sliderStep = config.step != null ? Number(config.step) : 1;
+    const fillCssVar = config.fillCssVar ? String(config.fillCssVar) : "";
+    const formatFillPct = typeof config.formatFillPct === "function" ? config.formatFillPct : null;
+    let formatValueText =
+      typeof config.formatValueText === "function" ? config.formatValueText : null;
+
+    function applyBounds({ min, max, step } = {}) {
+      if (min != null && Number.isFinite(Number(min))) {
+        sliderMin = Number(min);
+        element.min = String(sliderMin);
+        if (typeof element.setAttribute === "function") {
+          element.setAttribute("min", String(sliderMin));
+        }
+      }
+      if (max != null && Number.isFinite(Number(max))) {
+        sliderMax = Number(max);
+        element.max = String(sliderMax);
+        if (typeof element.setAttribute === "function") {
+          element.setAttribute("max", String(sliderMax));
+        }
+      }
+      if (step != null && Number.isFinite(Number(step)) && Number(step) > 0) {
+        sliderStep = Number(step);
+        element.step = String(sliderStep);
+        if (typeof element.setAttribute === "function") {
+          element.setAttribute("step", String(sliderStep));
+        }
+      }
+    }
+
+    applyBounds({
+      min: config.min != null ? config.min : sliderMin,
+      max: config.max != null ? config.max : sliderMax,
+      step: config.step != null ? config.step : sliderStep,
+    });
+
+    let disposed = false;
+    const listeners = [];
+    const sliderState = {
+      disabled: false,
+      ariaLabel,
+      ariaLabelledBy: ariaLabelledBy ? String(ariaLabelledBy) : "",
+      ariaDescribedBy: ariaDescribedBy == null ? "" : String(ariaDescribedBy),
+      valueText: null,
+    };
+
+    function addListener(typeName, listener) {
+      if (typeof listener !== "function") return;
+      element.addEventListener(typeName, listener);
+      listeners.push([typeName, listener]);
+    }
+
+    function syncAccessibleDescription() {
+      const ids = String(sliderState.ariaDescribedBy || "")
+        .split(/\s+/)
+        .filter(Boolean);
+      const describedBy = [...new Set(ids)].join(" ");
+      if (describedBy) element.setAttribute("aria-describedby", describedBy);
+      else element.removeAttribute("aria-describedby");
+    }
+
+    function syncFill() {
+      if (!fillCssVar || !element.style || typeof element.style.setProperty !== "function") return;
+      const numericValue = Number(element.value);
+      let fillPct;
+      if (formatFillPct) {
+        fillPct = Number(formatFillPct(numericValue, { min: sliderMin, max: sliderMax }));
+      } else {
+        const span = sliderMax - sliderMin;
+        const normalized =
+          Number.isFinite(numericValue) && span > 0
+            ? Math.max(0, Math.min(1, (numericValue - sliderMin) / span))
+            : 0;
+        fillPct = Math.round(normalized * 10000) / 100;
+      }
+      if (!Number.isFinite(fillPct)) fillPct = 0;
+      element.style.setProperty(fillCssVar, `${fillPct}%`);
+    }
+
+    function syncValueText(explicitText) {
+      if (explicitText !== undefined) {
+        sliderState.valueText = explicitText == null ? null : String(explicitText);
+      }
+      let nextText = sliderState.valueText;
+      if (nextText == null && formatValueText) {
+        const numericValue = Number(element.value);
+        const formatted = formatValueText(
+          Number.isFinite(numericValue) ? numericValue : element.value,
+          { min: sliderMin, max: sliderMax, step: sliderStep }
+        );
+        nextText = formatted == null ? "" : String(formatted);
+      }
+      if (nextText) element.setAttribute("aria-valuetext", nextText);
+      else element.removeAttribute("aria-valuetext");
+    }
+
+    const control = {
+      element,
+      getValue() {
+        return Number(element.value);
+      },
+      setValue(nextValue, options = {}) {
+        if (disposed) return control;
+        if (nextValue != null) {
+          element.value = String(nextValue);
+        }
+        syncFill();
+        if (Object.prototype.hasOwnProperty.call(options, "valueText")) {
+          syncValueText(options.valueText);
+        } else {
+          syncValueText(null);
+        }
+        return control;
+      },
+      setBounds(bounds = {}) {
+        if (disposed) return control;
+        applyBounds(bounds);
+        syncFill();
+        syncValueText();
+        return control;
+      },
+      setState(patch = {}) {
+        if (disposed) return control;
+        if (
+          Object.prototype.hasOwnProperty.call(patch, "min") ||
+          Object.prototype.hasOwnProperty.call(patch, "max") ||
+          Object.prototype.hasOwnProperty.call(patch, "step")
+        ) {
+          applyBounds(patch);
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, "value") && patch.value != null) {
+          element.value = String(patch.value);
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, "disabled")) {
+          sliderState.disabled = patch.disabled === true;
+          element.disabled = sliderState.disabled;
+          element.setAttribute("aria-disabled", sliderState.disabled ? "true" : "false");
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, "tabIndex")) {
+          element.tabIndex = patch.tabIndex;
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, "formatValueText")) {
+          formatValueText =
+            typeof patch.formatValueText === "function" ? patch.formatValueText : null;
+        }
+        for (const key of ["ariaLabel", "ariaLabelledBy", "ariaDescribedBy"]) {
+          if (Object.prototype.hasOwnProperty.call(patch, key)) {
+            sliderState[key] = patch[key] == null ? "" : String(patch[key]);
+          }
+        }
+        if (sliderState.ariaLabel) element.setAttribute("aria-label", sliderState.ariaLabel);
+        else element.removeAttribute("aria-label");
+        if (sliderState.ariaLabelledBy) {
+          element.setAttribute("aria-labelledby", sliderState.ariaLabelledBy);
+        } else {
+          element.removeAttribute("aria-labelledby");
+        }
+        syncAccessibleDescription();
+        syncFill();
+        if (Object.prototype.hasOwnProperty.call(patch, "valueText")) {
+          syncValueText(patch.valueText);
+        } else if (Object.prototype.hasOwnProperty.call(patch, "value")) {
+          syncValueText(null);
+        } else {
+          syncValueText();
+        }
+        return control;
+      },
+      focus(options) {
+        if (!disposed && typeof element.focus === "function") element.focus(options);
+      },
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        for (const [typeName, listener] of listeners) {
+          element.removeEventListener(typeName, listener);
+        }
+        listeners.length = 0;
+        state.mountedControls.sliders.delete(control);
+      },
+    };
+
+    addListener("input", (event) => {
+      if (disposed) return;
+      syncFill();
+      syncValueText(null);
+      if (typeof config.onInput === "function") {
+        config.onInput({ value: Number(element.value), event, control });
+      }
+    });
+    addListener("change", (event) => {
+      if (disposed) return;
+      syncFill();
+      syncValueText(null);
+      if (typeof config.onChange === "function") {
+        config.onChange({ value: Number(element.value), event, control });
+      }
+    });
+    addListener("focus", (event) => {
+      if (!disposed && typeof config.onFocus === "function") {
+        config.onFocus({ value: Number(element.value), event, control });
+      }
+    });
+    addListener("blur", (event) => {
+      if (!disposed && typeof config.onBlur === "function") {
+        config.onBlur({ value: Number(element.value), event, control });
+      }
+    });
+
+    const initialPatch = {
+      ariaLabel,
+      ariaLabelledBy,
+      ariaDescribedBy,
+    };
+    if (Object.prototype.hasOwnProperty.call(config, "value")) initialPatch.value = config.value;
+    if (Object.prototype.hasOwnProperty.call(config, "disabled")) {
+      initialPatch.disabled = config.disabled === true;
+    }
+    if (Object.prototype.hasOwnProperty.call(config, "tabIndex")) {
+      initialPatch.tabIndex = config.tabIndex;
+    }
+    if (Object.prototype.hasOwnProperty.call(config, "valueText")) {
+      initialPatch.valueText = config.valueText;
+    }
+    control.setState(initialPatch);
+    state.mountedControls.sliders.add(control);
+    return control;
+  }
+
+  function buildSliderRow(config = {}) {
+    const rowParts = buildSettingRow({
+      label: config.label,
+      labelKey: config.labelKey,
+      description: config.description,
+      descriptionKey: config.descriptionKey,
+      className: config.className,
+      controlClassName: config.controlClassName,
+    });
+
+    const baseDescribedByIds = [];
+    if (rowParts.descriptionElement && rowParts.descriptionElement.id) {
+      baseDescribedByIds.push(rowParts.descriptionElement.id);
+    }
+    if (config.ariaDescribedBy || config.describedBy) {
+      const extra = String(config.ariaDescribedBy || config.describedBy)
+        .split(/\s+/)
+        .filter(Boolean);
+      baseDescribedByIds.push(...extra);
+    }
+
+    const sliderControl = buildSlider({
+      className: config.sliderClassName,
+      min: config.min,
+      max: config.max,
+      step: config.step,
+      value: config.value,
+      disabled: config.disabled,
+      tabIndex: config.tabIndex,
+      fillCssVar: config.fillCssVar,
+      formatFillPct: config.formatFillPct,
+      formatValueText: config.formatValueText,
+      ariaLabelledBy: rowParts.labelElement.id,
+      ariaDescribedBy: baseDescribedByIds.join(" "),
+      onInput: config.onInput,
+      onChange: config.onChange,
+      onFocus: config.onFocus,
+      onBlur: config.onBlur,
+    });
+    rowParts.controlElement.appendChild(sliderControl.element);
+
+    let readoutElement = null;
+    const readoutConfig = config.readout || null;
+    let readoutInteractive = false;
+    let formatReadoutText = null;
+    let formatReadoutAriaLabel = null;
+    let staticReadoutAriaLabel = "";
+    let readoutClickListener = null;
+
+    if (readoutConfig) {
+      readoutInteractive = readoutConfig.interactive === true;
+      formatReadoutText =
+        typeof readoutConfig.formatText === "function" ? readoutConfig.formatText : null;
+      formatReadoutAriaLabel =
+        typeof readoutConfig.formatAriaLabel === "function" ? readoutConfig.formatAriaLabel : null;
+      staticReadoutAriaLabel =
+        readoutConfig.ariaLabel != null ? String(readoutConfig.ariaLabel) : "";
+
+      if (readoutInteractive) {
+        if (!staticReadoutAriaLabel && !formatReadoutAriaLabel) {
+          sliderControl.dispose();
+          throw new Error(
+            "Interactive slider readout buttons require ariaLabel or formatAriaLabel"
+          );
+        }
+        readoutElement = document.createElement("button");
+        readoutElement.type = "button";
+        if (readoutConfig.title != null) readoutElement.title = String(readoutConfig.title);
+        if (typeof readoutConfig.onClick === "function") {
+          readoutClickListener = (event) => readoutConfig.onClick(event);
+          readoutElement.addEventListener("click", readoutClickListener);
+        }
+      } else {
+        readoutElement = document.createElement("span");
+        readoutElement.setAttribute("aria-hidden", "true");
+      }
+      if (readoutConfig.className) readoutElement.className = String(readoutConfig.className);
+      rowParts.controlElement.appendChild(readoutElement);
+    }
+
+    function syncReadout(value, options = {}) {
+      if (!readoutElement) return;
+      const text = Object.prototype.hasOwnProperty.call(options, "readoutText")
+        ? String(options.readoutText)
+        : formatReadoutText
+          ? String(formatReadoutText(value, options))
+          : String(value);
+      readoutElement.textContent = text;
+      if (readoutInteractive) {
+        const ariaLabel = Object.prototype.hasOwnProperty.call(options, "readoutAriaLabel")
+          ? String(options.readoutAriaLabel)
+          : formatReadoutAriaLabel
+            ? String(formatReadoutAriaLabel(value, { ...options, text }))
+            : staticReadoutAriaLabel;
+        if (ariaLabel) readoutElement.setAttribute("aria-label", ariaLabel);
+      }
+    }
+
+    if (Object.prototype.hasOwnProperty.call(config, "value") && config.value != null) {
+      syncReadout(config.value);
+    }
+
+    const rowControl = {
+      ...rowParts,
+      slider: sliderControl,
+      sliderElement: sliderControl.element,
+      readoutElement,
+      setValue(nextValue, options = {}) {
+        sliderControl.setValue(nextValue, options);
+        syncReadout(nextValue, options);
+        return rowControl;
+      },
+      setBounds(bounds = {}) {
+        sliderControl.setBounds(bounds);
+        return rowControl;
+      },
+      setDisabled(disabled, { tabIndex } = {}) {
+        const isDisabled = !!disabled;
+        rowParts.controlElement.classList.toggle("disabled", isDisabled);
+        const patch = { disabled: isDisabled };
+        if (tabIndex !== undefined) patch.tabIndex = tabIndex;
+        sliderControl.setState(patch);
+        return rowControl;
+      },
+      setDescribedBy(extraIds = []) {
+        const extraList = Array.isArray(extraIds)
+          ? extraIds
+          : String(extraIds || "")
+              .split(/\s+/)
+              .filter(Boolean);
+        const ids = [...baseDescribedByIds, ...extraList].filter(Boolean);
+        sliderControl.setState({ ariaDescribedBy: [...new Set(ids)].join(" ") });
+        return rowControl;
+      },
+      setReadout(value, options = {}) {
+        syncReadout(value, options);
+        return rowControl;
+      },
+      dispose() {
+        if (readoutElement && readoutClickListener) {
+          readoutElement.removeEventListener("click", readoutClickListener);
+          readoutClickListener = null;
+        }
+        sliderControl.dispose();
+      },
+    };
+    return rowControl;
+  }
+
   function setTextInputState(input, nextState = {}) {
     if (!input) return input;
     const previous = input._settingsTextInputState || {
@@ -1054,20 +1485,21 @@
       invalid: false,
       lockWhilePending: true,
     };
-    const state = { ...previous };
+    const inputState = { ...previous };
     for (const key of ["disabled", "pending", "invalid"]) {
-      if (Object.prototype.hasOwnProperty.call(nextState, key)) state[key] = nextState[key] === true;
+      if (Object.prototype.hasOwnProperty.call(nextState, key))
+        inputState[key] = nextState[key] === true;
     }
     if (Object.prototype.hasOwnProperty.call(nextState, "lockWhilePending")) {
-      state.lockWhilePending = nextState.lockWhilePending !== false;
+      inputState.lockWhilePending = nextState.lockWhilePending !== false;
     }
-    input._settingsTextInputState = state;
+    input._settingsTextInputState = inputState;
     const control = input._settingsFormFieldControl;
     if (control && typeof control.setState === "function") {
       const patch = {
-        disabled: state.disabled || (state.pending && state.lockWhilePending),
-        pending: state.pending,
-        invalid: state.invalid,
+        disabled: inputState.disabled || (inputState.pending && inputState.lockWhilePending),
+        pending: inputState.pending,
+        invalid: inputState.invalid,
       };
       if (Object.prototype.hasOwnProperty.call(nextState, "describedBy")) {
         patch.ariaDescribedBy = nextState.describedBy;
@@ -1080,26 +1512,19 @@
   function buildTextInput(config = {}) {
     const control = buildFormField({
       ...config,
-      onInput: config.onInput
-        ? ({ event }) => config.onInput(event)
-        : null,
-      onChange: config.onChange
-        ? ({ event }) => config.onChange(event)
-        : null,
-      onFocus: config.onFocus
-        ? ({ event }) => config.onFocus(event)
-        : null,
-      onBlur: config.onBlur
-        ? ({ event }) => config.onBlur(event)
-        : null,
+      onInput: config.onInput ? ({ event }) => config.onInput(event) : null,
+      onChange: config.onChange ? ({ event }) => config.onChange(event) : null,
+      onFocus: config.onFocus ? ({ event }) => config.onFocus(event) : null,
+      onBlur: config.onBlur ? ({ event }) => config.onBlur(event) : null,
       onKeyDown: ({ event }) => {
         if (typeof config.onKeyDown === "function") config.onKeyDown(event);
         if (
-          event.key !== "Enter"
-          || typeof config.onEnter !== "function"
-          || event.isComposing === true
-          || event.keyCode === 229
-        ) return;
+          event.key !== "Enter" ||
+          typeof config.onEnter !== "function" ||
+          event.isComposing === true ||
+          event.keyCode === 229
+        )
+          return;
         event.preventDefault();
         config.onEnter(event, control.element);
       },
@@ -1143,7 +1568,7 @@
     const options = config.options || [];
     const values = options.map((option) => String(option.value));
     if (new Set(values).size !== values.length) throw new TypeError("Duplicate tab value");
-    let value = values.includes(String(config.value)) ? String(config.value) : (values[0] || "");
+    let value = values.includes(String(config.value)) ? String(config.value) : values[0] || "";
     let focused = value;
     let disabled = config.disabled === true;
     let disposed = false;
@@ -1178,11 +1603,14 @@
       element.appendChild(button);
       return button;
     });
-    const available = () => buttons.filter((button, index) => !disabled && !options[index].disabled);
+    const available = () =>
+      buttons.filter((button, index) => !disabled && !options[index].disabled);
     function sync() {
       const enabled = available();
       if (!enabled.some((button) => button.dataset.value === focused)) {
-        focused = (enabled.find((button) => button.dataset.value === value) || enabled[0])?.dataset.value || "";
+        focused =
+          (enabled.find((button) => button.dataset.value === value) || enabled[0])?.dataset.value ||
+          "";
       }
       buttons.forEach((button, index) => {
         const selected = button.dataset.value === value;
@@ -1196,7 +1624,8 @@
     }
     function focus(next = value) {
       if (disposed) return;
-      const button = available().find((item) => item.dataset.value === String(next)) || available()[0];
+      const button =
+        available().find((item) => item.dataset.value === String(next)) || available()[0];
       if (!button) return;
       focused = button.dataset.value;
       sync();
@@ -1205,7 +1634,8 @@
     function activate(button) {
       if (disposed || button.disabled || button.dataset.value === value) return;
       const previous = value;
-      if (typeof config.onBeforeChange === "function") config.onBeforeChange(button.dataset.value, previous);
+      if (typeof config.onBeforeChange === "function")
+        config.onBeforeChange(button.dataset.value, previous);
       value = button.dataset.value;
       focused = value;
       sync();
@@ -1234,8 +1664,10 @@
       const enabled = available();
       const index = enabled.indexOf(event.currentTarget);
       let target;
-      if (event.key === (vertical ? "ArrowDown" : "ArrowRight")) target = enabled[(index + 1) % enabled.length];
-      else if (event.key === (vertical ? "ArrowUp" : "ArrowLeft")) target = enabled[(index - 1 + enabled.length) % enabled.length];
+      if (event.key === (vertical ? "ArrowDown" : "ArrowRight"))
+        target = enabled[(index + 1) % enabled.length];
+      else if (event.key === (vertical ? "ArrowUp" : "ArrowLeft"))
+        target = enabled[(index - 1 + enabled.length) % enabled.length];
       else if (event.key === "Home") target = enabled[0];
       else if (event.key === "End") target = enabled[enabled.length - 1];
       else if (event.key === "Enter" || event.key === " ") {
@@ -1248,11 +1680,13 @@
     }
     const listeners = { click: onClick, keydown: onKeyDown, focus: onFocus, blur: onBlur };
     for (const button of buttons) {
-      for (const [event, listener] of Object.entries(listeners)) button.addEventListener(event, listener);
+      for (const [event, listener] of Object.entries(listeners))
+        button.addEventListener(event, listener);
     }
     sync();
     return {
-      element, panels,
+      element,
+      panels,
       getValue: () => value,
       setValue(next) {
         if (disposed || !values.includes(String(next))) return false;
@@ -1261,13 +1695,19 @@
         sync();
         return true;
       },
-      setDisabled(next) { if (!disposed) { disabled = next === true; sync(); } },
+      setDisabled(next) {
+        if (!disposed) {
+          disabled = next === true;
+          sync();
+        }
+      },
       focus,
       dispose() {
         if (disposed) return;
         disposed = true;
         for (const button of buttons) {
-          for (const [event, listener] of Object.entries(listeners)) button.removeEventListener(event, listener);
+          for (const [event, listener] of Object.entries(listeners))
+            button.removeEventListener(event, listener);
         }
       },
     };
@@ -1280,7 +1720,7 @@
     const values = options.map((option) => String(option.value));
     let currentValue = values.includes(String(config.value))
       ? String(config.value)
-      : (values[0] || "");
+      : values[0] || "";
     let disabled = config.disabled === true;
     let pending = config.pending === true;
     let inFlight = false;
@@ -1303,7 +1743,10 @@
       button.setAttribute("role", "radio");
       button.dataset.value = String(option.value);
       if (config.id) {
-        button.setAttribute("data-settings-focus-key", `${config.id}-${encodeURIComponent(option.value)}`);
+        button.setAttribute(
+          "data-settings-focus-key",
+          `${config.id}-${encodeURIComponent(option.value)}`
+        );
         button.setAttribute("data-settings-choice-group", config.id);
       }
       if (option.dataset) Object.assign(button.dataset, option.dataset);
@@ -1328,8 +1771,10 @@
       element.classList.toggle("pending", busy);
       element.classList.toggle("disabled", disabled);
       element.setAttribute("aria-busy", busy ? "true" : "false");
-      const entry = buttons.find((button, index) => button.dataset.value === currentValue && !options[index].disabled)
-        || buttons.find((button, index) => !options[index].disabled);
+      const entry =
+        buttons.find(
+          (button, index) => button.dataset.value === currentValue && !options[index].disabled
+        ) || buttons.find((button, index) => !options[index].disabled);
       for (const [index, button] of buttons.entries()) {
         const selected = button.dataset.value === currentValue;
         button.classList.toggle("active", selected);
@@ -1344,8 +1789,15 @@
 
     function selectValue(nextValue) {
       const next = String(nextValue);
-      if (disposed || disabled || pending || inFlight || !values.includes(next)
-        || options[values.indexOf(next)].disabled) return false;
+      if (
+        disposed ||
+        disabled ||
+        pending ||
+        inFlight ||
+        !values.includes(next) ||
+        options[values.indexOf(next)].disabled
+      )
+        return false;
       if (next === currentValue) return true;
       const previous = currentValue;
       const request = ++operation;
@@ -1359,10 +1811,23 @@
         if (!accepted && version === revision) currentValue = previous;
         inFlight = false;
         syncVisualState();
-        if (focusTarget && focusTarget.isConnected !== false && typeof focusTarget.focus === "function") {
+        if (
+          focusTarget &&
+          focusTarget.isConnected !== false &&
+          typeof focusTarget.focus === "function"
+        ) {
           const active = document.activeElement;
-          if (!active || active === document.body || active === focusTarget || active.isConnected === false) {
-            try { focusTarget.focus({ preventScroll: true }); } catch (_) { focusTarget.focus(); }
+          if (
+            !active ||
+            active === document.body ||
+            active === focusTarget ||
+            active.isConnected === false
+          ) {
+            try {
+              focusTarget.focus({ preventScroll: true });
+            } catch (_) {
+              focusTarget.focus();
+            }
           }
         }
         return accepted;
@@ -1370,7 +1835,10 @@
       try {
         const result = typeof config.onChange === "function" ? config.onChange(next) : true;
         if (result && typeof result.then === "function") {
-          return Promise.resolve(result).then((value) => finish(value !== false), () => finish(false));
+          return Promise.resolve(result).then(
+            (value) => finish(value !== false),
+            () => finish(false)
+          );
         }
         return finish(result !== false);
       } catch (_) {
@@ -1477,9 +1945,10 @@
     chevron.className = className;
     chevron.setAttribute("aria-hidden", "true");
 
-    const createSvgElement = typeof document.createElementNS === "function"
-      ? (tagName) => document.createElementNS("http://www.w3.org/2000/svg", tagName)
-      : (tagName) => document.createElement(tagName);
+    const createSvgElement =
+      typeof document.createElementNS === "function"
+        ? (tagName) => document.createElementNS("http://www.w3.org/2000/svg", tagName)
+        : (tagName) => document.createElement(tagName);
     const svg = createSvgElement("svg");
     svg.setAttribute("viewBox", "0 0 20 20");
     svg.setAttribute("focusable", "false");
@@ -1493,8 +1962,10 @@
   let settingsDisclosureId = 0;
 
   function prefersReducedMotion() {
-    return typeof window.matchMedia === "function"
-      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return (
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
   }
 
   function scheduleSettingsTimeout(callback, delay) {
@@ -1672,8 +2143,12 @@
     syncState();
 
     return {
-      get expanded() { return isExpanded; },
-      get transitioning() { return transitionState; },
+      get expanded() {
+        return isExpanded;
+      },
+      get transitioning() {
+        return transitionState;
+      },
       setExpanded,
       expand: (options = {}) => setExpanded(true, options),
       collapse: (options = {}) => setExpanded(false, options),
@@ -1779,7 +2254,12 @@
       // Callers return the newly inserted or revealed elements so existing
       // controls do not replay their entrance animation on every async update.
       const result = mutate();
-      if (!controller.expanded || controller.transitioning === "collapsing" || prefersReducedMotion()) return;
+      if (
+        !controller.expanded ||
+        controller.transitioning === "collapsing" ||
+        prefersReducedMotion()
+      )
+        return;
       const targets = Array.isArray(result) ? result : [result];
       for (const target of targets) {
         if (!target || !target.classList) continue;
@@ -1827,7 +2307,10 @@
       preserveStateChange: preserveScrollAnchor,
       syncTrigger(isExpanded) {
         const actionLabel = isExpanded ? t("collapsibleCollapse") : t("collapsibleExpand");
-        disclosure.setAttribute("aria-label", disclosureLabel ? `${actionLabel}: ${disclosureLabel}` : actionLabel);
+        disclosure.setAttribute(
+          "aria-label",
+          disclosureLabel ? `${actionLabel}: ${disclosureLabel}` : actionLabel
+        );
       },
       onExpandedChange(isExpanded, { persist }) {
         collapsed = !isExpanded;
@@ -1848,10 +2331,7 @@
       },
     };
     registerMountedDisposable(trackedDisclosure);
-    group.expand = ({
-      persist = true,
-      animate = animateExpansion,
-    } = {}) => {
+    group.expand = ({ persist = true, animate = animateExpansion } = {}) => {
       controller.expand({ persist, animate });
     };
     group.refreshCollapsibleHeight = refreshCollapsibleHeight;
@@ -1904,8 +2384,8 @@
     row.className = "row";
     row.innerHTML =
       `<div class="row-text">` +
-        `<span class="row-label"></span>` +
-        `<span class="row-desc"></span>` +
+      `<span class="row-label"></span>` +
+      `<span class="row-desc"></span>` +
       `</div>` +
       `<div class="row-control"></div>`;
     const labelEl = row.querySelector(".row-label");
@@ -1918,8 +2398,7 @@
     if (descKey) {
       desc.textContent = t(descKey);
       desc.id = `settings-switch-${controlId}-description`;
-    }
-    else desc.remove();
+    } else desc.remove();
     let extraElement = null;
     if (descExtraKey) {
       const extra = document.createElement("span");
@@ -1975,11 +2454,16 @@
     return row;
   }
 
-  function buildShortcutButton(label, onClick, { disabled = false, accent = false } = {}) {
+  function buildShortcutButton(
+    label,
+    onClick,
+    { disabled = false, accent = false, ariaLabel = null } = {}
+  ) {
     return buildButton({
       label,
       disabled,
       tone: accent ? "accent" : "neutral",
+      ariaLabel,
       onClick: disabled ? null : onClick,
     });
   }
@@ -2070,23 +2554,26 @@
     function commit(nextStored) {
       const seq = ++commitSeq;
       inFlightDisplay = nextStored;
-      return window.settingsAPI.update(key, nextStored).then((result) => {
-        if (seq !== commitSeq) return false;
-        inFlightDisplay = null;
-        if (!result || result.status !== "ok") {
-          const msg = (result && result.message) || "unknown error";
-          showToast(t("toastSaveFailed") + msg, { error: true });
+      return window.settingsAPI
+        .update(key, nextStored)
+        .then((result) => {
+          if (seq !== commitSeq) return false;
+          inFlightDisplay = null;
+          if (!result || result.status !== "ok") {
+            const msg = (result && result.message) || "unknown error";
+            showToast(t("toastSaveFailed") + msg, { error: true });
+            revert();
+            return false;
+          }
+          return true;
+        })
+        .catch((err) => {
+          if (seq !== commitSeq) return false;
+          inFlightDisplay = null;
+          showToast(t("toastSaveFailed") + (err && err.message), { error: true });
           revert();
           return false;
-        }
-        return true;
-      }).catch((err) => {
-        if (seq !== commitSeq) return false;
-        inFlightDisplay = null;
-        showToast(t("toastSaveFailed") + (err && err.message), { error: true });
-        revert();
-        return false;
-      });
+        });
     }
     function parseInput() {
       const raw = input.value.trim();
@@ -2151,28 +2638,38 @@
   function openExternalSafe(url) {
     if (!url) return;
     if (!window.settingsAPI || typeof window.settingsAPI.openExternal !== "function") return;
-    window.settingsAPI.openExternal(url).then((result) => {
-      if (result && result.status === "error") {
+    window.settingsAPI
+      .openExternal(url)
+      .then((result) => {
+        if (result && result.status === "error") {
+          showToast(t("aboutOpenExternalFailed"), { error: true });
+        }
+      })
+      .catch(() => {
         showToast(t("aboutOpenExternalFailed"), { error: true });
-      }
-    }).catch(() => {
-      showToast(t("aboutOpenExternalFailed"), { error: true });
-    });
+      });
   }
 
   function clearMountedControls() {
-    if (state.mountedControls.idleVisualPicker && typeof state.mountedControls.idleVisualPicker.dispose === "function") {
+    if (
+      state.mountedControls.idleVisualPicker &&
+      typeof state.mountedControls.idleVisualPicker.dispose === "function"
+    ) {
       state.mountedControls.idleVisualPicker.dispose();
     }
     if (state.mountedControls.size && typeof state.mountedControls.size.dispose === "function") {
       Promise.resolve(state.mountedControls.size.dispose()).catch(() => {});
     }
-    if (state.mountedControls.soundVolume && typeof state.mountedControls.soundVolume.dispose === "function") {
+    if (
+      state.mountedControls.soundVolume &&
+      typeof state.mountedControls.soundVolume.dispose === "function"
+    ) {
       state.mountedControls.soundVolume.dispose();
     }
     // Rolls back a transient text-scale preview that a full re-render would
     // otherwise strand in the main process (the row's blur never fires when
     // its subtree is dropped wholesale).
+    // biome-ignore format: keep single-line condition for clearMountedControls static assertion
     if (state.mountedControls.textScale && typeof state.mountedControls.textScale.dispose === "function") {
       state.mountedControls.textScale.dispose();
     }
@@ -2188,6 +2685,10 @@
       if (control && typeof control.dispose === "function") control.dispose();
     }
     state.mountedControls.formFields.clear();
+    for (const control of [...state.mountedControls.sliders]) {
+      if (control && typeof control.dispose === "function") control.dispose();
+    }
+    state.mountedControls.sliders.clear();
     disposeMountedDisposables();
     state.mountedControls.generalSwitches.clear();
     state.mountedControls.bubblePolicyControls.clear();
@@ -2253,11 +2754,17 @@
 
   function findSettingsFocusTarget(rootNode, focusKey) {
     if (!rootNode || !focusKey) return null;
-    const stack = Array.isArray(rootNode.children) ? [...rootNode.children] : Array.from(rootNode.children || []);
+    const stack = Array.isArray(rootNode.children)
+      ? [...rootNode.children]
+      : Array.from(rootNode.children || []);
     while (stack.length > 0) {
       const element = stack.shift();
-      if (element && typeof element.getAttribute === "function"
-        && element.getAttribute("data-settings-focus-key") === focusKey) return element;
+      if (
+        element &&
+        typeof element.getAttribute === "function" &&
+        element.getAttribute("data-settings-focus-key") === focusKey
+      )
+        return element;
       if (element && element.children) stack.push(...Array.from(element.children));
     }
     return null;
@@ -2270,7 +2777,11 @@
       const active = document.activeElement;
       if (active && active !== document.body && active.isConnected !== false) return;
     }
-    try { target.focus({ preventScroll: true }); } catch (_) { target.focus(); }
+    try {
+      target.focus({ preventScroll: true });
+    } catch (_) {
+      target.focus();
+    }
   }
 
   // Page chrome belongs to the page; only the active body belongs to this host.
@@ -2296,16 +2807,20 @@
         renderBody(panel);
         if (focusState.focusKey) {
           const exact = findSettingsFocusTarget(panel, focusState.focusKey);
-          const key = exact && !exact.disabled
-            ? focusState.focusKey : focusState.fallbackKey;
+          const key = exact && !exact.disabled ? focusState.focusKey : focusState.fallbackKey;
           focusSettingsTarget(scroller || panel, key, { onlyIfFocusLost: true });
         }
         if (scroller && Number.isFinite(savedScroll)) {
           scroller.scrollTop = savedScroll;
           const appliedScroll = scroller.scrollTop;
           requestAnimationFrame(() => {
-            if (disposed || revision !== currentRevision || !panel.isConnected
-              || document.getElementById("content") !== scroller) return;
+            if (
+              disposed ||
+              revision !== currentRevision ||
+              !panel.isConnected ||
+              document.getElementById("content") !== scroller
+            )
+              return;
             // Do not undo scrolling that happened after this replacement.
             if (scroller.scrollTop === appliedScroll) scroller.scrollTop = savedScroll;
           });
@@ -2333,14 +2848,17 @@
     if (sidebar && typeof renderHooks.sidebar === "function") renderHooks.sidebar();
     if (content && typeof renderHooks.content === "function") {
       const contentRoot = document.getElementById("content");
-      const scrollTop = preserveScroll && contentRoot
-        ? normalizePersistedScrollTop(Number(contentRoot.scrollTop))
-        : null;
+      const scrollTop =
+        preserveScroll && contentRoot
+          ? normalizePersistedScrollTop(Number(contentRoot.scrollTop))
+          : null;
       const scrollTabId = state.activeTab;
       renderHooks.content();
-      if (scrollTop !== null
-        && document.getElementById("content") === contentRoot
-        && state.activeTab === scrollTabId) {
+      if (
+        scrollTop !== null &&
+        document.getElementById("content") === contentRoot &&
+        state.activeTab === scrollTabId
+      ) {
         contentRoot.scrollTop = scrollTop;
         requestAnimationFrame(() => {
           if (document.getElementById("content") !== contentRoot) return;
@@ -2351,7 +2869,9 @@
     }
     if (modal && typeof renderHooks.modal === "function") renderHooks.modal();
     if ((sidebar || content) && focusState.focusKey) {
-      const roots = [document.getElementById("sidebar"), document.getElementById("content")].filter(Boolean);
+      const roots = [document.getElementById("sidebar"), document.getElementById("content")].filter(
+        Boolean
+      );
       for (const rootNode of roots) {
         const exact = findSettingsFocusTarget(rootNode, focusState.focusKey);
         if (exact && !exact.disabled) {
@@ -2362,12 +2882,20 @@
       for (const rootNode of roots) {
         const candidates = [];
         const visit = (node) => {
-          if (node.getAttribute?.("data-settings-choice-group") === focusState.group && !node.disabled) candidates.push(node);
+          if (
+            node.getAttribute?.("data-settings-choice-group") === focusState.group &&
+            !node.disabled
+          )
+            candidates.push(node);
           for (const child of node.children || []) visit(child);
         };
         if (focusState.group) visit(rootNode);
-        const target = candidates.find((node) => node.getAttribute("aria-selected") === "true"
-          || node.getAttribute("aria-checked") === "true") || candidates[0];
+        const target =
+          candidates.find(
+            (node) =>
+              node.getAttribute("aria-selected") === "true" ||
+              node.getAttribute("aria-checked") === "true"
+          ) || candidates[0];
         const key = target?.getAttribute("data-settings-focus-key") || focusState.fallbackKey;
         if (key) focusSettingsTarget(rootNode, key, { onlyIfFocusLost: true });
       }
@@ -2393,12 +2921,17 @@
       if (tabs[tabId] && scrollTop !== null) scrollPositions[tabId] = scrollTop;
     }
     try {
-      localStorage.setItem(NAVIGATION_STORAGE_KEY, JSON.stringify({
-        activeTab: tabs[runtime.persistedSettingsTab]
-          ? runtime.persistedSettingsTab
-          : (tabs[state.activeTab] ? state.activeTab : "general"),
-        scrollPositions,
-      }));
+      localStorage.setItem(
+        NAVIGATION_STORAGE_KEY,
+        JSON.stringify({
+          activeTab: tabs[runtime.persistedSettingsTab]
+            ? runtime.persistedSettingsTab
+            : tabs[state.activeTab]
+              ? state.activeTab
+              : "general",
+          scrollPositions,
+        })
+      );
     } catch (_) {}
   }
 
@@ -2421,7 +2954,11 @@
         runtime.persistedSettingsTab = parsed.activeTab;
       }
       const scrollPositions = parsed.scrollPositions;
-      if (scrollPositions && typeof scrollPositions === "object" && !Array.isArray(scrollPositions)) {
+      if (
+        scrollPositions &&
+        typeof scrollPositions === "object" &&
+        !Array.isArray(scrollPositions)
+      ) {
         for (const [tabId, value] of Object.entries(scrollPositions)) {
           const scrollTop = normalizePersistedScrollTop(value);
           if (tabs[tabId] && scrollTop !== null) {
@@ -2481,8 +3018,18 @@
     return true;
   }
 
+  function syncReducedMotionAttribute(snapshot) {
+    if (typeof document === "undefined" || !document.documentElement) return;
+    if (snapshot && snapshot.reducedMotion === true) {
+      document.documentElement.dataset.reducedMotion = "true";
+    } else {
+      delete document.documentElement.dataset.reducedMotion;
+    }
+  }
+
   function applyBootstrap(snapshotValue) {
     state.snapshot = snapshotValue || {};
+    syncReducedMotionAttribute(state.snapshot);
     requestRender({ sidebar: true, content: true, modal: true });
     restoreActiveTabScrollPosition();
   }
@@ -2532,7 +3079,8 @@
 
   function fetchAgentInstallationHints({ force = false, refreshWsl = false } = {}) {
     if (runtime.agentInstallationHintsPending) {
-      const inFlight = runtime.agentInstallationHintsPromise || Promise.resolve(runtime.agentInstallationHints);
+      const inFlight =
+        runtime.agentInstallationHintsPromise || Promise.resolve(runtime.agentInstallationHints);
       // A manual WSL rescan must not be swallowed by a passive fetch that
       // happens to be in flight (e.g. the tab's mount-time poll while
       // wslPending) — chain one real rescan after it settles.
@@ -2560,7 +3108,8 @@
     // in the IPC payload would be dead weight.
     const opts = refreshWsl ? { refreshWsl: true } : undefined;
     runtime.agentInstallationHintsPending = true;
-    runtime.agentInstallationHintsPromise = window.settingsAPI.detectAgentInstallations(opts)
+    runtime.agentInstallationHintsPromise = window.settingsAPI
+      .detectAgentInstallations(opts)
       .then((result) => {
         runtime.agentInstallationHints = normalizeAgentInstallationHints(result);
         return runtime.agentInstallationHints;
@@ -2623,21 +3172,24 @@
       return Promise.resolve([]);
     }
     const previousThemeList = Array.isArray(runtime.themeList) ? runtime.themeList : [];
-    const themeListPromise = window.settingsAPI.listThemes().then((list) => {
-      const nextThemeList = Array.isArray(list) ? list : [];
-      // Built-in themes make an empty successful list impossible in a healthy
-      // install. Main also returns [] when enumeration throws, so preserve an
-      // already-rendered list instead of blanking the entire Theme tab.
-      if (nextThemeList.length === 0 && previousThemeList.length > 0) {
+    const themeListPromise = window.settingsAPI
+      .listThemes()
+      .then((list) => {
+        const nextThemeList = Array.isArray(list) ? list : [];
+        // Built-in themes make an empty successful list impossible in a healthy
+        // install. Main also returns [] when enumeration throws, so preserve an
+        // already-rendered list instead of blanking the entire Theme tab.
+        if (nextThemeList.length === 0 && previousThemeList.length > 0) {
+          return previousThemeList;
+        }
+        runtime.themeList = nextThemeList;
+        return runtime.themeList;
+      })
+      .catch((err) => {
+        console.warn("settings: listThemes failed", err);
+        runtime.themeList = previousThemeList;
         return previousThemeList;
-      }
-      runtime.themeList = nextThemeList;
-      return runtime.themeList;
-    }).catch((err) => {
-      console.warn("settings: listThemes failed", err);
-      runtime.themeList = previousThemeList;
-      return previousThemeList;
-    });
+      });
     runtime.themeListPromise = themeListPromise;
     void themeListPromise.finally(() => {
       if (runtime.themeListPromise === themeListPromise) runtime.themeListPromise = null;
@@ -2650,34 +3202,41 @@
   function fetchOfficialThemes() {
     if (runtime.officialThemePromise) return runtime.officialThemePromise;
     if (!window.settingsAPI || typeof window.settingsAPI.listOfficialThemes !== "function") {
-      runtime.officialThemeList = Array.isArray(runtime.officialThemeList) ? runtime.officialThemeList : [];
+      runtime.officialThemeList = Array.isArray(runtime.officialThemeList)
+        ? runtime.officialThemeList
+        : [];
       runtime.officialThemeListFetched = true;
       return Promise.resolve(runtime.officialThemeList);
     }
     const previous = Array.isArray(runtime.officialThemeList) ? runtime.officialThemeList : [];
     const endCountAtRequest = runtime.officialThemeEndCount;
-    const officialThemePromise = window.settingsAPI.listOfficialThemes().then((result) => {
-      const themes = result && Array.isArray(result.themes) ? result.themes : [];
-      const keepPrevious = themes.length === 0 && previous.length > 0 && !(result && result.status === "ok");
-      runtime.officialThemeList = keepPrevious ? previous : themes;
-      runtime.officialThemeCatalogStatus = (result && result.catalogStatus) || "offline";
-      runtime.officialThemeCatalogVersion = result ? result.catalogVersion : null;
-      runtime.officialThemeListFetched = true;
-      // Only a real replacement proves the returned snapshots are newer than the
-      // operation end observed while this read was in flight. Keeping the old
-      // list (or catching below) leaves the cached snapshots untrusted.
-      if (!keepPrevious) runtime.officialThemeListEndCount = endCountAtRequest;
-      return runtime.officialThemeList;
-    }).catch((err) => {
-      console.warn("settings: listOfficialThemes failed", err);
-      runtime.officialThemeList = previous;
-      runtime.officialThemeCatalogStatus = "offline";
-      runtime.officialThemeListFetched = true;
-      return previous;
-    });
+    const officialThemePromise = window.settingsAPI
+      .listOfficialThemes()
+      .then((result) => {
+        const themes = result && Array.isArray(result.themes) ? result.themes : [];
+        const keepPrevious =
+          themes.length === 0 && previous.length > 0 && !(result && result.status === "ok");
+        runtime.officialThemeList = keepPrevious ? previous : themes;
+        runtime.officialThemeCatalogStatus = (result && result.catalogStatus) || "offline";
+        runtime.officialThemeCatalogVersion = result ? result.catalogVersion : null;
+        runtime.officialThemeListFetched = true;
+        // Only a real replacement proves the returned snapshots are newer than the
+        // operation end observed while this read was in flight. Keeping the old
+        // list (or catching below) leaves the cached snapshots untrusted.
+        if (!keepPrevious) runtime.officialThemeListEndCount = endCountAtRequest;
+        return runtime.officialThemeList;
+      })
+      .catch((err) => {
+        console.warn("settings: listOfficialThemes failed", err);
+        runtime.officialThemeList = previous;
+        runtime.officialThemeCatalogStatus = "offline";
+        runtime.officialThemeListFetched = true;
+        return previous;
+      });
     runtime.officialThemePromise = officialThemePromise;
     void officialThemePromise.finally(() => {
-      if (runtime.officialThemePromise === officialThemePromise) runtime.officialThemePromise = null;
+      if (runtime.officialThemePromise === officialThemePromise)
+        runtime.officialThemePromise = null;
     });
     return officialThemePromise;
   }
@@ -2693,26 +3252,36 @@
       runtime.animationOverridesData = emptyAnimationOverridesData();
       return Promise.resolve(runtime.animationOverridesData);
     }
-    return window.settingsAPI.getAnimationOverridesData().then((data) => {
-      if (seq !== runtime.animationOverridesFetchSeq) return runtime.animationOverridesData;
-      runtime.animationOverridesData = mergePosterCacheIntoAnimationData(
-        data || emptyAnimationOverridesData(),
-        runtime.animationPreviewPosterCache
-      );
-      return runtime.animationOverridesData;
-    }).catch((err) => {
-      if (seq !== runtime.animationOverridesFetchSeq) return runtime.animationOverridesData;
-      console.warn("settings: getAnimationOverridesData failed", err);
-      if (!runtime.animationOverridesData) runtime.animationOverridesData = emptyAnimationOverridesData();
-      return runtime.animationOverridesData;
-    });
+    return window.settingsAPI
+      .getAnimationOverridesData()
+      .then((data) => {
+        if (seq !== runtime.animationOverridesFetchSeq) return runtime.animationOverridesData;
+        runtime.animationOverridesData = mergePosterCacheIntoAnimationData(
+          data || emptyAnimationOverridesData(),
+          runtime.animationPreviewPosterCache
+        );
+        return runtime.animationOverridesData;
+      })
+      .catch((err) => {
+        if (seq !== runtime.animationOverridesFetchSeq) return runtime.animationOverridesData;
+        console.warn("settings: getAnimationOverridesData failed", err);
+        if (!runtime.animationOverridesData)
+          runtime.animationOverridesData = emptyAnimationOverridesData();
+        return runtime.animationOverridesData;
+      });
   }
 
   function requestAnimationPosterRender({ content = false, modal = false } = {}) {
     if (!content && !modal) return;
     runtime.animationPosterRenderFlags = {
-      content: !!(content || (runtime.animationPosterRenderFlags && runtime.animationPosterRenderFlags.content)),
-      modal: !!(modal || (runtime.animationPosterRenderFlags && runtime.animationPosterRenderFlags.modal)),
+      content: !!(
+        content ||
+        (runtime.animationPosterRenderFlags && runtime.animationPosterRenderFlags.content)
+      ),
+      modal: !!(
+        modal ||
+        (runtime.animationPosterRenderFlags && runtime.animationPosterRenderFlags.modal)
+      ),
     };
     if (runtime.animationPosterRenderPending) return;
     runtime.animationPosterRenderPending = true;
@@ -2743,19 +3312,31 @@
   }
 
   function closeAssetPicker() {
+    const hadState = !!runtime.assetPicker.state;
     runtime.assetPicker.state = null;
     stopAssetPickerPolling();
-    requestRender({ modal: true });
+    if (
+      activeSettingsDialogKind === "asset-picker" &&
+      typeof dismissActiveSettingsDialog === "function"
+    ) {
+      dismissActiveSettingsDialog(null);
+      return;
+    }
+    if (hadState) requestRender({ modal: true });
   }
 
   function normalizeAssetPickerSelection() {
     if (!runtime.assetPicker.state || !runtime.animationOverridesData) return;
-    const assets = Array.isArray(runtime.animationOverridesData.assets) ? runtime.animationOverridesData.assets : [];
+    const assets = Array.isArray(runtime.animationOverridesData.assets)
+      ? runtime.animationOverridesData.assets
+      : [];
     if (!assets.length) {
       runtime.assetPicker.state.selectedFile = null;
       return;
     }
-    const stillExists = assets.some((asset) => asset.name === runtime.assetPicker.state.selectedFile);
+    const stillExists = assets.some(
+      (asset) => asset.name === runtime.assetPicker.state.selectedFile
+    );
     if (!stillExists) runtime.assetPicker.state.selectedFile = assets[0].name;
   }
 
@@ -2770,7 +3351,8 @@
     if (message === "reserved accelerator") return t("shortcutErrorReserved");
     if (message === "invalid accelerator format") return t("shortcutErrorInvalid");
     if (message === "must include modifier") return t("shortcutErrorNeedsModifier");
-    if (message.includes("unregister of old accelerator failed")) return t("shortcutErrorSystemConflict");
+    if (message.includes("unregister of old accelerator failed"))
+      return t("shortcutErrorSystemConflict");
     if (message.includes("system conflict")) return t("shortcutErrorSystemConflict");
     return message;
   }
@@ -2794,18 +3376,23 @@
     }
     state.shortcutRecordingError = "";
     state.shortcutRecordingPartial = [];
-    window.settingsAPI.enterShortcutRecording(actionId).then((result) => {
-      if (!result || result.status !== "ok") {
-        showToast(t("toastSaveFailed") + ((result && result.message) || "unknown error"), { error: true });
-        return;
-      }
-      state.shortcutRecordingActionId = actionId;
-      state.shortcutRecordingError = "";
-      state.shortcutRecordingPartial = [];
-      if (state.activeTab === "shortcuts") requestRender({ content: true });
-    }).catch((err) => {
-      showToast(t("toastSaveFailed") + (err && err.message), { error: true });
-    });
+    window.settingsAPI
+      .enterShortcutRecording(actionId)
+      .then((result) => {
+        if (!result || result.status !== "ok") {
+          showToast(t("toastSaveFailed") + ((result && result.message) || "unknown error"), {
+            error: true,
+          });
+          return;
+        }
+        state.shortcutRecordingActionId = actionId;
+        state.shortcutRecordingError = "";
+        state.shortcutRecordingPartial = [];
+        if (state.activeTab === "shortcuts") requestRender({ content: true });
+      })
+      .catch((err) => {
+        showToast(t("toastSaveFailed") + (err && err.message), { error: true });
+      });
   }
 
   function handleShortcutRecordKey(payload) {
@@ -2814,8 +3401,9 @@
     if (!built) return;
     if (built.action === "pending") {
       const nextPartial = Array.isArray(built.modifiers) ? built.modifiers : [];
-      const changed = nextPartial.length !== state.shortcutRecordingPartial.length
-        || nextPartial.some((m, i) => m !== state.shortcutRecordingPartial[i]);
+      const changed =
+        nextPartial.length !== state.shortcutRecordingPartial.length ||
+        nextPartial.some((m, i) => m !== state.shortcutRecordingPartial[i]);
       if (changed) {
         state.shortcutRecordingPartial = nextPartial;
         if (state.activeTab === "shortcuts") requestRender({ content: true });
@@ -2834,23 +3422,26 @@
     }
     const targetActionId = state.shortcutRecordingActionId;
     const prevValue = getShortcutValue(targetActionId);
-    window.settingsAPI.command("registerShortcut", {
-      actionId: targetActionId,
-      accelerator: built.accelerator,
-    }).then((result) => {
-      if (result && result.status === "ok") {
-        finishShortcutRecording();
-        if (prevValue !== built.accelerator) {
-          showToast(t("shortcutToastSaved"));
+    window.settingsAPI
+      .command("registerShortcut", {
+        actionId: targetActionId,
+        accelerator: built.accelerator,
+      })
+      .then((result) => {
+        if (result && result.status === "ok") {
+          finishShortcutRecording();
+          if (prevValue !== built.accelerator) {
+            showToast(t("shortcutToastSaved"));
+          }
+          return;
         }
-        return;
-      }
-      state.shortcutRecordingError = translateShortcutError(result && result.message);
-      if (state.activeTab === "shortcuts") requestRender({ content: true });
-    }).catch((err) => {
-      state.shortcutRecordingError = (err && err.message) || "";
-      if (state.activeTab === "shortcuts") requestRender({ content: true });
-    });
+        state.shortcutRecordingError = translateShortcutError(result && result.message);
+        if (state.activeTab === "shortcuts") requestRender({ content: true });
+      })
+      .catch((err) => {
+        state.shortcutRecordingError = (err && err.message) || "";
+        if (state.activeTab === "shortcuts") requestRender({ content: true });
+      });
   }
 
   function applyShortcutFailures(failures) {
@@ -2913,20 +3504,20 @@
     // end marks cached snapshots untrusted and, when no in-page install owns the
     // refresh, schedules one. The two back-to-back idle events share that
     // refresh, and the second one no longer looks like another end.
-    const hasSnapshot = Array.isArray(runtime.officialThemeList)
-      && runtime.officialThemeList.some((theme) => theme && theme.officialThemeProgress);
-    const operationEnded = runtime.officialThemeOperation === null
-      && (
-        previousOperation !== null
-        || (officialProgressSnapshotsTrusted() && hasSnapshot)
+    const hasSnapshot =
+      Array.isArray(runtime.officialThemeList) &&
+      runtime.officialThemeList.some((theme) => theme && theme.officialThemeProgress);
+    const operationEnded =
+      runtime.officialThemeOperation === null &&
+      (previousOperation !== null ||
+        (officialProgressSnapshotsTrusted() && hasSnapshot) ||
         // A Settings page that opened after the last progress event has no
         // mirror and no snapshot yet, but an official read still in flight may
         // carry a pre-idle snapshot. Treat the idle as an observed end so that
         // read's stale snapshot is invalidated and a fresh read is scheduled.
         // An in-flight end refresh already owns that fresh read, so its own
         // read must not count as another end.
-        || (runtime.officialThemePromise && !runtime.officialThemeEndRefresh)
-      );
+        (runtime.officialThemePromise && !runtime.officialThemeEndRefresh));
     if (operationEnded) {
       runtime.officialThemeEndCount += 1;
       if (!runtime.officialThemePendingThemeId) refreshThemesAfterOfficialOperation();
@@ -2938,9 +3529,11 @@
     // scroll-into-place flicker that comes with it). Let the tab update just
     // its progress rows when it can; fall back to the full render otherwise.
     const activeTab = tabs[state.activeTab];
-    if (activeTab
-      && typeof activeTab.patchOfficialThemeProgress === "function"
-      && activeTab.patchOfficialThemeProgress()) {
+    if (
+      activeTab &&
+      typeof activeTab.patchOfficialThemeProgress === "function" &&
+      activeTab.patchOfficialThemeProgress()
+    ) {
       return;
     }
     requestRender({ content: true, preserveScroll: true });
@@ -2967,58 +3560,78 @@
       state.snapshot = { ...state.snapshot, ...payload.changes };
     }
     if (!state.snapshot) return;
+    syncReducedMotionAttribute(state.snapshot);
 
     const changes = payload && payload.changes;
     const changeKeys = changes && typeof changes === "object" ? Object.keys(changes) : [];
-    if (
-      changeKeys.length > 0
-      && changeKeys.every((key) => RENDERER_INERT_SETTINGS_KEYS.has(key))
-    ) {
+    if (changeKeys.length > 0 && changeKeys.every((key) => RENDERER_INERT_SETTINGS_KEYS.has(key))) {
       return;
     }
     clearTransientStateForChanges(changes);
-    const needsAnimOverridesRefresh = !!(changes && (
-      "theme" in changes || "themeVariant" in changes || "themeOverrides" in changes
-      || "themeAppearance" in changes
-    ));
-    if (changes && (
-      Object.prototype.hasOwnProperty.call(changes, "theme")
-      || Object.prototype.hasOwnProperty.call(changes, "themeVariant")
-    )) {
-      if (runtime.pendingAnimationOverrideEdits && typeof runtime.pendingAnimationOverrideEdits.clear === "function") {
+    const needsAnimOverridesRefresh = !!(
+      changes &&
+      ("theme" in changes ||
+        "themeVariant" in changes ||
+        "themeOverrides" in changes ||
+        "themeAppearance" in changes)
+    );
+    if (
+      changes &&
+      (Object.prototype.hasOwnProperty.call(changes, "theme") ||
+        Object.prototype.hasOwnProperty.call(changes, "themeVariant"))
+    ) {
+      if (
+        runtime.pendingAnimationOverrideEdits &&
+        typeof runtime.pendingAnimationOverrideEdits.clear === "function"
+      ) {
         runtime.pendingAnimationOverrideEdits.clear();
       }
-      if (runtime.pendingWideHitboxOverrideEdits && typeof runtime.pendingWideHitboxOverrideEdits.clear === "function") {
+      if (
+        runtime.pendingWideHitboxOverrideEdits &&
+        typeof runtime.pendingWideHitboxOverrideEdits.clear === "function"
+      ) {
         runtime.pendingWideHitboxOverrideEdits.clear();
       }
-      if (runtime.pendingAnimationOverrideResets && typeof runtime.pendingAnimationOverrideResets.clear === "function") {
+      if (
+        runtime.pendingAnimationOverrideResets &&
+        typeof runtime.pendingAnimationOverrideResets.clear === "function"
+      ) {
         runtime.pendingAnimationOverrideResets.clear();
       }
-      if (state.mountedControls.animOverrideTimingSliders
-        && typeof state.mountedControls.animOverrideTimingSliders.clear === "function") {
+      if (
+        state.mountedControls.animOverrideTimingSliders &&
+        typeof state.mountedControls.animOverrideTimingSliders.clear === "function"
+      ) {
         state.mountedControls.animOverrideTimingSliders.clear();
       }
-      if (state.mountedControls.animOverrideWideHitboxToggles
-        && typeof state.mountedControls.animOverrideWideHitboxToggles.clear === "function") {
+      if (
+        state.mountedControls.animOverrideWideHitboxToggles &&
+        typeof state.mountedControls.animOverrideWideHitboxToggles.clear === "function"
+      ) {
         state.mountedControls.animOverrideWideHitboxToggles.clear();
       }
-      if (state.mountedControls.animOverrideStatusControls
-        && typeof state.mountedControls.animOverrideStatusControls.clear === "function") {
+      if (
+        state.mountedControls.animOverrideStatusControls &&
+        typeof state.mountedControls.animOverrideStatusControls.clear === "function"
+      ) {
         disposeMountedDisposables("animation-overrides");
         state.mountedControls.animOverrideStatusControls.clear();
       }
     }
     const shouldPreserveAnimOverridesData = !!(
-      needsAnimOverridesRefresh
-      && (state.activeTab === "animOverrides" || runtime.assetPicker.state)
+      needsAnimOverridesRefresh &&
+      (state.activeTab === "animOverrides" || runtime.assetPicker.state)
     );
     if (needsAnimOverridesRefresh && !shouldPreserveAnimOverridesData) {
       runtime.animationOverridesData = null;
     }
 
     const activeTab = tabs[state.activeTab];
-    if (activeTab && typeof activeTab.patchInPlace === "function"
-      && activeTab.patchInPlace(changes, { previousSnapshot, snapshot: state.snapshot })) {
+    if (
+      activeTab &&
+      typeof activeTab.patchInPlace === "function" &&
+      activeTab.patchInPlace(changes, { previousSnapshot, snapshot: state.snapshot })
+    ) {
       return;
     }
 
@@ -3054,7 +3667,10 @@
       return;
     }
 
-    if (needsAnimOverridesRefresh && (state.activeTab === "animOverrides" || runtime.assetPicker.state)) {
+    if (
+      needsAnimOverridesRefresh &&
+      (state.activeTab === "animOverrides" || runtime.assetPicker.state)
+    ) {
       fetchAnimationOverridesData().then(() => {
         normalizeAssetPickerSelection();
         requestRender({
@@ -3103,6 +3719,7 @@
   let settingsDialogSequence = 0;
   let settingsModalShellSequence = 0;
   let dismissActiveSettingsDialog = null;
+  let activeSettingsDialogKind = "";
   const MODAL_FOCUSABLE_SELECTOR = [
     "button",
     "[href]",
@@ -3162,20 +3779,24 @@
     return true;
   }
 
-  function collectFallbackFocusable(root, out) {
-    const children = root && Array.isArray(root.children) ? root.children : [];
+  function collectFallbackFocusable(container, out) {
+    const children = container && Array.isArray(container.children) ? container.children : [];
     for (const child of children) {
       const tag = String(child.tagName || "").toUpperCase();
-      const isNativeFocusable = (
-        tag === "BUTTON"
-        || tag === "INPUT"
-        || tag === "SELECT"
-        || tag === "TEXTAREA"
-        || tag === "SUMMARY"
-        || (tag === "A" && hasElementAttribute(child, "href"))
-      );
-      const tabIndexAttr = typeof child.getAttribute === "function" ? child.getAttribute("tabindex") : null;
-      const hasPositiveOrZeroTabIndex = tabIndexAttr !== null && tabIndexAttr !== undefined && tabIndexAttr !== "" && tabIndexAttr !== "-1";
+      const isNativeFocusable =
+        tag === "BUTTON" ||
+        tag === "INPUT" ||
+        tag === "SELECT" ||
+        tag === "TEXTAREA" ||
+        tag === "SUMMARY" ||
+        (tag === "A" && hasElementAttribute(child, "href"));
+      const tabIndexAttr =
+        typeof child.getAttribute === "function" ? child.getAttribute("tabindex") : null;
+      const hasPositiveOrZeroTabIndex =
+        tabIndexAttr !== null &&
+        tabIndexAttr !== undefined &&
+        tabIndexAttr !== "" &&
+        tabIndexAttr !== "-1";
       if (isNativeFocusable || hasPositiveOrZeroTabIndex) out.push(child);
       collectFallbackFocusable(child, out);
     }
@@ -3237,9 +3858,12 @@
     let disposed = false;
     const previousFocus = document.activeElement;
     const shellId = `settings-modal-${++settingsModalShellSequence}`;
-    const resolvedAppRoot = appRoot !== undefined
-      ? appRoot
-      : (typeof document.querySelector === "function" ? document.querySelector(".app") : null);
+    const resolvedAppRoot =
+      appRoot !== undefined
+        ? appRoot
+        : typeof document.querySelector === "function"
+          ? document.querySelector(".app")
+          : null;
 
     if (typeof dialog.setAttribute === "function") {
       dialog.setAttribute("role", "dialog");
@@ -3276,7 +3900,11 @@
     function focusTarget(preferred = null) {
       if (disposed) return false;
       const candidate = typeof preferred === "function" ? preferred() : preferred;
-      if (candidate && isElementInsideContainer(dialog, candidate) && isElementFocusableInDialog(candidate, dialog)) {
+      if (
+        candidate &&
+        isElementInsideContainer(dialog, candidate) &&
+        isElementFocusableInDialog(candidate, dialog)
+      ) {
         candidate.focus();
         return true;
       }
@@ -3295,7 +3923,12 @@
     function ensureFocusWithin(preferred = null) {
       if (disposed) return false;
       const active = document.activeElement;
-      if (active && active !== dialog && isElementInsideContainer(dialog, active) && isElementFocusableInDialog(active, dialog)) {
+      if (
+        active &&
+        active !== dialog &&
+        isElementInsideContainer(dialog, active) &&
+        isElementFocusableInDialog(active, dialog)
+      ) {
         return true;
       }
       return focusTarget(preferred);
@@ -3318,8 +3951,12 @@
       }
       const currentIndex = focusable.indexOf(document.activeElement);
       const nextIndex = ev.shiftKey
-        ? (currentIndex <= 0 ? focusable.length - 1 : currentIndex - 1)
-        : (currentIndex < 0 || currentIndex === focusable.length - 1 ? 0 : currentIndex + 1);
+        ? currentIndex <= 0
+          ? focusable.length - 1
+          : currentIndex - 1
+        : currentIndex < 0 || currentIndex === focusable.length - 1
+          ? 0
+          : currentIndex + 1;
       if (typeof ev.preventDefault === "function") ev.preventDefault();
       focusable[nextIndex].focus();
     }
@@ -3349,10 +3986,10 @@
       }
       releaseAppInert(resolvedAppRoot);
       if (
-        restoreFocus
-        && previousFocus
-        && previousFocus.isConnected !== false
-        && typeof previousFocus.focus === "function"
+        restoreFocus &&
+        previousFocus &&
+        previousFocus.isConnected !== false &&
+        typeof previousFocus.focus === "function"
       ) {
         previousFocus.focus();
       }
@@ -3369,14 +4006,20 @@
   function showSettingsDialog({
     title,
     detail,
+    detailClassName = "",
     actions,
+    bodyNodes = null,
+    footerNode = null,
     iconText = "",
     className = "",
+    dialogKind = "",
     checkboxLabel = "",
     checkboxChecked = false,
     returnDetails = false,
     dismissOnBackdrop = true,
     dismissOnEscape = true,
+    onClose = null,
+    initialFocus = null,
   }) {
     const rootNode = document.getElementById("modalRoot");
     if (!rootNode) return Promise.resolve(null);
@@ -3385,11 +4028,18 @@
       let settled = false;
       let shellController = null;
       const dialogId = `settings-dialog-${++settingsDialogSequence}`;
+      const hasCustomContent = !!(bodyNodes || footerNode);
       const overlay = document.createElement("div");
       overlay.className = "modal-backdrop settings-dialog-backdrop settings-confirm-backdrop";
 
       const modal = document.createElement("div");
-      modal.className = ["settings-dialog", "settings-confirm-modal", className].filter(Boolean).join(" ");
+      modal.className = [
+        "settings-dialog",
+        hasCustomContent ? "" : "settings-confirm-modal",
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ");
 
       let icon = null;
       if (iconText) {
@@ -3397,11 +4047,10 @@
         icon.className = "settings-confirm-icon";
         icon.setAttribute("aria-hidden", "true");
         if (String(iconText) === "!") {
-          const createSvgElement = (tagName) => (
+          const createSvgElement = (tagName) =>
             typeof document.createElementNS === "function"
               ? document.createElementNS("http://www.w3.org/2000/svg", tagName)
-              : document.createElement(tagName)
-          );
+              : document.createElement(tagName);
           const svg = createSvgElement("svg");
           svg.setAttribute("viewBox", "0 0 20 20");
           svg.setAttribute("focusable", "false");
@@ -3418,9 +4067,13 @@
       titleNode.id = `${dialogId}-title`;
       titleNode.textContent = title || "";
 
-      const detailNode = document.createElement("p");
-      detailNode.id = `${dialogId}-detail`;
-      detailNode.textContent = detail || "";
+      let detailNode = null;
+      if (!hasCustomContent || detail) {
+        detailNode = document.createElement("p");
+        detailNode.id = `${dialogId}-detail`;
+        if (detailClassName) detailNode.className = detailClassName;
+        detailNode.textContent = detail || "";
+      }
 
       let checkboxInput = null;
       let checkboxRow = null;
@@ -3442,51 +4095,92 @@
       function close(actionId) {
         if (settled) return;
         settled = true;
-        if (dismissActiveSettingsDialog === close) dismissActiveSettingsDialog = null;
+        if (dismissActiveSettingsDialog === close) {
+          dismissActiveSettingsDialog = null;
+          activeSettingsDialogKind = "";
+        }
         rootNode.innerHTML = "";
+        if (typeof onClose === "function") onClose(actionId);
         if (shellController) {
           shellController.dispose();
           shellController = null;
         }
-        resolve(returnDetails
-          ? {
-            actionId,
-            checkboxChecked: !!(checkboxInput && checkboxInput.checked),
-          }
-          : actionId);
+        resolve(
+          returnDetails
+            ? {
+                actionId,
+                checkboxChecked: !!(checkboxInput && checkboxInput.checked),
+              }
+            : actionId
+        );
       }
 
-      const buttons = (Array.isArray(actions) ? actions : []).map((action) => {
-        const tone = action && typeof action.tone === "string" ? action.tone : "neutral";
-        const button = buildButton({
-          label: action && action.label ? action.label : "",
-          tone,
-          size: "large",
-          className: tone === "danger" ? "settings-confirm-danger" : "",
-          onClick: () => close(action && action.id ? action.id : null),
-        });
-        actionsNode.appendChild(button);
-        return { action, button };
-      });
+      const buttons = footerNode
+        ? []
+        : (Array.isArray(actions) ? actions : []).map((action) => {
+            const tone = action && typeof action.tone === "string" ? action.tone : "neutral";
+            const requiresCheckbox = !!(action && action.requireCheckbox && checkboxInput);
+            const button = buildButton({
+              label: action && action.label ? action.label : "",
+              tone,
+              size: "large",
+              className: tone === "danger" ? "settings-confirm-danger" : "",
+              disabled: requiresCheckbox && !checkboxInput.checked,
+              onClick: () => {
+                if (requiresCheckbox && !checkboxInput.checked) return;
+                close(action && action.id ? action.id : null);
+              },
+            });
+            actionsNode.appendChild(button);
+            return { action, button, requiresCheckbox };
+          });
+      if (checkboxInput && buttons.some((entry) => entry.requiresCheckbox)) {
+        const syncCheckboxGatedActions = () => {
+          const checked = !!checkboxInput.checked;
+          for (const entry of buttons) {
+            if (entry.requiresCheckbox) {
+              setButtonState(entry.button, { disabled: !checked });
+            }
+          }
+        };
+        syncCheckboxGatedActions();
+        checkboxInput.addEventListener("change", syncCheckboxGatedActions);
+      }
       dismissActiveSettingsDialog = close;
+      activeSettingsDialogKind = dialogKind || "";
       if (icon) modal.appendChild(icon);
       modal.appendChild(titleNode);
-      modal.appendChild(detailNode);
+      if (detailNode) modal.appendChild(detailNode);
+      if (bodyNodes) {
+        const nodes = Array.isArray(bodyNodes) ? bodyNodes : [bodyNodes];
+        for (const node of nodes) {
+          if (node) modal.appendChild(node);
+        }
+      }
       if (checkboxRow) modal.appendChild(checkboxRow);
-      modal.appendChild(actionsNode);
+      if (footerNode) modal.appendChild(footerNode);
+      else modal.appendChild(actionsNode);
       overlay.appendChild(modal);
       rootNode.innerHTML = "";
       rootNode.appendChild(overlay);
-      const focusTarget =
-        buttons.find((action) => action.action && action.action.defaultFocus)
-        || buttons[buttons.length - 1]
-        || null;
+      let resolvedInitialFocus = null;
+      if (typeof initialFocus === "function") {
+        resolvedInitialFocus = () => initialFocus(modal);
+      } else if (initialFocus && typeof initialFocus.focus === "function") {
+        resolvedInitialFocus = initialFocus;
+      } else if (!hasCustomContent) {
+        const focusEntry =
+          buttons.find((action) => action.action && action.action.defaultFocus) ||
+          buttons[buttons.length - 1] ||
+          null;
+        resolvedInitialFocus = focusEntry ? focusEntry.button : null;
+      }
       shellController = attachSettingsModalShell({
         backdrop: overlay,
         dialog: modal,
         titleEl: titleNode,
-        describedBy: detailNode.id,
-        initialFocus: focusTarget ? focusTarget.button : null,
+        describedBy: detailNode ? detailNode.id : "",
+        initialFocus: resolvedInitialFocus,
         dismissOnBackdrop,
         dismissOnEscape,
         onRequestClose: () => close(null),
@@ -3506,6 +4200,9 @@
     buildStatusLine,
     buildDetailGroup,
     buildFormField,
+    buildSlider,
+    buildSliderRow,
+    createSettingsDomId,
     buildTextInput,
     setTextInputState,
     setButtonState,
@@ -3552,6 +4249,7 @@
     buildAcceleratorFromEvent,
     formatAcceleratorLabel,
     formatAcceleratorPartial,
+    formatShortcutButtonAriaLabel,
   };
 
   core.ops = {

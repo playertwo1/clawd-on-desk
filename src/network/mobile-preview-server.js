@@ -11,8 +11,15 @@ const path = require("path");
 const crypto = require("crypto");
 const os = require("os");
 const WebSocket = require("ws");
-const { createMobileDeviceStore, hash, CID_RE, MAX_DEVICES, newPairing } = require("./mobile-device-store");
+const {
+  createMobileDeviceStore,
+  hash,
+  CID_RE,
+  MAX_DEVICES,
+  newPairing,
+} = require("./mobile-device-store");
 const { sessionDisplayFolder } = require("../state-session-snapshot");
+const { getAgentName, getAgentLabelMap } = require("../../agents/registry");
 const { buildPairQrSvg } = require("../mobile-pair-qr");
 const { resolveStrings } = require("./mobile-pwa-i18n");
 
@@ -35,8 +42,15 @@ const PWA_DIR = path.resolve(__dirname, "../../pwa");
 const SRC_DIR = path.resolve(__dirname, "..");
 const CANONICAL_ICON_DIR = path.resolve(__dirname, "../../assets/icons");
 const PWA_ASSET_ALIASES = new Map([
-  ["icons/icon-256.png", { root: CANONICAL_ICON_DIR, file: path.join(CANONICAL_ICON_DIR, "256x256.png") }],
-  ["icons/icon-512.png", { root: CANONICAL_ICON_DIR, file: path.join(CANONICAL_ICON_DIR, "512x512.png") }],
+  [
+    "icons/icon-256.png",
+    { root: CANONICAL_ICON_DIR, file: path.join(CANONICAL_ICON_DIR, "256x256.png") },
+  ],
+  [
+    "icons/icon-512.png",
+    { root: CANONICAL_ICON_DIR, file: path.join(CANONICAL_ICON_DIR, "512x512.png") },
+  ],
+  ["a11y-base.css", { root: SRC_DIR, file: path.join(SRC_DIR, "a11y-base.css") }],
   ["live-announcer.js", { root: SRC_DIR, file: path.join(SRC_DIR, "live-announcer.js") }],
 ]);
 const TOKEN_PATH = path.join(os.homedir(), ".clawd", "mobile-token.json");
@@ -62,7 +76,9 @@ function buildMessage(type, payload) {
 
 function isPathInside(parent, child) {
   const relative = path.relative(parent, child);
-  return relative === "" || (!!relative && !relative.startsWith("..") && !path.isAbsolute(relative));
+  return (
+    relative === "" || (!!relative && !relative.startsWith("..") && !path.isAbsolute(relative))
+  );
 }
 
 function initMobilePreviewServer(ctx) {
@@ -71,7 +87,10 @@ function initMobilePreviewServer(ctx) {
   const permissionObservation = ctx && ctx.permissionObservation;
   const log = ctx && typeof ctx.log === "function" ? ctx.log : console.log;
   const store = createMobileDeviceStore({ ...ctx, tokenPath, now, log });
-  const rotationMs = ctx && Number.isFinite(ctx.rotationMs) && ctx.rotationMs > 0 ? ctx.rotationMs : ROTATION_INTERVAL_MS;
+  const rotationMs =
+    ctx && Number.isFinite(ctx.rotationMs) && ctx.rotationMs > 0
+      ? ctx.rotationMs
+      : ROTATION_INTERVAL_MS;
   const pairClients = new Map();
   const pairFailures = new Map();
   const clients = new Set();
@@ -126,25 +145,29 @@ function initMobilePreviewServer(ctx) {
 
   function logPermissionFanout(type, delivered, details = {}) {
     try {
-      log(`[mobile-preview] permission fanout type=${type}`
-        + `${details.requestId ? ` requestId=${details.requestId}` : ""}`
-        + `${details.source ? ` source=${details.source}` : ""}`
-        + `${details.reason ? ` reason=${details.reason}` : ""}`
-        + `${typeof details.decided === "boolean" ? ` decided=${details.decided}` : ""}`
-        + ` clients=${delivered}`);
+      log(
+        `[mobile-preview] permission fanout type=${type}` +
+          `${details.requestId ? ` requestId=${details.requestId}` : ""}` +
+          `${details.source ? ` source=${details.source}` : ""}` +
+          `${details.reason ? ` reason=${details.reason}` : ""}` +
+          `${typeof details.decided === "boolean" ? ` decided=${details.decided}` : ""}` +
+          ` clients=${delivered}`
+      );
     } catch {}
   }
 
   function onPermissionObservationEvent(event) {
     if (closed || !event || typeof event !== "object") return;
     if (event.type === "replace") {
-      const delivered = broadcast(buildMessage("permission_snapshot", {
-        feature: {
-          supported: event.feature && event.feature.supported === true,
-          enabled: event.feature && event.feature.enabled === true,
-        },
-        permissions: Array.isArray(event.records) ? event.records : [],
-      }));
+      const delivered = broadcast(
+        buildMessage("permission_snapshot", {
+          feature: {
+            supported: event.feature && event.feature.supported === true,
+            enabled: event.feature && event.feature.enabled === true,
+          },
+          permissions: Array.isArray(event.records) ? event.records : [],
+        })
+      );
       logPermissionFanout("permission_snapshot", delivered, { source: "replace" });
       return;
     }
@@ -154,11 +177,13 @@ function initMobilePreviewServer(ctx) {
       return;
     }
     if (event.type === "retract" && typeof event.requestId === "string") {
-      const delivered = broadcast(buildMessage("permission_dismissed", {
-        requestId: event.requestId,
-        reason: event.reason,
-        decided: event.decided === true,
-      }));
+      const delivered = broadcast(
+        buildMessage("permission_dismissed", {
+          requestId: event.requestId,
+          reason: event.reason,
+          decided: event.decided === true,
+        })
+      );
       logPermissionFanout("permission_dismissed", delivered, {
         requestId: event.requestId,
         reason: event.reason,
@@ -168,14 +193,20 @@ function initMobilePreviewServer(ctx) {
   }
 
   function attachPermissionObservation() {
-    if (observationUnsubscribe || !permissionObservation
-        || typeof permissionObservation.subscribe !== "function") return;
+    if (
+      observationUnsubscribe ||
+      !permissionObservation ||
+      typeof permissionObservation.subscribe !== "function"
+    )
+      return;
     observationUnsubscribe = permissionObservation.subscribe(onPermissionObservationEvent);
   }
 
   function detachPermissionObservation() {
     if (typeof observationUnsubscribe === "function") {
-      try { observationUnsubscribe(); } catch {}
+      try {
+        observationUnsubscribe();
+      } catch {}
     }
     observationUnsubscribe = null;
   }
@@ -185,14 +216,18 @@ function initMobilePreviewServer(ctx) {
   function closeMatching(predicate, code, reason) {
     for (const [client, meta] of clientMeta) {
       if (!predicate(meta)) continue;
-      try { client.close(code, reason); } catch {}
+      try {
+        client.close(code, reason);
+      } catch {}
       clients.delete(client);
       clientMeta.delete(client);
     }
     for (const [client, meta] of pairClients) {
       if (!predicate(meta)) continue;
       clearTimeout(meta.timer);
-      try { client.close(code, reason); } catch {}
+      try {
+        client.close(code, reason);
+      } catch {}
       pairClients.delete(client);
     }
   }
@@ -223,7 +258,9 @@ function initMobilePreviewServer(ctx) {
         }
       });
     } catch {
-      throw Object.assign(new Error("Failed to persist mobile device reset"), { legacyRevoked: true });
+      throw Object.assign(new Error("Failed to persist mobile device reset"), {
+        legacyRevoked: true,
+      });
     }
     if (reset) closeMatching(() => true, 1008, "access-reset");
   }
@@ -254,11 +291,13 @@ function initMobilePreviewServer(ctx) {
     }
     if (!device.staged || meta.sentGen === device.stagedGen) return;
     try {
-      ws.send(buildMessage("token_rotate", {
-        deviceId: device.id,
-        gen: device.stagedGen,
-        newToken: device.staged,
-      }));
+      ws.send(
+        buildMessage("token_rotate", {
+          deviceId: device.id,
+          gen: device.stagedGen,
+          newToken: device.staged,
+        })
+      );
       meta.sentGen = device.stagedGen;
     } catch {}
   }
@@ -274,16 +313,26 @@ function initMobilePreviewServer(ctx) {
       d.state = "active";
       d.pairCodeHash = null;
     });
-    closeMatching((meta) => meta.kind === "device" && meta.deviceId === device.id
-      && meta.proto2 && meta.tokenHash !== tokenHash, 4002, "token-rotated");
+    closeMatching(
+      (meta) =>
+        meta.kind === "device" &&
+        meta.deviceId === device.id &&
+        meta.proto2 &&
+        meta.tokenHash !== tokenHash,
+      4002,
+      "token-rotated"
+    );
     return store.getState().devices.find((d) => d.id === device.id);
   }
 
   function authenticateClient(ws, url) {
     const token = url.searchParams.get("token");
     const tokenHash = token ? hash(token) : null;
-    let device = token ? store.getState().devices.find((d) =>
-      d.currentHash === tokenHash || (d.staged && d.staged === token)) : null;
+    let device = token
+      ? store
+          .getState()
+          .devices.find((d) => d.currentHash === tokenHash || (d.staged && d.staged === token))
+      : null;
     if (!device && !store.acceptsLegacy(token)) {
       ws.close(1008, "invalid-token");
       return null;
@@ -305,15 +354,18 @@ function initMobilePreviewServer(ctx) {
   }
 
   function migrateLegacy(cid, userAgent, mode = null) {
-    let device = store.getState().devices.find((d) => d.cid === cid && d.state === "pending")
-      || store.getState().devices.find((d) => d.cid === cid && d.state === "active");
+    let device =
+      store.getState().devices.find((d) => d.cid === cid && d.state === "pending") ||
+      store.getState().devices.find((d) => d.cid === cid && d.state === "active");
     if (device) return device;
     if (store.getState().devices.length >= MAX_DEVICES) {
       log("[mobile-preview] legacy migration deferred: device limit");
       return null;
     }
     try {
-      device = store.commit((next) => store.createDevice(next, cid, "legacy", userAgent, null, mode));
+      device = store.commit((next) =>
+        store.createDevice(next, cid, "legacy", userAgent, null, mode)
+      );
     } catch {
       log("[mobile-preview] legacy migration persistence deferred");
     }
@@ -357,7 +409,8 @@ function initMobilePreviewServer(ctx) {
   function claimDeviceForPairing(ws, code, cid, userAgent, ip, mode = null) {
     const codeHash = hash(code);
     const boundDevice = store.getState().devices.find((d) => d.pairCodeHash === codeHash);
-    if (boundDevice && boundDevice.cid === cid && boundDevice.state === "pending") return boundDevice;
+    if (boundDevice && boundDevice.cid === cid && boundDevice.state === "pending")
+      return boundDevice;
     const pairing = store.getState().pairing;
     if (boundDevice || code !== pairing.code || pairing.expiresAt <= now()) {
       const times = pairFailures.get(ip) || [];
@@ -409,10 +462,13 @@ function initMobilePreviewServer(ctx) {
       messageCount: 0,
       windowStart: Date.now(),
     };
-    meta.timer = setTimeout(() => {
-      pairClients.delete(ws);
-      ws.close(1000);
-    }, (ctx && ctx.pairTimeoutMs) || 60000);
+    meta.timer = setTimeout(
+      () => {
+        pairClients.delete(ws);
+        ws.close(1000);
+      },
+      (ctx && ctx.pairTimeoutMs) || 60000
+    );
     pairClients.set(ws, meta);
     attachClientMessages(ws, meta);
     const removePairClient = () => {
@@ -471,10 +527,12 @@ function initMobilePreviewServer(ctx) {
     const strings = resolveStrings(lang);
     // Escape `<` so a translated string can never close the injected script tag.
     const stringsJson = JSON.stringify(strings).replaceAll("<", "\\u003c");
+    const agentLabelsJson = JSON.stringify(getAgentLabelMap()).replaceAll("<", "\\u003c");
     return source
       .replaceAll("__CLAWD_APP_VERSION__", APP_VERSION)
       .replaceAll("__CLAWD_LANG__", lang)
       .replaceAll("__CLAWD_STRINGS_JSON__", stringsJson)
+      .replaceAll("__CLAWD_AGENT_LABELS_JSON__", agentLabelsJson)
       .replaceAll("__CLAWD_T_PAIR_LABEL__", strings.pairLabel)
       .replaceAll("__CLAWD_T_PAIR_SUBMIT__", strings.pairSubmit)
       .replaceAll("__CLAWD_T_NAV_SESSIONS__", strings.navSessions)
@@ -483,12 +541,22 @@ function initMobilePreviewServer(ctx) {
 
   function serveStatic(req, res) {
     let urlPath;
-    try { urlPath = new URL(req.url, "http://localhost").pathname; } catch { res.writeHead(400); res.end(); return; }
+    try {
+      urlPath = new URL(req.url, "http://localhost").pathname;
+    } catch {
+      res.writeHead(400);
+      res.end();
+      return;
+    }
 
     // API endpoint for connection info (M1: no token — must come from Settings page or URL params)
     if (urlPath === "/api/connection-info") {
       const ready = Number.isInteger(activePort) && activePort > 0;
-      const info = { status: ready ? "ok" : "starting", port: ready ? activePort : null, lanIp: getLocalIP() };
+      const info = {
+        status: ready ? "ok" : "starting",
+        port: ready ? activePort : null,
+        lanIp: getLocalIP(),
+      };
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-cache" });
       res.end(JSON.stringify(info));
       return;
@@ -501,22 +569,32 @@ function initMobilePreviewServer(ctx) {
       return;
     }
     if (urlPath === "/mobile/" || urlPath === "/mobile") urlPath = "/mobile/index.html";
-    if (!urlPath.startsWith("/mobile/")) { res.writeHead(404); res.end(); return; }
+    if (!urlPath.startsWith("/mobile/")) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
     const rel = urlPath.slice("/mobile/".length);
     const aliasedAsset = PWA_ASSET_ALIASES.get(rel);
     const assetRoot = aliasedAsset ? aliasedAsset.root : PWA_DIR;
     const filePath = aliasedAsset ? aliasedAsset.file : path.join(PWA_DIR, rel);
-    if (!isPathInside(assetRoot, filePath)) { res.writeHead(403); res.end(); return; }
+    if (!isPathInside(assetRoot, filePath)) {
+      res.writeHead(403);
+      res.end();
+      return;
+    }
     const ext = path.extname(filePath).toLowerCase();
     fs.readFile(filePath, (err, data) => {
-      if (err) { res.writeHead(404); res.end(); return; }
+      if (err) {
+        res.writeHead(404);
+        res.end();
+        return;
+      }
       res.writeHead(200, {
         "Content-Type": MIME[ext] || "application/octet-stream",
         "Cache-Control": ext === ".html" ? "no-cache" : "public, max-age=3600",
       });
-      const body = rel === "index.html"
-        ? renderIndexHtml(data.toString("utf8"))
-        : data;
+      const body = rel === "index.html" ? renderIndexHtml(data.toString("utf8")) : data;
       res.end(body);
     });
   }
@@ -537,14 +615,15 @@ function initMobilePreviewServer(ctx) {
       for (const [sid, data] of sessionCache) snapshot[sid] = data;
       const permissionSnapshot = readPermissionObservationSnapshot();
       const permissionFeature = buildPermissionFeature(permissionSnapshot);
-      ws.send(buildMessage("snapshot", {
-        features: { permissionPreview: permissionFeature },
-        sessions: snapshot,
-      }));
-      ws.send(buildMessage(
-        "permission_snapshot",
-        buildPermissionSnapshotPayload(permissionSnapshot)
-      ));
+      ws.send(
+        buildMessage("snapshot", {
+          features: { permissionPreview: permissionFeature },
+          sessions: snapshot,
+        })
+      );
+      ws.send(
+        buildMessage("permission_snapshot", buildPermissionSnapshotPayload(permissionSnapshot))
+      );
       permissionSnapshotSent = true;
     } catch {}
     if (permissionSnapshotSent) {
@@ -556,10 +635,10 @@ function initMobilePreviewServer(ctx) {
     ws.isAlive = true;
     ws.on("pong", () => {
       ws.isAlive = true;
-      const meta = clientMeta.get(ws);
-      if (meta) {
-        meta.lastPong = Date.now();
-        if (meta.kind === "device") store.recordSeen(meta.deviceId);
+      const currentMeta = clientMeta.get(ws);
+      if (currentMeta) {
+        currentMeta.lastPong = Date.now();
+        if (currentMeta.kind === "device") store.recordSeen(currentMeta.deviceId);
       }
     });
 
@@ -605,9 +684,12 @@ function initMobilePreviewServer(ctx) {
     // Devices paired before the mode param existed keep an unsuffixed name;
     // the first standalone reconnect renames them in place so revoke + re-pair
     // is not required (#1299).
-    if (auth.kind === "device" && auth.device
-        && url.searchParams.get("mode") === "pwa"
-        && !auth.device.name.endsWith(" · PWA")) {
+    if (
+      auth.kind === "device" &&
+      auth.device &&
+      url.searchParams.get("mode") === "pwa" &&
+      !auth.device.name.endsWith(" · PWA")
+    ) {
       store.renameDevice(auth.device.id, auth.device.name + " · PWA");
     }
 
@@ -631,9 +713,7 @@ function initMobilePreviewServer(ctx) {
     if (ctx && typeof ctx.createWebSocketServer === "function") {
       socketServer = ctx.createWebSocketServer(options);
     } else {
-      const WebSocketServer = ctx && ctx.WebSocketServer
-        ? ctx.WebSocketServer
-        : WebSocket.Server;
+      const WebSocketServer = ctx && ctx.WebSocketServer ? ctx.WebSocketServer : WebSocket.Server;
       socketServer = new WebSocketServer(options);
     }
     wss = socketServer;
@@ -644,7 +724,10 @@ function initMobilePreviewServer(ctx) {
         if (ctx && typeof ctx.onWebSocketError === "function") {
           ctx.onWebSocketError(err);
         } else {
-          console.error("[mobile-preview] WebSocket server error:", err && err.message ? err.message : err);
+          console.error(
+            "[mobile-preview] WebSocket server error:",
+            err && err.message ? err.message : err
+          );
         }
       } catch {}
     });
@@ -674,28 +757,40 @@ function initMobilePreviewServer(ctx) {
 
   function startHeartbeat() {
     if (heartbeatTimer) return;
-    heartbeatTimer = setInterval(() => {
-      const nowMs = Date.now();
-      for (const c of clients) {
-        const meta = clientMeta.get(c);
-        if (c.isAlive === false || (meta && nowMs - meta.lastPong > CLIENT_TIMEOUT_MS)) {
-          c.terminate();
-          clients.delete(c);
-          clientMeta.delete(c);
-          continue;
+    heartbeatTimer = setInterval(
+      () => {
+        const nowMs = Date.now();
+        for (const c of clients) {
+          const meta = clientMeta.get(c);
+          if (c.isAlive === false || (meta && nowMs - meta.lastPong > CLIENT_TIMEOUT_MS)) {
+            c.terminate();
+            clients.delete(c);
+            clientMeta.delete(c);
+            continue;
+          }
+          if (meta && meta.kind === "device") {
+            sendRotation(
+              c,
+              store.getState().devices.find((d) => d.id === meta.deviceId),
+              meta
+            );
+          }
+          c.isAlive = false;
+          try {
+            c.ping();
+          } catch {}
         }
-        if (meta && meta.kind === "device") {
-          sendRotation(c, store.getState().devices.find((d) => d.id === meta.deviceId), meta);
-        }
-        c.isAlive = false;
-        try { c.ping(); } catch {}
-      }
-      if (clients.size === 0) stopHeartbeat();
-    }, (ctx && ctx.heartbeatMs) || HEARTBEAT_MS);
+        if (clients.size === 0) stopHeartbeat();
+      },
+      (ctx && ctx.heartbeatMs) || HEARTBEAT_MS
+    );
   }
 
   function stopHeartbeat() {
-    if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
   }
 
   function broadcast(message) {
@@ -719,12 +814,13 @@ function initMobilePreviewServer(ctx) {
     // Explicit empty displayFolder is a privacy decision made by the shared
     // snapshot builder. Raw/legacy session maps do not carry the additive field,
     // so derive the same safe display value through the shared helper.
-    const folderSource = Object.prototype.hasOwnProperty.call(session, "displayFolder")
+    const folderSource = Object.hasOwn(session, "displayFolder")
       ? session.displayFolder
       : sessionDisplayFolder(sid, session);
     return {
       sessionId: sid,
       agentId: session.agentId || null,
+      agentName: session.agentName || getAgentName(session.agentId) || null,
       title: session.sessionTitle || null,
       basename: folderSource ? path.basename(String(folderSource)) : null,
       state: session.state || "idle",
@@ -753,10 +849,12 @@ function initMobilePreviewServer(ctx) {
       const snapshot = {};
       for (const [sid, data] of sessionCache) snapshot[sid] = data;
       const permissionSnapshot = readPermissionObservationSnapshot();
-      broadcast(buildMessage("snapshot", {
-        features: { permissionPreview: buildPermissionFeature(permissionSnapshot) },
-        sessions: snapshot,
-      }));
+      broadcast(
+        buildMessage("snapshot", {
+          features: { permissionPreview: buildPermissionFeature(permissionSnapshot) },
+          sessions: snapshot,
+        })
+      );
       return;
     }
 
@@ -812,12 +910,18 @@ function initMobilePreviewServer(ctx) {
         server.removeListener("listening", onListening);
       };
       const closeAttempt = () => {
-        if (socketServer) { try { socketServer.close(); } catch {} }
+        if (socketServer) {
+          try {
+            socketServer.close();
+          } catch {}
+        }
         // A cancelled listen can still surface its queued error after close().
         // Keep that EventEmitter error observed while this discarded server is
         // collected; it is no longer part of the active lifecycle.
         server.on("error", () => {});
-        try { server.close(); } catch {}
+        try {
+          server.close();
+        } catch {}
         if (wss === socketServer) wss = null;
         if (httpServer === server) httpServer = null;
         activePort = null;
@@ -835,7 +939,10 @@ function initMobilePreviewServer(ctx) {
           detachPermissionObservation();
           sessionCache.clear();
           stopHeartbeat();
-          if (persistenceTimer) { clearInterval(persistenceTimer); persistenceTimer = null; }
+          if (persistenceTimer) {
+            clearInterval(persistenceTimer);
+            persistenceTimer = null;
+          }
         }
         reject(err);
       };
@@ -907,7 +1014,7 @@ function initMobilePreviewServer(ctx) {
         // replacement generation's cancel handle.
         if (cancelPendingStart === cancelThisStart) cancelPendingStart = null;
         throw err;
-      },
+      }
     );
     startPromise = trackedPromise;
     return trackedPromise;
@@ -924,11 +1031,18 @@ function initMobilePreviewServer(ctx) {
     detachPermissionObservation();
     sessionCache.clear();
     stopHeartbeat();
-    if (persistenceTimer) { clearInterval(persistenceTimer); persistenceTimer = null; }
+    if (persistenceTimer) {
+      clearInterval(persistenceTimer);
+      persistenceTimer = null;
+    }
     const closingClients = [...clients, ...pairClients.keys()];
     for (const meta of pairClients.values()) clearTimeout(meta.timer);
     pairClients.clear();
-    for (const c of closingClients) { try { c.close(1001, "Server shutting down"); } catch {} }
+    for (const c of closingClients) {
+      try {
+        c.close(1001, "Server shutting down");
+      } catch {}
+    }
     clients.clear();
     clientMeta.clear();
     const closingWss = wss;
@@ -943,22 +1057,38 @@ function initMobilePreviewServer(ctx) {
     // clients that ignore the close handshake.
     const waits = [];
     if (closingWss) {
-      waits.push(new Promise((resolve) => {
-        try { closingWss.close(() => resolve()); } catch { resolve(); }
-      }));
+      waits.push(
+        new Promise((resolve) => {
+          try {
+            closingWss.close(() => resolve());
+          } catch {
+            resolve();
+          }
+        })
+      );
     }
     if (closingHttpServer) {
-      waits.push(new Promise((resolve) => {
-        try { closingHttpServer.close(() => resolve()); } catch { resolve(); }
-      }));
+      waits.push(
+        new Promise((resolve) => {
+          try {
+            closingHttpServer.close(() => resolve());
+          } catch {
+            resolve();
+          }
+        })
+      );
     }
     let forceCloseTimer = null;
     const forceClose = new Promise((resolve) => {
       forceCloseTimer = setTimeout(() => {
         for (const client of closingClients) {
-          try { client.terminate(); } catch {}
+          try {
+            client.terminate();
+          } catch {}
         }
-        try { closingHttpServer?.closeAllConnections?.(); } catch {}
+        try {
+          closingHttpServer?.closeAllConnections?.();
+        } catch {}
         resolve();
       }, SHUTDOWN_FORCE_CLOSE_MS);
     });

@@ -2,6 +2,7 @@
 
 const { canOfferLocalFolder, focusUnavailableReasonKey } = globalThis.ClawdSessionFocusUnavailable;
 const { createLanguagePicker } = globalThis.ClawdLanguagePicker;
+const bootstrapShell = globalThis.ClawdBootstrapShell || null;
 
 const AGENT_LABELS = {
   "claude-code": "Claude Code",
@@ -107,13 +108,20 @@ let composing = false;
 // the round's own IPC boundaries — no timers and no retry loops, which could
 // otherwise land on top of a scroll the user made in the meantime.
 const SCROLL_INTENT_KEYS = new Set([
-  "PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", " ", "Spacebar",
+  "PageUp",
+  "PageDown",
+  "Home",
+  "End",
+  "ArrowUp",
+  "ArrowDown",
+  " ",
+  "Spacebar",
 ]);
 // Native keyboard semantics only, not the feature's platform-availability gate.
 // On macOS bare Home scrolls the page even while a text input owns focus; on
 // Windows that same key moves the caret and must not open a page gesture.
-const MAC_INPUT_HOME_SCROLL = typeof navigator !== "undefined"
-  && /^Mac/.test(navigator.platform || "");
+const MAC_INPUT_HOME_SCROLL =
+  typeof navigator !== "undefined" && /^Mac/.test(navigator.platform || "");
 const scrollGuard = {
   armed: false,
   // The round ended: stay armed for the return transfer, then close on the
@@ -214,8 +222,8 @@ function handleScrollSignal(options = {}) {
   }
   // Only a scroll event can belong to a gesture; a layout signal or an IPC
   // reply never does, and must not end one either.
-  const userOwned = options.fromScrollEvent === true
-    && (scrollGuard.held || scrollContinuesGesture(metrics.top));
+  const userOwned =
+    options.fromScrollEvent === true && (scrollGuard.held || scrollContinuesGesture(metrics.top));
   if (!scrollGuard.armed) {
     // No transfer is possible right now, so wherever the page sits is simply
     // where the user is.
@@ -313,8 +321,8 @@ function renderQuickBanner() {
   // Hide their paint without changing card geometry or the focused input.
   if (contentEl) contentEl.classList.toggle("is-quick-capture", quick.active && quick.capture);
   if (!quickBannerEl) return;
-  const message = quick.feedbackKey || quick.hintKey
-    || (quick.active ? "dashboardQuickSelectHint" : "");
+  const message =
+    quick.feedbackKey || quick.hintKey || (quick.active ? "dashboardQuickSelectHint" : "");
   if (!message) {
     quickBannerEl.hidden = true;
     quickBannerEl.textContent = "";
@@ -384,8 +392,11 @@ async function beginQuickRound(revision) {
     try {
       const refused = await window.dashboardAPI.quickReady({ revision, busy: true });
       if (seq !== quick.roundSeq || revision !== quick.revision) return;
-      quick.canDismissBorrow = refused && refused.status === "busy" && refused.retainedBorrow === true;
-    } catch { /* main also ends the round on blur/close. */ }
+      quick.canDismissBorrow =
+        refused && refused.status === "busy" && refused.retainedBorrow === true;
+    } catch {
+      /* main also ends the round on blur/close. */
+    }
     return;
   }
 
@@ -404,7 +415,7 @@ async function beginQuickRound(revision) {
   if (seq !== quick.roundSeq) return;
   // Main refused or could not arm the round: drop the local mode so the page
   // never shows digits that cannot be activated.
-  if (!readyResult || (readyResult.status !== "ok")) {
+  if (!readyResult || readyResult.status !== "ok") {
     endQuickRound();
     return;
   }
@@ -482,14 +493,30 @@ function handleQuickKeydown(event) {
   // matter which element it is aimed at (the scroller itself is not focusable,
   // so such a key often targets body). It must never change what the mode does
   // with the key.
-  const buttonSpace = event && (event.key === " " || event.key === "Spacebar")
-    && event.target && event.target.tagName === "BUTTON";
-  const macInputHome = MAC_INPUT_HOME_SCROLL && event && event.key === "Home"
-    && event.target && event.target.tagName === "INPUT"
-    && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
-  if (event && SCROLL_INTENT_KEYS.has(event.key)
-    && !event.defaultPrevented && !event.isComposing && !composing && !buttonSpace
-    && (macInputHome || (!isEditingBusy() && !isEditableElement(event.target)))) {
+  const buttonSpace =
+    event &&
+    (event.key === " " || event.key === "Spacebar") &&
+    event.target &&
+    event.target.tagName === "BUTTON";
+  const macInputHome =
+    MAC_INPUT_HOME_SCROLL &&
+    event &&
+    event.key === "Home" &&
+    event.target &&
+    event.target.tagName === "INPUT" &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.shiftKey;
+  if (
+    event &&
+    SCROLL_INTENT_KEYS.has(event.key) &&
+    !event.defaultPrevented &&
+    !event.isComposing &&
+    !composing &&
+    !buttonSpace &&
+    (macInputHome || (!isEditingBusy() && !isEditableElement(event.target)))
+  ) {
     noteScrollIntent();
   }
   // The open listbox owns its keys before the page's numeric/cancel mode.
@@ -500,8 +527,13 @@ function handleQuickKeydown(event) {
   if (!quick.active) {
     // A refused replacement leaves the borrowed editor intact. Once editing
     // is over Esc/Tab may close that shell, but digits never auto-arm again.
-    if (quick.canDismissBorrow && (event.key === "Escape" || event.key === "Tab")
-      && !event.isComposing && !isEditingBusy() && !isEditableElement(event.target)) {
+    if (
+      quick.canDismissBorrow &&
+      (event.key === "Escape" || event.key === "Tab") &&
+      !event.isComposing &&
+      !isEditingBusy() &&
+      !isEditableElement(event.target)
+    ) {
       event.preventDefault();
       event.stopPropagation();
       dismissQuickRound();
@@ -662,10 +694,10 @@ function quotaStaleAfterMs(providerKey) {
 
 function isKimiQuotaConnected() {
   return !!(
-    kimiQuotaStatus
-    && kimiQuotaStatus.status === "ok"
-    && kimiQuotaStatus.configured === true
-    && kimiQuotaStatus.collectionEnabled === true
+    kimiQuotaStatus &&
+    kimiQuotaStatus.status === "ok" &&
+    kimiQuotaStatus.configured === true &&
+    kimiQuotaStatus.collectionEnabled === true
   );
 }
 
@@ -680,9 +712,7 @@ function applyKimiQuotaRefreshFeedback() {
   const { text, isError } = kimiQuotaRefreshFeedbackState;
   el.textContent = text;
   el.title = text;
-  el.className = isError
-    ? "quota-refresh-feedback error"
-    : "quota-refresh-feedback";
+  el.className = isError ? "quota-refresh-feedback error" : "quota-refresh-feedback";
   el.hidden = !text;
 }
 
@@ -694,10 +724,11 @@ function setKimiQuotaRefreshFeedback(message, isError = false) {
 function syncKimiQuotaRefreshControl() {
   const button = kimiQuotaRefreshButtonEl;
   if (!button) return;
-  button.disabled = kimiQuotaRefreshBusy
-    || !kimiQuotaStatus
-    || kimiQuotaStatus.decryptable !== true
-    || kimiQuotaStatus.agentEnabled === false;
+  button.disabled =
+    kimiQuotaRefreshBusy ||
+    !kimiQuotaStatus ||
+    kimiQuotaStatus.decryptable !== true ||
+    kimiQuotaStatus.agentEnabled === false;
   button.className = kimiQuotaRefreshBusy
     ? "quota-refresh-button is-refreshing"
     : "quota-refresh-button";
@@ -706,6 +737,12 @@ function syncKimiQuotaRefreshControl() {
   );
   button.title = label;
   button.setAttribute("aria-label", label);
+  const labelEl = button.querySelector(".quota-refresh-label");
+  if (labelEl) {
+    labelEl.textContent = kimiQuotaRefreshBusy
+      ? t("dashboardKimiQuotaRefreshing")
+      : t("dashboardKimiQuotaRefreshShort");
+  }
   applyKimiQuotaRefreshFeedback();
 }
 
@@ -740,8 +777,11 @@ async function reloadKimiQuotaStatus() {
   if (!window.dashboardAPI || typeof window.dashboardAPI.getKimiQuotaStatus !== "function") {
     kimiQuotaStatus = null;
   } else {
-    try { kimiQuotaStatus = await window.dashboardAPI.getKimiQuotaStatus(); }
-    catch { kimiQuotaStatus = null; }
+    try {
+      kimiQuotaStatus = await window.dashboardAPI.getKimiQuotaStatus();
+    } catch {
+      kimiQuotaStatus = null;
+    }
   }
   // The connected flag feeds the quota summary signature, so this rebuilds
   // (showing/hiding the section-header refresh) only when it flipped.
@@ -754,7 +794,10 @@ async function reloadKimiQuotaStatus() {
 // resumable row, so it gates the disk read.
 function liveSessionKey(value) {
   const sessions = value && Array.isArray(value.sessions) ? value.sessions : [];
-  return sessions.map((session) => (session && session.id) || "").sort().join("\u0000");
+  return sessions
+    .map((session) => (session && session.id) || "")
+    .sort()
+    .join("\u0000");
 }
 
 function snapshotHasKimiQuota(value) {
@@ -763,14 +806,21 @@ function snapshotHasKimiQuota(value) {
 }
 
 async function refreshKimiQuotaFromDashboard() {
-  if (kimiQuotaRefreshBusy || !window.dashboardAPI
-      || typeof window.dashboardAPI.refreshKimiQuota !== "function") return;
+  if (
+    kimiQuotaRefreshBusy ||
+    !window.dashboardAPI ||
+    typeof window.dashboardAPI.refreshKimiQuota !== "function"
+  )
+    return;
   kimiQuotaRefreshBusy = true;
   setKimiQuotaRefreshFeedback("");
   syncKimiQuotaRefreshControl();
   let result;
-  try { result = await window.dashboardAPI.refreshKimiQuota(); }
-  catch { result = { status: "error", reason: "runtime-unavailable" }; }
+  try {
+    result = await window.dashboardAPI.refreshKimiQuota();
+  } catch {
+    result = { status: "error", reason: "runtime-unavailable" };
+  }
   kimiQuotaRefreshBusy = false;
   await reloadKimiQuotaStatus();
   if (result && result.status === "ok") {
@@ -873,8 +923,8 @@ function buildQuotaSourceHeader(sourceEntry, providerEntry, baseLabel, providerK
   const multiSource = sourceEntry.multiSource === true;
   // Extra local Codex subscriptions are labeled even if they are the only
   // currently reporting source. A lone default source stays compact.
-  const namedLocalCodex = typeof sourceEntry.sourceKey === "string"
-    && sourceEntry.sourceKey.startsWith("codex-profile:");
+  const namedLocalCodex =
+    typeof sourceEntry.sourceKey === "string" && sourceEntry.sourceKey.startsWith("codex-profile:");
   if (multiSource || namedLocalCodex) {
     let localLabel = t("dashboardQuotaSourceLocal");
     if (sourceEntry.hasExtraCodexProfile) {
@@ -902,7 +952,14 @@ function formatBalanceAmount(amount, currency) {
   return symbol + (amount >= 100 ? Math.round(amount).toString() : amount.toFixed(2));
 }
 
-function buildQuotaHalfBar(labelText, bucket, resetStyle, providerKey, ringSlot, presentation = {}) {
+function buildQuotaHalfBar(
+  labelText,
+  bucket,
+  resetStyle,
+  providerKey,
+  ringSlot,
+  presentation = {}
+) {
   const half = document.createElement("div");
   half.className = "quota-half";
 
@@ -911,21 +968,52 @@ function buildQuotaHalfBar(labelText, bucket, resetStyle, providerKey, ringSlot,
   labelRow.appendChild(createText("span", "quota-label", labelText));
   const isBalance = presentation.kind === "balance";
   const percentText = isBalance
-    ? t("dashboardDeepseekBalanceBaseline").replace("{amount}", formatBalanceAmount(bucket.baseline, bucket.currency))
+    ? t("dashboardDeepseekBalanceBaseline").replace(
+        "{amount}",
+        formatBalanceAmount(bucket.baseline, bucket.currency)
+      )
     : `${bucket.usedPercent}%`;
   let resetText = "";
   if (Number.isFinite(bucket.resetAt)) {
-    resetText = resetStyle === "date"
-      ? t("dashboardQuotaResetOn").replace("{date}", formatResetDate(bucket.resetAt))
-      : t("dashboardQuotaResetIn").replace("{time}", formatResetIn(bucket.resetAt));
+    resetText =
+      resetStyle === "date"
+        ? t("dashboardQuotaResetOn").replace("{date}", formatResetDate(bucket.resetAt))
+        : t("dashboardQuotaResetIn").replace("{time}", formatResetIn(bucket.resetAt));
   }
   const bucketSeenAt = Number(bucket.lastSeenAt);
-  const asOf = Number.isFinite(bucketSeenAt)
-    && Date.now() - bucketSeenAt > quotaStaleAfterMs(providerKey)
-    ? formatAsOf(bucketSeenAt)
-    : "";
+  const asOf =
+    Number.isFinite(bucketSeenAt) && Date.now() - bucketSeenAt > quotaStaleAfterMs(providerKey)
+      ? formatAsOf(bucketSeenAt)
+      : "";
   const details = [percentText, resetText, asOf].filter(Boolean).join(" · ");
-  labelRow.appendChild(createText("span", "quota-percent", details));
+  const sevClass = quotaSeverityClass(bucket.usedPercent);
+  const statusApi = globalThis.ClawdStatusIndicator;
+  const sevIndicator =
+    (sevClass === "sev-warn" || sevClass === "sev-hot") &&
+    statusApi &&
+    typeof statusApi.quotaSeverityIndicator === "function"
+      ? statusApi.quotaSeverityIndicator(sevClass)
+      : null;
+  if (sevIndicator && sevIndicator.svg) {
+    const wrap = document.createElement("span");
+    wrap.className = "quota-percent-wrap";
+    const glyph = document.createElement("span");
+    glyph.className = `quota-severity-glyph ${sevIndicator.className}`;
+    const sevLabel = sevIndicator.labelKey ? t(sevIndicator.labelKey) : "";
+    if (sevLabel) glyph.title = sevLabel;
+    glyph.innerHTML = sevIndicator.svg;
+    if (sevLabel) {
+      const sr = document.createElement("span");
+      sr.className = "sr-only";
+      sr.textContent = sevLabel;
+      glyph.appendChild(sr);
+    }
+    wrap.appendChild(glyph);
+    wrap.appendChild(createText("span", "quota-percent", details));
+    labelRow.appendChild(wrap);
+  } else {
+    labelRow.appendChild(createText("span", "quota-percent", details));
+  }
   half.appendChild(labelRow);
 
   const track = document.createElement("div");
@@ -943,35 +1031,48 @@ function buildQuotaHalfBar(labelText, bucket, resetStyle, providerKey, ringSlot,
   return half;
 }
 
-function buildQuotaGroupRow(headerText, fiveHourBucket, weeklyBucket, providerKey, presentation = {}) {
+function buildQuotaGroupRow(
+  headerText,
+  fiveHourBucket,
+  weeklyBucket,
+  providerKey,
+  presentation = {}
+) {
   if (!fiveHourBucket && !weeklyBucket) return null;
-  if (presentation.kind === "balance"
-      && !globalThis.ClawdQuotaBalance.isDrawableBalanceBucket(fiveHourBucket)) return null;
+  if (
+    presentation.kind === "balance" &&
+    !globalThis.ClawdQuotaBalance.isDrawableBalanceBucket(fiveHourBucket)
+  )
+    return null;
   const row = document.createElement("div");
   row.className = "quota-group-row";
   if (headerText) row.appendChild(createText("div", "quota-group-header", headerText));
   const halves = document.createElement("div");
   halves.className = "quota-halves";
   if (fiveHourBucket) {
-    halves.appendChild(buildQuotaHalfBar(
-      presentation.kind === "balance"
-        ? formatBalanceAmount(fiveHourBucket.amount, fiveHourBucket.currency)
-        : formatQuotaWindowLabel(fiveHourBucket, t("dashboardQuotaFiveHour")),
-      fiveHourBucket,
-      quotaResetStyle(fiveHourBucket, "countdown"),
-      providerKey,
-      "outer",
-      presentation
-    ));
+    halves.appendChild(
+      buildQuotaHalfBar(
+        presentation.kind === "balance"
+          ? formatBalanceAmount(fiveHourBucket.amount, fiveHourBucket.currency)
+          : formatQuotaWindowLabel(fiveHourBucket, t("dashboardQuotaFiveHour")),
+        fiveHourBucket,
+        quotaResetStyle(fiveHourBucket, "countdown"),
+        providerKey,
+        "outer",
+        presentation
+      )
+    );
   }
   if (weeklyBucket) {
-    halves.appendChild(buildQuotaHalfBar(
-      formatQuotaWindowLabel(weeklyBucket, t("dashboardQuotaWeekly")),
-      weeklyBucket,
-      quotaResetStyle(weeklyBucket, "date"),
-      providerKey,
-      "inner"
-    ));
+    halves.appendChild(
+      buildQuotaHalfBar(
+        formatQuotaWindowLabel(weeklyBucket, t("dashboardQuotaWeekly")),
+        weeklyBucket,
+        quotaResetStyle(weeklyBucket, "date"),
+        providerKey,
+        "inner"
+      )
+    );
   }
   row.appendChild(halves);
   return row;
@@ -1015,9 +1116,11 @@ function computeQuotaSummarySignature(accountQuota) {
   });
 }
 
-function renderQuotaSummary(snapshot) {
+function renderQuotaSummary(currentSnapshot) {
   if (!quotaSummaryEl) return;
-  const accountQuota = Array.isArray(snapshot && snapshot.accountQuota) ? snapshot.accountQuota : [];
+  const accountQuota = Array.isArray(currentSnapshot && currentSnapshot.accountQuota)
+    ? currentSnapshot.accountQuota
+    : [];
 
   const signature = computeQuotaSummarySignature(accountQuota);
   if (signature === lastQuotaSummarySignature) return;
@@ -1027,8 +1130,10 @@ function renderQuotaSummary(snapshot) {
   kimiQuotaRefreshFeedbackEl = null;
 
   const multiSource = accountQuota.length > 1;
-  const hasExtraCodexProfile = accountQuota.some((source) => typeof source.sourceKey === "string"
-    && source.sourceKey.startsWith("codex-profile:"));
+  const hasExtraCodexProfile = accountQuota.some(
+    (source) =>
+      typeof source.sourceKey === "string" && source.sourceKey.startsWith("codex-profile:")
+  );
   const sources = accountQuota.map((entry) => ({ ...entry, multiSource, hasExtraCodexProfile }));
 
   const sections = [];
@@ -1040,13 +1145,23 @@ function renderQuotaSummary(snapshot) {
     if (!group) continue;
     antigravityRows.push(
       buildQuotaGroupRow(
-        buildQuotaSourceHeader(source, provider, t("dashboardQuotaGroupGemini"), "antigravityQuota"),
+        buildQuotaSourceHeader(
+          source,
+          provider,
+          t("dashboardQuotaGroupGemini"),
+          "antigravityQuota"
+        ),
         liveBucket(group, "geminiFiveHour"),
         liveBucket(group, "geminiWeekly"),
         "antigravityQuota"
       ),
       buildQuotaGroupRow(
-        buildQuotaSourceHeader(source, provider, t("dashboardQuotaGroupThirdParty"), "antigravityQuota"),
+        buildQuotaSourceHeader(
+          source,
+          provider,
+          t("dashboardQuotaGroupThirdParty"),
+          "antigravityQuota"
+        ),
         liveBucket(group, "thirdPartyFiveHour"),
         liveBucket(group, "thirdPartyWeekly"),
         "antigravityQuota"
@@ -1095,10 +1210,7 @@ function renderQuotaSummary(snapshot) {
       "codexSparkQuota"
     );
   });
-  const codexSparkSection = buildQuotaSection(
-    "dashboardQuotaSectionCodexSpark",
-    codexSparkRows
-  );
+  const codexSparkSection = buildQuotaSection("dashboardQuotaSectionCodexSpark", codexSparkRows);
   if (codexSparkSection) sections.push(codexSparkSection);
 
   const kimiRows = sources.map((source) => {
@@ -1131,7 +1243,10 @@ function renderQuotaSummary(snapshot) {
     if (!balance) return null;
     return buildQuotaGroupRow(
       buildQuotaSourceHeader(source, provider, null, "deepseekQuota"),
-      balance, null, "deepseekQuota", { kind: "balance" }
+      balance,
+      null,
+      "deepseekQuota",
+      { kind: "balance" }
     );
   });
   const deepseekSection = buildQuotaSection("dashboardQuotaSectionDeepseek", deepseekRows);
@@ -1177,13 +1292,15 @@ function dashboardStateElapsedInfo(session) {
   if (!snapshot || snapshot.showStateElapsed !== true) return null;
   if (!session || !Number.isFinite(session.stateEnteredAt)) return null;
   if (session.badge !== "running" && !session.pendingAttention) return null;
-  const effective = session.pendingAttention ? "notification" : (session.effectiveState || session.state);
+  const effective = session.pendingAttention
+    ? "notification"
+    : session.effectiveState || session.state;
   const key = STATE_ELAPSED_LABEL_KEYS[effective];
   if (!key) return null;
   return { key, enteredAt: session.stateEnteredAt };
 }
 
-function dashboardStateElapsedText(session, now) {
+function _dashboardStateElapsedText(session, now) {
   const info = dashboardStateElapsedInfo(session);
   if (!info) return "";
   return `${t(info.key)} ${formatStateDuration(now - info.enteredAt)}`;
@@ -1200,17 +1317,41 @@ function registerStateElapsedTarget(el, labelKey, enteredAt) {
 }
 
 function badgeLabel(badge) {
-  const key = {
-    running: "sessionBadgeRunning",
-    done: "sessionBadgeDone",
-    interrupted: "sessionBadgeInterrupted",
-    idle: "sessionBadgeIdle",
-  }[badge] || "sessionBadgeIdle";
+  const key =
+    {
+      running: "sessionBadgeRunning",
+      done: "sessionBadgeDone",
+      interrupted: "sessionBadgeInterrupted",
+      idle: "sessionBadgeIdle",
+    }[badge] || "sessionBadgeIdle";
   return t(key);
 }
 
+function announceDashboard(message, priority) {
+  if (!message) return;
+  const announcer = globalThis.ClawdLiveAnnouncer;
+  if (!announcer) return;
+  if (priority === "assertive" && typeof announcer.announceAssertive === "function") {
+    announcer.announceAssertive(message);
+  } else if (typeof announcer.announcePolite === "function" && priority !== "assertive") {
+    announcer.announcePolite(message);
+  } else if (typeof announcer.announce === "function") {
+    announcer.announce(message, { priority: priority === "assertive" ? "assertive" : "polite" });
+  }
+}
+
 function agentLabel(agentId, agentName) {
-  return AGENT_LABELS[agentId] || agentName || agentId || t("dashboardUnknownAgent");
+  const registryLabels =
+    snapshot && snapshot.agentLabels && typeof snapshot.agentLabels === "object"
+      ? snapshot.agentLabels
+      : null;
+  return (
+    AGENT_LABELS[agentId] ||
+    agentName ||
+    (registryLabels && agentId && registryLabels[agentId]) ||
+    agentId ||
+    t("dashboardUnknownAgent")
+  );
 }
 
 function agentFallback(agentId, agentName) {
@@ -1255,16 +1396,18 @@ function beginTitleEdit(session) {
 
 function cancelTitleEdit() {
   if (!activeEdit) return;
+  const returnFocusKey = `rename:${activeEdit.sessionId}`;
   activeEdit = null;
-  render({ force: true });
+  render({ force: true, focusKey: returnFocusKey });
 }
 
 async function commitTitleEdit() {
   if (!activeEdit || activeEdit.committing) return;
   const edit = activeEdit;
+  const returnFocusKey = `rename:${edit.sessionId}`;
   if (edit.draft === edit.initialDraft) {
     activeEdit = null;
-    render({ force: true });
+    render({ force: true, focusKey: returnFocusKey });
     return;
   }
   edit.committing = true;
@@ -1282,19 +1425,24 @@ async function commitTitleEdit() {
     if (!result || result.status !== "ok") {
       edit.committing = false;
       console.warn("session alias update failed:", result && result.message);
-      render({ force: true });
+      render({ force: true, focusKey: returnFocusKey });
       return;
     }
     if (activeEdit === edit) activeEdit = null;
-    render({ force: true });
+    render({ force: true, focusKey: returnFocusKey });
   } catch (err) {
     if (activeEdit === edit) {
       edit.committing = false;
-      render({ force: true });
+      render({ force: true, focusKey: returnFocusKey });
     }
     console.warn("session alias update threw:", err);
   }
 }
+
+const RENAME_SVG =
+  '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+  '<path d="M11.5 2.5l2 2-7.5 7.5-2.5.5.5-2.5 7.5-7.5z"/>' +
+  "</svg>";
 
 function createTitle(session) {
   const text = sessionTitleText(session);
@@ -1330,13 +1478,31 @@ function createTitle(session) {
     return input;
   }
 
+  const row = document.createElement("div");
+  row.className = "session-title-row";
+
   const title = createText("div", "session-title", text);
   title.title = text;
   title.addEventListener("dblclick", (event) => {
     event.stopPropagation();
     beginTitleEdit(session);
   });
-  return title;
+  row.appendChild(title);
+
+  const renameBtn = document.createElement("button");
+  renameBtn.type = "button";
+  renameBtn.className = "rename-session-button";
+  renameBtn.setAttribute("data-focus-key", `rename:${session.id}`);
+  renameBtn.setAttribute("aria-label", t("dashboardRenameSessionLabel"));
+  renameBtn.title = t("dashboardRenameSessionLabel");
+  renameBtn.innerHTML = RENAME_SVG;
+  renameBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    beginTitleEdit(session);
+  });
+  row.appendChild(renameBtn);
+
+  return row;
 }
 
 function appendMeta(main, session, now) {
@@ -1345,6 +1511,12 @@ function appendMeta(main, session, now) {
   badge.className = `badge badge-${session.badge || "idle"}`;
   const dot = document.createElement("span");
   dot.className = "dot";
+  if (typeof dot.setAttribute === "function") dot.setAttribute("aria-hidden", "true");
+  const statusApi = globalThis.ClawdStatusIndicator;
+  if (statusApi && typeof statusApi.sessionStatusIndicator === "function") {
+    const indicator = statusApi.sessionStatusIndicator(session.badge);
+    if (indicator && indicator.svg) dot.innerHTML = indicator.svg;
+  }
   badge.appendChild(dot);
   badge.appendChild(document.createTextNode(badgeLabel(session.badge)));
 
@@ -1382,7 +1554,11 @@ function appendMeta(main, session, now) {
     registerStateElapsedTarget(stateElapsedEl, stateElapsed.key, stateElapsed.enteredAt);
   }
   meta.appendChild(document.createTextNode(" · "));
-  const updatedElapsedEl = createText("span", "updated-elapsed", formatElapsed(now - session.updatedAt));
+  const updatedElapsedEl = createText(
+    "span",
+    "updated-elapsed",
+    formatElapsed(now - session.updatedAt)
+  );
   meta.appendChild(updatedElapsedEl);
   registerElapsedTarget(updatedElapsedEl, session.updatedAt);
   if (session.headless) {
@@ -1418,7 +1594,7 @@ function appendEvent(main, session, now) {
   if (!session.lastEvent) return;
   const eventLabel = session.lastEvent.labelKey
     ? t(session.lastEvent.labelKey)
-    : (session.lastEvent.rawEvent || "");
+    : session.lastEvent.rawEvent || "";
   if (!eventLabel) return;
   const eventAt = Number(session.lastEvent.at) || session.updatedAt;
   const row = document.createElement("div");
@@ -1461,10 +1637,18 @@ function createIcon(session) {
     img.className = "agent-icon";
     img.alt = "";
     img.src = session.iconUrl;
-    img.addEventListener("error", () => {
-      const fallback = createText("span", "agent-fallback", agentFallback(session.agentId, session.agentName));
-      img.replaceWith(fallback);
-    }, { once: true });
+    img.addEventListener(
+      "error",
+      () => {
+        const fallback = createText(
+          "span",
+          "agent-fallback",
+          agentFallback(session.agentId, session.agentName)
+        );
+        img.replaceWith(fallback);
+      },
+      { once: true }
+    );
     return img;
   }
   return createText("span", "agent-fallback", agentFallback(session.agentId, session.agentName));
@@ -1474,6 +1658,7 @@ function createHideButton(session) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "hide-session-button";
+  button.setAttribute("data-focus-key", `hide:${session.id}`);
   button.textContent = "\u00d7";
   button.title = t("dashboardHideSessionTitle");
   button.setAttribute("aria-label", t("dashboardHideSessionTitle"));
@@ -1509,8 +1694,10 @@ function openFolderFailureText(result) {
 function pruneSessionFolderActionState(sessions, now) {
   const currentIds = new Set(sessions.map((session) => session && session.id).filter(Boolean));
   for (const [sessionId, state] of sessionFolderActionState) {
-    if (!currentIds.has(sessionId)
-        || (!state.pending && (!state.feedbackText || state.feedbackUntil <= now))) {
+    if (
+      !currentIds.has(sessionId) ||
+      (!state.pending && (!state.feedbackText || state.feedbackUntil <= now))
+    ) {
       sessionFolderActionState.delete(sessionId);
     }
   }
@@ -1576,21 +1763,24 @@ function createCard(session, now) {
 
   const actions = document.createElement("div");
   actions.className = "actions";
-  const hideRemoteFocusButton = session.canFocus !== true
-    && focusUnavailableReasonKey(session) === "sessionFocusUnavailableRemote";
+  const hideRemoteFocusButton =
+    session.canFocus !== true &&
+    focusUnavailableReasonKey(session) === "sessionFocusUnavailableRemote";
   if (!hideRemoteFocusButton) {
     const button = document.createElement("button");
     button.type = "button";
+    button.setAttribute("data-focus-key", `focus:${session.id}`);
     const focusTargetType = session.focusTarget && session.focusTarget.type;
-    button.textContent = focusTargetType === "codebuddy-ide"
-      ? t("dashboardOpenCodeBuddy")
-      : focusTargetType === "codex-app"
-      ? t("dashboardOpenCodexApp")
-      : focusTargetType === "codex-thread"
-      ? t("dashboardOpenCodexSession")
-      : focusTargetType === "dsh-desktop"
-        ? t("dashboardOpenDshDesktop")
-        : t("dashboardJumpTerminal");
+    button.textContent =
+      focusTargetType === "codebuddy-ide"
+        ? t("dashboardOpenCodeBuddy")
+        : focusTargetType === "codex-app"
+          ? t("dashboardOpenCodexApp")
+          : focusTargetType === "codex-thread"
+            ? t("dashboardOpenCodexSession")
+            : focusTargetType === "dsh-desktop"
+              ? t("dashboardOpenDshDesktop")
+              : t("dashboardJumpTerminal");
     button.disabled = session.canFocus !== true;
     if (button.disabled) {
       button.title = focusUnavailableText(session);
@@ -1602,8 +1792,11 @@ function createCard(session, now) {
       // Mark-read button instead, but local Codex Stop sessions can land
       // here so we ack on focus too.
       if (window.dashboardAPI && typeof window.dashboardAPI.ackCompletion === "function") {
-        try { await window.dashboardAPI.ackCompletion(session.id); }
-        catch (err) { console.warn("ack completion threw:", err); }
+        try {
+          await window.dashboardAPI.ackCompletion(session.id);
+        } catch (err) {
+          console.warn("ack completion threw:", err);
+        }
       }
     });
     actions.appendChild(button);
@@ -1625,6 +1818,7 @@ function createCard(session, now) {
       const openFolder = document.createElement("button");
       openFolder.type = "button";
       openFolder.className = "open-folder-button";
+      openFolder.setAttribute("data-focus-key", `folder:${session.id}`);
       openFolder.textContent = t("dashboardOpenFolder");
       openFolder.disabled = !!(folderState && folderState.pending);
       openFolder.addEventListener("click", async () => {
@@ -1638,14 +1832,18 @@ function createCard(session, now) {
             const message = openFolderFailureText(result);
             finishSessionFolderAction(session.id, message);
             feedback.textContent = message;
+            announceDashboard(message, "polite");
           } else {
             finishSessionFolderAction(session.id);
           }
         } catch (err) {
-          const message = t("sessionOpenFolderFailed")
-            .replace("{reason}", err && err.message ? err.message : String(err));
+          const message = t("sessionOpenFolderFailed").replace(
+            "{reason}",
+            err && err.message ? err.message : String(err)
+          );
           finishSessionFolderAction(session.id, message);
           feedback.textContent = message;
+          announceDashboard(message, "polite");
           console.warn("open session folder threw:", err);
         }
         openFolder.disabled = false;
@@ -1655,11 +1853,15 @@ function createCard(session, now) {
     }
   }
 
-  if (session.canOpenInTerminal === true && typeof window.dashboardAPI.openSessionInTerminal === "function") {
+  if (
+    session.canOpenInTerminal === true &&
+    typeof window.dashboardAPI.openSessionInTerminal === "function"
+  ) {
     const terminalState = sessionTerminalActionState.get(session.id) || {};
     const openTerminal = document.createElement("button");
     openTerminal.type = "button";
     openTerminal.className = "open-terminal-button";
+    openTerminal.setAttribute("data-focus-key", `terminal:${session.id}`);
     openTerminal.textContent = t("dashboardOpenInTerminal");
     openTerminal.disabled = terminalState.pending === true;
     const feedback = createText("span", "session-action-feedback", terminalState.feedback || "");
@@ -1672,13 +1874,19 @@ function createCard(session, now) {
       try {
         const result = await window.dashboardAPI.openSessionInTerminal(session.id);
         if (!result || result.status !== "ok") {
-          const key = result?.reason === "directory" ? "dashboardOpenTerminalDirectory"
-            : result?.reason === "opencode" ? "dashboardOpenTerminalOpencode"
-            : result?.status === "unavailable" ? "dashboardOpenTerminalUnavailable"
-            : "dashboardOpenTerminalFailed";
+          const key =
+            result?.reason === "directory"
+              ? "dashboardOpenTerminalDirectory"
+              : result?.reason === "opencode"
+                ? "dashboardOpenTerminalOpencode"
+                : result?.status === "unavailable"
+                  ? "dashboardOpenTerminalUnavailable"
+                  : "dashboardOpenTerminalFailed";
           feedbackText = t(key);
         }
-      } catch { feedbackText = t("dashboardOpenTerminalFailed"); }
+      } catch {
+        feedbackText = t("dashboardOpenTerminalFailed");
+      }
       sessionTerminalActionState.set(session.id, { pending: false, feedback: feedbackText });
       render();
     });
@@ -1701,17 +1909,20 @@ function automationActionKey(session) {
 
 function automationActionState(key) {
   const state = key ? sessionAutomationActionState.get(key) : null;
-  return state && typeof state === "object"
-    ? state
-    : { pending: false, feedbackText: "" };
+  return state && typeof state === "object" ? state : { pending: false, feedbackText: "" };
 }
 
 function sessionAutomationUnavailableText(session) {
   // Display-only identity check, matching hooks/codex-originator.js. An
   // unsupported source/originator reason alone does not identify Desktop.
-  const originator = String(session && session.codexOriginator || "").trim().toLowerCase();
-  if (session && session.agentId === "codex"
-    && (originator === "codex desktop" || originator === "codex_work_desktop")) {
+  const originator = String((session && session.codexOriginator) || "")
+    .trim()
+    .toLowerCase();
+  if (
+    session &&
+    session.agentId === "codex" &&
+    (originator === "codex desktop" || originator === "codex_work_desktop")
+  ) {
     return t("sessionAutomationUnavailableCodexDesktop");
   }
   return t("sessionAutomationUnavailable");
@@ -1721,8 +1932,12 @@ function appendSessionAutomation(container, session) {
   if (!container || !session) return;
   // Explain Codex's unavailable per-session settings, but do not imply that
   // state-only/manual-only agents inherit Clawd permission automation.
-  if (session.canConfigureSessionAutomation !== true
-    && !session.sessionAutomationGrantId && session.agentId !== "codex") return;
+  if (
+    session.canConfigureSessionAutomation !== true &&
+    !session.sessionAutomationGrantId &&
+    session.agentId !== "codex"
+  )
+    return;
   const row = document.createElement("div");
   row.className = "session-automation-row";
   const label = createText("span", "session-automation-label", t("sessionAutomationLabel"));
@@ -1740,11 +1955,7 @@ function appendSessionAutomation(container, session) {
       "aria-label",
       `${t("sessionAutomationLabel")}: ${t("sessionAutomationUnavailableValue")}`
     );
-    const unavailable = createText(
-      "span",
-      "session-automation-unavailable",
-      unavailableText
-    );
+    const unavailable = createText("span", "session-automation-unavailable", unavailableText);
     unavailable.setAttribute("role", "note");
     row.appendChild(label);
     row.appendChild(readonlyValue);
@@ -1760,11 +1971,7 @@ function appendSessionAutomation(container, session) {
   ];
   const key = automationActionKey(session);
   const actionState = automationActionState(key);
-  const feedback = createText(
-    "span",
-    "session-automation-feedback",
-    actionState.feedbackText
-  );
+  const feedback = createText("span", "session-automation-feedback", actionState.feedbackText);
   const currentMode = session.sessionAutomationMode || "inherit";
   const pickerValues = canConfigure
     ? values
@@ -1789,8 +1996,8 @@ function appendSessionAutomation(container, session) {
         if (nextValue === "inherit") {
           result = session.sessionAutomationGrantId
             ? await window.dashboardAPI.clearSessionAutomationGrant({
-              grantId: session.sessionAutomationGrantId,
-            })
+                grantId: session.sessionAutomationGrantId,
+              })
             : { status: "equivalent" };
         } else {
           result = await window.dashboardAPI.setSessionAutomationOverride({
@@ -1824,11 +2031,7 @@ function appendSessionAutomation(container, session) {
   row.appendChild(label);
   row.appendChild(picker.element);
   if (!canConfigure) {
-    const unavailable = createText(
-      "span",
-      "session-automation-unavailable",
-      unavailableText
-    );
+    const unavailable = createText("span", "session-automation-unavailable", unavailableText);
     unavailable.setAttribute("role", "note");
     row.appendChild(unavailable);
   }
@@ -1840,12 +2043,19 @@ function createMarkReadButton(session) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "mark-read-button";
+  button.setAttribute("data-focus-key", `mark-read:${session.id}`);
   button.textContent = t("dashboardMarkRead");
   button.title = t("dashboardMarkReadTitle");
   button.setAttribute("aria-label", t("dashboardMarkReadTitle"));
   button.addEventListener("click", async (event) => {
     event.stopPropagation();
-    if (!session || !session.id || !window.dashboardAPI || typeof window.dashboardAPI.ackCompletion !== "function") return;
+    if (
+      !session ||
+      !session.id ||
+      !window.dashboardAPI ||
+      typeof window.dashboardAPI.ackCompletion !== "function"
+    )
+      return;
     button.disabled = true;
     try {
       const result = await window.dashboardAPI.ackCompletion(session.id);
@@ -1872,7 +2082,10 @@ function deriveGroups(currentSnapshot) {
 function renderEmpty(now = Date.now()) {
   const empty = document.createElement("div");
   empty.className = "empty";
-  empty.appendChild(createText("div", "empty-title", t("dashboardEmpty")));
+  const emptyTitle = createText("div", "empty-title", t("dashboardEmpty"));
+  emptyTitle.setAttribute("tabindex", "-1");
+  emptyTitle.setAttribute("data-focus-key", "empty:heading");
+  empty.appendChild(emptyTitle);
   empty.appendChild(createText("div", "empty-hint", t("dashboardEmptyHint")));
   // "No sessions running" is exactly when the resume list is most useful —
   // it is the state a machine comes back up in. With nothing to resume the
@@ -1893,32 +2106,31 @@ function createSessionAutomationOrphan(record) {
   card.className = "automation-orphan-card";
   const main = document.createElement("div");
   main.className = "automation-orphan-main";
-  main.appendChild(createText(
-    "div",
-    "automation-orphan-title",
-    record.displayLabel || record.sessionId || record.agentId
-  ));
-  main.appendChild(createText(
-    "div",
-    "automation-orphan-meta",
-    `${AGENT_LABELS[record.agentId] || record.agentId} · ${
-      record.mode === "auto-tools"
-        ? t("sessionAutomationAutoTools")
-        : t("sessionAutomationAsk")
-    }`
-  ));
+  main.appendChild(
+    createText(
+      "div",
+      "automation-orphan-title",
+      record.displayLabel || record.sessionId || record.agentId
+    )
+  );
+  main.appendChild(
+    createText(
+      "div",
+      "automation-orphan-meta",
+      `${agentLabel(record.agentId, record.agentName)} · ${
+        record.mode === "auto-tools" ? t("sessionAutomationAutoTools") : t("sessionAutomationAsk")
+      }`
+    )
+  );
   card.appendChild(main);
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = t("sessionAutomationRevoke");
   const key = `grant:${record.sessionAutomationGrantId}`;
+  button.setAttribute("data-focus-key", `orphan-revoke:${key}`);
   const actionState = automationActionState(key);
   button.disabled = actionState.pending === true;
-  main.appendChild(createText(
-    "div",
-    "session-automation-feedback",
-    actionState.feedbackText
-  ));
+  main.appendChild(createText("div", "session-automation-feedback", actionState.feedbackText));
   button.addEventListener("click", async () => {
     if (!record.sessionAutomationGrantId) return;
     sessionAutomationActionState.set(key, {
@@ -1957,11 +2169,9 @@ function appendSessionAutomationOrphans(fragment) {
   const section = document.createElement("section");
   section.className = "group automation-orphans";
   section.appendChild(createText("h2", "group-title", t("sessionAutomationOrphansTitle")));
-  section.appendChild(createText(
-    "p",
-    "automation-orphans-hint",
-    t("sessionAutomationOrphansHint")
-  ));
+  section.appendChild(
+    createText("p", "automation-orphans-hint", t("sessionAutomationOrphansHint"))
+  );
   const cards = document.createElement("div");
   cards.className = "cards";
   for (const record of orphans) cards.appendChild(createSessionAutomationOrphan(record));
@@ -1973,25 +2183,27 @@ function hasOpenSessionAutomationPicker(target = document.activeElement) {
   return sessionAutomationPickers.some((picker) => {
     const element = picker && picker.element;
     return !!(
-      element
-      && element.classList
-      && element.classList.contains("open")
-      && contentEl.contains(element)
-      && element.contains(target)
+      element &&
+      element.classList &&
+      element.classList.contains("open") &&
+      contentEl.contains(element) &&
+      element.contains(target)
     );
   });
 }
 
 function sessionAutomationFocusKey() {
   const focused = sessionAutomationPickers.find((picker) =>
-    picker.element.contains(document.activeElement));
+    picker.element.contains(document.activeElement)
+  );
   return focused ? focused.element.getAttribute("data-session-automation-key") : null;
 }
 
 function restoreSessionAutomationFocus(key) {
   if (!key) return;
-  const picker = sessionAutomationPickers.find((candidate) =>
-    candidate.element.getAttribute("data-session-automation-key") === key);
+  const picker = sessionAutomationPickers.find(
+    (candidate) => candidate.element.getAttribute("data-session-automation-key") === key
+  );
   const trigger = picker && picker.element.querySelector(".language-picker-trigger");
   if (trigger) trigger.focus({ preventScroll: true });
 }
@@ -2044,7 +2256,8 @@ async function reloadSessionHistory(options = {}) {
   for (const row of sessionHistory) {
     if (row.resumePending && !sessionHistoryActionState.has(historyKey(row))) {
       sessionHistoryActionState.set(historyKey(row), {
-        status: "submitted", retryAt: row.resumeRetryAt,
+        status: "submitted",
+        retryAt: row.resumeRetryAt,
       });
     }
   }
@@ -2052,8 +2265,9 @@ async function reloadSessionHistory(options = {}) {
 }
 
 function isHistoryResumePending(state, now = Date.now()) {
-  return !!state && (state.status === "pending"
-    || (state.status === "submitted" && now < state.retryAt));
+  return (
+    !!state && (state.status === "pending" || (state.status === "submitted" && now < state.retryAt))
+  );
 }
 
 async function resumeHistoryRow(row) {
@@ -2092,11 +2306,7 @@ function createSessionHistoryCard(row, now) {
 
   const main = document.createElement("div");
   main.className = "session-history-main";
-  main.appendChild(createText(
-    "div",
-    "session-history-title",
-    row.title || row.sessionId
-  ));
+  main.appendChild(createText("div", "session-history-title", row.title || row.sessionId));
 
   const meta = document.createElement("div");
   meta.className = "session-history-meta";
@@ -2105,18 +2315,14 @@ function createSessionHistoryCard(row, now) {
   }
   // null means the probe could not tell; only a confident false warns.
   if (row.transcriptPresent === false) {
-    meta.appendChild(createText(
-      "span",
-      "session-history-flag is-missing",
-      t("dashboardHistoryTranscriptMissing")
-    ));
+    meta.appendChild(
+      createText("span", "session-history-flag is-missing", t("dashboardHistoryTranscriptMissing"))
+    );
   }
   if (row.resumeDisabledReason === "profile-unverified") {
-    meta.appendChild(createText(
-      "span",
-      "session-history-flag is-missing",
-      t("dashboardHistoryProfileUnverified")
-    ));
+    meta.appendChild(
+      createText("span", "session-history-flag is-missing", t("dashboardHistoryProfileUnverified"))
+    );
   }
   const folder = sessionHistoryFolderLabel(row.cwd);
   // The short id sits next to the folder so two similar-looking rows stay
@@ -2139,22 +2345,27 @@ function createSessionHistoryCard(row, now) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "session-history-resume";
+  button.setAttribute("data-focus-key", `history-resume:${historyKey(row)}`);
   const pending = isHistoryResumePending(state, now);
   if (state && state.status === "submitted" && pending && Number.isFinite(state.retryAt)) {
     pendingHistoryRetryDeadlines.push(state.retryAt);
   }
-  button.textContent = pending
-    ? t("dashboardHistoryResuming")
-    : t("dashboardHistoryResume");
+  button.textContent = pending ? t("dashboardHistoryResuming") : t("dashboardHistoryResume");
   button.disabled = pending || !!row.resumeDisabledReason;
-  button.addEventListener("click", () => { void resumeHistoryRow(row); });
+  button.addEventListener("click", () => {
+    void resumeHistoryRow(row);
+  });
   actions.appendChild(button);
   if (state && (state.status === "error" || (state.status === "submitted" && !pending))) {
-    actions.appendChild(createText(
-      "div",
-      "session-history-feedback",
-      t(state.status === "error" ? "dashboardHistoryResumeFailed" : "dashboardHistoryNotConfirmed")
-    ));
+    actions.appendChild(
+      createText(
+        "div",
+        "session-history-feedback",
+        t(
+          state.status === "error" ? "dashboardHistoryResumeFailed" : "dashboardHistoryNotConfirmed"
+        )
+      )
+    );
   }
   card.appendChild(actions);
   return card;
@@ -2169,10 +2380,17 @@ function sessionHistoryFolderLabel(cwd) {
 function appendSessionHistory(fragment, now) {
   // A queued disk read can finish after the hook has already put a session
   // on screen. Always apply the current live snapshot at render time too.
-  const activeIds = new Set((snapshot.sessions || [])
-    .filter((session) => session.agentId === "claude-code"
-      && (session.profileId || "local") === "local" && !session.host && !session.wslDistro)
-    .map((session) => session.rawSessionId));
+  const activeIds = new Set(
+    (snapshot.sessions || [])
+      .filter(
+        (session) =>
+          session.agentId === "claude-code" &&
+          (session.profileId || "local") === "local" &&
+          !session.host &&
+          !session.wslDistro
+      )
+      .map((session) => session.rawSessionId)
+  );
   const rows = sessionHistory.filter((row) => !activeIds.has(row.sessionId));
   for (const id of activeIds) sessionHistoryActionState.delete(`claude-code\u0000${id}`);
   if (!rows.length) return;
@@ -2195,6 +2413,7 @@ function appendSessionHistory(fragment, now) {
     const toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "session-history-toggle";
+    toggle.setAttribute("data-focus-key", "history-toggle");
     toggle.setAttribute("aria-expanded", sessionHistoryOtherExpanded ? "true" : "false");
     toggle.textContent = sessionHistoryOtherExpanded
       ? t("dashboardHistoryHideOther")
@@ -2294,10 +2513,11 @@ function buildQuickFrozenGroup(frozen, currentGroup, byId, now, placed) {
   if (!rendered) return null;
   const section = document.createElement("section");
   section.className = "group";
-  const host = (currentGroup && (currentGroup.displayHost || currentGroup.host))
-    || frozen.displayHost
-    || frozen.host
-    || "";
+  const host =
+    (currentGroup && (currentGroup.displayHost || currentGroup.host)) ||
+    frozen.displayHost ||
+    frozen.host ||
+    "";
   section.appendChild(createText("h2", "group-title", host || t("sessionLocal")));
   section.appendChild(cards);
   return section;
@@ -2356,6 +2576,51 @@ function appendSessionGroups(fragment, byId, now) {
   }
 }
 
+function captureDashboardFocus(explicitFocusKey) {
+  if (explicitFocusKey) return { key: explicitFocusKey, index: 0 };
+  const active = document.activeElement;
+  if (
+    !active ||
+    !contentEl ||
+    typeof contentEl.contains !== "function" ||
+    !contentEl.contains(active)
+  ) {
+    return null;
+  }
+  const key =
+    typeof active.getAttribute === "function" ? active.getAttribute("data-focus-key") : null;
+  if (!key) return null;
+  const focusables =
+    typeof contentEl.querySelectorAll === "function"
+      ? Array.from(contentEl.querySelectorAll("[data-focus-key]"))
+      : [];
+  const index = focusables.indexOf(active);
+  return { key, index };
+}
+
+function restoreDashboardFocus(saved) {
+  if (!saved || !contentEl || typeof contentEl.querySelectorAll !== "function") return;
+  const focusables = Array.from(contentEl.querySelectorAll("[data-focus-key]"));
+  if (!focusables.length) return;
+  let target = focusables.find(
+    (node) =>
+      typeof node.getAttribute === "function" && node.getAttribute("data-focus-key") === saved.key
+  );
+  if (!target) {
+    const enabled = focusables.filter((node) => !node.disabled);
+    const pool = enabled.length ? enabled : focusables;
+    const fallbackIndex = Math.max(0, Math.min(saved.index, pool.length - 1));
+    target = pool[fallbackIndex] || pool[0];
+  }
+  if (target && typeof target.focus === "function") {
+    try {
+      target.focus({ preventScroll: true });
+    } catch {
+      target.focus();
+    }
+  }
+}
+
 function render(options = {}) {
   // A round that ended settles here if no scroll or layout signal closed it
   // first: the guard must never stay armed indefinitely.
@@ -2364,7 +2629,13 @@ function render(options = {}) {
   // Replacing an open picker closes its menu, but focus alone must not block an
   // authoritative snapshot that carries a newly created automation grant.
   if ((activeEdit || hasOpenSessionAutomationPicker()) && !options.force) return;
+  if (bootstrapShell && typeof bootstrapShell.clearLoading === "function") {
+    bootstrapShell.clearLoading(contentEl);
+  } else if (contentEl && typeof contentEl.removeAttribute === "function") {
+    contentEl.removeAttribute("aria-busy");
+  }
   const automationFocusKey = sessionAutomationFocusKey();
+  const savedDashboardFocus = automationFocusKey ? null : captureDashboardFocus(options.focusKey);
   disposeSessionAutomationPickers();
   elapsedTickTargets = [];
   pendingHistoryRetryDeadlines = [];
@@ -2400,6 +2671,7 @@ function render(options = {}) {
   // this round and must not collapse into the generic empty state.
   if (count === 0 && orphanCount === 0 && !(quick.active && quick.skeleton)) {
     renderEmpty(now);
+    if (!automationFocusKey) restoreDashboardFocus(savedDashboardFocus);
     return;
   }
 
@@ -2413,14 +2685,19 @@ function render(options = {}) {
   appendSessionHistory(fragment, now);
 
   contentEl.replaceChildren(fragment);
-  restoreSessionAutomationFocus(automationFocusKey);
+  if (automationFocusKey) {
+    restoreSessionAutomationFocus(automationFocusKey);
+  } else {
+    restoreDashboardFocus(savedDashboardFocus);
+  }
 }
 
 function updateElapsedLabels(now = Date.now()) {
   for (const target of elapsedTickTargets) {
-    const nextText = target.kind === "state"
-      ? `${t(target.labelKey)} ${formatStateDuration(now - target.enteredAt)}`
-      : formatElapsed(now - target.at);
+    const nextText =
+      target.kind === "state"
+        ? `${t(target.labelKey)} ${formatStateDuration(now - target.enteredAt)}`
+        : formatElapsed(now - target.at);
     if (target.el.textContent !== nextText) {
       target.el.textContent = nextText;
     }
@@ -2448,58 +2725,160 @@ function handleElapsedTick() {
   // first: the guard must never stay armed indefinitely.
   if (scrollGuard.settling) handleScrollSignal();
   const now = Date.now();
-  if ((hasExpiredFolderFeedback(now) || hasExpiredHistoryRetry(now))
-      && !activeEdit && !hasOpenSessionAutomationPicker()) {
+  if (
+    (hasExpiredFolderFeedback(now) || hasExpiredHistoryRetry(now)) &&
+    !activeEdit &&
+    !hasOpenSessionAutomationPicker()
+  ) {
     render();
     return;
   }
   updateElapsedLabels(now);
-  const accountQuota = Array.isArray(snapshot && snapshot.accountQuota) ? snapshot.accountQuota : [];
+  const accountQuota = Array.isArray(snapshot && snapshot.accountQuota)
+    ? snapshot.accountQuota
+    : [];
   if (accountQuota.length && Math.floor(now / 60000) !== lastQuotaSummaryMinute) {
     renderQuotaSummary(snapshot);
   }
 }
 
+let bootstrapListenersBound = false;
+let bootstrapReady = false;
+let bootstrapInFlight = false;
+let bootstrapError = null;
+let elapsedTickTimer = null;
+let quickModeInitialized = false;
+
+function renderBootstrapLoading() {
+  if (!contentEl) return;
+  if (bootstrapShell && typeof bootstrapShell.renderLoading === "function") {
+    bootstrapShell.renderLoading(contentEl, { variant: "dashboard", t });
+  } else if (typeof contentEl.setAttribute === "function") {
+    contentEl.setAttribute("aria-busy", "true");
+  }
+}
+
+function renderBootstrapError(err) {
+  if (!contentEl) return;
+  console.error("dashboard init failed:", err);
+  if (bootstrapShell && typeof bootstrapShell.renderError === "function") {
+    bootstrapShell.renderError(contentEl, {
+      variant: "dashboard",
+      t,
+      error: err,
+      onRetry: () => init(),
+    });
+    const title =
+      t("bootstrapErrorDashboardTitle") !== "bootstrapErrorDashboardTitle"
+        ? t("bootstrapErrorDashboardTitle")
+        : "Couldn't load sessions";
+    announceDashboard(title, "assertive");
+  } else {
+    if (typeof contentEl.removeAttribute === "function") {
+      contentEl.removeAttribute("aria-busy");
+    }
+    const fallbackMsg =
+      t("bootstrapErrorDashboardTitle") !== "bootstrapErrorDashboardTitle"
+        ? t("bootstrapErrorDashboardTitle")
+        : "Couldn't load sessions";
+    contentEl.textContent = fallbackMsg;
+    announceDashboard(fallbackMsg, "assertive");
+  }
+}
+
+function bindBootstrapListenersOnce() {
+  if (bootstrapListenersBound || !window.dashboardAPI) return;
+  bootstrapListenersBound = true;
+  if (typeof window.dashboardAPI.onLangChange === "function") {
+    window.dashboardAPI.onLangChange((payload) => {
+      i18nPayload = payload || i18nPayload;
+      if (!bootstrapReady) {
+        if (bootstrapError) renderBootstrapError(bootstrapError);
+        return;
+      }
+      render();
+      syncKimiQuotaRefreshControl();
+    });
+  }
+  if (typeof window.dashboardAPI.onSessionSnapshot === "function") {
+    window.dashboardAPI.onSessionSnapshot((incomingSnapshot) => {
+      const hadKimiQuota = snapshotHasKimiQuota(snapshot);
+      const previousSessionKey = liveSessionKey(snapshot);
+      snapshot = incomingSnapshot || snapshot;
+      if (!bootstrapReady) return;
+      if (hadKimiQuota !== snapshotHasKimiQuota(snapshot)) {
+        void reloadKimiQuotaStatus();
+      }
+      if (previousSessionKey !== liveSessionKey(snapshot)) {
+        void reloadSessionHistory({ rerender: false });
+      }
+      if (activeEdit && !snapshotHasSession(snapshot, activeEdit.sessionId)) {
+        activeEdit = null;
+        render({ force: true });
+        return;
+      }
+      render();
+    });
+  }
+}
+
+async function fetchInitialKimiQuotaStatus() {
+  if (!window.dashboardAPI || typeof window.dashboardAPI.getKimiQuotaStatus !== "function") {
+    return null;
+  }
+  try {
+    return (await window.dashboardAPI.getKimiQuotaStatus()) || null;
+  } catch {
+    return null;
+  }
+}
+
 async function init() {
-  window.dashboardAPI.onLangChange((payload) => {
-    i18nPayload = payload || i18nPayload;
-    render();
-    syncKimiQuotaRefreshControl();
-  });
-  window.dashboardAPI.onSessionSnapshot((nextSnapshot) => {
-    const hadKimiQuota = snapshotHasKimiQuota(snapshot);
-    const previousSessionKey = liveSessionKey(snapshot);
+  if (bootstrapInFlight) return;
+  bootstrapInFlight = true;
+  bootstrapError = null;
+  bindBootstrapListenersOnce();
+  renderBootstrapLoading();
+
+  try {
+    if (
+      !window.dashboardAPI ||
+      typeof window.dashboardAPI.getI18n !== "function" ||
+      typeof window.dashboardAPI.getSnapshot !== "function"
+    ) {
+      throw new Error("Dashboard bridge is unavailable.");
+    }
+
+    const i18nPromise = Promise.resolve(window.dashboardAPI.getI18n()).then((payload) => {
+      if (payload) i18nPayload = payload;
+      return payload;
+    });
+    const [nextI18n, nextSnapshot, nextKimiQuotaStatus] = await Promise.all([
+      i18nPromise,
+      window.dashboardAPI.getSnapshot(),
+      fetchInitialKimiQuotaStatus(),
+    ]);
+    i18nPayload = nextI18n || i18nPayload;
     snapshot = nextSnapshot || snapshot;
-    if (hadKimiQuota !== snapshotHasKimiQuota(snapshot)) {
-      void reloadKimiQuotaStatus();
-    }
-    if (previousSessionKey !== liveSessionKey(snapshot)) {
-      void reloadSessionHistory({ rerender: false });
-    }
-    if (activeEdit && !snapshotHasSession(snapshot, activeEdit.sessionId)) {
-      activeEdit = null;
-      render({ force: true });
-      return;
-    }
+    kimiQuotaStatus = nextKimiQuotaStatus || null;
+    bootstrapReady = true;
+    bootstrapInFlight = false;
     render();
-  });
+    void reloadSessionHistory();
 
-  const [nextI18n, nextSnapshot, nextKimiQuotaStatus] = await Promise.all([
-    window.dashboardAPI.getI18n(),
-    window.dashboardAPI.getSnapshot(),
-    window.dashboardAPI && typeof window.dashboardAPI.getKimiQuotaStatus === "function"
-      ? window.dashboardAPI.getKimiQuotaStatus()
-      : Promise.resolve(null),
-  ]);
-  i18nPayload = nextI18n || i18nPayload;
-  snapshot = nextSnapshot || snapshot;
-  kimiQuotaStatus = nextKimiQuotaStatus || null;
-  render();
-  void reloadSessionHistory();
+    if (elapsedTickTimer === null) {
+      elapsedTickTimer = setInterval(handleElapsedTick, 1000);
+    }
 
-  setInterval(handleElapsedTick, 1000);
-
-  initQuickMode();
+    if (!quickModeInitialized) {
+      quickModeInitialized = true;
+      initQuickMode();
+    }
+  } catch (err) {
+    bootstrapInFlight = false;
+    bootstrapError = err;
+    renderBootstrapError(err);
+  }
 }
 
 function initQuickMode() {
@@ -2514,7 +2893,9 @@ function initQuickMode() {
     composing = true;
     cancelPendingActivation();
   });
-  document.addEventListener("compositionend", () => { composing = false; });
+  document.addEventListener("compositionend", () => {
+    composing = false;
+  });
   document.addEventListener("compositionupdate", cancelPendingActivation);
   document.addEventListener("focusin", (event) => {
     if (isEditableElement(event && event.target)) cancelPendingActivation();
@@ -2538,7 +2919,9 @@ function initQuickMode() {
     // make the compositor wait for JS on every scroll.
     contentEl.addEventListener(
       "scroll",
-      () => { handleScrollSignal({ fromScrollEvent: true }); },
+      () => {
+        handleScrollSignal({ fromScrollEvent: true });
+      },
       { passive: true }
     );
     // Chromium fires `scrollend` once a scroll and any animation it started
@@ -2546,7 +2929,13 @@ function initQuickMode() {
     // Chromium). Where it is missing, a reversal still ends the gesture.
     contentEl.addEventListener("scrollend", endScrollGesture, { passive: true });
     contentEl.addEventListener("wheel", () => noteScrollIntent(), { passive: true });
-    contentEl.addEventListener("pointerdown", () => { scrollGuard.held = true; }, { passive: true });
+    contentEl.addEventListener(
+      "pointerdown",
+      () => {
+        scrollGuard.held = true;
+      },
+      { passive: true }
+    );
     // A drag usually ends outside the scroller, so the release is watched on
     // the document.
     document.addEventListener("pointerup", endScrollHold, { passive: true });
@@ -2558,8 +2947,12 @@ function initQuickMode() {
         // Entering or leaving the mode re-lays the scroller out (the banner
         // alone changes its height), so this fires right after the layout that
         // could have dropped the offset.
-        new ResizeObserver(() => { handleScrollSignal(); }).observe(contentEl);
-      } catch { /* no observer: the scroll signal still covers the usual case */ }
+        new ResizeObserver(() => {
+          handleScrollSignal();
+        }).observe(contentEl);
+      } catch {
+        /* no observer: the scroll signal still covers the usual case */
+      }
     }
   }
 
@@ -2579,14 +2972,15 @@ function initQuickMode() {
 
   // A shortcut pressed while this page was still loading left a pending round.
   if (typeof api.quickPending === "function") {
-    api.quickPending().then((result) => {
-      if (result && result.status === "ok" && result.revision) {
-        void beginQuickRound(result.revision);
-      }
-    }).catch(() => {});
+    api
+      .quickPending()
+      .then((result) => {
+        if (result && result.status === "ok" && result.revision) {
+          void beginQuickRound(result.revision);
+        }
+      })
+      .catch(() => {});
   }
 }
 
-init().catch((err) => {
-  contentEl.textContent = err && err.message ? err.message : String(err);
-});
+void init();

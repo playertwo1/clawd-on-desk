@@ -508,11 +508,11 @@ describe("PWA static and protocol contracts", () => {
     assert.match(CSS_SOURCE, /\.state-badge\.working,\s*\.state-badge\.executing,\s*\.state-badge\.juggling\s*\{\s*color:\s*var\(--green\);\s*background:\s*var\(--green-dim\);\s*border-color:\s*var\(--green-border\);\s*\}/);
   });
 
-  it("contains reduced-motion permission styling and cache v9", () => {
+  it("contains reduced-motion permission styling and cache v10", () => {
     assert.match(CSS_SOURCE, /prefers-reduced-motion:\s*reduce/);
     assert.match(CSS_SOURCE, /\.permission-card\s*\{\s*animation:\s*none/);
-    assert.match(SW_SOURCE, /clawd-mobile-v9/);
-    assert.ok(!SW_SOURCE.includes("clawd-mobile-v8"));
+    assert.match(SW_SOURCE, /clawd-mobile-v10/);
+    assert.ok(!SW_SOURCE.includes("clawd-mobile-v9"));
   });
 
   it("documents the read-only additive protocol and its security limits", () => {

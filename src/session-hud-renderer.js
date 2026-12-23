@@ -9,7 +9,19 @@ const HUD_TITLE_MAX_UNITS = 15;
 const RECENT_DONE_UNREAD_MS = 60 * 1000;
 const SESSION_ACTION_FEEDBACK_MS = 4000;
 
-let snapshot = { sessions: [], orderedIds: [], hudTotalNonIdle: 0, hudLastTitle: null, hudShowStateLabels: true, hudShowElapsed: true, hudShowStateElapsed: false, hudShowContextUsage: true, hudShowQuota: true, hudPinned: false, accountQuota: [] };
+let snapshot = {
+  sessions: [],
+  orderedIds: [],
+  hudTotalNonIdle: 0,
+  hudLastTitle: null,
+  hudShowStateLabels: true,
+  hudShowElapsed: true,
+  hudShowStateElapsed: false,
+  hudShowContextUsage: true,
+  hudShowQuota: true,
+  hudPinned: false,
+  accountQuota: [],
+};
 let i18nPayload = { lang: "en", translations: {} };
 
 const unreadSessions = new Set();
@@ -21,8 +33,13 @@ let sessionActionFeedbackTimer = null;
 const hudEl = document.getElementById("hud");
 
 function isHudSession(session) {
-  return !!session && !session.headless && session.state !== "sleeping"
-    && !session.hiddenFromHud && !session.hudHiddenByPreference;
+  return (
+    !!session &&
+    !session.headless &&
+    session.state !== "sleeping" &&
+    !session.hiddenFromHud &&
+    !session.hudHiddenByPreference
+  );
 }
 
 function t(key) {
@@ -50,9 +67,7 @@ function formatElapsed(ms) {
   const min = Math.floor(sec / 60);
   if (min < 5) {
     const secRem = sec % 60;
-    return t("sessionHudElapsedMinSec")
-      .replace("{m}", min)
-      .replace("{s}", secRem);
+    return t("sessionHudElapsedMinSec").replace("{m}", min).replace("{s}", secRem);
   }
   if (min < 60) return t("sessionMinAgo").replace("{n}", min);
   const hr = Math.floor(min / 60);
@@ -81,19 +96,21 @@ function titleUnits(value) {
   let units = 0;
   for (const ch of String(value || "")) {
     if (/\s/.test(ch)) units += 0.5;
-    else units += ch.charCodeAt(0) > 0x7F ? 2 : 1;
+    else units += ch.charCodeAt(0) > 0x7f ? 2 : 1;
   }
   return units;
 }
 
 function shortenHudTitle(value) {
-  const full = String(value || "").replace(/\s+/g, " ").trim();
+  const full = String(value || "")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!full || titleUnits(full) <= HUD_TITLE_MAX_UNITS) return full;
 
   let units = 0;
   let out = "";
   for (const ch of full) {
-    const nextUnits = /\s/.test(ch) ? 0.5 : (ch.charCodeAt(0) > 0x7F ? 2 : 1);
+    const nextUnits = /\s/.test(ch) ? 0.5 : ch.charCodeAt(0) > 0x7f ? 2 : 1;
     if (units + nextUnits > HUD_TITLE_MAX_UNITS) break;
     out += ch;
     units += nextUnits;
@@ -143,9 +160,12 @@ function makeChipInfo(entry) {
 }
 
 function hasActiveSubagents(session) {
-  return Number.isSafeInteger(session && session.activeSubagentCount) && session.activeSubagentCount > 0;
+  return (
+    Number.isSafeInteger(session && session.activeSubagentCount) && session.activeSubagentCount > 0
+  );
 }
 
+// biome-ignore format: keep single-line regex match in session-hud-style.test.js
 function showUnreadCompletion(session) {
   return !hasActiveSubagents(session) && !session.pendingAttention && session.badge === "done" && unreadSessions.has(session.id);
 }
@@ -156,18 +176,27 @@ function stateChipInfo(session) {
       ? { label: t("sessionRecovered"), cls: "chip-recovered" }
       : null;
   }
-  if (session.badge === "interrupted") return { label: t("sessionBadgeInterrupted"), cls: "chip-interrupted" };
+  if (session.badge === "interrupted")
+    return { label: t("sessionBadgeInterrupted"), cls: "chip-interrupted" };
   if (session.pendingAttention) return makeChipInfo(EVENT_CHIP_MAP.PermissionRequest);
   const rawEvent = session && session.lastEvent && session.lastEvent.rawEvent;
   const eventChip = makeChipInfo(EVENT_CHIP_MAP[rawEvent]);
-  if (eventChip && (hasActiveSubagents(session) || (session.badge !== "done" && session.badge !== "interrupted"))) return eventChip;
-  if (hasActiveSubagents(session)) return makeChipInfo(STATE_CHIP_MAP[session.effectiveState] || STATE_CHIP_MAP.juggling);
+  if (
+    eventChip &&
+    (hasActiveSubagents(session) || (session.badge !== "done" && session.badge !== "interrupted"))
+  )
+    return eventChip;
+  if (hasActiveSubagents(session))
+    return makeChipInfo(STATE_CHIP_MAP[session.effectiveState] || STATE_CHIP_MAP.juggling);
 
   if (session.badge === "running") {
     const stateChip = makeChipInfo(STATE_CHIP_MAP[session.state]);
     if (stateChip) {
       return session.startupRecovered
-        ? { label: `${t("sessionRecovered")} · ${stateChip.label}`, cls: `${stateChip.cls} chip-recovered` }
+        ? {
+            label: `${t("sessionRecovered")} · ${stateChip.label}`,
+            cls: `${stateChip.cls} chip-recovered`,
+          }
         : stateChip;
     }
     if (session.startupRecovered) return { label: t("sessionRecovered"), cls: "chip-recovered" };
@@ -196,7 +225,10 @@ function usageChipInfo(session) {
         .replace("{limit}", formatTokenCount(usage.limit))
         .replace("{percent}", percent);
     } else if (usedKnown) {
-      title = t("sessionHudContextUsageTooltipUnknownLimit").replace("{used}", formatTokenCount(usage.used));
+      title = t("sessionHudContextUsageTooltipUnknownLimit").replace(
+        "{used}",
+        formatTokenCount(usage.used)
+      );
     } else {
       // Token counts unavailable (e.g. Qoder tokenCountsAvailable:false):
       // show only the percentage, never a misleading "0 tokens" tooltip.
@@ -204,7 +236,7 @@ function usageChipInfo(session) {
     }
     return {
       label: `${percent}%`,
-      cls: percent >= 90 ? "usage-hot" : (percent >= 75 ? "usage-warm" : "usage-neutral"),
+      cls: percent >= 90 ? "usage-hot" : percent >= 75 ? "usage-warm" : "usage-neutral",
       title,
     };
   }
@@ -249,9 +281,8 @@ function updateUnread(sessions) {
 }
 
 function splitHudLayout(sessions) {
-  const maxRows = snapshot.hudShowStateLabels === false
-    ? HUD_MAX_EXPANDED_ROWS
-    : HUD_MAX_EXPANDED_ROWS_LABELS;
+  const maxRows =
+    snapshot.hudShowStateLabels === false ? HUD_MAX_EXPANDED_ROWS : HUD_MAX_EXPANDED_ROWS_LABELS;
   const expanded = sessions.slice(0, maxRows);
   const folded = sessions.slice(maxRows);
   return { expanded, folded };
@@ -261,6 +292,19 @@ function focusUnavailableTooltip(session) {
   return t(focusUnavailableReasonKey(session));
 }
 
+function announceHud(message, priority) {
+  if (!message) return;
+  const announcer = globalThis.ClawdLiveAnnouncer;
+  if (!announcer) return;
+  if (priority === "assertive" && typeof announcer.announceAssertive === "function") {
+    announcer.announceAssertive(message);
+  } else if (typeof announcer.announcePolite === "function" && priority !== "assertive") {
+    announcer.announcePolite(message);
+  } else if (typeof announcer.announce === "function") {
+    announcer.announce(message, { priority: priority === "assertive" ? "assertive" : "polite" });
+  }
+}
+
 function showSessionFeedback(sessionId, message) {
   if (sessionActionFeedbackTimer) clearTimeout(sessionActionFeedbackTimer);
   sessionActionFeedback = {
@@ -268,6 +312,7 @@ function showSessionFeedback(sessionId, message) {
     message,
     expiresAt: Date.now() + SESSION_ACTION_FEEDBACK_MS,
   };
+  announceHud(message, "polite");
   render();
   sessionActionFeedbackTimer = setTimeout(() => {
     sessionActionFeedbackTimer = null;
@@ -298,11 +343,32 @@ function createRowForSession(session, now) {
     row.title = focusUnavailableTooltip(session);
   }
 
+  const rowMain = document.createElement("button");
+  rowMain.type = "button";
+  rowMain.className = "row-main";
+  rowMain.setAttribute("data-focus-key", `session:${session.id}`);
+
   const left = document.createElement("div");
   left.className = "left";
 
+  const statusState =
+    hasActiveSubagents(session) && session.badge !== "interrupted"
+      ? "running"
+      : session.badge || "idle";
+  const statusApi = globalThis.ClawdStatusIndicator;
+  const indicator =
+    statusApi && typeof statusApi.sessionStatusIndicator === "function"
+      ? statusApi.sessionStatusIndicator(statusState)
+      : { className: `dot-${statusState}`, labelKey: "sessionBadgeIdle", svg: "" };
+  const statusLabel = t(indicator.labelKey);
   const dot = document.createElement("span");
-  dot.className = `dot dot-${hasActiveSubagents(session) && session.badge !== "interrupted" ? "running" : (session.badge || "idle")}`;
+  dot.className = `dot ${indicator.className}`;
+  dot.title = statusLabel;
+  if (indicator.svg) dot.innerHTML = indicator.svg;
+  const statusSr = document.createElement("span");
+  statusSr.className = "sr-only";
+  statusSr.textContent = statusLabel;
+  dot.appendChild(statusSr);
   left.appendChild(dot);
 
   if (session.iconUrl) {
@@ -368,9 +434,9 @@ function createRowForSession(session, now) {
     bell.innerHTML = BELL_SVG;
     right.appendChild(bell);
     hasRightContent = true;
-
   }
 
+  let openFolderBtn = null;
   if (!canFocus) {
     if (!feedbackText) {
       const marker = document.createElement("span");
@@ -386,6 +452,7 @@ function createRowForSession(session, now) {
       const openFolder = document.createElement("button");
       openFolder.type = "button";
       openFolder.className = "open-folder-button";
+      openFolder.setAttribute("data-focus-key", `folder:${session.id}`);
       openFolder.innerHTML = FOLDER_SVG;
       openFolder.title = t("dashboardOpenFolder");
       openFolder.setAttribute("aria-label", t("dashboardOpenFolder"));
@@ -403,16 +470,17 @@ function createRowForSession(session, now) {
             feedbackMessage = openFolderFailureText(result);
           }
         } catch (err) {
-          feedbackMessage = t("sessionOpenFolderFailed")
-            .replace("{reason}", err && err.message ? err.message : String(err));
+          feedbackMessage = t("sessionOpenFolderFailed").replace(
+            "{reason}",
+            err && err.message ? err.message : String(err)
+          );
           console.warn("open session folder threw:", err);
         }
         pendingFolderSessions.delete(session.id);
         if (feedbackMessage) showSessionFeedback(session.id, feedbackMessage);
         else render();
       });
-      right.appendChild(openFolder);
-      hasRightContent = true;
+      openFolderBtn = openFolder;
     }
   }
 
@@ -432,9 +500,9 @@ function createRowForSession(session, now) {
     const chip = document.createElement("span");
     chip.className = `state-chip ${chipInfo.cls}`;
     if (
-      snapshot.hudShowStateElapsed === true
-      && Number.isFinite(session.stateEnteredAt)
-      && (session.badge === "running" || session.pendingAttention)
+      snapshot.hudShowStateElapsed === true &&
+      Number.isFinite(session.stateEnteredAt) &&
+      (session.badge === "running" || session.pendingAttention)
     ) {
       chip.dataset.stateLabel = chipInfo.label;
       chip.dataset.stateEnteredAt = String(session.stateEnteredAt);
@@ -466,16 +534,21 @@ function createRowForSession(session, now) {
     hasRightContent = true;
   }
 
-  row.appendChild(left);
+  rowMain.appendChild(left);
   if (hasRightContent) {
     if (fallbackTag) {
       // The elapsed column contributes zero to the grid's intrinsic floor;
       // mandatory chips retain their complete width while time can ellipsize.
       right.classList.add("right-tagged-fallback");
       right.style.gridTemplateColumns = Array.from(right.children, (child) =>
-        child.className === "elapsed" ? "minmax(0, 1fr)" : "max-content").join(" ");
+        child.className === "elapsed" ? "minmax(0, 1fr)" : "max-content"
+      ).join(" ");
     }
-    row.appendChild(right);
+    rowMain.appendChild(right);
+  }
+  row.appendChild(rowMain);
+  if (openFolderBtn) {
+    row.appendChild(openFolderBtn);
   }
 
   if (!feedbackText && session.planProgress) {
@@ -497,7 +570,7 @@ function createRowForSession(session, now) {
     row.title = row.title ? row.title + " · " + progressText : progressText;
   }
 
-  row.addEventListener("click", () => {
+  rowMain.addEventListener("click", () => {
     unreadSessions.delete(session.id);
     if (canFocus) {
       render();
@@ -519,14 +592,28 @@ function createRowForSession(session, now) {
 }
 
 function createFoldedRow(count) {
-  const row = document.createElement("div");
+  const row = document.createElement("button");
+  row.type = "button";
   row.className = "row row-folded";
+  row.setAttribute("data-focus-key", "folded");
 
   const left = document.createElement("div");
   left.className = "left";
 
+  const statusApi = globalThis.ClawdStatusIndicator;
+  const indicator =
+    statusApi && typeof statusApi.sessionStatusIndicator === "function"
+      ? statusApi.sessionStatusIndicator("idle")
+      : { className: "dot-idle", labelKey: "sessionBadgeIdle", svg: "" };
+  const statusLabel = t(indicator.labelKey);
   const dot = document.createElement("span");
-  dot.className = "dot dot-idle";
+  dot.className = `dot ${indicator.className}`;
+  dot.title = statusLabel;
+  if (indicator.svg) dot.innerHTML = indicator.svg;
+  const statusSr = document.createElement("span");
+  statusSr.className = "sr-only";
+  statusSr.textContent = statusLabel;
+  dot.appendChild(statusSr);
   left.appendChild(dot);
 
   const title = document.createElement("span");
@@ -547,6 +634,7 @@ function createPinButton(pinned) {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = pinned ? "pin-btn pinned" : "pin-btn";
+  btn.setAttribute("data-focus-key", "pin");
   btn.innerHTML = pinned ? PIN_SVG_FILLED : PIN_SVG_OUTLINE;
   const tipKey = pinned ? "sessionHudUnpinTooltip" : "sessionHudPinTooltip";
   btn.title = t(tipKey);
@@ -558,7 +646,45 @@ function createPinButton(pinned) {
   return btn;
 }
 
+function captureHudFocus() {
+  const active = document.activeElement;
+  if (!active || !hudEl || typeof hudEl.contains !== "function" || !hudEl.contains(active)) {
+    return null;
+  }
+  const key =
+    typeof active.getAttribute === "function" ? active.getAttribute("data-focus-key") : null;
+  if (!key) return null;
+  const focusables =
+    typeof hudEl.querySelectorAll === "function"
+      ? Array.from(hudEl.querySelectorAll("[data-focus-key]"))
+      : [];
+  const index = focusables.indexOf(active);
+  return { key, index };
+}
+
+function restoreHudFocus(saved) {
+  if (!saved || !hudEl || typeof hudEl.querySelectorAll !== "function") return;
+  const focusables = Array.from(hudEl.querySelectorAll("[data-focus-key]"));
+  if (!focusables.length) return;
+  let target = focusables.find(
+    (node) =>
+      typeof node.getAttribute === "function" && node.getAttribute("data-focus-key") === saved.key
+  );
+  if (!target) {
+    const fallbackIndex = Math.max(0, Math.min(saved.index, focusables.length - 1));
+    target = focusables[fallbackIndex] || focusables[0];
+  }
+  if (target && typeof target.focus === "function") {
+    try {
+      target.focus({ preventScroll: true });
+    } catch {
+      target.focus();
+    }
+  }
+}
+
 function render() {
+  const savedFocus = captureHudFocus();
   const sessions = orderedHudSessions(snapshot);
   const currentIds = new Set(sessions.map((session) => session.id));
   for (const sessionId of pendingFolderSessions) {
@@ -587,6 +713,7 @@ function render() {
   }
 
   hudEl.appendChild(createPinButton(snapshot.hudPinned === true));
+  restoreHudFocus(savedFocus);
 }
 
 function updateElapsedLabels() {
@@ -604,21 +731,57 @@ function updateElapsedLabels() {
   }
 }
 
-async function init() {
-  window.sessionHudAPI.onLangChange((payload) => {
-    i18nPayload = payload || i18nPayload;
-    render();
-  });
-  window.sessionHudAPI.onSessionSnapshot((nextSnapshot) => {
-    snapshot = nextSnapshot || snapshot;
-    render();
+let hudListenersBound = false;
+let hudElapsedTimer = null;
+
+function renderInitError(err) {
+  console.error("session-hud init failed:", err);
+  const errorMessage =
+    t("bootstrapErrorDashboardTitle") !== "bootstrapErrorDashboardTitle"
+      ? t("bootstrapErrorDashboardTitle")
+      : "Couldn't load sessions";
+  const retryLabel = t("bootstrapRetry") !== "bootstrapRetry" ? t("bootstrapRetry") : "Try again";
+
+  const panel = document.createElement("div");
+  panel.className = "hud-error";
+  panel.setAttribute("role", "alert");
+
+  const msg = document.createElement("span");
+  msg.className = "hud-error-message";
+  msg.textContent = errorMessage;
+
+  const retryBtn = document.createElement("button");
+  retryBtn.type = "button";
+  retryBtn.className = "hud-retry-btn";
+  retryBtn.textContent = retryLabel;
+  retryBtn.addEventListener("click", () => {
+    init().catch(renderInitError);
   });
 
-  i18nPayload = await window.sessionHudAPI.getI18n() || i18nPayload;
-  render();
-  setInterval(updateElapsedLabels, 1000);
+  panel.appendChild(msg);
+  panel.appendChild(retryBtn);
+  hudEl.replaceChildren(panel);
+  announceHud(errorMessage, "assertive");
 }
 
-init().catch((err) => {
-  hudEl.textContent = err && err.message ? err.message : String(err);
-});
+async function init() {
+  if (!hudListenersBound) {
+    hudListenersBound = true;
+    window.sessionHudAPI.onLangChange((payload) => {
+      i18nPayload = payload || i18nPayload;
+      render();
+    });
+    window.sessionHudAPI.onSessionSnapshot((nextSnapshot) => {
+      snapshot = nextSnapshot || snapshot;
+      render();
+    });
+  }
+
+  i18nPayload = (await window.sessionHudAPI.getI18n()) || i18nPayload;
+  render();
+  if (!hudElapsedTimer) {
+    hudElapsedTimer = setInterval(updateElapsedLabels, 1000);
+  }
+}
+
+init().catch(renderInitError);

@@ -3,10 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'">
+<title>Clawd Pending Permissions</title>
+<link rel="stylesheet" href="a11y-base.css">
+<link rel="stylesheet" href="focus-tokens.css">
+<link rel="stylesheet" href="theme-tokens.css">
+<link rel="stylesheet" href="bubble-tokens.css">
 <link rel="stylesheet" href="permission-queue.css">
 </head>
 <body>
-  <section class="queue-card" id="queueCard" aria-live="polite">
+  <main class="queue-card" id="queueCard" aria-live="polite">
+    <h1 class="sr-only" id="queuePageHeading">Pending Permissions</h1>
     <button class="queue-launcher" id="queueLauncher" type="button" aria-label="Pending requests">
       <span class="queue-launcher-copy" id="queueLauncherCopy"></span>
       <span class="queue-launcher-action" id="queueLauncherAction"></span>
@@ -14,12 +20,12 @@
 
     <div class="queue-drawer" id="queueDrawer">
       <header class="queue-header">
-        <h1 id="queueTitle"></h1>
+        <h2 id="queueTitle">Pending Permissions</h2>
         <button class="queue-close" id="queueClose" type="button"></button>
       </header>
       <div class="queue-list" id="queueList"></div>
     </div>
-  </section>
+  </main>
   <script src="permission-queue-renderer.js"></script>
 </body>
 </html>

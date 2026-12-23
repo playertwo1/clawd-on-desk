@@ -1,8 +1,11 @@
-/* Shared WCAG 2.2 :focus-visible ring tokens (SC 2.4.7, C40, C45).
- * Two-color indicator: inner halo + high-contrast outer ring (>= 3:1 across
- * light and dark surfaces), with Highlight/Canvas fallback in forced-colors.
+/* Shared WCAG 2.2 non-text contrast & :focus-visible tokens (SC 1.4.11, 2.4.7, C40, C45).
+ * Interactive control boundaries/tracks (>= 3:1) and two-color focus indicator
+ * (inner halo + high-contrast outer ring >= 3:1 across light and dark surfaces),
+ * with ButtonBorder/Highlight/Canvas fallback in forced-colors.
  * Keep inline mirrors in src/update-bubble.html and pwa/style.css in sync. */
 :root {
+  --control-border: #76767e;
+  --control-track: #76767e;
   --focus-ring-color: #c2410c;
   --focus-ring-inner: #ffffff;
   --focus-ring-width: 2px;
@@ -11,6 +14,8 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
+    --control-border: #7e7e88;
+    --control-track: #7e7e88;
     --focus-ring-color: #f08c69;
     --focus-ring-inner: #18181b;
   }
@@ -18,6 +23,8 @@
 
 @media (forced-colors: active) {
   :root {
+    --control-border: ButtonBorder;
+    --control-track: ButtonBorder;
     --focus-ring-color: Highlight;
     --focus-ring-inner: Canvas;
   }
