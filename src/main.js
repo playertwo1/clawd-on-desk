@@ -977,7 +977,6 @@ themeRuntime = createThemeRuntime({
   isManagedTheme: (themeId) => codexPetMain && codexPetMain.isManagedTheme(themeId),
   isOfficialManagedTheme: (themeId) => !!(officialThemeMain && officialThemeMain.isManagedTheme(themeId)),
 });
-themeLoader.bindActiveThemeRuntime(themeRuntime);
 
 function getActiveTheme() {
   return themeRuntime ? themeRuntime.getActiveTheme() : null;
@@ -4203,6 +4202,7 @@ animationOverridesMain = createSettingsAnimationOverridesMain({
   themeLoader,
   settingsController: _settingsController,
   getActiveTheme: () => getActiveTheme(),
+  getAssetPath: (filename) => themeRuntime.getAssetPath(filename),
   getSettingsWindow,
   getLang: () => lang,
   getThemeReloadInProgress: () => themeRuntime.isReloadInProgress(),
@@ -4402,6 +4402,8 @@ const settingsIpcRuntime = registerSettingsIpc({
   officialThemeMain,
   getSettingsWindow,
   getActiveTheme: () => getActiveTheme(),
+  getSoundUrl: (soundName) => themeRuntime.getSoundUrl(soundName),
+  getPreviewSoundUrl: () => themeRuntime.getPreviewSoundUrl(),
   getLang: () => lang,
   roamFenceSettings,
   roamFencePicker: roamFencePickerRuntime,

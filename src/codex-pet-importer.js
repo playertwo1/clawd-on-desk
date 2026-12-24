@@ -11,6 +11,7 @@ const { domainToASCII } = require("url");
 const zlib = require("zlib");
 
 const adapter = require("./codex-pet-adapter");
+const { isPathInsideDir } = require("./path-containment");
 
 const MAX_ZIP_BYTES = 25 * 1024 * 1024;
 const MAX_SPRITESHEET_BYTES = 16 * 1024 * 1024;
@@ -18,7 +19,15 @@ const MAX_PET_JSON_BYTES = 64 * 1024;
 const MAX_REDIRECTS = 5;
 const IMPORT_MARKER_FILENAME = ".clawd-imported-pet.json";
 const ERR_REPLACE_DECLINED = "ERR_CLAWD_CODEX_PET_REPLACE_DECLINED";
-const INTERNAL_HOST_SUFFIXES = [".localhost", ".local", ".lan", ".home", ".internal", ".intranet", ".corp"];
+const INTERNAL_HOST_SUFFIXES = [
+  ".localhost",
+  ".local",
+  ".lan",
+  ".home",
+  ".internal",
+  ".intranet",
+  ".corp",
+];
 
 function getDefaultCodexPetsDir(homeDir = os.homedir()) {
   return path.join(homeDir, ".codex", "pets");
@@ -34,7 +43,8 @@ function parseClawdImportUrl(rawUrl) {
   if (parsed.protocol !== "clawd:") throw new Error("unsupported protocol");
 
   const action = parsed.hostname || parsed.pathname.replace(/^\/+/, "");
-  if (action !== "import-pet") throw new Error(`unsupported clawd action: ${action || "(missing)"}`);
+  if (action !== "import-pet")
+    throw new Error(`unsupported clawd action: ${action || "(missing)"}`);
 
   const remote = parsed.searchParams.get("url");
   if (!remote) throw new Error("import-pet URL requires a url parameter");
@@ -50,7 +60,8 @@ function normalizeRemotePetUrl(rawUrl) {
     throw new Error("invalid pet URL");
   }
   if (parsed.protocol !== "https:") throw new Error("Codex Pet imports require an https URL");
-  if (parsed.username || parsed.password) throw new Error("Codex Pet import URLs must not contain credentials");
+  if (parsed.username || parsed.password)
+    throw new Error("Codex Pet import URLs must not contain credentials");
   const asciiHost = domainToASCII(parsed.hostname || "");
   if (!asciiHost) throw new Error("Codex Pet import URL must include a valid hostname");
   if (isBlockedHostname(asciiHost)) throw new Error(`blocked Codex Pet import host: ${asciiHost}`);
@@ -75,24 +86,27 @@ function isBlockedIp(address) {
 }
 
 function isBlockedIpv4(address) {
-  const parts = String(address).split(".").map((part) => Number(part));
-  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return true;
+  const parts = String(address)
+    .split(".")
+    .map((part) => Number(part));
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255))
+    return true;
   const n = (((parts[0] << 24) >>> 0) + (parts[1] << 16) + (parts[2] << 8) + parts[3]) >>> 0;
   const inRange = (base, bits) => {
     const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
     return (n & mask) === (base & mask);
   };
   return (
-    inRange(ipv4ToInt("0.0.0.0"), 8)
-    || inRange(ipv4ToInt("10.0.0.0"), 8)
-    || inRange(ipv4ToInt("100.64.0.0"), 10)
-    || inRange(ipv4ToInt("127.0.0.0"), 8)
-    || inRange(ipv4ToInt("169.254.0.0"), 16)
-    || inRange(ipv4ToInt("172.16.0.0"), 12)
-    || inRange(ipv4ToInt("192.168.0.0"), 16)
-    || inRange(ipv4ToInt("224.0.0.0"), 4)
-    || inRange(ipv4ToInt("240.0.0.0"), 4)
-    || n === ipv4ToInt("255.255.255.255")
+    inRange(ipv4ToInt("0.0.0.0"), 8) ||
+    inRange(ipv4ToInt("10.0.0.0"), 8) ||
+    inRange(ipv4ToInt("100.64.0.0"), 10) ||
+    inRange(ipv4ToInt("127.0.0.0"), 8) ||
+    inRange(ipv4ToInt("169.254.0.0"), 16) ||
+    inRange(ipv4ToInt("172.16.0.0"), 12) ||
+    inRange(ipv4ToInt("192.168.0.0"), 16) ||
+    inRange(ipv4ToInt("224.0.0.0"), 4) ||
+    inRange(ipv4ToInt("240.0.0.0"), 4) ||
+    n === ipv4ToInt("255.255.255.255")
   );
 }
 
@@ -111,15 +125,16 @@ function isBlockedIpv6(address) {
   const firstWord = parseInt(first, 16);
   if (!Number.isFinite(firstWord)) return true;
   return (
-    (firstWord & 0xfe00) === 0xfc00
-    || (firstWord & 0xffc0) === 0xfe80
-    || (firstWord & 0xff00) === 0xff00
+    (firstWord & 0xfe00) === 0xfc00 ||
+    (firstWord & 0xffc0) === 0xfe80 ||
+    (firstWord & 0xff00) === 0xff00
   );
 }
 
 async function guardedLookup(hostname, options = {}) {
   const ascii = domainToASCII(String(hostname || ""));
-  if (!ascii || isBlockedHostname(ascii)) throw new Error(`blocked Codex Pet import host: ${ascii || hostname}`);
+  if (!ascii || isBlockedHostname(ascii))
+    throw new Error(`blocked Codex Pet import host: ${ascii || hostname}`);
   if (net.isIP(ascii)) {
     if (isBlockedIp(ascii)) throw new Error(`blocked Codex Pet import address: ${ascii}`);
     return { address: ascii, family: net.isIP(ascii) };
@@ -137,7 +152,9 @@ async function guardedLookup(hostname, options = {}) {
   }
   for (const record of records) {
     if (!record || !record.address || isBlockedIp(record.address)) {
-      throw new Error(`blocked Codex Pet import address for ${ascii}: ${(record && record.address) || "(missing)"}`);
+      throw new Error(
+        `blocked Codex Pet import address for ${ascii}: ${(record && record.address) || "(missing)"}`
+      );
     }
   }
   return { address: records[0].address, family: records[0].family || net.isIP(records[0].address) };
@@ -153,53 +170,59 @@ async function downloadHttpsBuffer(rawUrl, options = {}) {
 
   return new Promise((resolve, reject) => {
     const request = options.request || https.request;
-    const req = request({
-      protocol: "https:",
-      hostname: url.hostname,
-      servername: url.hostname,
-      port: url.port || 443,
-      method: "GET",
-      path: `${url.pathname}${url.search}`,
-      headers: { "User-Agent": "Clawd-Codex-Pet-Importer" },
-      lookup: (_hostname, _opts, cb) => cb(null, resolved.address, resolved.family),
-      timeout: options.timeoutMs || 30000,
-    }, (res) => {
-      const status = res.statusCode || 0;
-      if (status >= 300 && status < 400 && res.headers.location) {
-        res.resume();
-        let next;
-        try {
-          next = new URL(res.headers.location, url);
-        } catch (err) {
-          reject(new Error(`invalid redirect URL: ${err.message}`));
+    const req = request(
+      {
+        protocol: "https:",
+        hostname: url.hostname,
+        servername: url.hostname,
+        port: url.port || 443,
+        method: "GET",
+        path: `${url.pathname}${url.search}`,
+        headers: { "User-Agent": "Clawd-Codex-Pet-Importer" },
+        lookup: (_hostname, _opts, cb) => cb(null, resolved.address, resolved.family),
+        timeout: options.timeoutMs || 30000,
+      },
+      (res) => {
+        const status = res.statusCode || 0;
+        if (status >= 300 && status < 400 && res.headers.location) {
+          res.resume();
+          let next;
+          try {
+            next = new URL(res.headers.location, url);
+          } catch (err) {
+            reject(new Error(`invalid redirect URL: ${err.message}`));
+            return;
+          }
+          downloadHttpsBuffer(next.href, { ...options, maxBytes, redirects: redirects + 1 }).then(
+            resolve,
+            reject
+          );
           return;
         }
-        downloadHttpsBuffer(next.href, { ...options, maxBytes, redirects: redirects + 1 }).then(resolve, reject);
-        return;
-      }
-      if (status < 200 || status >= 300) {
-        res.resume();
-        reject(new Error(`Codex Pet download failed with HTTP ${status}`));
-        return;
-      }
-      const contentLength = Number(res.headers["content-length"]);
-      if (Number.isFinite(contentLength) && contentLength > maxBytes) {
-        res.resume();
-        reject(new Error(`Codex Pet download exceeds ${maxBytes} bytes`));
-        return;
-      }
-      const chunks = [];
-      let total = 0;
-      res.on("data", (chunk) => {
-        total += chunk.length;
-        if (total > maxBytes) {
-          req.destroy(new Error(`Codex Pet download exceeds ${maxBytes} bytes`));
+        if (status < 200 || status >= 300) {
+          res.resume();
+          reject(new Error(`Codex Pet download failed with HTTP ${status}`));
           return;
         }
-        chunks.push(chunk);
-      });
-      res.on("end", () => resolve(Buffer.concat(chunks, total)));
-    });
+        const contentLength = Number(res.headers["content-length"]);
+        if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+          res.resume();
+          reject(new Error(`Codex Pet download exceeds ${maxBytes} bytes`));
+          return;
+        }
+        const chunks = [];
+        let total = 0;
+        res.on("data", (chunk) => {
+          total += chunk.length;
+          if (total > maxBytes) {
+            req.destroy(new Error(`Codex Pet download exceeds ${maxBytes} bytes`));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on("end", () => resolve(Buffer.concat(chunks, total)));
+      }
+    );
     req.on("timeout", () => req.destroy(new Error("Codex Pet download timed out")));
     req.on("error", reject);
     req.end();
@@ -208,22 +231,29 @@ async function downloadHttpsBuffer(rawUrl, options = {}) {
 
 async function importCodexPetFromUrl(rawUrl, options = {}) {
   const url = normalizeRemotePetUrl(rawUrl);
-  const fetchBuffer = options.fetchBuffer || ((href, fetchOptions) => downloadHttpsBuffer(href, {
-    lookup: options.lookup,
-    request: options.request,
-    maxBytes: fetchOptions && fetchOptions.maxBytes,
-  }));
+  const fetchBuffer =
+    options.fetchBuffer ||
+    ((href, fetchOptions) =>
+      downloadHttpsBuffer(href, {
+        lookup: options.lookup,
+        request: options.request,
+        maxBytes: fetchOptions && fetchOptions.maxBytes,
+      }));
 
   if (url.pathname.toLowerCase().endsWith(".zip")) {
     const zipBuffer = await fetchBuffer(url.href, { maxBytes: MAX_ZIP_BYTES, kind: "zip" });
-    if (zipBuffer.length > MAX_ZIP_BYTES) throw new Error(`zip package exceeds ${MAX_ZIP_BYTES} bytes`);
+    if (zipBuffer.length > MAX_ZIP_BYTES)
+      throw new Error(`zip package exceeds ${MAX_ZIP_BYTES} bytes`);
     return importCodexPetFromZipBuffer(zipBuffer, options);
   }
 
   if (!path.posix.basename(url.pathname).toLowerCase().endsWith(".json")) {
     throw new Error("Codex Pet import URL must point to a .zip package or pet.json");
   }
-  const petJsonBuffer = await fetchBuffer(url.href, { maxBytes: MAX_PET_JSON_BYTES, kind: "pet.json" });
+  const petJsonBuffer = await fetchBuffer(url.href, {
+    maxBytes: MAX_PET_JSON_BYTES,
+    kind: "pet.json",
+  });
   const manifest = parsePetJsonBuffer(petJsonBuffer);
   const spritesheetUrl = resolveDirectSpritesheetUrl(url, manifest);
   const spritesheetBuffer = await fetchBuffer(spritesheetUrl.href, {
@@ -245,7 +275,9 @@ async function importCodexPetFromZipBuffer(zipBuffer, options = {}) {
   const extracted = extractCodexPetZip(zipBuffer);
   return installCodexPetPackage({
     manifest: extracted.manifest,
-    files: [{ relativePath: extracted.manifest.spritesheetPath, buffer: extracted.spritesheetBuffer }],
+    files: [
+      { relativePath: extracted.manifest.spritesheetPath, buffer: extracted.spritesheetBuffer },
+    ],
     codexPetsDir: options.codexPetsDir,
     confirmReplaceExistingPackage: options.confirmReplaceExistingPackage,
   });
@@ -253,7 +285,8 @@ async function importCodexPetFromZipBuffer(zipBuffer, options = {}) {
 
 function parsePetJsonBuffer(buffer) {
   if (!Buffer.isBuffer(buffer)) throw new Error("pet.json response must be a buffer");
-  if (buffer.length > MAX_PET_JSON_BYTES) throw new Error(`pet.json exceeds ${MAX_PET_JSON_BYTES} bytes`);
+  if (buffer.length > MAX_PET_JSON_BYTES)
+    throw new Error(`pet.json exceeds ${MAX_PET_JSON_BYTES} bytes`);
   try {
     return JSON.parse(buffer.toString("utf8"));
   } catch (err) {
@@ -262,9 +295,13 @@ function parsePetJsonBuffer(buffer) {
 }
 
 function resolveDirectSpritesheetUrl(petUrl, manifest) {
-  const spritesheetPath = normalizePackageRelativePath(manifest && manifest.spritesheetPath, "spritesheetPath");
+  const spritesheetPath = normalizePackageRelativePath(
+    manifest && manifest.spritesheetPath,
+    "spritesheetPath"
+  );
   const target = new URL(spritesheetPath, petUrl);
-  if (target.origin !== petUrl.origin) throw new Error("pet.json spritesheet must stay on the same origin");
+  if (target.origin !== petUrl.origin)
+    throw new Error("pet.json spritesheet must stay on the same origin");
 
   const baseDir = petUrl.pathname.endsWith("/")
     ? petUrl.pathname
@@ -275,29 +312,43 @@ function resolveDirectSpritesheetUrl(petUrl, manifest) {
   return normalizeRemotePetUrl(target.href);
 }
 
-async function installCodexPetPackage({ manifest, files, codexPetsDir, confirmReplaceExistingPackage } = {}) {
+async function installCodexPetPackage({
+  manifest,
+  files,
+  codexPetsDir,
+  confirmReplaceExistingPackage,
+} = {}) {
   if (!manifest || typeof manifest !== "object") throw new Error("manifest is required");
   const rootDir = path.resolve(codexPetsDir || getDefaultCodexPetsDir());
   const packageName = derivePackageDirName(manifest);
   const targetDir = path.resolve(path.join(rootDir, packageName));
-  if (!isPathInsideDir(rootDir, targetDir)) throw new Error("derived package path escapes pets directory");
+  if (!isPathInsideDir(rootDir, targetDir))
+    throw new Error("derived package path escapes pets directory");
 
-  const stagingDir = path.resolve(path.join(rootDir, `${packageName}.importing-${process.pid}-${Date.now()}`));
+  const stagingDir = path.resolve(
+    path.join(rootDir, `${packageName}.importing-${process.pid}-${Date.now()}`)
+  );
   fs.rmSync(stagingDir, { recursive: true, force: true });
   fs.mkdirSync(stagingDir, { recursive: true });
 
   try {
-    fs.writeFileSync(path.join(stagingDir, "pet.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+    fs.writeFileSync(
+      path.join(stagingDir, "pet.json"),
+      `${JSON.stringify(manifest, null, 2)}\n`,
+      "utf8"
+    );
     for (const file of files || []) {
       const relativePath = normalizePackageRelativePath(file.relativePath, "package file");
       const dest = path.resolve(path.join(stagingDir, relativePath));
-      if (!isPathInsideDir(stagingDir, dest)) throw new Error(`package file escapes staging directory: ${relativePath}`);
+      if (!isPathInsideDir(stagingDir, dest))
+        throw new Error(`package file escapes staging directory: ${relativePath}`);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.writeFileSync(dest, file.buffer);
     }
 
     const validation = adapter.validateCodexPetPackage(stagingDir);
-    if (!validation.ok) throw new Error(`imported Codex Pet package is invalid: ${validation.errors.join("; ")}`);
+    if (!validation.ok)
+      throw new Error(`imported Codex Pet package is invalid: ${validation.errors.join("; ")}`);
 
     if (fs.existsSync(targetDir)) {
       if (!fs.existsSync(path.join(targetDir, "pet.json"))) {
@@ -324,16 +375,26 @@ async function installCodexPetPackage({ manifest, files, codexPetsDir, confirmRe
       fs.rmSync(targetDir, { recursive: true, force: true });
     }
     fs.renameSync(stagingDir, targetDir);
-    fs.writeFileSync(path.join(targetDir, IMPORT_MARKER_FILENAME), `${JSON.stringify({
-      managedBy: "clawd",
-      kind: "codex-pet-import",
-      schemaVersion: 1,
-      importedAt: new Date().toISOString(),
-    }, null, 2)}\n`, "utf8");
+    fs.writeFileSync(
+      path.join(targetDir, IMPORT_MARKER_FILENAME),
+      `${JSON.stringify(
+        {
+          managedBy: "clawd",
+          kind: "codex-pet-import",
+          schemaVersion: 1,
+          importedAt: new Date().toISOString(),
+        },
+        null,
+        2
+      )}\n`,
+      "utf8"
+    );
 
     const finalValidation = adapter.validateCodexPetPackage(targetDir);
     if (!finalValidation.ok) {
-      throw new Error(`installed Codex Pet package is invalid: ${finalValidation.errors.join("; ")}`);
+      throw new Error(
+        `installed Codex Pet package is invalid: ${finalValidation.errors.join("; ")}`
+      );
     }
     return { packageDir: targetDir, packageInfo: finalValidation.packageInfo };
   } catch (err) {
@@ -344,12 +405,14 @@ async function installCodexPetPackage({ manifest, files, codexPetsDir, confirmRe
 
 function readImportMarker(packageDir) {
   try {
-    const marker = JSON.parse(fs.readFileSync(path.join(packageDir, IMPORT_MARKER_FILENAME), "utf8"));
+    const marker = JSON.parse(
+      fs.readFileSync(path.join(packageDir, IMPORT_MARKER_FILENAME), "utf8")
+    );
     if (
-      marker
-      && marker.managedBy === "clawd"
-      && marker.kind === "codex-pet-import"
-      && marker.schemaVersion === 1
+      marker &&
+      marker.managedBy === "clawd" &&
+      marker.kind === "codex-pet-import" &&
+      marker.schemaVersion === 1
     ) {
       return marker;
     }
@@ -369,24 +432,32 @@ function extractCodexPetZip(buffer) {
   if (!Buffer.isBuffer(buffer)) throw new Error("zip package must be a buffer");
   if (buffer.length > MAX_ZIP_BYTES) throw new Error(`zip package exceeds ${MAX_ZIP_BYTES} bytes`);
   const entries = readZipEntries(buffer);
-  const petEntries = entries.filter((entry) => !entry.directory && path.posix.basename(entry.name) === "pet.json");
+  const petEntries = entries.filter(
+    (entry) => !entry.directory && path.posix.basename(entry.name) === "pet.json"
+  );
   const supportedPetEntries = petEntries.filter((entry) => {
     const parts = entry.name.split("/");
     return parts.length === 1 || parts.length === 2;
   });
   if (supportedPetEntries.length !== 1) {
-    throw new Error("zip package must contain exactly one pet.json at the root or inside one top-level folder");
+    throw new Error(
+      "zip package must contain exactly one pet.json at the root or inside one top-level folder"
+    );
   }
 
   const petEntry = supportedPetEntries[0];
-  const petPrefix = petEntry.name.includes("/") ? `${petEntry.name.slice(0, petEntry.name.lastIndexOf("/") + 1)}` : "";
+  const petPrefix = petEntry.name.includes("/")
+    ? `${petEntry.name.slice(0, petEntry.name.lastIndexOf("/") + 1)}`
+    : "";
   const petJsonBuffer = extractZipEntry(buffer, petEntry, MAX_PET_JSON_BYTES);
   const manifest = parsePetJsonBuffer(petJsonBuffer);
   const spritesheetPath = normalizePackageRelativePath(manifest.spritesheetPath, "spritesheetPath");
   manifest.spritesheetPath = spritesheetPath;
 
   const expectedSpritesheet = `${petPrefix}${spritesheetPath}`;
-  const spritesheetEntry = entries.find((entry) => !entry.directory && entry.name === expectedSpritesheet);
+  const spritesheetEntry = entries.find(
+    (entry) => !entry.directory && entry.name === expectedSpritesheet
+  );
   if (!spritesheetEntry) throw new Error(`zip package is missing spritesheet: ${spritesheetPath}`);
   const spritesheetBuffer = extractZipEntry(buffer, spritesheetEntry, MAX_SPRITESHEET_BYTES);
   return { manifest, spritesheetBuffer };
@@ -397,12 +468,14 @@ function readZipEntries(buffer) {
   const entryCount = buffer.readUInt16LE(eocdOffset + 10);
   const centralDirSize = buffer.readUInt32LE(eocdOffset + 12);
   const centralDirOffset = buffer.readUInt32LE(eocdOffset + 16);
-  if (centralDirOffset + centralDirSize > buffer.length) throw new Error("zip central directory is out of bounds");
+  if (centralDirOffset + centralDirSize > buffer.length)
+    throw new Error("zip central directory is out of bounds");
 
   const entries = [];
   let offset = centralDirOffset;
   for (let i = 0; i < entryCount; i += 1) {
-    if (buffer.readUInt32LE(offset) !== 0x02014b50) throw new Error("invalid zip central directory");
+    if (buffer.readUInt32LE(offset) !== 0x02014b50)
+      throw new Error("invalid zip central directory");
     const flags = buffer.readUInt16LE(offset + 8);
     const method = buffer.readUInt16LE(offset + 10);
     const compressedSize = buffer.readUInt32LE(offset + 20);
@@ -415,7 +488,11 @@ function readZipEntries(buffer) {
     const rawName = buffer.slice(nameStart, nameStart + nameLength);
     const name = normalizeZipEntryName(rawName.toString(flags & 0x0800 ? "utf8" : "utf8"));
     if (flags & 0x0001) throw new Error(`encrypted zip entries are not supported: ${name}`);
-    if (compressedSize === 0xffffffff || uncompressedSize === 0xffffffff || localHeaderOffset === 0xffffffff) {
+    if (
+      compressedSize === 0xffffffff ||
+      uncompressedSize === 0xffffffff ||
+      localHeaderOffset === 0xffffffff
+    ) {
       throw new Error("zip64 packages are not supported");
     }
     entries.push({
@@ -444,7 +521,8 @@ function extractZipEntry(buffer, entry, maxBytes) {
   if (offset + 30 > buffer.length || buffer.readUInt32LE(offset) !== 0x04034b50) {
     throw new Error(`invalid zip local header for ${entry.name}`);
   }
-  if (entry.uncompressedSize > maxBytes) throw new Error(`zip entry exceeds ${maxBytes} bytes: ${entry.name}`);
+  if (entry.uncompressedSize > maxBytes)
+    throw new Error(`zip entry exceeds ${maxBytes} bytes: ${entry.name}`);
   const nameLength = buffer.readUInt16LE(offset + 26);
   const extraLength = buffer.readUInt16LE(offset + 28);
   const dataStart = offset + 30 + nameLength + extraLength;
@@ -455,8 +533,10 @@ function extractZipEntry(buffer, entry, maxBytes) {
   if (entry.method === 0) output = compressed;
   else if (entry.method === 8) output = inflateRawZipEntry(compressed, maxBytes, entry.name);
   else throw new Error(`unsupported zip compression method ${entry.method} for ${entry.name}`);
-  if (output.length !== entry.uncompressedSize) throw new Error(`zip entry size mismatch: ${entry.name}`);
-  if (output.length > maxBytes) throw new Error(`zip entry exceeds ${maxBytes} bytes: ${entry.name}`);
+  if (output.length !== entry.uncompressedSize)
+    throw new Error(`zip entry size mismatch: ${entry.name}`);
+  if (output.length > maxBytes)
+    throw new Error(`zip entry exceeds ${maxBytes} bytes: ${entry.name}`);
   return output;
 }
 
@@ -472,14 +552,17 @@ function inflateRawZipEntry(compressed, maxBytes, entryName) {
 }
 
 function normalizeZipEntryName(name) {
-  const normalized = String(name || "").replace(/\\/g, "/").replace(/^\/+/, "");
+  const normalized = String(name || "")
+    .replace(/\\/g, "/")
+    .replace(/^\/+/, "");
   if (!normalized) throw new Error("zip entry has an empty name");
   if (/^[a-zA-Z]:\//.test(normalized)) throw new Error(`zip entry uses an absolute path: ${name}`);
   const parts = normalized.split("/");
   if (parts.some((part) => part === "" || part === "." || part === "..")) {
     if (normalized.endsWith("/") && parts[parts.length - 1] === "") {
       const dirParts = parts.slice(0, -1);
-      if (!dirParts.some((part) => part === "" || part === "." || part === "..")) return `${dirParts.join("/")}/`;
+      if (!dirParts.some((part) => part === "" || part === "." || part === ".."))
+        return `${dirParts.join("/")}/`;
     }
     throw new Error(`unsafe zip entry path: ${name}`);
   }
@@ -487,9 +570,11 @@ function normalizeZipEntryName(name) {
 }
 
 function normalizePackageRelativePath(value, fieldName) {
-  if (typeof value !== "string" || !value.trim()) throw new Error(`${fieldName} must be a non-empty string`);
+  if (typeof value !== "string" || !value.trim())
+    throw new Error(`${fieldName} must be a non-empty string`);
   const raw = value.trim().replace(/\\/g, "/");
-  if (raw.startsWith("/") || /^[a-zA-Z]:\//.test(raw)) throw new Error(`${fieldName} must be relative`);
+  if (raw.startsWith("/") || /^[a-zA-Z]:\//.test(raw))
+    throw new Error(`${fieldName} must be relative`);
   const normalized = path.posix.normalize(raw);
   if (!normalized || normalized === "." || normalized.startsWith("../") || normalized === "..") {
     throw new Error(`${fieldName} must stay inside the package directory`);
@@ -500,7 +585,8 @@ function normalizePackageRelativePath(value, fieldName) {
 function derivePackageDirName(manifest) {
   // Import package directories may preserve Unicode names. The adapter derives
   // separate ASCII-safe Clawd theme ids from the installed package metadata.
-  const candidate = sanitizePackageDirName(manifest.id) || sanitizePackageDirName(manifest.displayName);
+  const candidate =
+    sanitizePackageDirName(manifest.id) || sanitizePackageDirName(manifest.displayName);
   if (candidate) return candidate;
   const hash = crypto.createHash("sha1").update(JSON.stringify(manifest)).digest("hex").slice(0, 8);
   return `pet-${hash}`;
@@ -516,12 +602,6 @@ function sanitizePackageDirName(value) {
     .replace(/^-+|-+$/g, "")
     .slice(0, 80);
   return cleaned || "";
-}
-
-function isPathInsideDir(rootDir, targetPath) {
-  const root = path.resolve(rootDir);
-  const target = path.resolve(targetPath);
-  return target === root || target.startsWith(root + path.sep);
 }
 
 module.exports = {

@@ -29,6 +29,75 @@ const prevBadges = new Map();
 const pendingFolderSessions = new Set();
 let sessionActionFeedback = null;
 let sessionActionFeedbackTimer = null;
+let i18nRevision = 0;
+
+// Keyed DOM caches so unchanged rows, folded row, and pin button retain node
+// identity, hover state, and focus across snapshots.
+const renderedRows = new Map();
+let foldedRowEntry = null;
+let pinButtonEntry = null;
+
+function resetRenderedHudCache() {
+  renderedRows.clear();
+  foldedRowEntry = null;
+  pinButtonEntry = null;
+}
+
+function rowRenderSignature(session, now) {
+  const feedbackText = sessionFeedbackText(session.id, now);
+  return JSON.stringify([
+    i18nRevision,
+    i18nPayload && i18nPayload.lang ? i18nPayload.lang : "en",
+    snapshot.hudShowStateLabels !== false,
+    snapshot.hudShowElapsed !== false,
+    snapshot.hudShowStateElapsed === true,
+    snapshot.hudShowContextUsage !== false,
+    unreadSessions.has(session.id),
+    pendingFolderSessions.has(session.id),
+    feedbackText,
+    session.id,
+    session.state || "",
+    session.effectiveState || "",
+    session.badge || "",
+    session.activeSubagentCount || 0,
+    !!session.pendingAttention,
+    !!session.startupRecovered,
+    session.lastEvent && session.lastEvent.rawEvent ? session.lastEvent.rawEvent : "",
+    session.displayTitle || "",
+    session.sessionTitle || "",
+    session.codexProfileLabel || "",
+    session.displaySessionTag || "",
+    session.agentId || "",
+    session.sourceType || "",
+    session.sourceDisplayLabel || "",
+    session.sourceLabel || "",
+    session.iconUrl || "",
+    session.canFocus === true,
+    session.focusUnavailableReason || "",
+    session.cwd || "",
+    session.editor || "",
+    session.pid || 0,
+    !!session.isRemote,
+    session.claudeProfileLabel || "",
+    session.claudeConfigDir || "",
+    session.contextUsage
+      ? [
+          session.contextUsage.used ?? null,
+          session.contextUsage.limit ?? null,
+          session.contextUsage.percent ?? null,
+        ]
+      : null,
+    session.planProgress
+      ? [
+          session.planProgress.completed ?? null,
+          session.planProgress.total ?? null,
+          session.planProgress.percent ?? null,
+        ]
+      : null,
+    session.updatedAt ?? null,
+    session.stateEnteredAt ?? null,
+  ]);
+}
 
 const hudEl = document.getElementById("hud");
 
@@ -630,18 +699,22 @@ function createFoldedRow(count) {
   return row;
 }
 
-function createPinButton(pinned) {
-  const btn = document.createElement("button");
-  btn.type = "button";
+function applyPinButtonState(btn, pinned) {
   btn.className = pinned ? "pin-btn pinned" : "pin-btn";
-  btn.setAttribute("data-focus-key", "pin");
   btn.innerHTML = pinned ? PIN_SVG_FILLED : PIN_SVG_OUTLINE;
   const tipKey = pinned ? "sessionHudUnpinTooltip" : "sessionHudPinTooltip";
   btn.title = t(tipKey);
   btn.setAttribute("aria-label", t(tipKey));
+}
+
+function createPinButton(pinned) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.setAttribute("data-focus-key", "pin");
+  applyPinButtonState(btn, pinned);
   btn.addEventListener("click", (ev) => {
     ev.stopPropagation();
-    window.sessionHudAPI.setPinned(!pinned);
+    window.sessionHudAPI.setPinned(!(snapshot.hudPinned === true));
   });
   return btn;
 }
@@ -696,24 +769,97 @@ function render() {
     sessionActionFeedback = null;
   }
   updateUnread(sessions);
-  hudEl.replaceChildren();
   hudEl.classList.add("has-pin");
   // The HUD shows sessions only; account quota now lives in the pet-attached
   // quota ring window (quota-ring.html).
-  if (!sessions.length) return;
+  if (!sessions.length) {
+    resetRenderedHudCache();
+    hudEl.replaceChildren();
+    return;
+  }
 
   const now = Date.now();
   const { expanded, folded } = splitHudLayout(sessions);
+  const langKey = i18nPayload && i18nPayload.lang ? i18nPayload.lang : "en";
+  const desiredNodes = [];
+  const expandedIds = new Set();
 
   for (const session of expanded) {
-    hudEl.appendChild(createRowForSession(session, now));
-  }
-  if (folded.length > 0) {
-    hudEl.appendChild(createFoldedRow(folded.length));
+    expandedIds.add(session.id);
+    const sig = rowRenderSignature(session, now);
+    const existing = renderedRows.get(session.id);
+    if (existing && existing.sig === sig) {
+      desiredNodes.push(existing.node);
+    } else {
+      const nextNode = createRowForSession(session, now);
+      if (existing && existing.node.parentNode === hudEl) {
+        hudEl.replaceChild(nextNode, existing.node);
+      }
+      renderedRows.set(session.id, { node: nextNode, sig });
+      desiredNodes.push(nextNode);
+    }
   }
 
-  hudEl.appendChild(createPinButton(snapshot.hudPinned === true));
-  restoreHudFocus(savedFocus);
+  for (const [sessionId, entry] of renderedRows.entries()) {
+    if (!expandedIds.has(sessionId)) {
+      if (entry.node.parentNode === hudEl) hudEl.removeChild(entry.node);
+      renderedRows.delete(sessionId);
+    }
+  }
+
+  if (folded.length > 0) {
+    const foldedSig = `${i18nRevision}|${langKey}|${folded.length}`;
+    if (foldedRowEntry && foldedRowEntry.sig === foldedSig) {
+      desiredNodes.push(foldedRowEntry.node);
+    } else {
+      const nextFolded = createFoldedRow(folded.length);
+      if (foldedRowEntry && foldedRowEntry.node.parentNode === hudEl) {
+        hudEl.replaceChild(nextFolded, foldedRowEntry.node);
+      }
+      foldedRowEntry = { node: nextFolded, sig: foldedSig };
+      desiredNodes.push(nextFolded);
+    }
+  } else if (foldedRowEntry) {
+    if (foldedRowEntry.node.parentNode === hudEl) hudEl.removeChild(foldedRowEntry.node);
+    foldedRowEntry = null;
+  }
+
+  const pinned = snapshot.hudPinned === true;
+  const pinSig = `${i18nRevision}|${langKey}|${pinned}`;
+  if (pinButtonEntry && pinButtonEntry.sig === pinSig) {
+    desiredNodes.push(pinButtonEntry.node);
+  } else if (pinButtonEntry) {
+    applyPinButtonState(pinButtonEntry.node, pinned);
+    pinButtonEntry.sig = pinSig;
+    desiredNodes.push(pinButtonEntry.node);
+  } else {
+    const pinBtn = createPinButton(pinned);
+    pinButtonEntry = { node: pinBtn, sig: pinSig };
+    desiredNodes.push(pinBtn);
+  }
+
+  // Reconcile child order in place without tearing down unchanged nodes.
+  let cursor = hudEl.firstChild;
+  for (const node of desiredNodes) {
+    if (node === cursor) {
+      cursor = cursor.nextSibling;
+    } else {
+      hudEl.insertBefore(node, cursor);
+    }
+  }
+  while (cursor) {
+    const next = cursor.nextSibling;
+    hudEl.removeChild(cursor);
+    cursor = next;
+  }
+
+  const focusStillInside =
+    document.activeElement &&
+    typeof hudEl.contains === "function" &&
+    hudEl.contains(document.activeElement);
+  if (savedFocus && !focusStillInside) {
+    restoreHudFocus(savedFocus);
+  }
 }
 
 function updateElapsedLabels() {
@@ -772,6 +918,7 @@ function renderInitError(err) {
 
   panel.appendChild(msg);
   panel.appendChild(retryBtn);
+  resetRenderedHudCache();
   hudEl.replaceChildren(panel);
   announceHud(errorMessage, "assertive");
 }
@@ -781,6 +928,7 @@ async function init() {
     hudListenersBound = true;
     window.sessionHudAPI.onLangChange((payload) => {
       i18nPayload = payload || i18nPayload;
+      i18nRevision += 1;
       syncDocumentLang(i18nPayload && i18nPayload.lang);
       render();
     });
@@ -791,6 +939,7 @@ async function init() {
   }
 
   i18nPayload = (await window.sessionHudAPI.getI18n()) || i18nPayload;
+  i18nRevision += 1;
   syncDocumentLang(i18nPayload && i18nPayload.lang);
   render();
   if (!hudElapsedTimer) {
