@@ -1626,8 +1626,8 @@ function registerRemoteSshIpc(options = {}) {
       typeof payload === "object" &&
       payload.legacyMigrationConfirmed === true
     );
-    const profile = id ? findProfile(settingsController, id) : null;
-    if (!profile) return { status: "error", message: "profile not found" };
+    const initialProfile = id ? findProfile(settingsController, id) : null;
+    if (!initialProfile) return { status: "error", message: "profile not found" };
     if (destructiveProfileOperations.has(id)) {
       return coordinatorFailure({
         code: "transport_operation_busy",
@@ -1635,7 +1635,7 @@ function registerRemoteSshIpc(options = {}) {
         message: "Another destructive Remote SSH operation is already active for this profile",
       });
     }
-    if (profile.runtimeMode === "profile-isolated" && !enableProfileIsolation) {
+    if (initialProfile.runtimeMode === "profile-isolated" && !enableProfileIsolation) {
       return {
         status: "error",
         reason: "profile_isolation_validation_pending",
@@ -1645,9 +1645,9 @@ function registerRemoteSshIpc(options = {}) {
     }
     const verification = verifyLocalHookFiles({ hooksDir, isPackaged });
     if (!verification.ok) {
-      const message = redactTransportDiagnostic(verification.message, profile);
+      const message = redactTransportDiagnostic(verification.message, initialProfile);
       remoteSshRuntime.emit("progress", {
-        profileId: profile.id,
+        profileId: initialProfile.id,
         step: verification.step,
         status: "fail",
         message,
@@ -1664,7 +1664,7 @@ function registerRemoteSshIpc(options = {}) {
     destructiveProfileOperations.set(id, "deploy");
     try {
       return await withManagedTransport(
-        profile,
+        initialProfile,
         "deploy",
         {
           resume: "if-desired",

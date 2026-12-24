@@ -596,6 +596,7 @@ function sanitizePackageDirName(value) {
   if (typeof value !== "string") return "";
   const cleaned = value
     .trim()
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: strip ASCII control characters from package directory name
     .replace(/[<>:"/\\|?*\x00-\x1f]/g, "-")
     .replace(/\s+/g, "-")
     .replace(/^\.+$/, "")

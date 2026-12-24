@@ -28,6 +28,7 @@ const RESERVED_THEME_IDS = new Set([
 function sanitizeThemeDirName(value) {
   const cleaned = String(value || "")
     .trim()
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: strip ASCII control characters from theme directory name
     .replace(/[<>:"/\\|?*\x00-\x1f]/g, "-")
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-")
@@ -124,6 +125,7 @@ function assertNoReservedOfficialMarker(entries, prefix) {
     if (parts.some((part) => portableZipPathPart(part.split(":", 1)[0]) === reserved)) {
       throw new Error(`theme zip contains reserved official theme ownership marker: ${entry.name}`);
     }
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: reject ASCII control characters in zip entry path
     if (parts.some((part) => /[<>:"|?*\x00-\x1f]/u.test(part))) {
       throw new Error(`unsafe theme zip entry path: ${entry.name}`);
     }
@@ -142,6 +144,7 @@ function assertSafeRelativePath(pathModule, rootDir, relativePath) {
       (part) =>
         part === "." ||
         part === ".." ||
+        // biome-ignore lint/suspicious/noControlCharactersInRegex: reject ASCII control characters in zip entry path
         /[<>:"|?*\x00-\x1f]/u.test(part) ||
         isWindowsReservedPathPart(part)
     )
