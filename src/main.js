@@ -77,6 +77,7 @@ const {
   clampTextScale,
   scaleWidth,
   scaleHeight,
+  applyZoomToWindow,
   resolveTextScaleForKey,
   textScaleToUiPercent,
 } = require("./text-scale");
@@ -3765,12 +3766,10 @@ async function runLaunchClaudeSession(t, mode, cwd, sessionId) {
 
 function showResumeInput(t) {
   return new Promise((resolve) => {
-    // data: URL — outside the file:// zoom map, so the scale is baked into the
-    // window size and an inline body zoom instead.
     const resumeScale = getTextScaleForPetWindows();
     const inputWin = new BrowserWindow({
       width: scaleWidth(420, resumeScale),
-      height: scaleHeight(180, resumeScale),
+      height: scaleHeight(216, resumeScale),
       resizable: false,
       alwaysOnTop: true,
       frame: false,
@@ -3778,49 +3777,90 @@ function showResumeInput(t) {
       skipTaskbar: true,
       parent: win && !win.isDestroyed() ? win : undefined,
       modal: true,
-      webPreferences: { nodeIntegration: false, contextIsolation: true },
+      webPreferences: {
+        preload: path.join(__dirname, "preload-resume-session-dialog.js"),
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+      },
     });
     const title = t("resumeSessionTitle") || "Resume Session";
     const hint = t("resumeSessionHint") || "Enter Session ID";
     const confirmLabel = t("confirm") || "OK";
     const cancelLabel = t("dismiss") || "Cancel";
-    const html = `<!DOCTYPE html><html lang="${normalizeHtmlLang(lang)}"><head><style>
-      *{margin:0;padding:0;box-sizing:border-box}
-      body{zoom:${resumeScale};font-family:system-ui,-apple-system,sans-serif;background:#1e1e2e;color:#cdd6f4;display:flex;flex-direction:column;height:calc(100vh / ${resumeScale});padding:16px;border-radius:12px;overflow:hidden}
-      .title{font-size:14px;font-weight:600;margin-bottom:12px}
-      input{width:100%;padding:8px 12px;border:1px solid #45475a;border-radius:6px;background:#313244;color:#cdd6f4;font-size:13px;outline:none}
-      input:focus{border-color:#89b4fa}
-      input::placeholder{color:#6c7086}
-      .btns{display:flex;gap:8px;margin-top:14px;justify-content:flex-end}
-      button{padding:6px 16px;border:none;border-radius:6px;font-size:12px;cursor:pointer}
-      .ok{background:#89b4fa;color:#1e1e2e;font-weight:600}
-      .cancel{background:#45475a;color:#cdd6f4}
-    </style></head><body>
-      <div class="title">${title}</div>
-      <input id="sid" type="text" placeholder="${hint}" autofocus />
-      <div class="btns">
-        <button class="cancel" onclick="result(null)">${cancelLabel}</button>
-        <button class="ok" onclick="result(document.getElementById('sid').value)">${confirmLabel}</button>
-      </div>
-      <script>
-        function result(v){window._resolve(v)}
-        document.getElementById('sid').addEventListener('keydown',e=>{
-          if(e.key==='Enter')result(document.getElementById('sid').value);
-          if(e.key==='Escape')result(null);
-        });
-      </script>
-    </body></html>`;
-    inputWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
-    inputWin.webContents.on("did-finish-load", () => {
-      inputWin.webContents.executeJavaScript(
-        "new Promise(r=>{window._resolve=r})"
-      ).then((val) => {
-        const sessionId = typeof val === "string" ? val.trim() : "";
-        resolve(sessionId || null);
-        try { inputWin.close(); } catch {}
-      });
+    const state = {
+      lang: normalizeHtmlLang(lang),
+      title,
+      label: hint,
+      placeholder: hint,
+      confirmLabel,
+      cancelLabel,
+    };
+
+    let settled = false;
+    let pageLoaded = false;
+    let rendererReady = false;
+    let stateSent = false;
+
+    const cleanup = () => {
+      ipcMain.removeListener("resume-session-dialog:ready", handleReady);
+      ipcMain.removeListener("resume-session-dialog:result", handleResult);
+    };
+
+    const finish = (value, shouldClose) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(value);
+      if (shouldClose && !inputWin.isDestroyed()) {
+        try {
+          inputWin.close();
+        } catch {}
+      }
+    };
+
+    const sendStateIfReady = () => {
+      if (settled || stateSent || !pageLoaded || !rendererReady || inputWin.isDestroyed()) return;
+      stateSent = true;
+      try {
+        inputWin.webContents.send("resume-session-dialog:state", state);
+      } catch {
+        finish(null, true);
+      }
+    };
+
+    const handleReady = (event) => {
+      if (inputWin.isDestroyed() || event.sender !== inputWin.webContents) return;
+      rendererReady = true;
+      sendStateIfReady();
+    };
+
+    const handleResult = (event, value) => {
+      if (inputWin.isDestroyed() || event.sender !== inputWin.webContents) return;
+      const sessionId = typeof value === "string" ? value.trim() : "";
+      finish(sessionId || null, true);
+    };
+
+    ipcMain.on("resume-session-dialog:ready", handleReady);
+    ipcMain.on("resume-session-dialog:result", handleResult);
+
+    inputWin.webContents.once("did-finish-load", () => {
+      if (settled || inputWin.isDestroyed()) return;
+      applyZoomToWindow(inputWin, resumeScale);
+      pageLoaded = true;
+      sendStateIfReady();
     });
-    inputWin.on("closed", () => resolve(null));
+    inputWin.webContents.once("did-fail-load", (_event, _code, _desc, _url, isMainFrame) => {
+      if (isMainFrame === false) return;
+      finish(null, true);
+    });
+    inputWin.webContents.once("render-process-gone", () => finish(null, true));
+    inputWin.on("closed", () => finish(null, false));
+
+    const loadPromise = inputWin.loadFile(path.join(__dirname, "resume-session-dialog.html"));
+    if (loadPromise && typeof loadPromise.catch === "function") {
+      loadPromise.catch(() => finish(null, true));
+    }
   });
 }
 
