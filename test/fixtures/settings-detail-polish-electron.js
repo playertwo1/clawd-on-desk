@@ -203,6 +203,8 @@ async function installPageApi(win) {
             hasSvg: !!svg,
             svgViewBox: svg ? svg.getAttribute("viewBox") : null,
             title: toggle.getAttribute("title"),
+            ariaControls: toggle.getAttribute("aria-controls"),
+            ariaExpanded: toggle.getAttribute("aria-expanded"),
             ariaDescribedBy: toggle.getAttribute("aria-describedby"),
             ariaLabel: toggle.getAttribute("aria-label"),
             fontSize: getComputedStyle(toggle).fontSize,
@@ -929,8 +931,18 @@ function assertToggleContract(description) {
   );
   assert.ok(description.title == null, `native OS tooltip must not be used; ${detail}`);
   assert.ok(
+    description.ariaControls,
+    `description stays programmatically associated via aria-controls; ${detail}`
+  );
+  assert.equal(
+    description.ariaExpanded,
+    "false",
+    `collapsed disclosure starts with aria-expanded="false"; ${detail}`
+  );
+  assert.equal(
     description.ariaDescribedBy,
-    `description stays programmatically associated; ${detail}`
+    null,
+    `collapsed disclosure omits aria-describedby until expanded; ${detail}`
   );
   assert.equal(description.fontSize, "0px", `raw text node does not take layout space; ${detail}`);
 }
