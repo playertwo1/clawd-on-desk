@@ -169,6 +169,9 @@ function markMacTextInputBubble(bub, needsTextInput) {
 
 function buildPermissionBubbleCodexDisplayFields(permEntry) {
   return {
+    // Provenance for the renderer: lets the bubble relabel Codex MCP tool calls
+    // (issue #445) and render remote Codex fallback notices.
+    isCodex: permEntry.isCodex || false,
     displayToolName: permEntry.displayToolName || null,
     displayToolInput: permEntry.displayToolInput || null,
     displayHost: permEntry.host || null,
