@@ -53,7 +53,7 @@ As quatro fatias foram implementadas juntas, porque compartilham o mesmo `theme.
 
 - SVGs aprovados em `assets/svg/` e ligados em `themes/clawd/theme.json`; as animações atuais continuam no sorteio.
 - Cenas de disparo único cabem nos tempos atuais: conclusão 4 s, erro 5 s, reação 3,5 s.
-- Área de clique conferida nas cenas largas; os acessórios (chapéu e cigarro) ficam ocultos nas cenas novas.
+- Área de clique conferida nas cenas largas; o chapéu acompanha o corpo nas 15 cenas e o cigarro em 12. Ele fica oculto no cabo de guerra, no fogo e no fim de expediente, onde a corda, a caneca e a maleta ocupam o mesmo lugar.
 - Tingimento, espelhamento na borda e modo de baixo consumo conferidos.
 - Prévia GIF e linha em `docs/guides/state-mapping.md` (e na versão zh-CN).
 - `npm test`, `npm run audit:assets` e conferência visual no Electron/Windows.

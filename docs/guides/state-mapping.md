@@ -47,7 +47,7 @@ Clawd also has a conditional Outlaw idle easter egg: while both the Western cowb
 
 ### Clawd "dev moments"
 
-The Clawd theme draws these at random alongside the stock animation of the same state. Head and mouth accessories are hidden while they play.
+The Clawd theme draws these at random alongside the stock animation of the same state. Head accessories follow Clawd in all of them. The mouth accessory is hidden only in the tug of war, fire and clock-out scenes, where a prop takes its place.
 
 | When | State | Animation | Clawd |
 |---|---|---|---|

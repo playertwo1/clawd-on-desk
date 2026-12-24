@@ -561,49 +561,64 @@
           "visibility": "hidden"
         },
         "clawd-dev-treadmill.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 7.5, "baseY": 6.5, "width": 16 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 7.5, "baseY": 6.5, "width": 16 } }
         },
         "clawd-dev-checklist.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 7.5, "baseY": 6.5, "width": 16 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 7.5, "baseY": 6.5, "width": 16 } }
         },
         "clawd-dev-tug.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": -6.5, "baseY": 8.2, "width": 12.8 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 7.5, "baseY": 6.5, "width": 16 } }
         },
         "clawd-dev-duck.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 7.5, "baseY": 6.5, "width": 16 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 7.5, "baseY": 6.5, "width": 16 } }
         },
         "clawd-dev-subagents.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 7.5, "baseY": 6.5, "width": 16 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 7.5, "baseY": 6.5, "width": 16 } }
         },
         "clawd-dev-confetti.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 7.5, "baseY": 6.5, "width": 16 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 7.5, "baseY": 6.5, "width": 16 } }
         },
         "clawd-dev-rocket.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 7.5, "baseY": 6.5, "width": 16 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 7.5, "baseY": 6.5, "width": 16 } }
         },
         "clawd-dev-fire.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 7.5, "baseY": 6.5, "width": 16 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 7.5, "baseY": 6.5, "width": 16 } }
         },
         "clawd-dev-press.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 7.5, "baseY": 6.5, "width": 16 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 7.5, "baseY": 6.5, "width": 16 } }
         },
         "clawd-dev-fishing.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 7.5, "baseY": 6.5, "width": 16 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 7.5, "baseY": 6.5, "width": 16 } }
         },
         "clawd-dev-umbrella.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 7.5, "baseY": 6.5, "width": 16 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 7.5, "baseY": 6.5, "width": 16 } }
         },
         "clawd-dev-plant.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 7.5, "baseY": 6.5, "width": 16 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 7.5, "baseY": 6.5, "width": 16 } }
         },
         "clawd-dev-clockout.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 7.5, "baseY": 6.5, "width": 16 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 7.5, "baseY": 6.5, "width": 16 } }
         },
         "clawd-dev-headless.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 7.5, "baseY": 6.5, "width": 16 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 7.5, "baseY": 6.5, "width": 16 } }
         },
         "clawd-dev-box.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 7.5, "baseY": 6.5, "width": 16 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 7.5, "baseY": 6.5, "width": 16 } }
         },
         "clawd-sleeping.svg": {
           "staticFrame": {
@@ -682,6 +697,28 @@
         }
       },
       "itemOverrides": {
+        "party-hat": {
+          "files": {
+            "clawd-dev-press.svg": {
+              "staticFrame": { "cx": 7.5, "baseY": 6.5, "width": 16 },
+              "followTarget": {
+                "id": "tall-hat-anchor",
+                "frame": { "cx": 7.5, "baseY": 6.5, "width": 16 }
+              }
+            }
+          }
+        },
+        "wizard-hat": {
+          "files": {
+            "clawd-dev-press.svg": {
+              "staticFrame": { "cx": 7.5, "baseY": 6.5, "width": 16 },
+              "followTarget": {
+                "id": "tall-hat-anchor",
+                "frame": { "cx": 7.5, "baseY": 6.5, "width": 16 }
+              }
+            }
+          }
+        },
         "western-cowboy-hat": {
           "files": {
             "clawd-collapse-sleep.svg": {
@@ -1071,49 +1108,61 @@
           "visibility": "hidden"
         },
         "clawd-dev-treadmill.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 14, "baseY": 13, "width": 5 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 14, "baseY": 13, "width": 5 } }
         },
         "clawd-dev-checklist.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 14, "baseY": 13, "width": 5 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 14, "baseY": 13, "width": 5 } }
         },
         "clawd-dev-tug.svg": {
           "visibility": "hidden"
         },
         "clawd-dev-duck.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 14, "baseY": 13, "width": 5 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 14, "baseY": 13, "width": 5 } }
         },
         "clawd-dev-subagents.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 14, "baseY": 13, "width": 5 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 14, "baseY": 13, "width": 5 } }
         },
         "clawd-dev-confetti.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 14, "baseY": 13, "width": 5 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 14, "baseY": 13, "width": 5 } }
         },
         "clawd-dev-rocket.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 14, "baseY": 13, "width": 5 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 14, "baseY": 13, "width": 5 } }
         },
         "clawd-dev-fire.svg": {
           "visibility": "hidden"
         },
         "clawd-dev-press.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 14, "baseY": 13, "width": 5 },
+          "followTarget": { "id": "mouth-anchor", "frame": { "cx": 14, "baseY": 13, "width": 5 } }
         },
         "clawd-dev-fishing.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 14, "baseY": 13, "width": 5 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 14, "baseY": 13, "width": 5 } }
         },
         "clawd-dev-umbrella.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 14, "baseY": 13, "width": 5 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 14, "baseY": 13, "width": 5 } }
         },
         "clawd-dev-plant.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 14, "baseY": 13, "width": 5 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 14, "baseY": 13, "width": 5 } }
         },
         "clawd-dev-clockout.svg": {
           "visibility": "hidden"
         },
         "clawd-dev-headless.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 14, "baseY": 11, "width": 5 },
+          "followTarget": { "id": "accessory-anchor", "frame": { "cx": 14, "baseY": 11, "width": 5 } }
         },
         "clawd-dev-box.svg": {
-          "visibility": "hidden"
+          "staticFrame": { "cx": 14, "baseY": 13, "width": 5 },
+          "followTarget": { "id": "mouth-anchor", "frame": { "cx": 14, "baseY": 13, "width": 5 } }
         },
         "clawd-sleeping.svg": {
           "visibility": "hidden"

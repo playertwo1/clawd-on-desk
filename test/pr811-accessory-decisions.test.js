@@ -30,6 +30,18 @@ const VISIBLE_MOUTH_FILES = Object.freeze([
   "clawd-react-annoyed.svg",
   "clawd-react-double.svg",
   "clawd-react-double-jump.svg",
+  "clawd-dev-treadmill.svg",
+  "clawd-dev-checklist.svg",
+  "clawd-dev-duck.svg",
+  "clawd-dev-subagents.svg",
+  "clawd-dev-confetti.svg",
+  "clawd-dev-rocket.svg",
+  "clawd-dev-press.svg",
+  "clawd-dev-fishing.svg",
+  "clawd-dev-umbrella.svg",
+  "clawd-dev-plant.svg",
+  "clawd-dev-headless.svg",
+  "clawd-dev-box.svg",
 ]);
 
 const HIDDEN_MOUTH_FILES = Object.freeze([
@@ -53,21 +65,9 @@ const HIDDEN_MOUTH_FILES = Object.freeze([
   "clawd-mini-typing.svg",
   "clawd-mini-enter-sleep.svg",
   "clawd-mini-sleep.svg",
-  "clawd-dev-treadmill.svg",
-  "clawd-dev-checklist.svg",
   "clawd-dev-tug.svg",
-  "clawd-dev-duck.svg",
-  "clawd-dev-subagents.svg",
-  "clawd-dev-confetti.svg",
-  "clawd-dev-rocket.svg",
   "clawd-dev-fire.svg",
-  "clawd-dev-press.svg",
-  "clawd-dev-fishing.svg",
-  "clawd-dev-umbrella.svg",
-  "clawd-dev-plant.svg",
   "clawd-dev-clockout.svg",
-  "clawd-dev-headless.svg",
-  "clawd-dev-box.svg",
 ]);
 
 const OPTIONAL_LIBRARY_FILES = Object.freeze([
@@ -214,6 +214,23 @@ test("head pose policy keeps headphones hatless and limits western-hat-only over
     "clawd-working-building.svg",
   ]) {
     assert.deepStrictEqual(western[file], { visibility: "hidden" }, file);
+  }
+});
+
+test("hats follow Clawd through every dev-moment scene", () => {
+  const theme = themeLoader.loadTheme("clawd", { strict: true });
+  const { files, itemOverrides } = theme.customization.accessories;
+  const scenes = Object.keys(files).filter((file) => file.startsWith("clawd-dev-"));
+  assert.strictEqual(scenes.length, 15);
+
+  const targets = scenes.map((file) => [file, files[file].followTarget.id]);
+  for (const id of ["party-hat", "wizard-hat"]) {
+    const descriptor = itemOverrides[id].files["clawd-dev-press.svg"];
+    targets.push(["clawd-dev-press.svg", descriptor.followTarget.id]);
+  }
+  for (const [file, id] of targets) {
+    const svg = fs.readFileSync(path.join(ROOT, "assets", "svg", file), "utf8");
+    assert.strictEqual(svg.split(`id="${id}"`).length, 2, `${file} needs one #${id}`);
   }
 });
 
