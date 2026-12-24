@@ -40,10 +40,7 @@ const LOW_CONFIDENCE = "low";
 // with Antigravity and settings.json is a shared hook registry, so neither an
 // arbitrary child nor a settings key is product proof. Credential/token files
 // and read-only extension directories are deliberately excluded.
-const GEMINI_PRODUCT_ARTIFACT_FILES = Object.freeze([
-  "installation_id",
-  "projects.json",
-]);
+const GEMINI_PRODUCT_ARTIFACT_FILES = Object.freeze(["installation_id", "projects.json"]);
 
 // Product-owned artifacts for the hook-config agents whose settings file is
 // also the registry Clawd writes into (#958 ruled the file alone out as
@@ -189,7 +186,13 @@ function pathForHome(homeDir, ...parts) {
 }
 
 function uniqueStrings(values) {
-  return [...new Set(values.filter((value) => typeof value === "string" && value.trim()).map((value) => value.trim()))];
+  return [
+    ...new Set(
+      values
+        .filter((value) => typeof value === "string" && value.trim())
+        .map((value) => value.trim())
+    ),
+  ];
 }
 
 function finalizeAgentPaths(descriptor, paths, options) {
@@ -202,12 +205,14 @@ function finalizeAgentPaths(descriptor, paths, options) {
 
 function resolveOpenClawPaths(options) {
   const env = options.env || process.env;
-  const stateDir = typeof env.OPENCLAW_STATE_DIR === "string" && env.OPENCLAW_STATE_DIR.trim()
-    ? env.OPENCLAW_STATE_DIR
-    : pathForHome(options.homeDir, ".openclaw");
-  const configPath = typeof env.OPENCLAW_CONFIG_PATH === "string" && env.OPENCLAW_CONFIG_PATH.trim()
-    ? env.OPENCLAW_CONFIG_PATH
-    : path.join(stateDir, "openclaw.json");
+  const stateDir =
+    typeof env.OPENCLAW_STATE_DIR === "string" && env.OPENCLAW_STATE_DIR.trim()
+      ? env.OPENCLAW_STATE_DIR
+      : pathForHome(options.homeDir, ".openclaw");
+  const configPath =
+    typeof env.OPENCLAW_CONFIG_PATH === "string" && env.OPENCLAW_CONFIG_PATH.trim()
+      ? env.OPENCLAW_CONFIG_PATH
+      : path.join(stateDir, "openclaw.json");
   return { stateDir, configPath };
 }
 
@@ -215,7 +220,9 @@ function hermesCommandPaths(hermesHome, platform, env = {}) {
   if (platform === "win32") {
     const paths = [path.join(hermesHome, "hermes-agent", "venv", "Scripts", "hermes.exe")];
     if (typeof env.LOCALAPPDATA === "string" && env.LOCALAPPDATA.trim()) {
-      paths.push(path.join(env.LOCALAPPDATA, "hermes", "hermes-agent", "venv", "Scripts", "hermes.exe"));
+      paths.push(
+        path.join(env.LOCALAPPDATA, "hermes", "hermes-agent", "venv", "Scripts", "hermes.exe")
+      );
     }
     return paths;
   }
@@ -229,58 +236,81 @@ function resolveAgentPaths(descriptor, options) {
 
   if (descriptor.agentId === "qoder") {
     const configTargets = qoder.resolveQoderConfigTargets({ homeDir, env, platform });
-    const primary = configTargets.find((target) => dirExists(options.fs || fs, target.parentDir)) || configTargets[0];
+    const primary =
+      configTargets.find((target) => dirExists(options.fs || fs, target.parentDir)) ||
+      configTargets[0];
     return finalizeAgentPaths(descriptor, { ...primary, configTargets }, options);
   }
 
   if (descriptor.agentId === "copilot-cli") {
     const parentDir = copilot.resolveCopilotHome({ homeDir, env });
-    return finalizeAgentPaths(descriptor, {
-      parentDir,
-      configPath: copilot.resolveCopilotHooksPath({ homeDir, env }),
-      settingsPath: copilot.resolveCopilotSettingsPath({ homeDir, env }),
-    }, options);
+    return finalizeAgentPaths(
+      descriptor,
+      {
+        parentDir,
+        configPath: copilot.resolveCopilotHooksPath({ homeDir, env }),
+        settingsPath: copilot.resolveCopilotSettingsPath({ homeDir, env }),
+      },
+      options
+    );
   }
 
   if (descriptor.agentId === "openclaw") {
     const { stateDir, configPath } = resolveOpenClawPaths({ homeDir, env });
-    return finalizeAgentPaths(descriptor, {
-      parentDir: stateDir,
-      stateDir,
-      configPath,
-    }, options);
+    return finalizeAgentPaths(
+      descriptor,
+      {
+        parentDir: stateDir,
+        stateDir,
+        configPath,
+      },
+      options
+    );
   }
 
   if (descriptor.agentId === "hermes") {
     const hermesHome = hermes.resolveHermesHome({ homeDir, env, platform });
-    return finalizeAgentPaths(descriptor, {
-      parentDir: hermesHome,
-      hermesHome,
-      configPath: path.join(hermesHome, "plugins", hermes.PLUGIN_ID),
-      configFilePath: path.join(hermesHome, "config.yaml"),
-      commandPaths: hermesCommandPaths(hermesHome, platform, env),
-    }, options);
+    return finalizeAgentPaths(
+      descriptor,
+      {
+        parentDir: hermesHome,
+        hermesHome,
+        configPath: path.join(hermesHome, "plugins", hermes.PLUGIN_ID),
+        configFilePath: path.join(hermesHome, "config.yaml"),
+        commandPaths: hermesCommandPaths(hermesHome, platform, env),
+      },
+      options
+    );
   }
 
   if (descriptor.agentId === "deepseek-harness") {
-    const dshHome = typeof env.DSH_HOME === "string" && env.DSH_HOME.trim()
-      ? path.resolve(env.DSH_HOME.trim())
-      : path.join(homeDir, ".dsh");
-    return finalizeAgentPaths(descriptor, {
-      parentDir: dshHome,
-      configPath: dsh.resolveDshProfileDir(dshHome),
-      commandPaths: dsh.dshCommandPathsSync({ fs: options.fs, env, platform }),
-    }, options);
+    const dshHome =
+      typeof env.DSH_HOME === "string" && env.DSH_HOME.trim()
+        ? path.resolve(env.DSH_HOME.trim())
+        : path.join(homeDir, ".dsh");
+    return finalizeAgentPaths(
+      descriptor,
+      {
+        parentDir: dshHome,
+        configPath: dsh.resolveDshProfileDir(dshHome),
+        commandPaths: dsh.dshCommandPathsSync({ fs: options.fs, env, platform }),
+      },
+      options
+    );
   }
 
   if (descriptor.agentId === "grok-build") {
     // Dynamic GROK_HOME path + structured ownership both come from the shared
     // inspector so Doctor, the installation detector, and the installer agree.
     const inspected = grok.inspectGrokHookFile({ fs: options.fs, env, homeDir });
-    return finalizeAgentPaths(descriptor, {
-      parentDir: inspected.grokHome,
-      configPath: inspected.configPath,
-    }, options);
+    return finalizeAgentPaths(
+      descriptor,
+      {
+        parentDir: inspected.grokHome,
+        configPath: inspected.configPath,
+      },
+      options
+    );
   }
 
   if (descriptor.agentId === "reasonix") {
@@ -290,18 +320,24 @@ function resolveAgentPaths(descriptor, options) {
       userHomeDir: homeDir,
     });
     const primary = configTargets[0];
-    return finalizeAgentPaths(descriptor, {
-      parentDir: primary ? primary.parentDir : "",
-      configPath: primary ? primary.configPath : "",
-      configTargets,
-    }, options);
+    return finalizeAgentPaths(
+      descriptor,
+      {
+        parentDir: primary ? primary.parentDir : "",
+        configPath: primary ? primary.configPath : "",
+        configTargets,
+      },
+      options
+    );
   }
 
   const parentDir = rebaseHomePath(descriptor.parentDir, homeDir);
   const configPath = rebaseHomePath(descriptor.configPath, homeDir);
   const paths = { parentDir, configPath };
-  if (descriptor.settingsPath) paths.settingsPath = rebaseHomePath(descriptor.settingsPath, homeDir);
-  if (descriptor.configFilePath) paths.configFilePath = rebaseHomePath(descriptor.configFilePath, homeDir);
+  if (descriptor.settingsPath)
+    paths.settingsPath = rebaseHomePath(descriptor.settingsPath, homeDir);
+  if (descriptor.configFilePath)
+    paths.configFilePath = rebaseHomePath(descriptor.configFilePath, homeDir);
   if (Array.isArray(descriptor.configTargets)) {
     paths.configTargets = descriptor.configTargets.map((target) => ({
       ...target,
@@ -315,10 +351,12 @@ function resolveAgentPaths(descriptor, options) {
 function customDiscoveryPathsForAgent(options, agentId) {
   const fromOption = options.customDiscoveryPaths && options.customDiscoveryPaths[agentId];
   const agents = options.snapshot && options.snapshot.agents;
-  const fromPrefs = agentId === "custom"
-    ? options.snapshot && options.snapshot.customToolDiscoveryPaths
-    : agents && agents[agentId] && agents[agentId].customDiscoveryPaths;
-  const legacyCustom = agentId === "custom" && agents && agents.custom && agents.custom.customDiscoveryPaths;
+  const fromPrefs =
+    agentId === "custom"
+      ? options.snapshot && options.snapshot.customToolDiscoveryPaths
+      : agents && agents[agentId] && agents[agentId].customDiscoveryPaths;
+  const legacyCustom =
+    agentId === "custom" && agents && agents.custom && agents.custom.customDiscoveryPaths;
   return normalizePathList([
     ...normalizePathList(fromOption),
     ...normalizePathList(fromPrefs),
@@ -334,7 +372,9 @@ function notFound(detail = "No local installation signal found") {
   return installationResult(false, LOW_CONFIDENCE, "not-found", detail);
 }
 
-function insufficient(detail = "Local files exist, but no accepted product installation signal was found") {
+function insufficient(
+  detail = "Local files exist, but no accepted product installation signal was found"
+) {
   return installationResult(null, LOW_CONFIDENCE, "insufficient-evidence", detail);
 }
 
@@ -344,7 +384,7 @@ function hasClawdMarkerText(text, marker) {
 
   let parsed;
   try {
-    parsed = JSON.parse(text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text);
+    parsed = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
   } catch {
     return false;
   }
@@ -372,7 +412,7 @@ function parseExactJsonObject(fsImpl, configPath) {
   const raw = readText(fsImpl, configPath);
   if (raw === null) return { pathInfo, raw: null, parsed: null, status: "unreadable" };
   try {
-    const parsed = JSON.parse(raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw);
+    const parsed = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
     if (!isObject(parsed)) return { pathInfo, raw, parsed: null, status: "invalid-shape" };
     return { pathInfo, raw, parsed, status: "parsed" };
   } catch {
@@ -382,10 +422,15 @@ function parseExactJsonObject(fsImpl, configPath) {
 
 function hookTreeHasForeignEntry(value, isOwnedHook) {
   if (!value || typeof value !== "object") return false;
-  if (Array.isArray(value)) return value.some((entry) => hookTreeHasForeignEntry(entry, isOwnedHook));
+  if (Array.isArray(value))
+    return value.some((entry) => hookTreeHasForeignEntry(entry, isOwnedHook));
   const owned = isOwnedHook(value);
-  if (!owned
-    && (typeof value.command === "string" || typeof value.url === "string" || typeof value.type === "string")) {
+  if (
+    !owned &&
+    (typeof value.command === "string" ||
+      typeof value.url === "string" ||
+      typeof value.type === "string")
+  ) {
     return true;
   }
   // Ownership subtracts this hook leaf, not the whole object. Keep traversing
@@ -437,21 +482,32 @@ function detectOwnedHookConfigInstallation(descriptor, paths, options) {
   }
 
   const classified = parseExactJsonObject(fsImpl, paths.configPath);
-  if (classified.status === "parsed"
-    && hookConfigHasProductContent(descriptor.agentId, classified.parsed, descriptor.marker)) {
-    return installationResult(true, "high", "config-file", `${paths.configPath} contains product configuration`);
+  if (
+    classified.status === "parsed" &&
+    hookConfigHasProductContent(descriptor.agentId, classified.parsed, descriptor.marker)
+  ) {
+    return installationResult(
+      true,
+      "high",
+      "config-file",
+      `${paths.configPath} contains product configuration`
+    );
   }
 
   // Second evidence path (#1203 follow-up to the #958 review): auth stores and
   // runtime data that only the product itself creates. An empty or Clawd-only
   // settings file no longer hides a genuinely used product, while a folder
   // that only appeared because some tool created it empty stays insufficient.
-  for (const [artifact, expectedKind] of Object.entries(HOOK_CONFIG_AGENT_PRODUCT_ARTIFACTS[descriptor.agentId] || {})) {
+  for (const [artifact, expectedKind] of Object.entries(
+    HOOK_CONFIG_AGENT_PRODUCT_ARTIFACTS[descriptor.agentId] || {}
+  )) {
     const artifactPath = path.join(paths.parentDir, artifact);
     const artifactInfo = lstatPath(fsImpl, artifactPath);
-    if (artifactInfo.kind === "symlink"
-      || artifactInfo.kind === expectedKind
-      || (expectedKind === null && (artifactInfo.kind === "dir" || artifactInfo.kind === "file"))) {
+    if (
+      artifactInfo.kind === "symlink" ||
+      artifactInfo.kind === expectedKind ||
+      (expectedKind === null && (artifactInfo.kind === "dir" || artifactInfo.kind === "file"))
+    ) {
       return installationResult(
         true,
         "high",
@@ -460,7 +516,9 @@ function detectOwnedHookConfigInstallation(descriptor, paths, options) {
       );
     }
   }
-  return insufficient(`${paths.parentDir} exists without accepted ${descriptor.agentName} product evidence`);
+  return insufficient(
+    `${paths.parentDir} exists without accepted ${descriptor.agentName} product evidence`
+  );
 }
 
 function openClawConfigHasProductContent(parsed) {
@@ -469,7 +527,8 @@ function openClawConfigHasProductContent(parsed) {
   if (Object.keys(parsed.plugins).some((key) => key !== "entries" && key !== "load")) return true;
 
   const entries = parsed.plugins.entries;
-  if (isObject(entries) && Object.keys(entries).some((key) => key !== openclaw.PLUGIN_ID)) return true;
+  if (isObject(entries) && Object.keys(entries).some((key) => key !== openclaw.PLUGIN_ID))
+    return true;
 
   const load = parsed.plugins.load;
   if (isObject(load) && Object.keys(load).some((key) => key !== "paths")) return true;
@@ -483,22 +542,32 @@ function openClawConfigHasProductContent(parsed) {
 function detectOpenClawInstallation(paths, options) {
   const fsImpl = options.fs;
   const env = options.env || {};
-  const hasExplicitConfig = typeof env.OPENCLAW_CONFIG_PATH === "string" && !!env.OPENCLAW_CONFIG_PATH.trim();
+  const hasExplicitConfig =
+    typeof env.OPENCLAW_CONFIG_PATH === "string" && !!env.OPENCLAW_CONFIG_PATH.trim();
   const stateInfo = lstatPath(fsImpl, paths.stateDir);
 
   // A default config below a symlinked state root is not exact local evidence.
   // An explicit config is terminal and is classified independently.
   if (!hasExplicitConfig && stateInfo.kind === "symlink") {
-    return insufficient(`${paths.stateDir} is a symbolic link and was not followed for product detection`);
+    return insufficient(
+      `${paths.stateDir} is a symbolic link and was not followed for product detection`
+    );
   }
 
   const classified = parseExactJsonObject(fsImpl, paths.configPath);
   if (classified.status === "parsed" && openClawConfigHasProductContent(classified.parsed)) {
-    return installationResult(true, "high", "config-file", `${paths.configPath} contains OpenClaw configuration`);
+    return installationResult(
+      true,
+      "high",
+      "config-file",
+      `${paths.configPath} contains OpenClaw configuration`
+    );
   }
 
   if (classified.status === "missing" && stateInfo.kind === "missing") return notFound();
-  return insufficient(`${paths.stateDir} or ${paths.configPath} exists without accepted OpenClaw product evidence`);
+  return insufficient(
+    `${paths.stateDir} or ${paths.configPath} exists without accepted OpenClaw product evidence`
+  );
 }
 
 function detectGeminiInstallation(_descriptor, paths, options) {
@@ -559,7 +628,8 @@ function detectInstallation(descriptor, paths, options) {
     case "gemini-cli":
       return detectGeminiInstallation(descriptor, paths, options);
     case "antigravity-cli":
-      if (dirExists(fsImpl, paths.parentDir)) return installationResult(true, "medium", "parent-dir", `${paths.parentDir} exists`);
+      if (dirExists(fsImpl, paths.parentDir))
+        return installationResult(true, "medium", "parent-dir", `${paths.parentDir} exists`);
       return notFound();
     case "kimi-cli": {
       // #563: two valid generations — ~/.kimi-code (Kimi Code) and ~/.kimi
@@ -570,20 +640,26 @@ function detectInstallation(descriptor, paths, options) {
           return installationResult(true, "high", "parent-dir", `${target.parentDir} exists`);
         }
       }
-      if (dirExists(fsImpl, paths.parentDir)) return installationResult(true, "high", "parent-dir", `${paths.parentDir} exists`);
+      if (dirExists(fsImpl, paths.parentDir))
+        return installationResult(true, "high", "parent-dir", `${paths.parentDir} exists`);
       return notFound();
     }
     case "workbuddy":
       for (const target of paths.configTargets || []) {
         const isLegacy = target.label === "legacy";
-        if ((!isLegacy && dirExists(fsImpl, target.parentDir)) || (isLegacy && fileExists(fsImpl, target.configPath))) {
+        if (
+          (!isLegacy && dirExists(fsImpl, target.parentDir)) ||
+          (isLegacy && fileExists(fsImpl, target.configPath))
+        ) {
           return installationResult(true, "high", "parent-dir", `${target.parentDir} exists`);
         }
       }
-      if (dirExists(fsImpl, paths.parentDir)) return installationResult(true, "high", "parent-dir", `${paths.parentDir} exists`);
+      if (dirExists(fsImpl, paths.parentDir))
+        return installationResult(true, "high", "parent-dir", `${paths.parentDir} exists`);
       return notFound();
     case "grok-build":
-      if (dirExists(fsImpl, paths.parentDir)) return installationResult(true, "high", "parent-dir", `${paths.parentDir} exists`);
+      if (dirExists(fsImpl, paths.parentDir))
+        return installationResult(true, "high", "parent-dir", `${paths.parentDir} exists`);
       return notFound();
     case "copilot-cli":
     case "cursor-agent":
@@ -595,16 +671,21 @@ function detectInstallation(descriptor, paths, options) {
     case "traecode":
     case "qwenwork":
     case "minimax":
-      if (dirExists(fsImpl, paths.parentDir)) return installationResult(true, "high", "parent-dir", `${paths.parentDir} exists`);
+      if (dirExists(fsImpl, paths.parentDir))
+        return installationResult(true, "high", "parent-dir", `${paths.parentDir} exists`);
       return notFound();
     case "zcode":
     case "codebuddy":
       return detectOwnedHookConfigInstallation(descriptor, paths, options);
     case "qoder": {
-      const results = paths.configTargets.map((target) => detectOwnedHookConfigInstallation(descriptor, target, options));
-      return results.find((result) => result.detectedInstalled === true)
-        || results.find((result) => result.detectedInstalled === null)
-        || results[0];
+      const results = paths.configTargets.map((target) =>
+        detectOwnedHookConfigInstallation(descriptor, target, options)
+      );
+      return (
+        results.find((result) => result.detectedInstalled === true) ||
+        results.find((result) => result.detectedInstalled === null) ||
+        results[0]
+      );
     }
     case "reasonix":
       for (const target of paths.configTargets || []) {
@@ -616,21 +697,29 @@ function detectInstallation(descriptor, paths, options) {
     case "kiro-desktop": {
       const homeDir = options.homeDir || os.homedir();
       if ((options.platform || process.platform) === "darwin") {
-        const applications = ["/Applications/Kiro.app", path.join(homeDir, "Applications", "Kiro.app")];
-        const application = applications.find(filename => dirExists(fsImpl, filename));
-        if (application) return installationResult(true, "high", "desktop-app", `${application} exists`);
+        const applications = [
+          "/Applications/Kiro.app",
+          path.join(homeDir, "Applications", "Kiro.app"),
+        ];
+        const application = applications.find((filename) => dirExists(fsImpl, filename));
+        if (application)
+          return installationResult(true, "high", "desktop-app", `${application} exists`);
       }
       const sessionsDir = path.join(homeDir, ".kiro", "sessions");
-      if (dirExists(fsImpl, sessionsDir)) return installationResult(true, "medium", "sessions-dir", `${sessionsDir} exists`);
+      if (dirExists(fsImpl, sessionsDir))
+        return installationResult(true, "medium", "sessions-dir", `${sessionsDir} exists`);
       return notFound();
     }
     case "kiro-cli":
-      if (dirExists(fsImpl, paths.parentDir)) return installationResult(true, "high", "parent-dir", `${paths.parentDir} exists`);
-      if (dirExists(fsImpl, paths.configPath)) return installationResult(true, "medium", "config-dir", `${paths.configPath} exists`);
+      if (dirExists(fsImpl, paths.parentDir))
+        return installationResult(true, "high", "parent-dir", `${paths.parentDir} exists`);
+      if (dirExists(fsImpl, paths.configPath))
+        return installationResult(true, "medium", "config-dir", `${paths.configPath} exists`);
       return notFound();
     case "pi":
     case "omp":
-      if (dirExists(fsImpl, paths.parentDir)) return installationResult(true, "high", "parent-dir", `${paths.parentDir} exists`);
+      if (dirExists(fsImpl, paths.parentDir))
+        return installationResult(true, "high", "parent-dir", `${paths.parentDir} exists`);
       return notFound();
     case "openclaw":
       return detectOpenClawInstallation(paths, options);
@@ -645,18 +734,24 @@ function detectInstallation(descriptor, paths, options) {
       // A desktop-only user has no ~/.dsh and no global CLI; the app bundle is
       // the only signal. Static discovery reads the cache on Windows.
       if (dshDesktopDiscoveryForAgent(options).status === "found") {
-        return installationResult(true, "high", "desktop-app", "DeepSeek Harness desktop app found");
+        return installationResult(
+          true,
+          "high",
+          "desktop-app",
+          "DeepSeek Harness desktop app found"
+        );
       }
       if (dirExists(fsImpl, paths.parentDir)) {
         const home = paths.parentDir;
-        const isDshHome = ["profiles", "sessions", "storages"].some((name) => (
+        const isDshHome = ["profiles", "sessions", "storages"].some((name) =>
           dirExists(fsImpl, path.join(home, name))
-        ));
+        );
         if (isDshHome) return installationResult(true, "high", "parent-dir", `${home} exists`);
       }
       return notFound();
     default:
-      if (dirExists(fsImpl, paths.parentDir)) return installationResult(true, "medium", "parent-dir", `${paths.parentDir} exists`);
+      if (dirExists(fsImpl, paths.parentDir))
+        return installationResult(true, "medium", "parent-dir", `${paths.parentDir} exists`);
       return notFound();
   }
 }
@@ -679,16 +774,26 @@ function detectCustomDiscoveryPath(paths, options) {
 function detectCustomTools(options = {}) {
   const fsImpl = options.fs || fs;
   const paths = customDiscoveryPathsForAgent({ ...options, fs: fsImpl }, "custom");
-  const addedIds = new Set(((options.snapshot && options.snapshot.customApplications) || []).map((entry) => entry && entry.id));
+  const addedIds = new Set(
+    ((options.snapshot && options.snapshot.customApplications) || []).map(
+      (entry) => entry && entry.id
+    )
+  );
   return paths.map((candidate) => {
     const kind = statPath(fsImpl, candidate);
-    const application = kind ? identifyCustomApplication(candidate, { ...options, fs: fsImpl }) : null;
+    const application = kind
+      ? identifyCustomApplication(candidate, { ...options, fs: fsImpl })
+      : null;
     return {
       path: candidate,
       detectedInstalled: !!kind,
-      confidence: application ? "high" : (kind ? "low" : LOW_CONFIDENCE),
-      reason: application ? "application-recognized" : (kind ? "no-application" : "not-found"),
-      detail: application ? `Recognized ${application.name}` : (kind ? "No launchable application was recognized" : "Path was not found"),
+      confidence: application ? "high" : kind ? "low" : LOW_CONFIDENCE,
+      reason: application ? "application-recognized" : kind ? "no-application" : "not-found",
+      detail: application
+        ? `Recognized ${application.name}`
+        : kind
+          ? "No launchable application was recognized"
+          : "Path was not found",
       kind: kind || null,
       application: application ? { ...application, added: addedIds.has(application.id) } : null,
     };
@@ -701,35 +806,50 @@ function detectCustomAgents(options = {}) {
   const applications = Array.isArray(options.snapshot && options.snapshot.customApplications)
     ? options.snapshot.customApplications
     : [];
-  return applications.map((application) => {
-    const agentId = application && typeof application.id === "string" ? application.id : "";
-    const executablePath = application && typeof application.executablePath === "string"
-      ? application.executablePath
-      : "";
-    const kind = executablePath ? statPath(fsImpl, executablePath) : null;
-    let launchable = false;
-    if (kind === "file") {
-      try { launchable = isLaunchable(executablePath, fsImpl.statSync(executablePath), platform, path, fsImpl); } catch {}
-    }
-    const reason = launchable
-      ? "registered-executable"
-      : (kind === "file" ? "not-executable" : (kind ? "not-file" : "not-found"));
-    const detail = launchable
-      ? `Registered executable exists: ${executablePath} (${kind})`
-      : reason === "not-executable"
-        ? `Registered executable is not launchable: ${executablePath}`
-        : reason === "not-file"
-          ? `Registered executable path is not a regular file: ${executablePath} (${kind})`
-          : `Registered executable was not found: ${executablePath}`;
-    return {
-      agentId,
-      executablePath,
-      detectedInstalled: launchable,
-      confidence: launchable ? "high" : LOW_CONFIDENCE,
-      reason,
-      detail,
-    };
-  }).filter((entry) => entry.agentId && entry.executablePath);
+  return applications
+    .map((application) => {
+      const agentId = application && typeof application.id === "string" ? application.id : "";
+      const executablePath =
+        application && typeof application.executablePath === "string"
+          ? application.executablePath
+          : "";
+      const kind = executablePath ? statPath(fsImpl, executablePath) : null;
+      let launchable = false;
+      if (kind === "file") {
+        try {
+          launchable = isLaunchable(
+            executablePath,
+            fsImpl.statSync(executablePath),
+            platform,
+            path,
+            fsImpl
+          );
+        } catch {}
+      }
+      const reason = launchable
+        ? "registered-executable"
+        : kind === "file"
+          ? "not-executable"
+          : kind
+            ? "not-file"
+            : "not-found";
+      const detail = launchable
+        ? `Registered executable exists: ${executablePath} (${kind})`
+        : reason === "not-executable"
+          ? `Registered executable is not launchable: ${executablePath}`
+          : reason === "not-file"
+            ? `Registered executable path is not a regular file: ${executablePath} (${kind})`
+            : `Registered executable was not found: ${executablePath}`;
+      return {
+        agentId,
+        executablePath,
+        detectedInstalled: launchable,
+        confidence: launchable ? "high" : LOW_CONFIDENCE,
+        reason,
+        detail,
+      };
+    })
+    .filter((entry) => entry.agentId && entry.executablePath);
 }
 
 function markerInDirectoryFiles(fsImpl, dirPath, marker, options = {}) {
@@ -774,7 +894,9 @@ function detectClawdIntegration(descriptor, paths, options) {
     // desktopProfileDir is always present; desktopPluginDir only once verified.
     const desktopPaths = {
       ...(desktopHealth.profileDir ? { desktopProfileDir: desktopHealth.profileDir } : {}),
-      ...(desktopHealthy && desktopHealth.resolved ? { desktopPluginDir: desktopHealth.resolved.packageDir } : {}),
+      ...(desktopHealthy && desktopHealth.resolved
+        ? { desktopPluginDir: desktopHealth.resolved.packageDir }
+        : {}),
     };
     if (webHealthy || desktopHealthy) {
       const pluginHealth = webHealthy ? webHealth : desktopHealth;
@@ -792,7 +914,8 @@ function detectClawdIntegration(descriptor, paths, options) {
     // Neither side is healthy: report web's status, unless web has no Clawd
     // state at all while desktop still does (then desktop's status says more).
     const webHasState = webHealth.status !== "absent" && webHealth.status !== "profile-missing";
-    const desktopHasState = desktopHealth.status !== "absent" && desktopHealth.status !== "profile-missing";
+    const desktopHasState =
+      desktopHealth.status !== "absent" && desktopHealth.status !== "profile-missing";
     const chosen = !webHasState && desktopHasState ? desktopHealth : webHealth;
     return {
       detected: false,
@@ -805,15 +928,33 @@ function detectClawdIntegration(descriptor, paths, options) {
     const label = descriptor.agentId === "omp" ? "OMP" : "Pi";
     const markerPath = path.join(paths.configPath, descriptor.markerFile || ".clawd-managed.json");
     return fileExists(fsImpl, markerPath)
-      ? { detected: true, reason: "marker-file", detail: `${markerPath} exists`, paths: { markerPath } }
-      : { detected: false, reason: "not-found", detail: `No Clawd-managed ${label} extension marker found` };
+      ? {
+          detected: true,
+          reason: "marker-file",
+          detail: `${markerPath} exists`,
+          paths: { markerPath },
+        }
+      : {
+          detected: false,
+          reason: "not-found",
+          detail: `No Clawd-managed ${label} extension marker found`,
+        };
   }
   if (descriptor.agentId === "hermes") {
     const files = Array.isArray(descriptor.managedFiles) ? descriptor.managedFiles : [];
     const found = files.some((file) => fileExists(fsImpl, path.join(paths.configPath, file)));
     return found
-      ? { detected: true, reason: "managed-files", detail: `${paths.configPath} contains Clawd plugin files`, paths: { pluginDir: paths.configPath } }
-      : { detected: false, reason: "not-found", detail: "No Clawd-managed Hermes plugin files found" };
+      ? {
+          detected: true,
+          reason: "managed-files",
+          detail: `${paths.configPath} contains Clawd plugin files`,
+          paths: { pluginDir: paths.configPath },
+        }
+      : {
+          detected: false,
+          reason: "not-found",
+          detail: "No Clawd-managed Hermes plugin files found",
+        };
   }
   if (descriptor.configMode === "grok-hooks") {
     const inspected = grok.inspectGrokHookFile({
@@ -844,7 +985,12 @@ function detectClawdIntegration(descriptor, paths, options) {
   }
   if (descriptor.configMode === "dir") {
     return markerInDirectoryFiles(fsImpl, paths.configPath, descriptor.marker)
-      ? { detected: true, reason: "marker-found", detail: `${paths.configPath} contains ${descriptor.marker}`, paths: { configPath: paths.configPath } }
+      ? {
+          detected: true,
+          reason: "marker-found",
+          detail: `${paths.configPath} contains ${descriptor.marker}`,
+          paths: { configPath: paths.configPath },
+        }
       : { detected: false, reason: "not-found", detail: `No ${descriptor.marker} marker found` };
   }
   // Multi-generation agents (#563: kimi legacy + kimi-code) may carry the
@@ -914,13 +1060,18 @@ let _wslRefreshGeneration = 0;
 let _wslRefreshCommitted = 0;
 
 function detectAgentInstallations(options = {}) {
-  const descriptors = Array.isArray(options.descriptors) ? options.descriptors : getAgentDescriptors();
+  const descriptors = Array.isArray(options.descriptors)
+    ? options.descriptors
+    : getAgentDescriptors();
   const skippedAgentIds = [];
   const agents = [];
   const skipDefaultIntegrations = options.skipDefaultIntegrations !== false;
   for (const descriptor of descriptors) {
     if (!descriptor || typeof descriptor.agentId !== "string") continue;
-    if (skipDefaultIntegrations && DEFAULT_AUTO_SYNC_CREATED_PARENT_DIR_AGENT_IDS.has(descriptor.agentId)) {
+    if (
+      skipDefaultIntegrations &&
+      DEFAULT_AUTO_SYNC_CREATED_PARENT_DIR_AGENT_IDS.has(descriptor.agentId)
+    ) {
       skippedAgentIds.push(descriptor.agentId);
       continue;
     }
@@ -957,39 +1108,101 @@ function detectAgentInstallations(options = {}) {
 // instead of one per (distro × agent).
 const HERMES_WSL_HOME_SENTINEL = "CLAWD_HERMES_HOME_V1=";
 
-function quoteWslPath(value) {
-  return `'${String(value).replace(/'/g, "'\\''")}'`;
-}
-
 function parseHermesWslHome(stdout) {
   const lines = (typeof stdout === "string" ? stdout : "")
     .split(/\r?\n/)
     .filter((line) => line.startsWith(HERMES_WSL_HOME_SENTINEL));
   if (lines.length !== 1) return null;
   const value = lines[0].slice(HERMES_WSL_HOME_SENTINEL.length);
-  if (!value.startsWith("/") || value.includes("\0") || value.includes("\r") || value.includes("\n") || value.includes("\\")) {
+  if (
+    !value.startsWith("/") ||
+    value.includes("\0") ||
+    value.includes("\r") ||
+    value.includes("\n") ||
+    value.includes("\\")
+  ) {
     return null;
   }
   if (path.posix.normalize(value) !== value) return null;
   return value;
 }
 
-async function resolveHermesWslHome(distro, wslHome, execInWsl, options = {}) {
-  // wsl.exe may add an outer shell around the requested login bash. Escape
-  // both dollars so HERMES_HOME/HOME are resolved by that login shell, after
-  // the user's profile has run, rather than by the outer launcher shell.
-  const command = "printf '" + HERMES_WSL_HOME_SENTINEL
-    + "%s\\n' \"\\${HERMES_HOME:-\\$HOME/.hermes}\"";
-  const result = await execInWsl(
-    distro,
-    command,
-    { ...options, shell: "bash", shellFlags: ["-l", "-i", "-c"], timeout: 15000 }
+const WSL_HOME_SENTINEL = "CLAWD_WSL_HOME_V1=";
+const WSL_DISTRO_SCAN_CONCURRENCY = 4;
+
+function parseWslHomeSentinel(stdout) {
+  if (typeof stdout !== "string" || !stdout) return null;
+  let found = null;
+  for (const line of stdout.split(/\r?\n/)) {
+    if (!line.startsWith(WSL_HOME_SENTINEL)) continue;
+    if (found !== null) return null; // duplicate sentinel is ambiguous
+    found = line.slice(WSL_HOME_SENTINEL.length).trim();
+  }
+  if (
+    !found ||
+    !found.startsWith("/") ||
+    found.includes("\0") ||
+    found.includes("\r") ||
+    found.includes("\n")
+  ) {
+    return null;
+  }
+  return found;
+}
+
+function extractHomeRelativePosixSuffix(value, winHome) {
+  if (typeof value !== "string" || !value) return null;
+  const currentHome = path.resolve(winHome || os.homedir());
+  const resolved = path.resolve(value);
+  if (resolved === currentHome) return { kind: "home", rel: "" };
+  if (resolved.startsWith(`${currentHome}${path.sep}`)) {
+    const rel = path.relative(currentHome, resolved).split(path.sep).join("/");
+    return { kind: "home", rel };
+  }
+  return { kind: "literal", value };
+}
+
+function buildWslDistroProbeScript(checks, supportsHermes) {
+  const lines = [`CLAWD_HOME="\${HOME%/}"`, `printf '${WSL_HOME_SENTINEL}%s\\n' "$CLAWD_HOME"`];
+  if (supportsHermes) {
+    // Resolve HERMES_HOME inside a guarded interactive login bash subshell with
+    // a 15-second timeout so user profiles run without letting profile noise or
+    // failure abort the outer probe or corrupt markers.
+    const innerCmd = `printf '${HERMES_WSL_HOME_SENTINEL}%s\\n' "\\\${HERMES_HOME:-\\\$HOME/.hermes}"`;
+    lines.push(
+      `CLAWD_HERMES_RAW=$( (command -v timeout >/dev/null 2>&1 && timeout 15 bash -l -i -c "${innerCmd}" || bash -l -i -c "${innerCmd}") 2>/dev/null | grep -m1 '^${HERMES_WSL_HOME_SENTINEL}' || true )`,
+      `if [ -n "$CLAWD_HERMES_RAW" ]; then printf '%s\\n' "$CLAWD_HERMES_RAW"; CLAWD_HERMES_HOME="\${CLAWD_HERMES_RAW#${HERMES_WSL_HOME_SENTINEL}}"; else CLAWD_HERMES_HOME="\${CLAWD_HOME}/.hermes"; fi`
+    );
+  }
+  for (let i = 0; i < checks.length; i++) {
+    const check = checks[i];
+    if (check.isHermes) {
+      lines.push(`test -d "$CLAWD_HERMES_HOME" && echo "OK ${i}" || echo "NO ${i}"`);
+    } else if (check.pathSpec.kind === "home") {
+      const suffix = check.pathSpec.rel ? `/${check.pathSpec.rel}` : "";
+      const escapedSuffix = suffix.replace(/'/g, "'\\''");
+      lines.push(`test -d "\${CLAWD_HOME}"'${escapedSuffix}' && echo "OK ${i}" || echo "NO ${i}"`);
+    } else {
+      const escaped = check.pathSpec.value.replace(/'/g, "'\\''");
+      lines.push(`test -d '${escaped}' && echo "OK ${i}" || echo "NO ${i}"`);
+    }
+  }
+  for (let i = 0; i < checks.length; i++) {
+    const check = checks[i];
+    if (check.integrationEvidence !== "hermes-plugin-files") continue;
+    lines.push(
+      `CLAWD_HERMES_TRIM="\${CLAWD_HERMES_HOME%/}"; if { test -f "$CLAWD_HERMES_TRIM/plugins/clawd-on-desk/plugin.yaml" || ` +
+        `test -f "$CLAWD_HERMES_TRIM/plugins/clawd-on-desk/__init__.py" || ` +
+        `find "$CLAWD_HERMES_TRIM/profiles" -mindepth 4 -maxdepth 4 -type f ` +
+        `\\( -path '*/plugins/clawd-on-desk/plugin.yaml' -o -path '*/plugins/clawd-on-desk/__init__.py' \\) ` +
+        `-print -quit 2>/dev/null | grep -q .; }; then echo "INTFILE ${i} 1"; else echo "INTFILE ${i} 0"; fi`
+    );
+  }
+  lines.push(
+    `test -f "\${CLAWD_HOME}/.claude/hooks/clawd-hook.js" && echo "DEPFILE 1" || echo "DEPFILE 0"`,
+    `grep -q clawd-hook.js "\${CLAWD_HOME}/.claude/settings.json" 2>/dev/null && echo "DEPREG 1" || echo "DEPREG 0"`
   );
-  const resolved = result && result.code === 0 ? parseHermesWslHome(result.stdout) : null;
-  return {
-    path: resolved || `${wslHome.replace(/\/+$/, "")}/.hermes`,
-    customHomeUnknown: !resolved,
-  };
+  return lines.join("; ");
 }
 
 async function refreshWslDetection(options = {}) {
@@ -1001,9 +1214,11 @@ async function refreshWslDetection(options = {}) {
   const generation = ++_wslRefreshGeneration;
 
   try {
-    const { getWslDistributions, getWslHomeDir, execInWsl, rebaseHomePathPosix } = require("./wsl-utils");
+    const { getWslDistributions, execInWsl, rebaseHomePathPosix } = require("./wsl-utils");
     const { getAgentInstallScriptName } = require("./wsl-deploy");
-    const descriptors = Array.isArray(options.descriptors) ? options.descriptors : getAgentDescriptors();
+    const descriptors = Array.isArray(options.descriptors)
+      ? options.descriptors
+      : getAgentDescriptors();
 
     const homeDir = options.homeDir || os.homedir();
     const skipDefaultIntegrations = options.skipDefaultIntegrations !== false;
@@ -1013,114 +1228,95 @@ async function refreshWslDetection(options = {}) {
     if (distros === null) {
       throw new Error("WSL distro enumeration failed (wsl.exe error or timeout)");
     }
-    const wslAgents = [];
 
     // Preserve a distro's previous entries when this scan cannot produce
     // trustworthy results for it — a stopped distro or a mid-batch timeout
     // must not demote previously detected agents to "not found".
-    const keepPreviousEntries = (distroName) => {
-      wslAgents.push(..._cachedWslAgents.filter((e) => e && e.distro === distroName));
-    };
+    const previousEntriesForDistro = (distroName) =>
+      _cachedWslAgents.filter((e) => e && e.distro === distroName);
 
-    for (const distro of distros) {
-      const wslHome = await getWslHomeDir(distro.name, options);
-      if (!wslHome) {
-        keepPreviousEntries(distro.name);
+    // Precompute descriptor checks once in Node before spawning wsl.exe.
+    const supportsHermes = descriptors.some(
+      (descriptor) =>
+        descriptor &&
+        descriptor.agentId === "hermes" &&
+        (!skipDefaultIntegrations ||
+          !DEFAULT_AUTO_SYNC_CREATED_PARENT_DIR_AGENT_IDS.has("hermes")) &&
+        getAgentInstallScriptName("hermes")
+    );
+    const checks = [];
+    for (const descriptor of descriptors) {
+      if (!descriptor || typeof descriptor.agentId !== "string") continue;
+      if (
+        skipDefaultIntegrations &&
+        DEFAULT_AUTO_SYNC_CREATED_PARENT_DIR_AGENT_IDS.has(descriptor.agentId)
+      )
         continue;
-      }
-
-      const supportsHermes = descriptors.some((descriptor) =>
-        descriptor
-        && descriptor.agentId === "hermes"
-        && (!skipDefaultIntegrations || !DEFAULT_AUTO_SYNC_CREATED_PARENT_DIR_AGENT_IDS.has("hermes"))
-        && getAgentInstallScriptName("hermes")
-      );
-      const hermesWslHome = supportsHermes
-        ? await resolveHermesWslHome(distro.name, wslHome, execInWsl, options)
-        : null;
-
-      // Collect all directories to check for this distro. Only agents that
-      // WSL deploy actually supports get entries — the UI renders a Pair
-      // button per entry, and a guaranteed-to-fail Pair is worse than none.
-      const checks = [];
-      for (const descriptor of descriptors) {
-        if (!descriptor || typeof descriptor.agentId !== "string") continue;
-        if (skipDefaultIntegrations && DEFAULT_AUTO_SYNC_CREATED_PARENT_DIR_AGENT_IDS.has(descriptor.agentId)) continue;
-        if (!getAgentInstallScriptName(descriptor.agentId)) continue;
-        // Hermes' descriptor was resolved in the Windows process and can point
-        // at LOCALAPPDATA or a host-only HERMES_HOME. Never rebase that value
-        // into WSL; resolve the distro's own environment above.
-        const wslParentDir = descriptor.agentId === "hermes" && hermesWslHome
-          ? hermesWslHome.path
-          : rebaseHomePathPosix(descriptor.parentDir, wslHome, homeDir);
-        if (!wslParentDir) continue;
-        checks.push({
-          descriptor,
-          wslParentDir,
-          integrationEvidence: descriptor.agentId === "hermes" ? "hermes-plugin-files" : null,
-          customHomeUnknown: descriptor.agentId === "hermes" && hermesWslHome
-            ? hermesWslHome.customHomeUnknown
-            : false,
-        });
-      }
-
-      if (checks.length === 0) continue;
-
-      // Batch all dir-exists checks into a single wsl.exe spawn.
-      // Each line emits "OK N" or "NO N" for the Nth check; two trailing
-      // DEPFILE/DEPREG lines report the distro's Clawd hook deployment
-      // state (see below).
-      const batchLines = checks.map((c, i) => {
-        const escaped = c.wslParentDir.replace(/'/g, "'\\''");
-        return `test -d '${escaped}' && echo "OK ${i}" || echo "NO ${i}"`;
+      if (!getAgentInstallScriptName(descriptor.agentId)) continue;
+      const isHermes = descriptor.agentId === "hermes" && supportsHermes;
+      const pathSpec = isHermes
+        ? null
+        : extractHomeRelativePosixSuffix(descriptor.parentDir, homeDir);
+      if (!isHermes && !pathSpec) continue;
+      checks.push({
+        descriptor,
+        isHermes,
+        pathSpec,
+        integrationEvidence: descriptor.agentId === "hermes" ? "hermes-plugin-files" : null,
       });
-      for (let i = 0; i < checks.length; i++) {
-        const check = checks[i];
-        if (check.integrationEvidence !== "hermes-plugin-files") continue;
-        const primaryPlugin = `${check.wslParentDir.replace(/\/+$/, "")}/plugins/clawd-on-desk`;
-        const profilesDir = `${check.wslParentDir.replace(/\/+$/, "")}/profiles`;
-        batchLines.push(
-          `if { test -f ${quoteWslPath(`${primaryPlugin}/plugin.yaml`)} || `
-          + `test -f ${quoteWslPath(`${primaryPlugin}/__init__.py`)} || `
-          + `find ${quoteWslPath(profilesDir)} -mindepth 4 -maxdepth 4 -type f `
-          + `\\( -path '*/plugins/clawd-on-desk/plugin.yaml' -o -path '*/plugins/clawd-on-desk/__init__.py' \\) `
-          + `-print -quit 2>/dev/null | grep -q .; }; then echo "INTFILE ${i} 1"; else echo "INTFILE ${i} 0"; fi`
+    }
+
+    const probeScript =
+      checks.length > 0 ? buildWslDistroProbeScript(checks, supportsHermes) : null;
+
+    const probeDistro = async (distro) => {
+      if (!probeScript) return [];
+
+      let batchResult;
+      try {
+        batchResult = await execInWsl(
+          distro.name,
+          probeScript,
+          { timeout: 30000 } // fixed 30s — test -d is sub-ms, only distro boot/hang justifies a timeout
         );
+      } catch (err) {
+        console.warn(
+          "Clawd: WSL batch dir check failed in",
+          distro.name,
+          "—",
+          err && err.message ? err.message : err
+        );
+        return previousEntriesForDistro(distro.name);
       }
-      // Two independent deployment signals, because they answer different
-      // UI questions:
-      //   DEPFILE — hook files exist in the distro. Pairing ANY agent copies
-      //     them, and Unpair keeps them (shared dir). Drives the Unpair
-      //     button: there is something to clean up.
-      //   DEPREG — ~/.claude/settings.json references clawd-hook.js, i.e.
-      //     the claude-code registration is active. File-only checks give
-      //     false positives after a claude-code Unpair (uninstall clears
-      //     settings.json but keeps shared files). Together with DEPFILE it
-      //     drives the "hooks deployed" badge.
-      // Note DEPREG is claude-code truth only — other agents register in
-      // their own config files (e.g. ~/.codex/hooks.json). Per-agent pairing
-      // truth is a known follow-up; the badge must not gate the Unpair
-      // button, or distros paired with only a non-claude agent lose their
-      // unpair entry point.
-      const deployedFile = `${wslHome.replace(/\/$/, "")}/.claude/hooks/clawd-hook.js`;
-      const deployedFileEscaped = deployedFile.replace(/'/g, "'\\''");
-      const settingsPathEscaped = `${wslHome.replace(/\/$/, "")}/.claude/settings.json`.replace(/'/g, "'\\''");
-      batchLines.push(`test -f '${deployedFileEscaped}' && echo "DEPFILE 1" || echo "DEPFILE 0"`);
-      batchLines.push(`grep -q clawd-hook.js '${settingsPathEscaped}' 2>/dev/null && echo "DEPREG 1" || echo "DEPREG 0"`);
-      const batchResult = await execInWsl(
-        distro.name,
-        batchLines.join("; "),
-        { timeout: 30000 }  // fixed 30s — test -d is sub-ms, only distro boot/hang justifies a timeout
-      );
 
       // A failed or timed-out batch has no trustworthy per-agent results;
       // keep whatever the previous scan knew about this distro.
       if (!batchResult || batchResult.error || batchResult.code !== 0) {
-        console.warn("Clawd: WSL batch dir check failed in", distro.name, "—",
-          (batchResult && (batchResult.error ? batchResult.error.message : `exit ${batchResult.code}`)) || "no result");
-        keepPreviousEntries(distro.name);
-        continue;
+        console.warn(
+          "Clawd: WSL batch dir check failed in",
+          distro.name,
+          "—",
+          (batchResult &&
+            (batchResult.error ? batchResult.error.message : `exit ${batchResult.code}`)) ||
+            "no result"
+        );
+        return previousEntriesForDistro(distro.name);
       }
+
+      const stdout = (batchResult && batchResult.stdout) || "";
+      const wslHome = parseWslHomeSentinel(stdout);
+      if (!wslHome) {
+        console.warn("Clawd: WSL home sentinel was missing or invalid in", distro.name);
+        return previousEntriesForDistro(distro.name);
+      }
+
+      const parsedHermesHome = supportsHermes ? parseHermesWslHome(stdout) : null;
+      const hermesWslHome = supportsHermes
+        ? {
+            path: parsedHermesHome || `${wslHome.replace(/\/+$/, "")}/.hermes`,
+            customHomeUnknown: !parsedHermesHome,
+          }
+        : null;
 
       // Parse every expected marker strictly. Truncated, duplicate, or
       // conflicting output is not a trustworthy negative result.
@@ -1129,7 +1325,6 @@ async function refreshWslDetection(options = {}) {
       let hooksFilesPresent = null;
       let hooksRegistered = null;
       let markerError = false;
-      const stdout = (batchResult && batchResult.stdout) || "";
       for (const line of stdout.split("\n")) {
         const trimmed = line.trim();
         let match = trimmed.match(/^(OK|NO) (\d+)$/);
@@ -1157,19 +1352,30 @@ async function refreshWslDetection(options = {}) {
         }
       }
 
-      if (dirStates.size !== checks.length || hooksFilesPresent === null || hooksRegistered === null) markerError = true;
+      if (
+        dirStates.size !== checks.length ||
+        hooksFilesPresent === null ||
+        hooksRegistered === null
+      )
+        markerError = true;
       for (let i = 0; i < checks.length; i++) {
         if (!dirStates.has(i)) markerError = true;
         if (checks[i].integrationEvidence && !integrationStates.has(i)) markerError = true;
       }
       if (markerError) {
         console.warn("Clawd: WSL batch marker output was incomplete or ambiguous in", distro.name);
-        keepPreviousEntries(distro.name);
-        continue;
+        return previousEntriesForDistro(distro.name);
       }
 
+      const entries = [];
       for (let i = 0; i < checks.length; i++) {
-        const { descriptor, wslParentDir, integrationEvidence, customHomeUnknown } = checks[i];
+        const { descriptor, isHermes, integrationEvidence } = checks[i];
+        const wslParentDir =
+          isHermes && hermesWslHome
+            ? hermesWslHome.path
+            : rebaseHomePathPosix(descriptor.parentDir, wslHome, homeDir);
+        const customHomeUnknown =
+          isHermes && hermesWslHome ? hermesWslHome.customHomeUnknown : false;
         const hasParentDir = dirStates.get(i) === true;
         const entry = {
           agentId: descriptor.agentId,
@@ -1190,8 +1396,26 @@ async function refreshWslDetection(options = {}) {
           entry.integrationFilesPresent = integrationStates.get(i) === true;
           entry.hermesHomeResolutionUnknown = customHomeUnknown;
         }
-        wslAgents.push(entry);
+        entries.push(entry);
       }
+      return entries;
+    };
+
+    // Probe distinct distros concurrently with a bounded worker pool while
+    // reassembling wslAgents in the original distros order.
+    const distroResults = new Array(distros.length);
+    let nextDistroIdx = 0;
+    const runDistroWorker = async () => {
+      while (nextDistroIdx < distros.length) {
+        const idx = nextDistroIdx++;
+        distroResults[idx] = await probeDistro(distros[idx]);
+      }
+    };
+    const workerCount = Math.min(WSL_DISTRO_SCAN_CONCURRENCY, distros.length);
+    await Promise.all(Array.from({ length: workerCount }, () => runDistroWorker()));
+    const wslAgents = [];
+    for (const entries of distroResults) {
+      if (entries && entries.length) wslAgents.push(...entries);
     }
 
     // Only overwrite cache if no newer scan has already committed.

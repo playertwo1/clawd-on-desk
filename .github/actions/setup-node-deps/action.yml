@@ -18,11 +18,18 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Set up Node.js
+    - name: Set up Node.js (explicit version)
+      if: inputs.node-version != ''
       uses: actions/setup-node@v4
       with:
         node-version: ${{ inputs.node-version }}
-        node-version-file: ${{ inputs.node-version == '' && inputs.node-version-file || '' }}
+        cache: 'npm'
+
+    - name: Set up Node.js (version file)
+      if: inputs.node-version == ''
+      uses: actions/setup-node@v4
+      with:
+        node-version-file: ${{ inputs.node-version-file }}
         cache: 'npm'
 
     - name: Configure Electron cache directory

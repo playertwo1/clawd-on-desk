@@ -67,6 +67,7 @@ jobs:
           name: windows-installer
           path: |
             dist/*.exe
+            dist/*.exe.blockmap
             dist/latest.yml
       - uses: actions/upload-artifact@v4
         if: always()
@@ -514,6 +515,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -549,6 +552,24 @@ jobs:
               exit 1
             fi
           done
+      - name: Generate and verify SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd artifacts
+          rm -f SHA256SUMS.txt
+          LC_ALL=C find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '%f\n' \
+            | LC_ALL=C sort \
+            | xargs -r sha256sum -- > SHA256SUMS.txt
+          if [[ ! -s SHA256SUMS.txt ]]; then
+            echo "SHA256SUMS.txt is empty" >&2
+            exit 1
+          fi
+          sha256sum -c SHA256SUMS.txt
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: artifacts/*
       - uses: softprops/action-gh-release@v2
         with:
           files: artifacts/*

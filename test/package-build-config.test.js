@@ -49,7 +49,10 @@ describe("package build config", () => {
       ]);
       assert.deepStrictEqual(workflow.on.push.branches, ["main"]);
       assert.deepStrictEqual(workflow.permissions, { contents: "read" });
-      assert.strictEqual(workflow.concurrency["cancel-in-progress"], true);
+      assert.strictEqual(
+        workflow.concurrency["cancel-in-progress"],
+        "${{ github.event_name == 'pull_request' }}"
+      );
       assert.match(workflow.concurrency.group, /github\.ref/);
 
       const job = workflow.jobs.test;
@@ -970,6 +973,88 @@ describe("package build config", () => {
       assert.ok(actionIndex >= 0, "release job should use the GitHub release action");
       assert.ok(draftIndex > actionIndex, "tag releases should be created as drafts first");
       assert.ok(prereleaseIndex > actionIndex, "hyphenated tags should be marked prerelease");
+    });
+
+    it("generates SHA256SUMS.txt and attests build provenance in the release job", () => {
+      const workflow = loadWorkflow("build.yml");
+      assert.deepStrictEqual(workflow.permissions, { contents: "read" });
+      const releaseJob = workflow.jobs.release;
+      assert.ok(releaseJob, "build.yml should define a release job");
+      assert.deepStrictEqual(releaseJob.permissions, {
+        contents: "write",
+        "id-token": "write",
+        attestations: "write",
+      });
+      for (const buildJobName of ["build-windows", "build-mac", "build-linux"]) {
+        assert.strictEqual(
+          workflow.jobs[buildJobName].permissions,
+          undefined,
+          `${buildJobName} should not elevate workflow permissions`
+        );
+      }
+
+      const macCheckIdx = releaseJob.steps.findIndex(
+        (step) => step.name === "Assert macOS release files before draft creation"
+      );
+      const shaIdx = releaseJob.steps.findIndex(
+        (step) => step.name === "Generate and verify SHA256SUMS.txt"
+      );
+      const attestIdx = releaseJob.steps.findIndex(
+        (step) =>
+          typeof step.uses === "string" && step.uses.startsWith("actions/attest-build-provenance@")
+      );
+      const releaseIdx = releaseJob.steps.findIndex(
+        (step) => step.uses === "softprops/action-gh-release@v2"
+      );
+
+      assert.ok(macCheckIdx >= 0, "macOS 7-file check should exist");
+      assert.ok(shaIdx > macCheckIdx, "SHA256SUMS.txt generation should run after macOS check");
+      assert.ok(attestIdx > shaIdx, "build provenance attestation should run after SHA256SUMS.txt");
+      assert.ok(releaseIdx > attestIdx, "release upload should run after provenance attestation");
+
+      const shaStep = releaseJob.steps[shaIdx];
+      assert.match(shaStep.run, /sha256sum/);
+      assert.match(shaStep.run, /SHA256SUMS\.txt/);
+      assert.match(shaStep.run, /sha256sum -c SHA256SUMS\.txt/);
+
+      const attestStep = releaseJob.steps[attestIdx];
+      assert.strictEqual(attestStep.with["subject-path"], "artifacts/*");
+    });
+
+    it("enforces PR-scoped concurrency and explicit timeouts across PR workflows", () => {
+      for (const file of [
+        "test.yml",
+        "telegram-retirement-package-audit.yml",
+        "cursor-hook-compatibility.yml",
+        "repository-asset-audit.yml",
+      ]) {
+        const workflow = loadWorkflow(file);
+        assert.ok(workflow.concurrency, `${file} should declare top-level concurrency`);
+        assert.match(
+          workflow.concurrency.group,
+          /github\.event\.pull_request\.number \|\| github\.ref/,
+          `${file} concurrency group should scope by PR number or ref`
+        );
+        assert.strictEqual(
+          workflow.concurrency["cancel-in-progress"],
+          "${{ github.event_name == 'pull_request' }}",
+          `${file} should cancel in-progress runs only on pull_request`
+        );
+      }
+
+      const assetAudit = loadWorkflow("repository-asset-audit.yml");
+      assert.ok(
+        Number.isInteger(assetAudit.jobs.audit["timeout-minutes"]) &&
+          assetAudit.jobs.audit["timeout-minutes"] > 0,
+        "repository-asset-audit.yml jobs.audit should declare timeout-minutes"
+      );
+
+      const packageAudit = loadWorkflow("telegram-retirement-package-audit.yml");
+      assert.ok(
+        Number.isInteger(packageAudit.jobs.unit["timeout-minutes"]) &&
+          packageAudit.jobs.unit["timeout-minutes"] > 0,
+        "telegram-retirement-package-audit.yml jobs.unit should declare timeout-minutes"
+      );
     });
   });
 });

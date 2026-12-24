@@ -309,13 +309,7 @@
     const all = state.snapshot && state.snapshot.themeOverrides;
     const map = all && all[themeId];
     if (!map || typeof map !== "object") return null;
-    const keys = [
-      ...(map.states ? Object.keys(map.states) : []),
-      ...(map.tiers && map.tiers.workingTiers ? Object.keys(map.tiers.workingTiers) : []),
-      ...(map.tiers && map.tiers.jugglingTiers ? Object.keys(map.tiers.jugglingTiers) : []),
-      ...(map.timings && map.timings.autoReturn ? Object.keys(map.timings.autoReturn) : []),
-    ];
-    return keys.length > 0 ? map : null;
+    return hasAnyThemeOverride(themeId) ? map : null;
   }
 
   function hasAnyThemeOverride(themeId) {

@@ -1120,9 +1120,190 @@ async function removeFromWsl(payload, deps = {}) {
 deployToWsl.lockKey = "agentIntegration";
 removeFromWsl.lockKey = "agentIntegration";
 
+const MANAGED_CLEANUP_AGENT_IDS = Object.freeze([
+  "claude-code",
+  "deepseek-harness",
+  "codex",
+  "copilot-cli",
+  "cursor-agent",
+  "gemini-cli",
+  "antigravity-cli",
+  "codebuddy",
+  "workbuddy",
+  "grok-build",
+  "kiro-cli",
+  "kirocrew",
+  "kiro-desktop",
+  "kimi-cli",
+  "qwen-code",
+  "zcode",
+  "codewhale",
+  "opencode",
+  "mimocode",
+  "pi",
+  "omp",
+  "openclaw",
+  "hermes",
+  "qoder",
+  "reasonix",
+  "qoderwork",
+  "traecode",
+  "qwenwork",
+  "minimax",
+]);
+
+function cleanupMessage(result) {
+  const summary = result && result.summary;
+  if (!summary) return "Integration cleanup finished";
+  const failed = Number(summary.failed || 0);
+  const affected = Number(summary.agentsAffected || 0);
+  const removed = Number(summary.entriesRemoved || 0);
+  return failed > 0
+    ? `Integration cleanup finished with ${failed} failure(s); removed ${removed} item(s) from ${affected} integration(s).`
+    : `Integration cleanup finished; removed ${removed} item(s) from ${affected} integration(s).`;
+}
+
+function normalizeAgentDismissMapForCommit(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const out = {};
+  for (const key of Object.keys(value)) {
+    if (typeof key === "string" && key && value[key] === true) out[key] = true;
+  }
+  return out;
+}
+
+function markDismissedAgentInstallHints(snapshot, agentIds) {
+  const next = normalizeAgentDismissMapForCommit(snapshot && snapshot.dismissedAgentInstallHints);
+  for (const agentId of agentIds) next[agentId] = true;
+  return next;
+}
+
+function clearDismissedAgentCleanupHints(snapshot, agentIds) {
+  const next = normalizeAgentDismissMapForCommit(snapshot && snapshot.dismissedAgentCleanupHints);
+  for (const agentId of agentIds) delete next[agentId];
+  return next;
+}
+
+async function cleanupIntegrationsCommand(_payload, deps = {}) {
+  if (!deps || typeof deps.cleanupIntegrations !== "function") {
+    return { status: "error", message: "cleanupIntegrations requires cleanupIntegrations dep" };
+  }
+
+  const snapshot = deps.snapshot || {};
+  let agents = { ...((snapshot && snapshot.agents) || {}) };
+  let agentsChanged = false;
+
+  // Step 1: always disable every managed target so a failed disk cleanup can
+  // never keep receiving Clawd events or be re-synced at startup.
+  for (const agentId of MANAGED_CLEANUP_AGENT_IDS) {
+    const flagDeps = {
+      ...deps,
+      snapshot: { ...snapshot, agents },
+    };
+    const result = setAgentFlag({ agentId, flag: "enabled", value: false }, flagDeps);
+    if (!result || result.status !== "ok") {
+      return result || { status: "error", message: `Failed to disable ${agentId}` };
+    }
+    if (result.commit && result.commit.agents) {
+      agents = result.commit.agents;
+      agentsChanged = true;
+    }
+  }
+
+  let cleanup;
+  try {
+    cleanup = await deps.cleanupIntegrations({ source: "about", backup: true });
+  } catch (err) {
+    cleanup = {
+      status: "error",
+      message: err && err.message ? err.message : String(err),
+      summary: { agentsChecked: 0, agentsAffected: 0, entriesRemoved: 0, skipped: 0, failed: 1 },
+    };
+  }
+
+  // Step 2: decide `integrationInstalled` from the per-agent disk result.
+  // Never mark an agent uninstalled before its actual registration was removed.
+  const diskAgents = cleanup && Array.isArray(cleanup.agents) ? cleanup.agents : null;
+  const failedCount = cleanup && cleanup.summary ? Number(cleanup.summary.failed || 0) : 0;
+  const cleanupErrored =
+    !!(cleanup && cleanup.status === "error") || (!diskAgents && failedCount > 0);
+  const summaryWarnings = [];
+  if (cleanup && typeof cleanup.summary === "object" && cleanup.summary) {
+    if (Array.isArray(cleanup.summary.warnings)) summaryWarnings.push(...cleanup.summary.warnings);
+  }
+
+  for (const agentId of MANAGED_CLEANUP_AGENT_IDS) {
+    const currentEntry =
+      agents[agentId] && typeof agents[agentId] === "object" ? agents[agentId] : {};
+    let shouldUninstall;
+    if (diskAgents) {
+      const diskAgent = diskAgents.find((entry) => entry && entry.agentId === agentId);
+      if (!diskAgent) {
+        // Conservative: a missing result is not proof of success.
+        shouldUninstall = false;
+        summaryWarnings.push(
+          `cleanup result did not include ${agentId}; keeping its install intent`
+        );
+      } else if (diskAgent.status === "failed") {
+        shouldUninstall = false;
+      } else if (
+        diskAgent.registrationRemoved === false ||
+        diskAgent.registrationRemoved === null
+      ) {
+        shouldUninstall = false;
+      } else if (diskAgent.activeEntryRemaining === true) {
+        shouldUninstall = false;
+      } else {
+        shouldUninstall = true;
+      }
+    } else {
+      // Legacy cleaner contract: no `agents` array. Blanket-uninstall only on a
+      // clean success; any error/throw keeps the install intent (disabled only).
+      shouldUninstall = !cleanupErrored;
+    }
+
+    if (shouldUninstall && currentEntry.integrationInstalled !== false) {
+      agents = {
+        ...agents,
+        [agentId]: {
+          ...currentEntry,
+          integrationInstalled: false,
+        },
+      };
+      agentsChanged = true;
+    }
+  }
+
+  if (summaryWarnings.length && cleanup && typeof cleanup === "object") {
+    cleanup.summary = { ...(cleanup.summary || {}), warnings: summaryWarnings };
+  }
+
+  const response = {
+    status: "ok",
+    cleanup,
+    message: cleanup.status === "error" ? cleanup.message : cleanupMessage(cleanup),
+    commit: {
+      dismissedAgentInstallHints: markDismissedAgentInstallHints(
+        snapshot,
+        MANAGED_CLEANUP_AGENT_IDS
+      ),
+      dismissedAgentCleanupHints: clearDismissedAgentCleanupHints(
+        snapshot,
+        MANAGED_CLEANUP_AGENT_IDS
+      ),
+    },
+  };
+  if (agentsChanged) response.commit.agents = agents;
+  return response;
+}
+
+cleanupIntegrationsCommand.lockKey = "agentIntegration";
+
 module.exports = {
   AUTO_REPAIRABLE_AGENT_IDS,
   INSTALLABLE_AGENT_IDS,
+  MANAGED_CLEANUP_AGENT_IDS,
+  cleanupIntegrationsCommand,
   addCustomApplication,
   clearAgentCleanupHints,
   clearAgentInstallHints,
