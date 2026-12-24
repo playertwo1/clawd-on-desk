@@ -32,7 +32,7 @@ const {
 } = require("./state-session-guards");
 
 function buildCodexPermissionSessionRecord(
-  deps,
+  kernel,
   sessionId,
   event,
   opts,
@@ -50,7 +50,7 @@ function buildCodexPermissionSessionRecord(
     resolveIncomingSessionTitle,
     resolveContextUsageUpdate,
     resolvePidReachable,
-  } = deps;
+  } = kernel;
   const {
     sourcePid = null,
     wtHwnd = null,
@@ -205,17 +205,17 @@ function buildCodexPermissionSessionRecord(
 }
 
 function persistCodexPermissionFocus(
-  deps,
+  kernel,
   sessionId,
   event,
   opts,
   normalizedSessionAutomationIdentity,
   isPassiveUserInput
 ) {
-  const existing = deps.sessions.get(sessionId);
-  deps.evictOldestSessionIfNeeded(sessionId);
+  const existing = kernel.sessions.get(sessionId);
+  kernel.evictOldestSessionIfNeeded(sessionId);
   const record = buildCodexPermissionSessionRecord(
-    deps,
+    kernel,
     sessionId,
     event,
     opts,
@@ -223,20 +223,18 @@ function persistCodexPermissionFocus(
     normalizedSessionAutomationIdentity,
     isPassiveUserInput
   );
-  deps.sessions.set(sessionId, record);
+  kernel.sessions.set(sessionId, record);
 }
 
-function handleTransientAttentionRequest(deps, sessionId, event, opts, context) {
+function handleTransientAttentionRequest(kernel, sessionId, event, opts, context) {
+  const { ctx, setState, emitSessionSnapshot } = kernel;
+  const { cancelCodexExitProbe } = kernel.codexLifecycle;
   const {
-    ctx,
-    cancelCodexExitProbe,
-    setState,
     openKimiPermissionGate,
     buildKimiGateDetail,
     kimiPermissionGateLedgers,
     startKimiPermissionPoll,
-    emitSessionSnapshot,
-  } = deps;
+  } = kernel.kimiPermissions;
   const { sessionForPerm, permAgentId, normalizedSessionAutomationIdentity, recapOccurredAt } =
     context;
   const {
@@ -357,7 +355,7 @@ function handleTransientAttentionRequest(deps, sessionId, event, opts, context) 
     (hasCodexPermissionMetadata || (replaceProcessMetadata === true && !!sessionForPerm));
   if (shouldPersistCodexPermissionFocus) {
     persistCodexPermissionFocus(
-      deps,
+      kernel,
       sessionId,
       event,
       opts,
@@ -401,8 +399,8 @@ function handleTransientAttentionRequest(deps, sessionId, event, opts, context) 
   return { recapPendingInput };
 }
 
-function resolveCodexPlanOwnership(deps, sessionId, event, srcAgentId, existing, opts) {
-  const { codexSessionTurnIds } = deps;
+function resolveCodexPlanOwnership(kernel, sessionId, event, srcAgentId, existing, opts) {
+  const { codexSessionTurnIds } = kernel.codexLifecycle;
   const {
     planProgress = undefined,
     planProgressTurnId = undefined,
@@ -459,7 +457,7 @@ function resolveCodexPlanOwnership(deps, sessionId, event, srcAgentId, existing,
 }
 
 function resolveIncomingSessionFields(
-  deps,
+  kernel,
   sessionId,
   event,
   opts,
@@ -479,7 +477,7 @@ function resolveIncomingSessionFields(
     resolveContextUsageUpdate,
     normalizeAssistantOutput,
     normalizeToolName,
-  } = deps;
+  } = kernel;
   const {
     sourcePid = null,
     wtHwnd = null,
@@ -629,7 +627,7 @@ function resolveIncomingSessionFields(
 }
 
 function handleSubagentStopTransition(
-  deps,
+  kernel,
   sessionId,
   event,
   existing,
@@ -639,7 +637,6 @@ function handleSubagentStopTransition(
 ) {
   const {
     sessions,
-    updateCodexExitProbe,
     debugSession,
     cleanStaleSessions,
     resolveDisplayState,
@@ -647,8 +644,9 @@ function handleSubagentStopTransition(
     getSvgOverride,
     pickDisplayHint,
     describeSession,
-    deleteSessionWithCompletionCleanup,
-  } = deps;
+  } = kernel;
+  const { updateCodexExitProbe } = kernel.codexLifecycle;
+  const { deleteSessionWithCompletionCleanup } = kernel.completionGate;
   const { srcAgentId, displayHint, srcResumeState, typedSubagentHoldActive } = context;
 
   updateCodexExitProbe(sessionId, srcAgentId, event);
@@ -721,23 +719,22 @@ function handleSubagentStopTransition(
   return { clearRecap: false };
 }
 
-function handleSessionEndTransition(deps, sessionId, state, opts, fields) {
+function handleSessionEndTransition(kernel, sessionId, state, opts, fields) {
   const {
     ctx,
     sessions,
-    deferredCodexCompletionCues,
     codexSubagentPresentation,
     debugSession,
     describeSession,
     resolveDisplayState,
     setState,
     getSvgOverride,
-    playDeferredCodexCompletionCue,
-    cancelCodexExitProbe,
-    deleteSessionWithCompletionCleanup,
     cleanStaleSessions,
-    disposeKimiPermissionSession,
-  } = deps;
+  } = kernel;
+  const { deferredCodexCompletionCues, playDeferredCodexCompletionCue, cancelCodexExitProbe } =
+    kernel.codexLifecycle;
+  const { deleteSessionWithCompletionCleanup } = kernel.completionGate;
+  const { disposeKimiPermissionSession } = kernel.kimiPermissions;
   const { rawSessionId = null, subagentId = null, subagentType = null } = opts;
   const { srcAgentId, srcHeadless, srcCodexProfile } = fields;
 
@@ -806,7 +803,7 @@ function handleSessionEndTransition(deps, sessionId, state, opts, fields) {
 }
 
 function storeActiveSessionState(
-  deps,
+  kernel,
   sessionId,
   state,
   event,
@@ -815,8 +812,8 @@ function storeActiveSessionState(
   subagentTracker,
   flags
 ) {
-  const { sessions, getThemeConfig, pickDisplayHint, debugSession, describeSession } = deps;
-  const { SLEEP_SEQUENCE, ONESHOT_STATES } = getThemeConfig();
+  const { sessions, themeConfig, pickDisplayHint, debugSession, describeSession } = kernel;
+  const { SLEEP_SEQUENCE, ONESHOT_STATES } = themeConfig;
   const {
     displayHint,
     preservedState,
@@ -954,25 +951,25 @@ function storeActiveSessionState(
   }
 }
 
-function dispatchSessionDisplayState(deps, sessionId, state, event, context) {
+function dispatchSessionDisplayState(kernel, sessionId, state, event, context) {
   const {
     ctx,
     sessions,
-    getThemeConfig,
+    themeConfig,
     getPendingAttentionIds,
     resolveDisplayState,
     setState,
     getSvgOverride,
     codexSubagentPresentation,
-    deferredCodexCompletionCues,
-    hasConfirmedPermissionAnimationLock,
     shouldMuteMiniPostCompletionNotification,
     isSettingsPreviewVisual,
     getCurrentState,
     getPetPresentationOptions,
     isPassivePetPresentation,
-  } = deps;
-  const { ONESHOT_STATES, STATE_PRIORITY } = getThemeConfig();
+  } = kernel;
+  const { deferredCodexCompletionCues } = kernel.codexLifecycle;
+  const { hasConfirmedPermissionAnimationLock } = kernel.kimiPermissions;
+  const { ONESHOT_STATES, STATE_PRIORITY } = themeConfig;
   const { srcAgentId, srcHeadless, completionVisual, suppressDuplicateCompletionVisual } = context;
 
   const fallbackDisplay = () => {
@@ -1056,13 +1053,13 @@ function dispatchSessionDisplayState(deps, sessionId, state, event, context) {
   fallbackDisplay();
 }
 
-function buildSessionBaseRecord(deps, sessionId, state, event, opts, existing, fields, extras) {
+function buildSessionBaseRecord(kernel, sessionId, state, event, opts, existing, fields, extras) {
   const {
     resolveAwaitingInputSinceStop,
     hasLivePendingPermissionForSession,
     isAckPreservingHousekeepingEvent,
-    SESSION_START_EVENTS,
-  } = deps;
+  } = kernel;
+  const { SESSION_START_EVENTS } = kernel.constants;
   const {
     profileId = "local",
     rawSessionId = null,
@@ -1177,7 +1174,7 @@ function buildSessionBaseRecord(deps, sessionId, state, event, opts, existing, f
 }
 
 function commitLifecycleSessionTransition(
-  deps,
+  kernel,
   sessionId,
   state,
   event,
@@ -1194,12 +1191,12 @@ function commitLifecycleSessionTransition(
     completionVisualForHint,
     pickDisplayHint,
     cleanStaleSessions,
-    updateCodexExitProbe,
-    isClaudeElicitationCompletionTool,
-    scheduleClaudeTranscriptCompletionProbe,
     shouldSuppressDuplicateCompletionVisual,
-    SESSION_END_EVENTS,
-  } = deps;
+  } = kernel;
+  const { SESSION_END_EVENTS } = kernel.constants;
+  const { updateCodexExitProbe } = kernel.codexLifecycle;
+  const { isClaudeElicitationCompletionTool, scheduleClaudeTranscriptCompletionProbe } =
+    kernel.completionGate;
   const { displayHint = undefined, sessionStartSource = null } = opts;
   const {
     isSubagentStop,
@@ -1217,7 +1214,7 @@ function commitLifecycleSessionTransition(
   if (!SESSION_END_EVENTS.has(event)) evictOldestSessionIfNeeded(sessionId);
   if (isSubagentStop || isSubagentScopedSessionEnd) {
     const res = handleSubagentStopTransition(
-      deps,
+      kernel,
       sessionId,
       event,
       existing,
@@ -1246,11 +1243,11 @@ function commitLifecycleSessionTransition(
       : null;
 
   if (SESSION_END_EVENTS.has(event)) {
-    handleSessionEndTransition(deps, sessionId, state, opts, fields);
+    handleSessionEndTransition(kernel, sessionId, state, opts, fields);
     return;
   }
 
-  storeActiveSessionState(deps, sessionId, state, event, existing, base, subagentTracker, {
+  storeActiveSessionState(kernel, sessionId, state, event, existing, base, subagentTracker, {
     displayHint,
     preservedState,
     srcResumeState: fields.srcResumeState,
@@ -1273,11 +1270,11 @@ function commitLifecycleSessionTransition(
       phase.thinking === true
     );
   }
-  reconcileKimiPermissionHolds(deps, sessionId, event, fields.srcAgentId, opts);
+  reconcileKimiPermissionHolds(kernel, sessionId, event, fields.srcAgentId, opts);
   const suppressDuplicateCompletionVisual =
     duplicateCompletionVisualAtEntry ||
     shouldSuppressDuplicateCompletionVisual(existing, state, event);
-  dispatchSessionDisplayState(deps, sessionId, state, event, {
+  dispatchSessionDisplayState(kernel, sessionId, state, event, {
     srcAgentId: fields.srcAgentId,
     srcHeadless: fields.srcHeadless,
     completionVisual,
@@ -1335,10 +1332,9 @@ function buildRecapPendingInput(
   };
 }
 
-function runSessionLifecycleTransition(deps, sessionId, state, event, opts, phase, recapState) {
+function runSessionLifecycleTransition(kernel, sessionId, state, event, opts, phase, recapState) {
   const {
     sessions,
-    observeCodexCompaction,
     shouldSuppressDuplicateCompletionVisual,
     completionVisualForHint,
     shouldDropAntigravityPostStopToolUse,
@@ -1349,9 +1345,9 @@ function runSessionLifecycleTransition(deps, sessionId, state, event, opts, phas
     shouldKeepExistingCompletionEventTail,
     markCompletionTailPresented,
     codexSubagentPresentation,
-    deferredCodexCompletionCues,
-    SESSION_END_EVENTS,
-  } = deps;
+  } = kernel;
+  const { SESSION_END_EVENTS } = kernel.constants;
+  const { observeCodexCompaction, deferredCodexCompletionCues } = kernel.codexLifecycle;
   const {
     displayHint = undefined,
     preserveState = false,
@@ -1374,7 +1370,7 @@ function runSessionLifecycleTransition(deps, sessionId, state, event, opts, phas
     delete existing.recoveryValidUntil;
   }
   const fields = resolveIncomingSessionFields(
-    deps,
+    kernel,
     sessionId,
     event,
     opts,
@@ -1391,7 +1387,7 @@ function runSessionLifecycleTransition(deps, sessionId, state, event, opts, phas
     delete existing.codexWorkingTimeoutActivityAt;
   }
   const { srcPlanProgress, srcPlanProgressSource } = resolveCodexPlanOwnership(
-    deps,
+    kernel,
     sessionId,
     event,
     fields.srcAgentId,
@@ -1423,7 +1419,7 @@ function runSessionLifecycleTransition(deps, sessionId, state, event, opts, phas
     ? completionVisualForHint(existing && existing.displayHint)
     : null;
 
-  const stopGate = resolveClaudeStopGate(deps, sessionId, state, event, {
+  const stopGate = resolveClaudeStopGate(kernel, sessionId, state, event, {
     opts,
     existing,
     isClaudeMainStop,
@@ -1440,7 +1436,7 @@ function runSessionLifecycleTransition(deps, sessionId, state, event, opts, phas
   state = stopGate.state;
   event = stopGate.event;
 
-  if (shouldDropQwenSelfSubmit(deps, sessionId, existing, event, fields.srcAgentId)) return;
+  if (shouldDropQwenSelfSubmit(kernel, sessionId, existing, event, fields.srcAgentId)) return;
   if (shouldDropAntigravityPostStopToolUse(existing, state, event, fields.srcAgentId)) {
     debugSession(`antigravity trailing PostToolUse drop sid=${sessionId}`);
     return;
@@ -1484,7 +1480,7 @@ function runSessionLifecycleTransition(deps, sessionId, state, event, opts, phas
     deferredCodexCompletionCues.delete(sessionId);
   }
   const hadSubagentHoldBefore = hasSubagentHoldEvidence(subagentTracker);
-  const claudeBackgroundSubagentHoldAt = updateSubagentTrackerForEvent(deps, subagentTracker, {
+  const claudeBackgroundSubagentHoldAt = updateSubagentTrackerForEvent(kernel, subagentTracker, {
     event,
     preserveState,
     normalizedSubagentId,
@@ -1498,7 +1494,7 @@ function runSessionLifecycleTransition(deps, sessionId, state, event, opts, phas
     duplicateCompletionVisualAtEntry,
     claudeBackgroundSubagentHoldAt: stopGate.claudeBackgroundSubagentHoldAt,
   });
-  const base = buildSessionBaseRecord(deps, sessionId, state, event, opts, existing, fields, {
+  const base = buildSessionBaseRecord(kernel, sessionId, state, event, opts, existing, fields, {
     srcPlanProgress,
     srcPlanProgressSource,
     recentEvents,
@@ -1514,7 +1510,7 @@ function runSessionLifecycleTransition(deps, sessionId, state, event, opts, phas
   }
 
   commitLifecycleSessionTransition(
-    deps,
+    kernel,
     sessionId,
     state,
     event,
@@ -1539,31 +1535,33 @@ function runSessionLifecycleTransition(deps, sessionId, state, event, opts, phas
   );
 }
 
-function createSessionUpdater(deps) {
+function createSessionUpdater(kernel) {
   const {
     ctx,
     sessions,
-    codexProcessExitRecovery,
     observeClaudeToolPhase,
     isLocalClaudeExecutionSource,
     endStartupRecovery,
-    COMPLETION_CANCEL_EVENTS,
-    cancelCompletionDebounce,
-    cancelClaudeTranscriptCompletionProbe,
-    claudeTranscriptCompletionProbes,
     resolveIncomingAgentId,
     normalizeSessionAutomationIdentity,
     reconcileAckFlag,
     emitSessionSnapshot,
-    recordAcceptedRecapEvent,
-  } = deps;
+  } = kernel;
+  const { COMPLETION_CANCEL_EVENTS } = kernel.constants;
+  const { codexProcessExitRecovery } = kernel.codexLifecycle;
+  const {
+    cancelCompletionDebounce,
+    cancelClaudeTranscriptCompletionProbe,
+    claudeTranscriptCompletionProbes,
+  } = kernel.completionGate;
+  const { recordAcceptedRecapEvent } = kernel.recapBridge;
 
   return function updateSession(sessionId, state, event, opts = {}) {
     const phase = opts.claudeToolPhaseDecision || observeClaudeToolPhase(sessionId, event, opts);
     if (!phase.accept) return false;
     codexProcessExitRecovery.delete(sessionId);
     if (phase.preservePhase && !phase.errorCue) {
-      return handlePreservedClaudePhase(deps, sessionId, event, opts, phase);
+      return handlePreservedClaudePhase(kernel, sessionId, event, opts, phase);
     }
     if (phase.errorCue) opts = { ...opts, preserveState: true };
     if (phase.thinking && !phase.errorCue && event !== "SubagentStart") state = "thinking";
@@ -1610,7 +1608,7 @@ function createSessionUpdater(deps) {
       );
 
       if (event === "PermissionRequest" || event === "CodexUserInputRequest") {
-        const res = handleTransientAttentionRequest(deps, sessionId, event, opts, {
+        const res = handleTransientAttentionRequest(kernel, sessionId, event, opts, {
           sessionForPerm,
           permAgentId,
           normalizedSessionAutomationIdentity: recapState.normalizedSessionAutomationIdentity,
@@ -1619,7 +1617,15 @@ function createSessionUpdater(deps) {
         recapState.recapPendingInput = res.recapPendingInput;
         return;
       }
-      return runSessionLifecycleTransition(deps, sessionId, state, event, opts, phase, recapState);
+      return runSessionLifecycleTransition(
+        kernel,
+        sessionId,
+        state,
+        event,
+        opts,
+        phase,
+        recapState
+      );
     } finally {
       try {
         const entry = sessions.get(sessionId);
