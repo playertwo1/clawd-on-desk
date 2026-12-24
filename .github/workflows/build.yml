@@ -67,6 +67,7 @@ jobs:
           name: windows-installer
           path: |
             dist/*.exe
+            dist/*.exe.blockmap
             dist/latest.yml
       - uses: actions/upload-artifact@v4
         if: always()
