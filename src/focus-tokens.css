@@ -5,6 +5,9 @@
  * Keep inline mirrors in src/update-bubble.html and pwa/style.css in sync. */
 :root {
   --control-border: #76767e;
+  --control-border-hover: #52525b;
+  --control-border-accent: #ad4321;
+  --control-border-danger: #b91c1c;
   --control-track: #76767e;
   --focus-ring-color: #c2410c;
   --focus-ring-inner: #ffffff;
@@ -15,6 +18,9 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --control-border: #7e7e88;
+    --control-border-hover: #a1a1aa;
+    --control-border-accent: #d97757;
+    --control-border-danger: #f87171;
     --control-track: #7e7e88;
     --focus-ring-color: #f08c69;
     --focus-ring-inner: #18181b;
@@ -24,6 +30,9 @@
 @media (forced-colors: active) {
   :root {
     --control-border: ButtonBorder;
+    --control-border-hover: Highlight;
+    --control-border-accent: Highlight;
+    --control-border-danger: ButtonBorder;
     --control-track: ButtonBorder;
     --focus-ring-color: Highlight;
     --focus-ring-inner: Canvas;

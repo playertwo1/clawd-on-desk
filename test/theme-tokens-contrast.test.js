@@ -274,4 +274,157 @@ describe("shared desktop theme tokens and WCAG AA contrast", () => {
     );
     assert.doesNotMatch(pwaCss, /\.session-card\.stale\s*\{[^}]*opacity\s*:/);
   });
+
+  it("meets WCAG 2.2 SC 1.4.11 (>= 3.0:1) for all four --control-border* tokens across light, dark, and forced-colors modes and binds all 15 audited desktop selectors", () => {
+    const focusTokensCss = fs.readFileSync(path.join(SRC_DIR, "focus-tokens.css"), "utf8");
+    const tutorialHtml = fs.readFileSync(path.join(SRC_DIR, "tutorial.html"), "utf8");
+    const dashboardHtml = fs.readFileSync(path.join(SRC_DIR, "dashboard.html"), "utf8");
+    const settingsCss = fs.readFileSync(path.join(SRC_DIR, "settings.css"), "utf8");
+
+    const lightFocus = parseTokenBlock(focusTokensCss, /:root\s*\{([\s\S]*?)\}/);
+    const darkFocus = {
+      ...lightFocus,
+      ...parseTokenBlock(
+        focusTokensCss,
+        /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([\s\S]*?)\}/
+      ),
+    };
+    const forcedFocus = parseTokenBlock(
+      focusTokensCss,
+      /@media\s*\(forced-colors:\s*active\)\s*\{\s*:root\s*\{([\s\S]*?)\}/
+    );
+
+    const lightTutorial = parseTokenBlock(tutorialHtml, /:root\s*\{([\s\S]*?)\}/);
+    const darkTutorial = parseTokenBlock(
+      tutorialHtml,
+      /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([\s\S]*?)\}/
+    );
+    const lightDashboard = parseTokenBlock(dashboardHtml, /:root\s*\{([\s\S]*?)\}/);
+    const darkDashboard = parseTokenBlock(
+      dashboardHtml,
+      /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([\s\S]*?)\}/
+    );
+    const lightSettings = parseTokenBlock(settingsCss, /:root\s*\{([\s\S]*?)\}/);
+    const darkSettings = parseTokenBlock(
+      settingsCss,
+      /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([\s\S]*?)\}/
+    );
+
+    const lightSurfaces = [
+      ["tutorial --surface", resolveColor(lightTutorial, "--surface")],
+      ["tutorial --surface-alt", resolveColor(lightTutorial, "--surface-alt")],
+      ["tutorial --bg", resolveColor(lightTutorial, "--bg")],
+      ["dashboard --surface", resolveColor(lightDashboard, "--surface")],
+      ["dashboard --surface-alt", resolveColor(lightDashboard, "--surface-alt")],
+      ["dashboard --bg", resolveColor(lightDashboard, "--bg")],
+      ["settings --panel-bg", resolveColor(lightSettings, "--panel-bg")],
+      ["settings --bg", resolveColor(lightSettings, "--bg")],
+    ];
+    const darkSurfaces = [
+      ["tutorial --surface", resolveColor(darkTutorial, "--surface")],
+      ["tutorial --surface-alt", resolveColor(darkTutorial, "--surface-alt")],
+      ["tutorial --bg", resolveColor(darkTutorial, "--bg")],
+      ["dashboard --surface", resolveColor(darkDashboard, "--surface")],
+      ["dashboard --surface-alt", resolveColor(darkDashboard, "--surface-alt")],
+      ["dashboard --bg", resolveColor(darkDashboard, "--bg")],
+      ["settings --panel-bg", resolveColor(darkSettings, "--panel-bg")],
+      ["settings --bg", resolveColor(darkSettings, "--bg")],
+    ];
+
+    const controlBorderTokens = [
+      "--control-border",
+      "--control-border-hover",
+      "--control-border-accent",
+      "--control-border-danger",
+    ];
+    for (const token of controlBorderTokens) {
+      const lightHex = resolveColor(lightFocus, token);
+      for (const [surfaceName, surfaceHex] of lightSurfaces) {
+        const ratio = contrastRatio(lightHex, surfaceHex);
+        assert.ok(
+          ratio >= 3.0,
+          `Light ${token} (${lightHex}) on ${surfaceName} (${surfaceHex}) contrast ${ratio.toFixed(2)} < 3.0`
+        );
+      }
+
+      const darkHex = resolveColor(darkFocus, token);
+      for (const [surfaceName, surfaceHex] of darkSurfaces) {
+        const ratio = contrastRatio(darkHex, surfaceHex);
+        assert.ok(
+          ratio >= 3.0,
+          `Dark ${token} (${darkHex}) on ${surfaceName} (${surfaceHex}) contrast ${ratio.toFixed(2)} < 3.0`
+        );
+      }
+    }
+
+    assert.strictEqual(forcedFocus["--control-border"], "ButtonBorder");
+    assert.strictEqual(forcedFocus["--control-border-hover"], "Highlight");
+    assert.strictEqual(forcedFocus["--control-border-accent"], "Highlight");
+    assert.strictEqual(forcedFocus["--control-border-danger"], "ButtonBorder");
+
+    // Tutorial (2 selectors)
+    assert.match(tutorialHtml, /\.sc-btn\s*\{[^}]*border:\s*1px solid var\(--control-border\);/);
+    assert.match(tutorialHtml, /\.btn\s*\{[^}]*border:\s*1px solid var\(--control-border\);/);
+
+    // Dashboard (4 selectors)
+    assert.match(
+      dashboardHtml,
+      /\.session-history-toggle\s*\{[^}]*border-color:\s*var\(--control-border\);/
+    );
+    assert.match(
+      dashboardHtml,
+      /\.session-action-feedback-dismiss\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+    assert.match(
+      dashboardHtml,
+      /\.open-folder-button\s*\{[^}]*border-color:\s*var\(--control-border\);/
+    );
+    assert.match(
+      dashboardHtml,
+      /\.mark-read-button\s*\{[^}]*border-color:\s*var\(--control-border\);/
+    );
+
+    // Settings (9 selectors)
+    const wslScanBtnMatch = settingsCss.match(
+      /\.custom-tool-wsl-scan\s+\.agent-instance-scan-btn\s*\{([^}]*)\}/
+    );
+    assert.ok(wslScanBtnMatch, "Expected .custom-tool-wsl-scan .agent-instance-scan-btn rule");
+    assert.doesNotMatch(
+      wslScanBtnMatch[1],
+      /border(?:-color)?\s*:/,
+      ".custom-tool-wsl-scan .agent-instance-scan-btn must inherit var(--control-border) from .soft-btn"
+    );
+    assert.match(
+      settingsCss,
+      /\.theme-customize-btn\s*\{[^}]*border:\s*1px solid var\(--control-border-accent\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.soft-btn\.accent\s*\{[^}]*border-color:\s*var\(--control-border-accent\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.settings-text-input:hover:not\(:disabled\):not\(\.invalid\)\s*\{[^}]*border-color:\s*var\(--control-border-hover\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.soft-btn\.danger\s*\{[^}]*border-color:\s*var\(--control-border-danger\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.anim-override-reset-chip\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.settings-confirm-checkbox input\s*\{[^}]*border:\s*1\.5px solid var\(--control-border\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.doctor-close\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.theme-official-showcase-btn\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+  });
 });

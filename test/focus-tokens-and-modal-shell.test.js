@@ -498,6 +498,9 @@ describe("shared focus tokens and :focus-visible contracts", () => {
   it("defines light, dark, and forced-colors tokens in src/focus-tokens.css", () => {
     const css = fs.readFileSync(FOCUS_TOKENS_CSS, "utf8");
     assert.match(css, /--control-border:\s*#76767e;/);
+    assert.match(css, /--control-border-hover:\s*#52525b;/);
+    assert.match(css, /--control-border-accent:\s*#ad4321;/);
+    assert.match(css, /--control-border-danger:\s*#b91c1c;/);
     assert.match(css, /--control-track:\s*#76767e;/);
     assert.match(css, /--focus-ring-color:\s*#c2410c;/);
     assert.match(css, /--focus-ring-inner:\s*#ffffff;/);
@@ -505,11 +508,11 @@ describe("shared focus tokens and :focus-visible contracts", () => {
     assert.match(css, /--focus-ring-offset:\s*2px;/);
     assert.match(
       css,
-      /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*--control-border:\s*#7e7e88;[\s\S]*--control-track:\s*#7e7e88;[\s\S]*--focus-ring-color:\s*#f08c69;[\s\S]*--focus-ring-inner:\s*#18181b;/
+      /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*--control-border:\s*#7e7e88;[\s\S]*--control-border-hover:\s*#a1a1aa;[\s\S]*--control-border-accent:\s*#d97757;[\s\S]*--control-border-danger:\s*#f87171;[\s\S]*--control-track:\s*#7e7e88;[\s\S]*--focus-ring-color:\s*#f08c69;[\s\S]*--focus-ring-inner:\s*#18181b;/
     );
     assert.match(
       css,
-      /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--control-border:\s*ButtonBorder;[\s\S]*--control-track:\s*ButtonBorder;[\s\S]*--focus-ring-color:\s*Highlight;[\s\S]*--focus-ring-inner:\s*Canvas;/
+      /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--control-border:\s*ButtonBorder;[\s\S]*--control-border-hover:\s*Highlight;[\s\S]*--control-border-accent:\s*Highlight;[\s\S]*--control-border-danger:\s*ButtonBorder;[\s\S]*--control-track:\s*ButtonBorder;[\s\S]*--focus-ring-color:\s*Highlight;[\s\S]*--focus-ring-inner:\s*Canvas;/
     );
   });
 
@@ -702,9 +705,11 @@ describe("non-text contrast tokens, mirror parity, and WCAG 2.2 luminance ratios
     }
   });
 
-  it("achieves >= 3.0:1 WCAG 2.2 contrast for --control-border, --control-track, and --focus-ring-color against all surfaces and switch knobs", () => {
+  it("achieves >= 3.0:1 WCAG 2.2 contrast for --control-border*, --control-track, and --focus-ring-color against all surfaces and switch knobs", () => {
     const tokens = extractRootTokenScopes(fs.readFileSync(FOCUS_TOKENS_CSS, "utf8"));
     const settings = extractRootTokenScopes(fs.readFileSync(SETTINGS_CSS, "utf8"));
+    const tutorial = extractRootTokenScopes(fs.readFileSync(TUTORIAL_HTML, "utf8"));
+    const dashboard = extractRootTokenScopes(fs.readFileSync(DASHBOARD_HTML, "utf8"));
     const bubble = extractRootTokenScopes(fs.readFileSync(BUBBLE_CSS, "utf8"));
     const updateBubble = extractRootTokenScopes(fs.readFileSync(UPDATE_BUBBLE_HTML, "utf8"));
     const pwa = extractRootTokenScopes(fs.readFileSync(PWA_STYLE_CSS, "utf8"));
@@ -712,6 +717,12 @@ describe("non-text contrast tokens, mirror parity, and WCAG 2.2 luminance ratios
     const lightSurfaces = [
       ["settings --panel-bg", settings.base.get("--panel-bg")],
       ["settings --bg", settings.base.get("--bg")],
+      ["tutorial --surface", tutorial.base.get("--surface")],
+      ["tutorial --surface-alt", tutorial.base.get("--surface-alt")],
+      ["tutorial --bg", tutorial.base.get("--bg")],
+      ["dashboard --surface", dashboard.base.get("--surface")],
+      ["dashboard --surface-alt", dashboard.base.get("--surface-alt")],
+      ["dashboard --bg", dashboard.base.get("--bg")],
       ["bubble --card-bg", bubble.base.get("--card-bg")],
       ["bubble --cmd-bg", bubble.base.get("--cmd-bg")],
       ["update-bubble --card-bg", updateBubble.base.get("--card-bg")],
@@ -719,6 +730,12 @@ describe("non-text contrast tokens, mirror parity, and WCAG 2.2 luminance ratios
     const darkSurfaces = [
       ["settings --panel-bg", settings.dark.get("--panel-bg")],
       ["settings --bg", settings.dark.get("--bg")],
+      ["tutorial --surface", tutorial.dark.get("--surface")],
+      ["tutorial --surface-alt", tutorial.dark.get("--surface-alt")],
+      ["tutorial --bg", tutorial.dark.get("--bg")],
+      ["dashboard --surface", dashboard.dark.get("--surface")],
+      ["dashboard --surface-alt", dashboard.dark.get("--surface-alt")],
+      ["dashboard --bg", dashboard.dark.get("--bg")],
       ["bubble --card-bg", bubble.dark.get("--card-bg")],
       ["bubble --cmd-bg", bubble.dark.get("--cmd-bg")],
       ["update-bubble --card-bg", updateBubble.dark.get("--card-bg")],
@@ -726,7 +743,14 @@ describe("non-text contrast tokens, mirror parity, and WCAG 2.2 luminance ratios
       ["pwa --bg", pwa.base.get("--bg")],
     ];
 
-    for (const token of ["--control-border", "--control-track", "--focus-ring-color"]) {
+    for (const token of [
+      "--control-border",
+      "--control-border-hover",
+      "--control-border-accent",
+      "--control-border-danger",
+      "--control-track",
+      "--focus-ring-color",
+    ]) {
       const lightHex = tokens.base.get(token);
       for (const [surfaceName, surfaceHex] of lightSurfaces) {
         const ratio = contrastRatio(lightHex, surfaceHex);
@@ -832,6 +856,72 @@ describe("non-text contrast tokens, mirror parity, and WCAG 2.2 luminance ratios
     assert.match(
       settingsCss,
       /\.remote-ssh-field select\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+
+    // Semantic control border tokens across Settings (9 selectors), Tutorial (2), and Dashboard (4)
+    const tutorialHtml = fs.readFileSync(TUTORIAL_HTML, "utf8");
+    const dashboardHtml = fs.readFileSync(DASHBOARD_HTML, "utf8");
+
+    const wslScanBtnBlock = settingsCss.match(
+      /\.custom-tool-wsl-scan\s+\.agent-instance-scan-btn\s*\{([^}]*)\}/
+    );
+    assert.ok(wslScanBtnBlock, "Expected .custom-tool-wsl-scan .agent-instance-scan-btn rule");
+    assert.doesNotMatch(
+      wslScanBtnBlock[1],
+      /border(?:-color)?\s*:/,
+      ".custom-tool-wsl-scan .agent-instance-scan-btn must not override .soft-btn border"
+    );
+    assert.match(
+      settingsCss,
+      /\.theme-customize-btn\s*\{[^}]*border:\s*1px solid var\(--control-border-accent\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.soft-btn\.accent\s*\{[^}]*border-color:\s*var\(--control-border-accent\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.settings-text-input:hover:not\(:disabled\):not\(\.invalid\)\s*\{[^}]*border-color:\s*var\(--control-border-hover\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.soft-btn\.danger\s*\{[^}]*border-color:\s*var\(--control-border-danger\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.anim-override-reset-chip\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.settings-confirm-checkbox input\s*\{[^}]*border:\s*1\.5px solid var\(--control-border\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.doctor-close\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.theme-official-showcase-btn\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+
+    assert.match(tutorialHtml, /\.sc-btn\s*\{[^}]*border:\s*1px solid var\(--control-border\);/);
+    assert.match(tutorialHtml, /\.btn\s*\{[^}]*border:\s*1px solid var\(--control-border\);/);
+
+    assert.match(
+      dashboardHtml,
+      /\.session-history-toggle\s*\{[^}]*border-color:\s*var\(--control-border\);/
+    );
+    assert.match(
+      dashboardHtml,
+      /\.session-action-feedback-dismiss\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+    assert.match(
+      dashboardHtml,
+      /\.open-folder-button\s*\{[^}]*border-color:\s*var\(--control-border\);/
+    );
+    assert.match(
+      dashboardHtml,
+      /\.mark-read-button\s*\{[^}]*border-color:\s*var\(--control-border\);/
     );
 
     // Language Picker: trigger border + shared two-color focus ring

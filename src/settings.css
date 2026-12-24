@@ -1845,7 +1845,6 @@ body {
 .custom-tool-wsl-scan .agent-instance-scan-btn {
   min-height: 30px;
   padding: 5px 12px;
-  border-color: var(--border);
   font-size: 12px;
   font-weight: 600;
 }
@@ -2930,7 +2929,7 @@ body {
   white-space: nowrap;
 }
 .theme-customize-btn {
-  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
+  border: 1px solid var(--control-border-accent);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   color: var(--accent-text);
   border-radius: 7px;
@@ -3090,7 +3089,7 @@ body {
 .soft-btn.accent {
   color: var(--accent-text);
   background: rgba(217, 119, 87, 0.1);
-  border-color: rgba(217, 119, 87, 0.24);
+  border-color: var(--control-border-accent);
 }
 .soft-btn.pending,
 .soft-btn:disabled {
@@ -3160,7 +3159,7 @@ body {
   color: var(--text-tertiary);
 }
 .settings-text-input:hover:not(:disabled):not(.invalid) {
-  border-color: color-mix(in srgb, var(--text-secondary) 38%, var(--border));
+  border-color: var(--control-border-hover);
 }
 .settings-text-input:focus {
   border-color: var(--accent);
@@ -3199,7 +3198,7 @@ body {
 }
 .soft-btn.danger {
   color: var(--toast-error);
-  border-color: color-mix(in srgb, var(--toast-error) 35%, var(--border));
+  border-color: var(--control-border-danger);
   background: color-mix(in srgb, var(--panel-bg) 92%, var(--toast-error) 8%);
 }
 .soft-btn.danger:hover:not(:disabled) {
@@ -3656,7 +3655,7 @@ body {
   font-size: 11px;
   color: var(--text-secondary);
   background: transparent;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 999px;
   padding: 2px 8px;
   cursor: pointer;
@@ -3870,7 +3869,7 @@ body {
   width: 17px;
   height: 17px;
   margin: 0;
-  border: 1.5px solid color-mix(in srgb, var(--text-secondary) 44%, transparent);
+  border: 1.5px solid var(--control-border);
   border-radius: 5px;
   background: var(--panel-bg);
   cursor: pointer;
@@ -4001,7 +4000,7 @@ body {
   justify-content: center;
   width: 34px;
   height: 34px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 999px;
   background: var(--bg);
   color: var(--text-secondary);
@@ -5876,7 +5875,7 @@ body {
   white-space: nowrap;
 }
 .theme-official-showcase-btn {
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   background: transparent;
   color: inherit;
 }
