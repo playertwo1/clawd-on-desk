@@ -57,6 +57,7 @@ const STRINGS = {
     pairEmpty: "Enter the pairing code",
     pairDeviceLimit: "The desktop's paired devices are full — clean them up on the desktop first",
     pairInvalid: "The pairing code is invalid, expired, or already used",
+    pairRetryLater: "Unable to verify the pairing code right now — please try again",
     pairStorageFail: "Cannot save the pairing — this browser cannot store pairing data right now",
     credentialsInvalid: "Credentials are invalid or were revoked — please pair again",
     storageError:
@@ -110,6 +111,10 @@ const STRINGS = {
 
     pairLabel: "Enter pairing code",
     pairSubmit: "Pair",
+    repairModalTitle: "Re-pair device",
+    repairModalNote: "Your current connection stays active until the new code is accepted.",
+    repairModalCancel: "Cancel",
+    repairModalClose: "Close",
     navSessions: "Sessions",
     navSettings: "Settings",
   },
@@ -163,6 +168,7 @@ const STRINGS = {
     pairEmpty: "请输入配对码",
     pairDeviceLimit: "电脑上已配对的设备满了，请先在电脑上清理",
     pairInvalid: "配对码无效、已过期或已被使用",
+    pairRetryLater: "暂时无法验证配对码，请稍后重试",
     pairStorageFail: "无法保存配对，这个浏览器现在不能保存配对信息",
     credentialsInvalid: "凭据无效或已被撤销，请重新配对",
     storageError: "这个浏览器现在不能保存配对信息（可能是无痕模式，或者禁止了网站数据）",
@@ -213,6 +219,10 @@ const STRINGS = {
 
     pairLabel: "输入配对码",
     pairSubmit: "配对",
+    repairModalTitle: "重新配对设备",
+    repairModalNote: "在新配对码验证通过前，当前连接会保持不断开。",
+    repairModalCancel: "取消",
+    repairModalClose: "关闭",
     navSessions: "会话",
     navSettings: "设置",
   },
@@ -266,6 +276,7 @@ const STRINGS = {
     pairEmpty: "請輸入配對碼",
     pairDeviceLimit: "電腦上已配對的裝置滿了，請先在電腦上清理",
     pairInvalid: "配對碼無效、已過期或已被使用",
+    pairRetryLater: "暫時無法驗證配對碼，請稍後重試",
     pairStorageFail: "無法儲存配對，這個瀏覽器現在不能儲存配對資訊",
     credentialsInvalid: "憑證無效或已被撤銷，請重新配對",
     storageError: "這個瀏覽器現在不能儲存配對資訊（可能是無痕模式，或禁止了網站資料）",
@@ -316,6 +327,10 @@ const STRINGS = {
 
     pairLabel: "輸入配對碼",
     pairSubmit: "配對",
+    repairModalTitle: "重新配對裝置",
+    repairModalNote: "在新配對碼驗證通過前，目前連線會保持不斷開。",
+    repairModalCancel: "取消",
+    repairModalClose: "關閉",
     navSessions: "會話",
     navSettings: "設定",
   },
@@ -369,6 +384,7 @@ const STRINGS = {
     pairEmpty: "페어링 코드를 입력하세요",
     pairDeviceLimit: "데스크톱에 페어링된 기기가 가득 찼습니다. 먼저 데스크톱에서 정리해 주세요",
     pairInvalid: "페어링 코드가 무효이거나 만료되었거나 이미 사용되었습니다",
+    pairRetryLater: "지금은 페어링 코드를 확인할 수 없습니다. 다시 시도해 주세요",
     pairStorageFail:
       "페어링을 저장할 수 없습니다. 이 브라우저는 지금 페어링 정보를 저장할 수 없습니다",
     credentialsInvalid: "자격 증명이 무효이거나 취소되었습니다. 다시 페어링해 주세요",
@@ -424,6 +440,10 @@ const STRINGS = {
 
     pairLabel: "페어링 코드 입력",
     pairSubmit: "페어링",
+    repairModalTitle: "기기 다시 페어링",
+    repairModalNote: "새 코드가 수락될 때까지 현재 연결이 유지됩니다.",
+    repairModalCancel: "취소",
+    repairModalClose: "닫기",
     navSessions: "세션",
     navSettings: "설정",
   },
@@ -478,6 +498,7 @@ const STRINGS = {
     pairDeviceLimit:
       "デスクトップでペアリング済みのデバイスがいっぱいです。先にデスクトップで整理してください",
     pairInvalid: "ペアリングコードが無効、期限切れ、または使用済みです",
+    pairRetryLater: "現在ペアリングコードを確認できません。もう一度お試しください",
     pairStorageFail: "ペアリングを保存できません。このブラウザは今ペアリング情報を保存できません",
     credentialsInvalid: "認証情報が無効か取り消されました。再ペアリングしてください",
     storageError:
@@ -532,6 +553,10 @@ const STRINGS = {
 
     pairLabel: "ペアリングコードを入力",
     pairSubmit: "ペアリング",
+    repairModalTitle: "デバイスを再ペアリング",
+    repairModalNote: "新しいコードが承認されるまで、現在の接続は維持されます。",
+    repairModalCancel: "キャンセル",
+    repairModalClose: "閉じる",
     navSessions: "セッション",
     navSettings: "設定",
   },
@@ -586,6 +611,7 @@ const STRINGS = {
     pairDeviceLimit:
       "Os dispositivos pareados no desktop estão cheios — limpe-os no desktop primeiro",
     pairInvalid: "O código de pareamento é inválido, expirou ou já foi usado",
+    pairRetryLater: "Não foi possível verificar o código de pareamento agora — tente novamente",
     pairStorageFail:
       "Não foi possível salvar o pareamento — este navegador não pode armazenar dados de pareamento agora",
     credentialsInvalid: "Credenciais inválidas ou revogadas — pareie novamente",
@@ -642,6 +668,10 @@ const STRINGS = {
 
     pairLabel: "Digite o código de pareamento",
     pairSubmit: "Parear",
+    repairModalTitle: "Parear dispositivo novamente",
+    repairModalNote: "Sua conexão atual permanece ativa até que o novo código seja aceito.",
+    repairModalCancel: "Cancelar",
+    repairModalClose: "Fechar",
     navSessions: "Sessões",
     navSettings: "Configurações",
   },
@@ -696,6 +726,7 @@ const STRINGS = {
     pairDeviceLimit:
       "Los dispositivos emparejados del escritorio están llenos: límpialos primero desde el escritorio",
     pairInvalid: "El código de emparejamiento no es válido, caducó o ya se usó",
+    pairRetryLater: "No se puede verificar el código de emparejamiento ahora — inténtalo de nuevo",
     pairStorageFail:
       "No se pudo guardar el emparejamiento: este navegador no puede almacenar datos de emparejamiento ahora",
     credentialsInvalid: "Las credenciales no son válidas o fueron revocadas: empareja de nuevo",
@@ -752,6 +783,10 @@ const STRINGS = {
 
     pairLabel: "Escribe el código de emparejamiento",
     pairSubmit: "Emparejar",
+    repairModalTitle: "Emparejar dispositivo de nuevo",
+    repairModalNote: "Tu conexión actual permanecerá activa hasta que se acepte el nuevo código.",
+    repairModalCancel: "Cancelar",
+    repairModalClose: "Cerrar",
     navSessions: "Sesiones",
     navSettings: "Ajustes",
   },

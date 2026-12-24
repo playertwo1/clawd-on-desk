@@ -316,20 +316,107 @@ test("legacy rotation writes only empty storage, with null prevToken; identical 
   assert.equal(second.Socket.instances.length, 2);
 });
 
-test("pairing clears old credentials, accepts a new device gen1, and overrides a different device written during pairing", () => {
+test("transactional re-pair defers credential replacement until token_rotate, preserves live socket on failure, and overrides a different device written during pairing", () => {
   const h = deviceHarness({ gen: 50 });
-  h.connection.rePair("K7Q2-9MXA");
-  assert.equal(h.saved(), null);
-  assert.equal(h.data.get(MARK), "1");
-  assert.match(h.socket().url, /pair=K7Q29MXA&proto=2/);
-  h.save(credential({ gen: 99, token: "late-old" }));
-  const pair = h.socket();
-  pair.message(rotation({ deviceId: OTHER, gen: 1, newToken: "NEW" }));
-  assert.deepEqual(
-    h.saved(),
-    credential({ deviceId: OTHER, gen: 1, token: "NEW", prevToken: null })
+  const live = h.socket();
+  live.message({ type: "snapshot" });
+  assert.equal(h.connection.state, "connected");
+  const originalCred = h.saved();
+
+  let successCred = null;
+  let lastError = null;
+  assert.equal(
+    h.connection.startTransactionalRePair("K7Q2-9MXA", {
+      onSuccess(cred) {
+        successCred = cred;
+      },
+      onError(msg) {
+        lastError = msg;
+      },
+    }),
+    true
   );
+  // Existing credential and live session stay intact until token_rotate arrives.
+  assert.deepEqual(h.saved(), originalCred);
+  assert.equal(h.data.get(MARK), "1");
+  assert.strictEqual(h.connection.ws, live);
+  assert.equal(h.connection.state, "connected");
+  assert.equal(live.closeCode, undefined);
+  const pair = h.connection.pairWs;
+  assert.ok(pair && pair !== live);
+  assert.match(pair.url, /pair=K7Q29MXA&proto=2/);
+
+  // A different device credential written during pairing is still overridden by explicit pairing.
+  h.save(credential({ gen: 99, token: "late-old" }));
+  pair.message(rotation({ deviceId: OTHER, gen: 1, newToken: "NEW" }));
+  const expected = credential({ deviceId: OTHER, gen: 1, token: "NEW", prevToken: null });
+  assert.deepEqual(h.saved(), expected);
+  assert.deepEqual({ ...successCred }, expected);
+  assert.equal(lastError, null);
+  assert.deepEqual(pair.sent, [{ type: "token_rotate_ack" }]);
+  assert.equal(pair.closeCode, 1000);
+  assert.equal(h.connection.pairWs, null);
   assert.equal(h.connection.used.token, "NEW");
+  assert.equal(live.closeCode, 1000);
+});
+
+test("transactional re-pair handles 4004, 4005, 4003, network error, cancel, and re-submit without dropping live session", () => {
+  const h = deviceHarness();
+  const live = h.socket();
+  live.message({ type: "snapshot" });
+  const originalCred = h.saved();
+
+  for (const [scenario, pattern] of [
+    [4004, /配对码无效/],
+    [4005, /设备满了/],
+    [4003, /暂时无法验证/],
+    ["error", /暂时无法验证/],
+  ]) {
+    let errMsg = null;
+    h.connection.startTransactionalRePair("BAD-CODE", {
+      onError(msg) {
+        errMsg = msg;
+      },
+    });
+    const pair = h.connection.pairWs;
+    assert.ok(pair && pair !== live);
+    if (scenario === "error") pair.onerror();
+    else pair.end(scenario);
+    assert.match(errMsg, pattern);
+    assert.equal(h.connection.pairWs, null);
+    assert.strictEqual(h.connection.ws, live);
+    assert.equal(h.connection.state, "connected");
+    assert.equal(live.closeCode, undefined);
+    assert.deepEqual(h.saved(), originalCred);
+  }
+
+  // Re-submitting while in-flight closes the previous pairWs (respecting server's 4-client cap).
+  h.connection.startTransactionalRePair("FIRST-11");
+  const firstPair = h.connection.pairWs;
+  h.connection.startTransactionalRePair("SECOND-2");
+  const secondPair = h.connection.pairWs;
+  assert.equal(firstPair.closeCode, 1000);
+  assert.ok(secondPair && secondPair !== firstPair);
+
+  // Canceling closes the active pairWs and preserves credential + live socket.
+  h.connection.cancelTransactionalRePair();
+  assert.equal(secondPair.closeCode, 1000);
+  assert.equal(h.connection.pairWs, null);
+  assert.strictEqual(h.connection.ws, live);
+  assert.deepEqual(h.saved(), originalCred);
+});
+
+test("transactional re-pair aborts pairWs when live socket receives 1008 revoked", () => {
+  const h = deviceHarness();
+  const live = h.socket();
+  live.message({ type: "snapshot" });
+  h.connection.startTransactionalRePair("K7Q2-9MXA");
+  const pair = h.connection.pairWs;
+  assert.ok(pair);
+  live.end(1008);
+  assert.equal(pair.closeCode, 1000);
+  assert.equal(h.connection.pairWs, null);
+  assert.equal(h.connection.state, "auth_failed");
 });
 
 test("pair same-device messages reuse matching token, write higher gen, drop lower gen", () => {
