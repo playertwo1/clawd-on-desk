@@ -1742,7 +1742,12 @@
         "Silence individual interrupt animations. Events still fire — Clawd just skips the visual and sound for the selected states.",
       animMapSemanticsNote:
         "Disable = no visual + no sound. Permission bubbles, sessions, and terminal focus still work.",
-      animMapResetAll: "Reset all",
+      animMapResetAll: "Reset switches",
+      animMapResetConfirmTitle: "Reset interrupt switches?",
+      animMapResetConfirmDetail:
+        "This turns all five interrupt animation switches back on. Custom animation files, timings, hitbox settings, and sounds will not be changed.",
+      animMapResetConfirmCancel: "Cancel",
+      animMapResetConfirmAction: "Reset switches",
       animMapAttentionLabel: "Task complete (happy)",
       animMapAttentionDesc: "The happy bounce when the agent finishes a turn (Stop).",
       animMapErrorLabel: "Error flash",
@@ -1753,7 +1758,15 @@
       animMapNotificationDesc: "The bell animation for permission requests and elicitations.",
       animMapCarryingLabel: "Worktree carry",
       animMapCarryingDesc: "The carrying animation when a worktree is created.",
+      toastAnimMapSwitchesResetOk: "Interrupt animation switches reset.",
+      toastAnimMapSwitchesResetFailed: "Could not reset interrupt switches: {message}",
       toastAnimMapResetOk: "Animation and sound overrides cleared.",
+      animOverridesResetConfirmTitle: "Restore all theme defaults?",
+      animOverridesResetConfirmDetail:
+        "This permanently clears custom animations, timings, idle pools, reactions, hitbox overrides, and sound effects for {theme}. This action cannot be undone.",
+      animOverridesResetConfirmCancel: "Cancel",
+      animOverridesResetConfirmAction: "Restore defaults",
+      toastAnimOverridesResetFailed: "Could not restore theme defaults: {message}",
       animOverridesTitle: "Animation & Sound",
       animOverridesSubtitle:
         "Swap per-card animation files, adjust fade / return timing, and replace the theme's sound effects.",
@@ -3541,7 +3554,12 @@
       animMapTitle: "动画映射",
       animMapSubtitle: "关掉不想看的打扰动画。事件照样会触发——Clawd 只是不再播放对应的动画和音效。",
       animMapSemanticsNote: "关闭 = 不播动画 + 不响音效。权限气泡、会话记录、终端聚焦照常工作。",
-      animMapResetAll: "全部恢复",
+      animMapResetAll: "恢复开关",
+      animMapResetConfirmTitle: "恢复中断动画开关？",
+      animMapResetConfirmDetail:
+        "这会重新打开全部 5 个中断动画开关。自定义动画文件、时长、点击区域和音效不会被改动。",
+      animMapResetConfirmCancel: "取消",
+      animMapResetConfirmAction: "恢复开关",
       animMapAttentionLabel: "完成提示（happy）",
       animMapAttentionDesc: "Agent 结束一轮时的开心跳动（Stop）。",
       animMapErrorLabel: "错误提示",
@@ -3552,7 +3570,15 @@
       animMapNotificationDesc: "权限请求、消息询问时的铃铛动画。",
       animMapCarryingLabel: "Worktree 搬运",
       animMapCarryingDesc: "创建 worktree 时的搬运动画。",
+      toastAnimMapSwitchesResetOk: "已恢复全部中断动画开关。",
+      toastAnimMapSwitchesResetFailed: "无法恢复中断动画开关：{message}",
       toastAnimMapResetOk: "动画和音效覆盖已清空。",
+      animOverridesResetConfirmTitle: "恢复全部主题默认设置？",
+      animOverridesResetConfirmDetail:
+        "这将永久清除“{theme}”的自定义动画、时长、待机动画池、互动反应、点击区域覆盖和音效。此操作无法撤销。",
+      animOverridesResetConfirmCancel: "取消",
+      animOverridesResetConfirmAction: "恢复默认",
+      toastAnimOverridesResetFailed: "无法恢复主题默认设置：{message}",
       animOverridesTitle: "动画 / 音效",
       animOverridesSubtitle:
         "按卡片换动画文件、调整当前主题的淡入淡出与返回时机，以及替换主题音效。",
@@ -5335,7 +5361,12 @@
       animMapSubtitle: "關掉不想看的打擾動畫。事件還是會觸發——Clawd 只是不再播對應的動畫和音效。",
       animMapSemanticsNote:
         "關掉 = 不播動畫 + 不發音效。權限對話框、工作階段記錄、終端機焦點都照常運作。",
-      animMapResetAll: "全部還原",
+      animMapResetAll: "還原開關",
+      animMapResetConfirmTitle: "還原中斷動畫開關？",
+      animMapResetConfirmDetail:
+        "這會重新開啟全部 5 個中斷動畫開關。自訂動畫檔案、時間、點擊區域與音效不會被變更。",
+      animMapResetConfirmCancel: "取消",
+      animMapResetConfirmAction: "還原開關",
       animMapAttentionLabel: "完成提示（happy）",
       animMapAttentionDesc: "Agent 結束一輪時的開心跳動（Stop）。",
       animMapErrorLabel: "錯誤提示",
@@ -5346,7 +5377,15 @@
       animMapNotificationDesc: "權限請求、訊息詢問時的鈴鐺動畫。",
       animMapCarryingLabel: "Worktree 搬運",
       animMapCarryingDesc: "建 worktree 時的搬運動畫。",
+      toastAnimMapSwitchesResetOk: "已還原全部中斷動畫開關。",
+      toastAnimMapSwitchesResetFailed: "無法還原中斷動畫開關：{message}",
       toastAnimMapResetOk: "動畫和音效自訂設定已清除。",
+      animOverridesResetConfirmTitle: "還原全部主題預設值？",
+      animOverridesResetConfirmDetail:
+        "這將永久清除「{theme}」的自訂動畫、時間、待機動畫池、互動反應、點擊區域覆蓋與音效。此操作無法復原。",
+      animOverridesResetConfirmCancel: "取消",
+      animOverridesResetConfirmAction: "還原預設值",
+      toastAnimOverridesResetFailed: "無法還原主題預設值：{message}",
       animOverridesTitle: "動畫與音效",
       animOverridesSubtitle:
         "依卡片變更動畫檔，調整目前主題的淡化與自動回復時間，也能自訂主題音效。",
@@ -7247,7 +7286,12 @@
         "개별 인터럽트 애니메이션을 끕니다. 이벤트는 계속 발생하지만 Clawd는 선택한 상태의 화면과 소리만 건너뜁니다.",
       animMapSemanticsNote:
         "비활성화 = 화면 없음 + 소리 없음. 권한 말풍선, 세션, 터미널 포커스는 그대로 작동합니다.",
-      animMapResetAll: "모두 초기화",
+      animMapResetAll: "스위치 초기화",
+      animMapResetConfirmTitle: "인터럽트 스위치를 초기화할까요?",
+      animMapResetConfirmDetail:
+        "다섯 개의 인터럽트 애니메이션 스위치를 모두 다시 켭니다. 사용자 지정 애니메이션 파일, 타이밍, 히트박스 설정 및 사운드는 변경되지 않습니다.",
+      animMapResetConfirmCancel: "취소",
+      animMapResetConfirmAction: "스위치 초기화",
       animMapAttentionLabel: "작업 완료 (happy)",
       animMapAttentionDesc:
         "에이전트가 한 턴을 마쳤을 때 재생되는 즐거운 바운스 애니메이션입니다. (Stop)",
@@ -7259,7 +7303,15 @@
       animMapNotificationDesc: "권한 요청과 입력 요청 시 재생되는 종 애니메이션입니다.",
       animMapCarryingLabel: "워크트리 운반",
       animMapCarryingDesc: "worktree가 생성될 때 재생되는 운반 애니메이션입니다.",
+      toastAnimMapSwitchesResetOk: "인터럽트 애니메이션 스위치를 초기화했습니다.",
+      toastAnimMapSwitchesResetFailed: "인터럽트 스위치를 초기화하지 못했습니다: {message}",
       toastAnimMapResetOk: "애니메이션과 음향 덮어쓰기를 초기화했습니다.",
+      animOverridesResetConfirmTitle: "모든 테마 기본값을 복원할까요?",
+      animOverridesResetConfirmDetail:
+        "{theme} 테마의 사용자 지정 애니메이션, 타이밍, 대기 풀, 반응, 히트박스 덮어쓰기 및 효과음을 영구적으로 초기화합니다. 이 작업은 되돌릴 수 없습니다.",
+      animOverridesResetConfirmCancel: "취소",
+      animOverridesResetConfirmAction: "기본값 복원",
+      toastAnimOverridesResetFailed: "테마 기본값을 복원하지 못했습니다: {message}",
       animOverridesTitle: "애니메이션 · 음향",
       animOverridesSubtitle:
         "현재 테마의 카드별 애니메이션 파일을 바꾸고, 페이드/복귀 타이밍을 조정하며, 테마 음향을 교체합니다.",
@@ -9218,7 +9270,12 @@
         "個別の割り込みアニメーションをオフにできます。イベント自体は発火しますが、Clawd は選択した状態の表示と効果音をスキップします。",
       animMapSemanticsNote:
         "オフ = 表示なし + 効果音なし。権限の吹き出し・セッション・ターミナルフォーカスは引き続き動きます。",
-      animMapResetAll: "すべてリセット",
+      animMapResetAll: "スイッチをリセット",
+      animMapResetConfirmTitle: "割り込みスイッチをリセットしますか？",
+      animMapResetConfirmDetail:
+        "5つの割り込みアニメーションスイッチをすべてオンに戻します。カスタムアニメーションファイル、タイミング、ヒットボックス設定、効果音は変更されません。",
+      animMapResetConfirmCancel: "キャンセル",
+      animMapResetConfirmAction: "スイッチをリセット",
       animMapAttentionLabel: "タスク完了 (happy)",
       animMapAttentionDesc: "エージェントのターン終了時の喜びバウンス (Stop)。",
       animMapErrorLabel: "エラー演出",
@@ -9229,7 +9286,15 @@
       animMapNotificationDesc: "権限要求や質問時のベルアニメーション。",
       animMapCarryingLabel: "Worktree 運搬",
       animMapCarryingDesc: "worktree 作成時の運搬アニメーション。",
+      toastAnimMapSwitchesResetOk: "割り込みアニメーションスイッチをリセットしました。",
+      toastAnimMapSwitchesResetFailed: "割り込みスイッチをリセットできませんでした: {message}",
       toastAnimMapResetOk: "アニメーションと効果音の差し替えをリセットしました。",
+      animOverridesResetConfirmTitle: "テーマのデフォルトをすべて復元しますか？",
+      animOverridesResetConfirmDetail:
+        "{theme} のカスタムアニメーション、タイミング、待機プール、リアクション、ヒットボックス設定、効果音を完全に消去します。この操作は元に戻せません。",
+      animOverridesResetConfirmCancel: "キャンセル",
+      animOverridesResetConfirmAction: "デフォルトを復元",
+      toastAnimOverridesResetFailed: "テーマのデフォルトを復元できませんでした: {message}",
       animOverridesTitle: "アニメーション・サウンド",
       animOverridesSubtitle:
         "現在のテーマのカード別アニメ差し替え、フェード/復帰タイミング調整、サウンド差し替えを行います。",
@@ -11208,7 +11273,12 @@
         "Silencie animações de interrupção individuais. Os eventos continuam disparando — o Clawd só pula o visual e o som dos estados selecionados.",
       animMapSemanticsNote:
         "Desativar = sem visual e sem som. Os balões de permissão, as sessões e o foco do terminal continuam funcionando.",
-      animMapResetAll: "Redefinir tudo",
+      animMapResetAll: "Redefinir interruptores",
+      animMapResetConfirmTitle: "Redefinir interruptores de interrupção?",
+      animMapResetConfirmDetail:
+        "Isso ativa novamente todos os cinco interruptores de animação de interrupção. Arquivos de animação personalizados, tempos, configurações de hitbox e sons não serão alterados.",
+      animMapResetConfirmCancel: "Cancelar",
+      animMapResetConfirmAction: "Redefinir interruptores",
       animMapAttentionLabel: "Tarefa concluída (feliz)",
       animMapAttentionDesc: "O pulinho feliz quando o agente termina um turno (Stop).",
       animMapErrorLabel: "Piscada de erro",
@@ -11219,7 +11289,15 @@
       animMapNotificationDesc: "A animação do sino para pedidos de permissão e perguntas.",
       animMapCarryingLabel: "Carregando worktree",
       animMapCarryingDesc: "A animação de carregar quando uma worktree é criada.",
+      toastAnimMapSwitchesResetOk: "Interruptores de animação de interrupção redefinidos.",
+      toastAnimMapSwitchesResetFailed: "Não foi possível redefinir os interruptores: {message}",
       toastAnimMapResetOk: "Personalizações de animação e som limpas.",
+      animOverridesResetConfirmTitle: "Restaurar todos os padrões do tema?",
+      animOverridesResetConfirmDetail:
+        "Isso limpa permanentemente animações personalizadas, tempos, pools de espera, reações, substituições de hitbox e efeitos sonoros de {theme}. Esta ação não pode ser desfeita.",
+      animOverridesResetConfirmCancel: "Cancelar",
+      animOverridesResetConfirmAction: "Restaurar padrões",
+      toastAnimOverridesResetFailed: "Não foi possível restaurar os padrões do tema: {message}",
       animOverridesTitle: "Animação e som",
       animOverridesSubtitle:
         "Troque os arquivos de animação de cada card, ajuste os tempos de fade e retorno e substitua os efeitos sonoros do tema.",
@@ -13216,7 +13294,12 @@
         "Silencia animaciones de interrupción individuales. Los eventos siguen activándose; Clawd solo omite el efecto visual y el sonido en los estados seleccionados.",
       animMapSemanticsNote:
         "Desactivar = sin efecto visual ni sonido. Los globos de permiso, las sesiones y el foco de la terminal siguen funcionando.",
-      animMapResetAll: "Restablecer todo",
+      animMapResetAll: "Restablecer interruptores",
+      animMapResetConfirmTitle: "¿Restablecer los interruptores de interrupción?",
+      animMapResetConfirmDetail:
+        "Esto vuelve a activar los cinco interruptores de animación de interrupción. Los archivos de animación personalizados, los tiempos, los ajustes de hitbox y los sonidos no cambiarán.",
+      animMapResetConfirmCancel: "Cancelar",
+      animMapResetConfirmAction: "Restablecer interruptores",
       animMapAttentionLabel: "Tarea completada (feliz)",
       animMapAttentionDesc: "El brinco de alegría cuando el agente termina su turno (Stop).",
       animMapErrorLabel: "Destello de error",
@@ -13228,7 +13311,16 @@
         "La animación de la campana para solicitudes de permiso y elicitaciones.",
       animMapCarryingLabel: "Cargar worktree",
       animMapCarryingDesc: "La animación de carga cuando se crea un worktree.",
+      toastAnimMapSwitchesResetOk: "Interruptores de animación de interrupción restablecidos.",
+      toastAnimMapSwitchesResetFailed: "No se pudieron restablecer los interruptores: {message}",
       toastAnimMapResetOk: "Personalizaciones de animación y sonido borradas.",
+      animOverridesResetConfirmTitle: "¿Restaurar todos los valores predeterminados del tema?",
+      animOverridesResetConfirmDetail:
+        "Esto borra permanentemente las animaciones personalizadas, los tiempos, los grupos de reposo, las reacciones, las anulaciones de hitbox y los efectos de sonido de {theme}. Esta acción no se puede deshacer.",
+      animOverridesResetConfirmCancel: "Cancelar",
+      animOverridesResetConfirmAction: "Restaurar valores",
+      toastAnimOverridesResetFailed:
+        "No se pudieron restaurar los valores predeterminados del tema: {message}",
       animOverridesTitle: "Animación y sonido",
       animOverridesSubtitle:
         "Cambia los archivos de animación de cada tarjeta, ajusta los tiempos de desvanecimiento / retorno y reemplaza los efectos de sonido del tema.",

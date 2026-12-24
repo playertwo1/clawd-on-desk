@@ -29,6 +29,14 @@
     return !!(entry && entry.disabled === true);
   }
 
+  function hasAnyDisabledInterruptState(themeId) {
+    return ANIM_MAP_ROWS.some((spec) => isStateDisabled(themeId, spec.stateKey));
+  }
+
+  function formatResetError(message) {
+    return t("toastAnimMapSwitchesResetFailed").replace("{message}", message || "unknown error");
+  }
+
   function animMapSwitchId(themeId, stateKey) {
     return `${themeId}:${stateKey}`;
   }
@@ -106,29 +114,60 @@
     const rows = ANIM_MAP_ROWS.map((spec) => buildAnimMapRow(spec, themeId));
     parent.appendChild(helpers.buildSection("", rows));
 
-    const hasAny = readers.readThemeOverrideMap(themeId) !== null;
+    const hasDisabledSwitch = hasAnyDisabledInterruptState(themeId);
     const resetWrap = document.createElement("div");
     resetWrap.className = "anim-map-reset";
     const resetBtn = document.createElement("button");
     resetBtn.type = "button";
     resetBtn.className = "theme-delete-btn anim-map-reset-btn";
     resetBtn.textContent = t("animMapResetAll");
-    if (!hasAny) resetBtn.disabled = true;
+    if (!hasDisabledSwitch) resetBtn.disabled = true;
     state.mountedControls.animMapReset = {
       element: resetBtn,
       themeId,
       syncFromSnapshot: () => {
-        resetBtn.disabled = readers.readThemeOverrideMap(themeId) === null;
+        resetBtn.disabled = !hasAnyDisabledInterruptState(themeId);
       },
     };
-    helpers.attachActivation(resetBtn, () =>
-      window.settingsAPI.command("resetThemeOverrides", { themeId }).then((result) => {
-        if (result && result.status === "ok" && !result.noop) {
-          ops.showToast(t("toastAnimMapResetOk"));
+    let resetPending = false;
+    helpers.attachActivation(resetBtn, async () => {
+      if (resetBtn.disabled || resetPending) return { status: "ok", noop: true };
+      if (!helpers || typeof helpers.showSettingsConfirmModal !== "function") {
+        ops.showToast(formatResetError("confirmation dialog unavailable"), { error: true });
+        return { status: "ok", handled: true };
+      }
+      resetPending = true;
+      try {
+        const actionId = await helpers.showSettingsConfirmModal({
+          title: t("animMapResetConfirmTitle"),
+          detail: t("animMapResetConfirmDetail"),
+          actions: [
+            {
+              id: "cancel",
+              label: t("animMapResetConfirmCancel"),
+              tone: "neutral",
+              defaultFocus: true,
+            },
+            { id: "confirm", label: t("animMapResetConfirmAction"), tone: "danger" },
+          ],
+        });
+        if (actionId !== "confirm") return { status: "ok", noop: true };
+        const result = await window.settingsAPI.command("resetThemeVisibilityOverrides", {
+          themeId,
+        });
+        if (result && result.status === "ok") {
+          if (!result.noop) ops.showToast(t("toastAnimMapSwitchesResetOk"));
+          return result;
         }
-        return result;
-      })
-    );
+        ops.showToast(formatResetError(result && result.message), { error: true });
+        return { status: "ok", handled: true };
+      } catch (err) {
+        ops.showToast(formatResetError(err && err.message), { error: true });
+        return { status: "ok", handled: true };
+      } finally {
+        resetPending = false;
+      }
+    });
     resetWrap.appendChild(resetBtn);
     parent.appendChild(resetWrap);
   }

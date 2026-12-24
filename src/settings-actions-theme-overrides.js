@@ -688,6 +688,56 @@ function importAnimationOverrides(payload, deps) {
   };
 }
 
+const _validateResetVisibilityOverridesThemeId = requireString(
+  "resetThemeVisibilityOverrides.themeId"
+);
+function resetThemeVisibilityOverrides(payload, deps) {
+  const themeId = typeof payload === "string" ? payload : payload && payload.themeId;
+  const idCheck = _validateResetVisibilityOverridesThemeId(themeId);
+  if (idCheck.status !== "ok") return idCheck;
+
+  const snapshot = (deps && deps.snapshot) || {};
+  const currentOverrides = snapshot.themeOverrides || {};
+  const currentThemeMap = currentOverrides[themeId];
+  if (!isPlainObject(currentThemeMap)) {
+    return { status: "ok", noop: true };
+  }
+
+  const currentStates = cloneStateOverrides(currentThemeMap);
+  const nextStates = { ...currentStates };
+  let changed = false;
+  for (const stateKey of ONESHOT_OVERRIDE_STATES) {
+    const currentEntry = currentStates[stateKey];
+    if (!currentEntry || currentEntry.disabled !== true) continue;
+    changed = true;
+    const preserved = { ...currentEntry };
+    delete preserved.disabled;
+    if (Object.keys(preserved).length > 0) nextStates[stateKey] = preserved;
+    else delete nextStates[stateKey];
+  }
+  if (!changed) {
+    return { status: "ok", noop: true };
+  }
+
+  const nextThemeMap = buildThemeOverrideMap({
+    states: nextStates,
+    workingTiers: cloneTierOverrides(currentThemeMap, "workingTiers"),
+    jugglingTiers: cloneTierOverrides(currentThemeMap, "jugglingTiers"),
+    autoReturn: cloneAutoReturnOverrides(currentThemeMap),
+    idleAnimations: cloneIdleAnimationOverrides(currentThemeMap),
+    reactions: cloneReactionOverrides(currentThemeMap),
+    hitbox: cloneHitboxOverrides(currentThemeMap),
+    sounds: cloneSoundOverrides(currentThemeMap),
+  });
+  const nextOverrides = { ...currentOverrides };
+  if (Object.keys(nextThemeMap).length > 0) {
+    nextOverrides[themeId] = nextThemeMap;
+  } else {
+    delete nextOverrides[themeId];
+  }
+  return { status: "ok", commit: { themeOverrides: nextOverrides } };
+}
+
 const _validateResetOverridesThemeId = requireString("resetThemeOverrides.themeId");
 function resetThemeOverrides(payload, deps) {
   const themeId = typeof payload === "string" ? payload : payload && payload.themeId;
@@ -725,6 +775,7 @@ module.exports = {
   ONESHOT_OVERRIDE_STATES,
   importAnimationOverrides,
   resetThemeOverrides,
+  resetThemeVisibilityOverrides,
   setAnimationOverride,
   setSoundOverride,
   setThemeOverrideDisabled,

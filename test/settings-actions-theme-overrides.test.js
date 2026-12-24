@@ -11,6 +11,7 @@ test("settings theme override actions expose the command surface", () => {
     "ONESHOT_OVERRIDE_STATES",
     "importAnimationOverrides",
     "resetThemeOverrides",
+    "resetThemeVisibilityOverrides",
     "setAnimationOverride",
     "setSoundOverride",
     "setThemeOverrideDisabled",
@@ -221,4 +222,100 @@ test("settings theme override actions reset an active theme by reloading without
   assert.deepStrictEqual(calls, [
     { themeId: "clawd", variantId: null, overrideMap: null },
   ]);
+});
+
+test("resetThemeVisibilityOverrides clears only disabled flags on the five interrupt states and preserves all other overrides", () => {
+  const snapshot = {
+    theme: "clawd",
+    themeOverrides: {
+      clawd: {
+        states: {
+          attention: { disabled: true, file: "custom-happy.svg", transition: { in: 120, out: 180 } },
+          error: { disabled: true },
+          sweeping: { disabled: true },
+          notification: { disabled: true, file: "custom-bell.svg" },
+          carrying: { disabled: true },
+          working: { file: "custom-work.svg", disabled: true },
+        },
+        tiers: {
+          workingTiers: { "work-1.svg": { file: "alt-work-1.svg" } },
+          jugglingTiers: { "juggle-1.svg": { file: "alt-juggle-1.svg" } },
+        },
+        timings: { autoReturn: { attention: 3200 } },
+        idleAnimations: { "idle-1.svg": { file: "alt-idle-1.svg" } },
+        reactions: { clickLeft: { file: "alt-click.svg" } },
+        hitbox: { wide: { "alt-work-1.svg": true } },
+        sounds: { complete: { file: "complete.mp3", originalName: "ding.mp3" } },
+      },
+      calico: {
+        states: { error: { disabled: true } },
+      },
+    },
+  };
+
+  const result = themeOverrideCommands.resetThemeVisibilityOverrides(
+    { themeId: "clawd" },
+    { snapshot }
+  );
+
+  assert.strictEqual(result.status, "ok");
+  assert.deepStrictEqual(result.commit.themeOverrides.clawd, {
+    states: {
+      attention: { file: "custom-happy.svg", transition: { in: 120, out: 180 } },
+      notification: { file: "custom-bell.svg" },
+      working: { file: "custom-work.svg", disabled: true },
+    },
+    tiers: snapshot.themeOverrides.clawd.tiers,
+    timings: snapshot.themeOverrides.clawd.timings,
+    idleAnimations: snapshot.themeOverrides.clawd.idleAnimations,
+    reactions: snapshot.themeOverrides.clawd.reactions,
+    hitbox: snapshot.themeOverrides.clawd.hitbox,
+    sounds: snapshot.themeOverrides.clawd.sounds,
+  });
+  assert.deepStrictEqual(result.commit.themeOverrides.calico, snapshot.themeOverrides.calico);
+});
+
+test("resetThemeVisibilityOverrides removes the theme entry when only interrupt disabled flags existed", () => {
+  const snapshot = {
+    theme: "clawd",
+    themeOverrides: {
+      clawd: {
+        states: {
+          error: { disabled: true },
+          notification: { disabled: true },
+        },
+      },
+    },
+  };
+
+  const result = themeOverrideCommands.resetThemeVisibilityOverrides("clawd", { snapshot });
+  assert.strictEqual(result.status, "ok");
+  assert.strictEqual(result.commit.themeOverrides.clawd, undefined);
+});
+
+test("resetThemeVisibilityOverrides returns noop when no interrupt switches are disabled and validates themeId", () => {
+  const snapshot = {
+    theme: "clawd",
+    themeOverrides: {
+      clawd: {
+        states: { attention: { file: "custom-happy.svg" } },
+        sounds: { complete: { file: "complete.mp3" } },
+      },
+    },
+  };
+
+  const noopResult = themeOverrideCommands.resetThemeVisibilityOverrides(
+    { themeId: "clawd" },
+    { snapshot }
+  );
+  assert.deepStrictEqual(noopResult, { status: "ok", noop: true });
+
+  const missingTheme = themeOverrideCommands.resetThemeVisibilityOverrides(
+    { themeId: "unknown" },
+    { snapshot }
+  );
+  assert.deepStrictEqual(missingTheme, { status: "ok", noop: true });
+
+  const invalid = themeOverrideCommands.resetThemeVisibilityOverrides({ themeId: "" }, { snapshot });
+  assert.strictEqual(invalid.status, "error");
 });

@@ -1636,19 +1636,51 @@
     );
     secondaryActions.appendChild(exportBtn);
 
+    const themeName = (data.theme && data.theme.name) || themeId || "clawd";
     const resetAllBtn = document.createElement("button");
     resetAllBtn.type = "button";
-    resetAllBtn.className = "soft-btn";
+    resetAllBtn.className = "soft-btn danger";
     resetAllBtn.textContent = t("animOverridesResetAll");
     resetAllBtn.disabled = !themeId || !readers.hasAnyThemeOverride(themeId);
-    helpers.attachActivation(resetAllBtn, () =>
-      window.settingsAPI.command("resetThemeOverrides", { themeId }).then((result) => {
-        if (result && result.status === "ok" && !result.noop) {
-          ops.showToast(t("toastAnimMapResetOk"));
+    const formatResetError = (message) =>
+      t("toastAnimOverridesResetFailed").replace("{message}", message || "unknown error");
+    let resetPending = false;
+    helpers.attachActivation(resetAllBtn, async () => {
+      if (resetAllBtn.disabled || resetPending) return { status: "ok", noop: true };
+      if (!helpers || typeof helpers.showSettingsConfirmModal !== "function") {
+        ops.showToast(formatResetError("confirmation dialog unavailable"), { error: true });
+        return { status: "ok", handled: true };
+      }
+      resetPending = true;
+      try {
+        const actionId = await helpers.showSettingsConfirmModal({
+          title: t("animOverridesResetConfirmTitle"),
+          detail: t("animOverridesResetConfirmDetail").replace("{theme}", themeName),
+          actions: [
+            {
+              id: "cancel",
+              label: t("animOverridesResetConfirmCancel"),
+              tone: "neutral",
+              defaultFocus: true,
+            },
+            { id: "confirm", label: t("animOverridesResetConfirmAction"), tone: "danger" },
+          ],
+        });
+        if (actionId !== "confirm") return { status: "ok", noop: true };
+        const result = await window.settingsAPI.command("resetThemeOverrides", { themeId });
+        if (result && result.status === "ok") {
+          if (!result.noop) ops.showToast(t("toastAnimMapResetOk"));
+          return result;
         }
-        return result;
-      })
-    );
+        ops.showToast(formatResetError(result && result.message), { error: true });
+        return { status: "ok", handled: true };
+      } catch (err) {
+        ops.showToast(formatResetError(err && err.message), { error: true });
+        return { status: "ok", handled: true };
+      } finally {
+        resetPending = false;
+      }
+    });
     secondaryActions.appendChild(resetAllBtn);
     themeMeta.appendChild(secondaryActions);
 

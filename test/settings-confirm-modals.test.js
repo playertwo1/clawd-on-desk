@@ -374,6 +374,18 @@ describe("Settings themed confirmation modals", () => {
       "kimiQuotaForgetConfirmTitle",
       "kimiQuotaForgetCancel",
       "kimiQuotaForgetConfirmAction",
+      "animMapResetAll",
+      "animMapResetConfirmTitle",
+      "animMapResetConfirmDetail",
+      "animMapResetConfirmCancel",
+      "animMapResetConfirmAction",
+      "toastAnimMapSwitchesResetOk",
+      "toastAnimMapSwitchesResetFailed",
+      "animOverridesResetConfirmTitle",
+      "animOverridesResetConfirmDetail",
+      "animOverridesResetConfirmCancel",
+      "animOverridesResetConfirmAction",
+      "toastAnimOverridesResetFailed",
     ];
     for (const lang of SUPPORTED_LANGS) {
       for (const key of NEW_KEYS) {
