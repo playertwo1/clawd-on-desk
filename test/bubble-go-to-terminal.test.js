@@ -827,6 +827,124 @@ describe("permission bubble compact/detail presentation", () => {
     assert.strictEqual(textarea.value, "Keep this draft");
     assert.strictEqual(harness.element("planFeedbackForm").classList.contains("visible"), true);
   });
+
+  it("exposes ARIA radiogroup/group, labelledby, describedby, and empty-prompt fallback on elicitation cards", () => {
+    const harness = createHarness();
+    harness.show({
+      toolName: "AskUserQuestion",
+      isElicitation: true,
+      toolInput: {
+        questions: [
+          {
+            header: "Mode",
+            question: "Which mode should we use?",
+            multiSelect: false,
+            options: [{ label: "Fast" }, { label: "Safe" }],
+          },
+          {
+            header: "Targets",
+            question: "Select targets",
+            multiSelect: true,
+            options: [{ label: "Web" }, { label: "Desktop" }],
+          },
+          {
+            header: "Fallback header",
+            question: "   ",
+            multiSelect: false,
+            options: [{ label: "Yes" }, { label: "No" }],
+          },
+        ],
+      },
+      interaction: interaction("human-question", { answerQuestions: true, nativeFallback: true }),
+      presentation: { expanded: true, measurementEpoch: 0 },
+    });
+
+    const getCardParts = () => {
+      const card = harness
+        .element("elicitationForm")
+        .children.find((child) => child.className === "question-card");
+      assert.ok(card, "expected active .question-card");
+      return {
+        header: card.children.find((child) => child.className === "question-header"),
+        text: card.children.find((child) => child.className === "question-text"),
+        hint: card.children.find((child) => child.className === "question-hint"),
+        optionList: card.children.find((child) => child.className === "option-list"),
+      };
+    };
+
+    // Question 0: single-select with prompt text
+    const q0 = getCardParts();
+    assert.strictEqual(q0.header.id, "elicitation-0-header");
+    assert.strictEqual(q0.text.id, "elicitation-0-text");
+    assert.strictEqual(q0.hint.id, "elicitation-0-hint");
+    assert.strictEqual(q0.optionList.getAttribute("role"), "radiogroup");
+    assert.strictEqual(q0.optionList.getAttribute("aria-labelledby"), q0.text.id);
+    assert.strictEqual(q0.optionList.getAttribute("aria-describedby"), q0.hint.id);
+
+    // Advance to question 1: multi-select with prompt text
+    const q0Input = q0.optionList.children[0].children[0];
+    q0Input.checked = true;
+    q0Input.dispatch("change");
+    harness.element("btnAllow").click();
+
+    const q1 = getCardParts();
+    assert.strictEqual(q1.header.id, "elicitation-1-header");
+    assert.strictEqual(q1.text.id, "elicitation-1-text");
+    assert.strictEqual(q1.hint.id, "elicitation-1-hint");
+    assert.strictEqual(q1.optionList.getAttribute("role"), "group");
+    assert.strictEqual(q1.optionList.getAttribute("aria-labelledby"), q1.text.id);
+    assert.strictEqual(q1.optionList.getAttribute("aria-describedby"), q1.hint.id);
+
+    // Advance to question 2: whitespace-only prompt text falls back to header ID
+    const q1Input = q1.optionList.children[0].children[0];
+    q1Input.checked = true;
+    q1Input.dispatch("change");
+    harness.element("btnAllow").click();
+
+    const q2 = getCardParts();
+    assert.strictEqual(q2.header.id, "elicitation-2-header");
+    assert.strictEqual(q2.text.id, "elicitation-2-text");
+    assert.strictEqual(q2.hint.id, "elicitation-2-hint");
+    assert.strictEqual(q2.optionList.getAttribute("role"), "radiogroup");
+    assert.strictEqual(q2.optionList.getAttribute("aria-labelledby"), q2.header.id);
+    assert.strictEqual(q2.optionList.getAttribute("aria-describedby"), q2.hint.id);
+  });
+
+  it("synchronizes #btnExpand aria-expanded across compact, expand, collapse, and reset transitions", () => {
+    const harness = createHarness();
+    harness.show({
+      toolName: "Bash",
+      toolInput: { command: "echo short" },
+      detailText: "echo long\n".repeat(20),
+      interaction: interaction("tool-approval", { allowDeny: true, nativeFallback: true }),
+      presentation: { expanded: false, measurementEpoch: 0 },
+    });
+
+    const btnExpand = harness.element("btnExpand");
+    assert.strictEqual(btnExpand.getAttribute("aria-expanded"), "false");
+    assert.strictEqual(btnExpand.classList.contains("visible"), true);
+
+    harness.present({ expanded: true, measurementEpoch: 1 });
+    assert.strictEqual(btnExpand.getAttribute("aria-expanded"), "true");
+    assert.strictEqual(btnExpand.classList.contains("visible"), false);
+
+    harness.present({ expanded: false, measurementEpoch: 2 });
+    assert.strictEqual(btnExpand.getAttribute("aria-expanded"), "false");
+    assert.strictEqual(btnExpand.classList.contains("visible"), true);
+
+    // Expand again, then show a fresh compact bubble to verify reset clears aria-expanded
+    harness.present({ expanded: true, measurementEpoch: 3 });
+    assert.strictEqual(btnExpand.getAttribute("aria-expanded"), "true");
+
+    harness.show({
+      toolName: "Bash",
+      toolInput: { command: "echo next" },
+      detailText: "echo next",
+      interaction: interaction("tool-approval", { allowDeny: true }),
+      presentation: { expanded: false, measurementEpoch: 0 },
+    });
+    assert.strictEqual(btnExpand.getAttribute("aria-expanded"), "false");
+  });
 });
 
 describe("kiro-desktop: read-only reminder rendering", () => {

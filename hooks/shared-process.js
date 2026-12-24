@@ -1031,6 +1031,7 @@ function getPosixProcessSnapshot(execFileSync) {
     table = execFileSync("ps", ["-A", "-o", "pid=,ppid=,comm="], {
       encoding: "utf8",
       timeout: 1000,
+      maxBuffer: 8 * 1024 * 1024,
     });
   } catch {
     return null;
@@ -1226,7 +1227,7 @@ function createPidResolver(options) {
             }
           }
           parentPid = info.ppid;
-        } else if (posixSnapshot && posixSnapshot.size === 0) {
+        } else if (!posixSnapshot || posixSnapshot.size === 0) {
           const ppidStr = execFileSync("ps", ["-o", "ppid=", "-p", String(pid)], {
             encoding: "utf8",
             timeout: 500,
@@ -1322,10 +1323,30 @@ function createPidResolver(options) {
             let walkPid = client.pid;
             const localAdds = [];
             for (let t = 0; t < 4; t++) {
-              const tInfo = posixSnapshot && posixSnapshot.get(walkPid);
-              if (!tInfo) break;
-              const tName = tInfo.name;
-              const tParent = tInfo.ppid;
+              let tName;
+              let tParent;
+              if (posixSnapshot && posixSnapshot.size > 0) {
+                const tInfo = posixSnapshot.get(walkPid);
+                if (!tInfo) break;
+                tName = tInfo.name;
+                tParent = tInfo.ppid;
+              } else {
+                try {
+                  const tPpidStr = execFileSync("ps", ["-o", "ppid=", "-p", String(walkPid)], {
+                    encoding: "utf8",
+                    timeout: 500,
+                  }).trim();
+                  const tCommStr = execFileSync("ps", ["-o", "comm=", "-p", String(walkPid)], {
+                    encoding: "utf8",
+                    timeout: 500,
+                  }).trim();
+                  if (!tCommStr) break;
+                  tName = normalizePosixProcessName(tCommStr);
+                  tParent = parseInt(tPpidStr, 10);
+                } catch {
+                  break;
+                }
+              }
               if (terminalNames.has(tName)) {
                 terminalPid = walkPid;
                 tmuxClient = client.target;

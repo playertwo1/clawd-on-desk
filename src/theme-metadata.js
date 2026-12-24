@@ -7,6 +7,14 @@
 const fs = require("fs");
 const path = require("path");
 const { pathToFileURL } = require("url");
+const { i18n } = require("./i18n");
+
+const DEFAULT_VARIANT_NAMES = Object.fromEntries(
+  Object.entries(i18n).map(([lang, dict]) => [
+    lang,
+    (dict && dict.themeVariantStandard) || "Standard",
+  ])
+);
 const {
   isPlainObject,
   getStateFiles,
@@ -15,15 +23,6 @@ const {
   getCanonicalFileViewBoxes,
 } = require("./theme-schema");
 const { inspectDarkAppearance } = require("./theme-appearance");
-const { i18n, SUPPORTED_LANGS } = require("./i18n");
-
-function buildDefaultVariantName() {
-  const name = {};
-  for (const lang of SUPPORTED_LANGS) {
-    name[lang] = (i18n[lang] && i18n[lang].themeVariantDefault) || i18n.en.themeVariantDefault;
-  }
-  return name;
-}
 
 function fileUrl(absPath) {
   try {
@@ -105,7 +104,7 @@ function buildVariantMetadata(raw, themeDir, isBuiltin, options = {}) {
   if (!hasExplicitDefault) {
     out.push({
       id: "default",
-      name: buildDefaultVariantName(),
+      name: { ...DEFAULT_VARIANT_NAMES },
       description: null,
       previewFileUrl: buildPreviewUrl(raw, themeDir, isBuiltin, options),
       ...buildPreviewGeometry(raw, getPreviewFile(raw)),

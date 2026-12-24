@@ -92,6 +92,7 @@ function createHarness(overrides = {}) {
       overrides.focusSession ||
       ((sessionId, options) => {
         calls.push(["focusSession", sessionId, options]);
+        return { ok: true };
       }),
     hideSession:
       overrides.hideSession ||
@@ -188,6 +189,7 @@ test("session IPC registers owned channels and disposes them", () => {
 
   assert.deepStrictEqual([...ipcMain.handlers.keys()].sort(), [
     "dashboard:clear-session-automation-grant",
+    "dashboard:focus-session",
     "dashboard:get-i18n",
     "dashboard:get-kimi-quota-status",
     "dashboard:get-session-history",
@@ -203,13 +205,12 @@ test("session IPC registers owned channels and disposes them", () => {
     "dashboard:resume-session",
     "dashboard:set-session-alias",
     "dashboard:set-session-automation",
+    "session-hud:focus-session",
     "session-hud:get-i18n",
     "session-hud:open-session-folder",
     "session:ack-completion",
   ]);
   assert.deepStrictEqual([...ipcMain.listeners.keys()].sort(), [
-    "dashboard:focus-session",
-    "session-hud:focus-session",
     "session-hud:open-dashboard",
     "session-hud:set-pinned",
     "settings:open-dashboard",
@@ -234,7 +235,7 @@ test("an unsupported platform never registers the keyboard-mode channels", () =>
   // The rest of the Dashboard is untouched.
   assert.ok(ipcMain.handlers.has("dashboard:get-snapshot"));
   assert.ok(ipcMain.handlers.has("dashboard:get-kimi-quota-status"));
-  assert.ok(ipcMain.listeners.has("dashboard:focus-session"));
+  assert.ok(ipcMain.handlers.has("dashboard:focus-session"));
 });
 
 test("attach IPC is restricted to the owned Dashboard main frame and a session ID", async () => {
@@ -323,8 +324,12 @@ test("session IPC delegates dashboard and HUD behavior", async () => {
     lang: "en",
     translations: { title: "Sessions" },
   });
-  ipcMain.send("dashboard:focus-session", "dash-session");
-  ipcMain.send("session-hud:focus-session", "hud-session");
+  assert.deepStrictEqual(await ipcMain.invoke("dashboard:focus-session", "dash-session"), {
+    ok: true,
+  });
+  assert.deepStrictEqual(await ipcMain.invoke("session-hud:focus-session", "hud-session"), {
+    ok: true,
+  });
   ipcMain.send("session-hud:set-pinned", true);
   ipcMain.send("session-hud:set-pinned", 0);
   assert.deepStrictEqual(await ipcMain.invoke("dashboard:hide-session", "hidden-session"), {

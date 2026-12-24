@@ -100,6 +100,7 @@ function initMobilePreviewServer(ctx) {
   const clients = new Set();
   const clientMeta = new Map();
   let sessionCache = new Map();
+  let sessionCacheHydrated = false;
   let httpServer = null;
   let wss = null;
   let activePort = null;
@@ -273,9 +274,15 @@ function initMobilePreviewServer(ctx) {
     revokeLegacy(true);
   }
 
+  function clearSessionCache() {
+    sessionCache.clear();
+    sessionCacheHydrated = false;
+  }
+
   function disconnectClients({ code = 1001, reason = "Reconnecting" } = {}) {
     closeMatching(() => true, code, reason);
     stopHeartbeat();
+    clearSessionCache();
   }
 
   function sendRotation(ws, device, meta) {
@@ -544,12 +551,12 @@ function initMobilePreviewServer(ctx) {
       .replaceAll("__CLAWD_LANG__", () => escapeHtml(lang))
       .replaceAll("__CLAWD_STRINGS_JSON__", () => stringsJson)
       .replaceAll("__CLAWD_AGENT_LABELS_JSON__", () => agentLabelsJson)
-      .replaceAll("__CLAWD_T_PAGE_TITLE__", () => escapeHtml(strings.pageTitle))
-      .replaceAll("__CLAWD_T_NAV_PRIMARY__", () => escapeHtml(strings.navPrimary))
       .replaceAll("__CLAWD_T_PAIR_LABEL__", () => escapeHtml(strings.pairLabel))
       .replaceAll("__CLAWD_T_PAIR_SUBMIT__", () => escapeHtml(strings.pairSubmit))
       .replaceAll("__CLAWD_T_NAV_SESSIONS__", () => escapeHtml(strings.navSessions))
-      .replaceAll("__CLAWD_T_NAV_SETTINGS__", () => escapeHtml(strings.navSettings));
+      .replaceAll("__CLAWD_T_NAV_SETTINGS__", () => escapeHtml(strings.navSettings))
+      .replaceAll("__CLAWD_T_NAV_PRIMARY__", () => escapeHtml(strings.navPrimaryLabel))
+      .replaceAll("__CLAWD_T_APP_TITLE__", () => escapeHtml(strings.navAppTitle));
   }
 
   function serveStatic(req, res) {
@@ -624,6 +631,9 @@ function initMobilePreviewServer(ctx) {
     // to preserve snapshot-before-delta ordering for the observation subscriber.
     let permissionSnapshotSent = false;
     try {
+      if (clients.size === 1 || !sessionCacheHydrated) {
+        hydrateSessionCache();
+      }
       const snapshot = {};
       for (const [sid, data] of sessionCache) snapshot[sid] = data;
       const permissionSnapshot = readPermissionObservationSnapshot();
@@ -660,11 +670,18 @@ function initMobilePreviewServer(ctx) {
     ws.on("close", () => {
       clients.delete(ws);
       clientMeta.delete(ws);
-      if (clients.size === 0) stopHeartbeat();
+      if (clients.size === 0) {
+        stopHeartbeat();
+        clearSessionCache();
+      }
     });
     ws.on("error", () => {
       clients.delete(ws);
       clientMeta.delete(ws);
+      if (clients.size === 0) {
+        stopHeartbeat();
+        clearSessionCache();
+      }
     });
   }
 
@@ -793,7 +810,10 @@ function initMobilePreviewServer(ctx) {
             c.ping();
           } catch {}
         }
-        if (clients.size === 0) stopHeartbeat();
+        if (clients.size === 0) {
+          stopHeartbeat();
+          clearSessionCache();
+        }
       },
       (ctx && ctx.heartbeatMs) || HEARTBEAT_MS
     );
@@ -821,9 +841,49 @@ function initMobilePreviewServer(ctx) {
 
   // ── Session data ──
 
+  function cloneRecentEvents(events) {
+    if (!Array.isArray(events) || events.length === 0) return [];
+    const slice = events.slice(-10);
+    return slice.map((item) => (item && typeof item === "object" ? { ...item } : item));
+  }
+
+  function recentEventItemsEqual(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+    const keysA = Object.keys(a);
+    const keysB = Object.keys(b);
+    if (keysA.length !== keysB.length) return false;
+    for (let i = 0; i < keysA.length; i++) {
+      const key = keysA[i];
+      if (!Object.hasOwn(b, key) || a[key] !== b[key]) return false;
+    }
+    return true;
+  }
+
+  function payloadsEqual(cached, payload) {
+    if (
+      cached.sessionId !== payload.sessionId ||
+      cached.agentId !== payload.agentId ||
+      cached.agentName !== payload.agentName ||
+      cached.title !== payload.title ||
+      cached.basename !== payload.basename ||
+      cached.state !== payload.state ||
+      cached.updatedAt !== payload.updatedAt
+    ) {
+      return false;
+    }
+    const aEvents = cached.recentEvents;
+    const bEvents = payload.recentEvents;
+    if (aEvents.length !== bEvents.length) return false;
+    for (let i = 0; i < aEvents.length; i++) {
+      if (!recentEventItemsEqual(aEvents[i], bEvents[i])) return false;
+    }
+    return true;
+  }
+
   function buildPayload(sid, session) {
     if (!session) return null;
-    const recentEvents = Array.isArray(session.recentEvents) ? session.recentEvents.slice(-10) : [];
+    const recentEvents = cloneRecentEvents(session.recentEvents);
     // Explicit empty displayFolder is a privacy decision made by the shared
     // snapshot builder. Raw/legacy session maps do not carry the additive field,
     // so derive the same safe display value through the shared helper.
@@ -842,6 +902,18 @@ function initMobilePreviewServer(ctx) {
     };
   }
 
+  function hydrateSessionCache() {
+    sessionCache.clear();
+    const upstream = ctx.sessions;
+    if (upstream) {
+      for (const [sid, session] of upstream) {
+        const payload = buildPayload(sid, session);
+        if (payload) sessionCache.set(sid, payload);
+      }
+    }
+    sessionCacheHydrated = true;
+  }
+
   function broadcastState(sid, data) {
     broadcast(buildMessage("state", { sessionId: sid, data }));
   }
@@ -849,16 +921,13 @@ function initMobilePreviewServer(ctx) {
   // ── Session polling (detects state changes + deletions) ──
 
   function pollSessions() {
-    if (closed) return;
+    if (closed || clients.size === 0) return;
     const upstream = ctx.sessions;
     if (!upstream) return;
 
     // First poll: populate cache and broadcast snapshot to all clients
     if (sessionCache.size === 0 && upstream.size > 0) {
-      for (const [sid, session] of upstream) {
-        const payload = buildPayload(sid, session);
-        if (payload) sessionCache.set(sid, payload);
-      }
+      hydrateSessionCache();
       const snapshot = {};
       for (const [sid, data] of sessionCache) snapshot[sid] = data;
       const permissionSnapshot = readPermissionObservationSnapshot();
@@ -876,7 +945,7 @@ function initMobilePreviewServer(ctx) {
       const payload = buildPayload(sid, session);
       if (!payload) continue;
       const cached = sessionCache.get(sid);
-      if (!cached || JSON.stringify(cached) !== JSON.stringify(payload)) {
+      if (!cached || !payloadsEqual(cached, payload)) {
         sessionCache.set(sid, payload);
         broadcastState(sid, payload);
       }
@@ -950,7 +1019,7 @@ function initMobilePreviewServer(ctx) {
         closed = true;
         if (ownsRuntime) {
           detachPermissionObservation();
-          sessionCache.clear();
+          clearSessionCache();
           stopHeartbeat();
           if (persistenceTimer) {
             clearInterval(persistenceTimer);
@@ -987,7 +1056,6 @@ function initMobilePreviewServer(ctx) {
         }
         activePort = ports[idx] === 0 ? server.address().port : ports[idx];
         try {
-          pollSessions(); // Prime cache only after the listener is usable.
           persistenceTimer = setInterval(store.retryPersistence, 60000);
         } catch (err) {
           failStart(err);
@@ -1042,7 +1110,7 @@ function initMobilePreviewServer(ctx) {
     // not inherit the cancelled promise until its rejection microtask runs.
     startPromise = null;
     detachPermissionObservation();
-    sessionCache.clear();
+    clearSessionCache();
     stopHeartbeat();
     if (persistenceTimer) {
       clearInterval(persistenceTimer);

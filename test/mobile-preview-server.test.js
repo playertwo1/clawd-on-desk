@@ -87,6 +87,25 @@ function waitForOpen(ws, timeoutMs = 3000) {
   });
 }
 
+function _waitForPort(getPortFn, timeoutMs = 5000) {
+  return new Promise((resolve, reject) => {
+    const start = Date.now();
+    const check = () => {
+      const p = getPortFn();
+      if (typeof p === "number" && p > 0) {
+        resolve(p);
+        return;
+      }
+      if (Date.now() - start > timeoutMs) {
+        reject(new Error("Timeout waiting for port"));
+        return;
+      }
+      setTimeout(check, 50);
+    };
+    check();
+  });
+}
+
 function httpGet(port, pathStr) {
   return new Promise((resolve, reject) => {
     http
@@ -119,6 +138,16 @@ function httpGetBuffer(port, pathStr) {
         );
       })
       .on("error", reject);
+  });
+}
+
+function _waitForClose(ws, timeoutMs = 3000) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), timeoutMs);
+    ws.on("close", (code) => {
+      clearTimeout(timer);
+      resolve(code);
+    });
   });
 }
 
@@ -542,10 +571,10 @@ describe("Mobile Preview Server", () => {
         const strings = resolveStrings(lang);
         const res = await httpGet(localizedPort, "/mobile/");
         assert.strictEqual(res.status, 200, lang);
-        assert.ok(res.body.includes(`<title>${strings.pageTitle}</title>`), `${lang} <title>`);
+        assert.ok(res.body.includes(`<title>${strings.navAppTitle}</title>`), `${lang} <title>`);
         assert.ok(
           res.body.includes(
-            `<nav id="bottom-nav" role="tablist" aria-label="${strings.navPrimary}">`
+            `<nav id="bottom-nav" role="tablist" aria-label="${strings.navPrimaryLabel}">`
           ),
           `${lang} #bottom-nav aria-label`
         );
@@ -699,6 +728,92 @@ describe("Mobile Preview Server", () => {
 
     client.close();
     await new Promise((r) => setTimeout(r, 100));
+  });
+
+  it("skips serialization with zero clients, hydrates on connect, and detects in-place mutations without updatedAt changes", async () => {
+    sessions.clear();
+    const fixedTime = 1700000000000;
+    for (let i = 0; i < 20; i++) {
+      sessions.set(`bench-${i}`, {
+        state: "working",
+        agentId: "claude-code",
+        cwd: `/home/user/project-${i}`,
+        sessionTitle: `Bench ${i}`,
+        updatedAt: fixedTime,
+        recentEvents: [{ at: fixedTime, event: "PreToolUse", state: "working" }],
+      });
+    }
+
+    const origStringify = JSON.stringify;
+    let stringifyCalls = 0;
+    JSON.stringify = (...args) => {
+      stringifyCalls += 1;
+      return origStringify(...args);
+    };
+    try {
+      // Zero clients connected: onSnapshot must execute zero JSON.stringify calls.
+      for (let i = 0; i < 50; i++) {
+        server.onSnapshot();
+      }
+      assert.strictEqual(stringifyCalls, 0);
+    } finally {
+      JSON.stringify = origStringify;
+    }
+
+    // Connecting a client hydrates fresh state immediately in initial snapshot.
+    const client = connectClient(port, token);
+    await waitForOpen(client.ws);
+    const snapshot = await client.waitFor("snapshot");
+    assert.strictEqual(Object.keys(snapshot.sessions).length, 20);
+    assert.strictEqual(snapshot.sessions["bench-0"].state, "working");
+
+    // Mutate only state (keep updatedAt identical) and count JSON.stringify calls.
+    sessions.get("bench-0").state = "idle";
+    stringifyCalls = 0;
+    JSON.stringify = (...args) => {
+      stringifyCalls += 1;
+      return origStringify(...args);
+    };
+    try {
+      server.onSnapshot();
+    } finally {
+      JSON.stringify = origStringify;
+    }
+    assert.ok(
+      stringifyCalls <= 1,
+      `expected at most 1 JSON.stringify call for 1 mutated session out of 20, got ${stringifyCalls}`
+    );
+
+    const stateMsg = await client.waitFor("state");
+    assert.strictEqual(stateMsg.sessionId, "bench-0");
+    assert.strictEqual(stateMsg.data.state, "idle");
+    assert.strictEqual(stateMsg.data.updatedAt, fixedTime);
+
+    // Mutate recentEvents in place without changing updatedAt or state.
+    const nextEventPromise = new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error("Timeout waiting for recentEvents state")),
+        5000
+      );
+      const onMsg = (raw) => {
+        const msg = JSON.parse(raw);
+        if (msg.type === "state") {
+          clearTimeout(timer);
+          client.ws.off("message", onMsg);
+          resolve(msg);
+        }
+      };
+      client.ws.on("message", onMsg);
+    });
+    sessions.get("bench-0").recentEvents.push({ at: fixedTime + 1, event: "Stop", state: "idle" });
+    server.onSnapshot();
+    const eventMsg = await nextEventPromise;
+    assert.strictEqual(eventMsg.sessionId, "bench-0");
+    assert.strictEqual(eventMsg.data.recentEvents.length, 2);
+
+    client.close();
+    await new Promise((r) => setTimeout(r, 100));
+    sessions.clear();
   });
 });
 

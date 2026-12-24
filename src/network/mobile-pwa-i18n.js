@@ -108,12 +108,20 @@ const STRINGS = {
     settingsReduceMotionDesc: "Stop continuous animations and transitions",
     settingsLogCount: "Log ({n})",
 
-    pageTitle: "Clawd Mobile",
     pairLabel: "Enter pairing code",
     pairSubmit: "Pair",
-    navPrimary: "Primary",
     navSessions: "Sessions",
     navSettings: "Settings",
+    navPrimaryLabel: "Primary",
+    navAppTitle: "Clawd Mobile",
+    repairModalTitle: "Re-pair with desktop",
+    repairModalDesc:
+      "Enter a new pairing code from desktop Settings. Your current connection stays active until the new code is verified.",
+    repairCancel: "Cancel",
+    repairVerifying: "Verifying pairing code...",
+    repairFailedKept:
+      "Could not verify the new pairing code. Your current connection is still active.",
+    repairSuccess: "Re-paired with desktop",
   },
 
   zh: {
@@ -213,12 +221,18 @@ const STRINGS = {
     settingsReduceMotionDesc: "停止持续动画与过渡效果",
     settingsLogCount: "日志 ({n})",
 
-    pageTitle: "Clawd 移动版",
     pairLabel: "输入配对码",
     pairSubmit: "配对",
-    navPrimary: "主导航",
     navSessions: "会话",
     navSettings: "设置",
+    navPrimaryLabel: "主导航",
+    navAppTitle: "Clawd 移动版",
+    repairModalTitle: "重新配对桌面端",
+    repairModalDesc: "输入桌面端设置中的新配对码。在新配对码验证成功前，当前连接将保持不变。",
+    repairCancel: "取消",
+    repairVerifying: "正在验证配对码...",
+    repairFailedKept: "无法验证新配对码，已保留当前连接。",
+    repairSuccess: "已重新配对桌面端",
   },
 
   "zh-TW": {
@@ -318,12 +332,18 @@ const STRINGS = {
     settingsReduceMotionDesc: "停止持續動畫與過渡效果",
     settingsLogCount: "日誌 ({n})",
 
-    pageTitle: "Clawd 行動版",
     pairLabel: "輸入配對碼",
     pairSubmit: "配對",
-    navPrimary: "主導覽",
     navSessions: "會話",
     navSettings: "設定",
+    navPrimaryLabel: "主導覽",
+    navAppTitle: "Clawd 行動版",
+    repairModalTitle: "重新配對桌面端",
+    repairModalDesc: "輸入桌面端設定中的新配對碼。在新配對碼驗證成功前，目前連線將保持不變。",
+    repairCancel: "取消",
+    repairVerifying: "正在驗證配對碼...",
+    repairFailedKept: "無法驗證新配對碼，已保留目前連線。",
+    repairSuccess: "已重新配對桌面端",
   },
 
   ko: {
@@ -428,12 +448,19 @@ const STRINGS = {
     settingsReduceMotionDesc: "반복 애니메이션과 전환 효과 중지",
     settingsLogCount: "로그 ({n})",
 
-    pageTitle: "Clawd 모바일",
     pairLabel: "페어링 코드 입력",
     pairSubmit: "페어링",
-    navPrimary: "기본 탐색",
     navSessions: "세션",
     navSettings: "설정",
+    navPrimaryLabel: "기본 탐색",
+    navAppTitle: "Clawd 모바일",
+    repairModalTitle: "데스크톱과 다시 페어링",
+    repairModalDesc:
+      "데스크톱 설정의 새 페어링 코드를 입력하세요. 새 코드가 확인될 때까지 현재 연결이 유지됩니다.",
+    repairCancel: "취소",
+    repairVerifying: "페어링 코드 확인 중...",
+    repairFailedKept: "새 페어링 코드를 확인하지 못했습니다. 현재 연결은 그대로 유지됩니다.",
+    repairSuccess: "데스크톱과 다시 페어링되었습니다",
   },
 
   ja: {
@@ -538,12 +565,20 @@ const STRINGS = {
     settingsReduceMotionDesc: "継続的なアニメーションとトランジションを停止",
     settingsLogCount: "ログ ({n})",
 
-    pageTitle: "Clawd モバイル",
     pairLabel: "ペアリングコードを入力",
     pairSubmit: "ペアリング",
-    navPrimary: "メインナビゲーション",
     navSessions: "セッション",
     navSettings: "設定",
+    navPrimaryLabel: "メインナビゲーション",
+    navAppTitle: "Clawd モバイル",
+    repairModalTitle: "デスクトップと再ペアリング",
+    repairModalDesc:
+      "デスクトップ設定の新しいペアリングコードを入力してください。確認が完了するまで現在の接続は維持されます。",
+    repairCancel: "キャンセル",
+    repairVerifying: "ペアリングコードを確認中...",
+    repairFailedKept:
+      "新しいペアリングコードを確認できませんでした。現在の接続は維持されています。",
+    repairSuccess: "デスクトップと再ペアリングしました",
   },
 
   "pt-BR": {
@@ -650,12 +685,19 @@ const STRINGS = {
     settingsReduceMotionDesc: "Parar animações contínuas e transições",
     settingsLogCount: "Log ({n})",
 
-    pageTitle: "Clawd Mobile",
     pairLabel: "Digite o código de pareamento",
     pairSubmit: "Parear",
-    navPrimary: "Navegação principal",
     navSessions: "Sessões",
     navSettings: "Configurações",
+    navPrimaryLabel: "Navegação principal",
+    navAppTitle: "Clawd Mobile",
+    repairModalTitle: "Parear novamente com o desktop",
+    repairModalDesc:
+      "Informe um novo código de pareamento das Configurações do desktop. Sua conexão atual permanece ativa até o novo código ser confirmado.",
+    repairCancel: "Cancelar",
+    repairVerifying: "Verificando código de pareamento...",
+    repairFailedKept: "Não foi possível verificar o novo código. Sua conexão atual continua ativa.",
+    repairSuccess: "Pareado novamente com o desktop",
   },
 
   es: {
@@ -762,12 +804,19 @@ const STRINGS = {
     settingsReduceMotionDesc: "Detener animaciones continuas y transiciones",
     settingsLogCount: "Registro ({n})",
 
-    pageTitle: "Clawd Móvil",
     pairLabel: "Escribe el código de emparejamiento",
     pairSubmit: "Emparejar",
-    navPrimary: "Navegación principal",
     navSessions: "Sesiones",
     navSettings: "Ajustes",
+    navPrimaryLabel: "Navegación principal",
+    navAppTitle: "Clawd Mobile",
+    repairModalTitle: "Volver a vincular con el escritorio",
+    repairModalDesc:
+      "Introduce un nuevo código de vinculación desde Ajustes del escritorio. Tu conexión actual seguirá activa hasta verificar el nuevo código.",
+    repairCancel: "Cancelar",
+    repairVerifying: "Verificando código de vinculación...",
+    repairFailedKept: "No se pudo verificar el nuevo código. Tu conexión actual sigue activa.",
+    repairSuccess: "Vinculado de nuevo con el escritorio",
   },
 };
 

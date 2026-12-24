@@ -85,12 +85,12 @@ function renderPwaIndexHtml(raw) {
     .replaceAll("__CLAWD_APP_VERSION__", APP_VERSION)
     .replaceAll("__CLAWD_LANG__", "en")
     .replaceAll("__CLAWD_STRINGS_JSON__", stringsJson)
-    .replaceAll("__CLAWD_T_PAGE_TITLE__", strings.pageTitle)
-    .replaceAll("__CLAWD_T_NAV_PRIMARY__", strings.navPrimary)
     .replaceAll("__CLAWD_T_PAIR_LABEL__", strings.pairLabel)
     .replaceAll("__CLAWD_T_PAIR_SUBMIT__", strings.pairSubmit)
     .replaceAll("__CLAWD_T_NAV_SESSIONS__", strings.navSessions)
-    .replaceAll("__CLAWD_T_NAV_SETTINGS__", strings.navSettings);
+    .replaceAll("__CLAWD_T_NAV_SETTINGS__", strings.navSettings)
+    .replaceAll("__CLAWD_T_NAV_PRIMARY__", strings.navPrimaryLabel)
+    .replaceAll("__CLAWD_T_APP_TITLE__", strings.navAppTitle);
 }
 
 function startStaticFixtureServer() {

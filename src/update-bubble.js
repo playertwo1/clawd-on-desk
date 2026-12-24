@@ -16,8 +16,8 @@ const UPDATE_BUBBLE_MODE_KEYS = Object.freeze({
 function resolveUpdateBubbleModeLabel(mode, lang) {
   const key = UPDATE_BUBBLE_MODE_KEYS[mode];
   if (!key) return mode || "";
-  const dict = i18n[lang] || i18n.en;
-  return (dict && dict[key]) || i18n.en[key] || mode || "";
+  const dict = (lang && i18n[lang]) || i18n.en;
+  return (dict && dict[key]) || (i18n.en && i18n.en[key]) || mode || "";
 }
 
 const isLinux = process.platform === "linux";

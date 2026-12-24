@@ -1067,6 +1067,7 @@
       agentGroupAdvanced: "Advanced",
       agentGroupInfo: "Info",
       rowDescToggle: "Details",
+      rowDescToggleFor: "{label} — Details",
       agentDisconnectLink: "Disconnect {agent}…",
       agentDisconnectDetail:
         "Removes the hooks / plugin Clawd wrote into {agent}'s config; the card moves back to Discover and add.",
@@ -1754,6 +1755,23 @@
       animMapCarryingLabel: "Worktree carry",
       animMapCarryingDesc: "The carrying animation when a worktree is created.",
       toastAnimMapResetOk: "Animation and sound overrides cleared.",
+      toastAnimMapResetFailed: "Failed to reset overrides.",
+      animMapResetConfirmTitle: "Reset visibility toggles?",
+      animSessionRangePlus: "{min}+ sessions",
+      animSessionRangeSingle: "{min} session",
+      animSessionRangeExact: "{min} sessions",
+      animSessionRangeSpan: "{min}-{max} sessions",
+      animSubagentRangePlus: "{min}+ subagents",
+      animSubagentRangeSingle: "{min} subagent",
+      animSubagentRangeExact: "{min} subagents",
+      animSubagentRangeSpan: "{min}-{max} subagents",
+      animMapResetConfirmDetail:
+        "Turn all five interrupt animations back on for this theme. Custom animations, sounds, and timings will be kept.",
+      animMapResetConfirmAction: "Reset visibility",
+      animOverridesResetAllConfirmTitle: "Restore theme defaults?",
+      animOverridesResetAllConfirmDetail:
+        "Remove all custom animations, sounds, timings, hitboxes, and visibility overrides for this theme.",
+      animOverridesResetAllConfirmAction: "Restore defaults",
       animOverridesTitle: "Animation & Sound",
       animOverridesSubtitle:
         "Swap per-card animation files, adjust fade / return timing, and replace the theme's sound effects.",
@@ -1794,18 +1812,6 @@
       animOverridesOverriddenTooltip: "Modified from default",
       animOverridesUseOwnFile: "Use own file",
       animOverridesDurationIdle: "Pool hold",
-      animOverridesSessionRange: (min, max) =>
-        max == null
-          ? `${min}+ sessions`
-          : min === max
-            ? `${min} session${min === 1 ? "" : "s"}`
-            : `${min}-${max} sessions`,
-      animOverridesSubagentRange: (min, max) =>
-        max == null
-          ? `${min}+ subagents`
-          : min === max
-            ? `${min} subagent${min === 1 ? "" : "s"}`
-            : `${min}-${max} subagents`,
       animOverridesSectionIdle: "Idle",
       animOverridesSectionWork: "Work",
       animOverridesSectionInterrupts: "Interrupts",
@@ -1861,6 +1867,7 @@
       aboutTitle: "About Clawd",
       aboutSubtitle: "The pixel crab that watches your AI coding sessions.",
       aboutTagline: "A desktop companion for your AI coding journey.",
+      aboutCrabLabel: "Clawd mascot",
       aboutVersionLabel: "Version",
       aboutCheckForUpdates: "Check for Updates",
       aboutCheckingForUpdates: "Checking...",
@@ -1921,6 +1928,8 @@
       mobileConnPort: "Port",
       mobileConnUrl: "URL",
       mobileCopy: "Copy",
+      mobileCopyFailed: "Copy failed",
+      mobileRetry: "Retry",
       mobileCopied: "Copied",
       mobileResetConfirmTitle: "Reset phone access?",
       mobileResetCancel: "Cancel",
@@ -2931,6 +2940,7 @@
       agentGroupAdvanced: "高级",
       agentGroupInfo: "信息",
       rowDescToggle: "说明",
+      rowDescToggleFor: "{label} — 说明",
       agentDisconnectLink: "断开 {agent}…",
       agentDisconnectDetail:
         "把 Clawd 写进 {agent} 配置里的 hooks / 插件删掉，这张卡回到「发现并添加」。",
@@ -3565,6 +3575,23 @@
       animMapCarryingLabel: "Worktree 搬运",
       animMapCarryingDesc: "创建 worktree 时的搬运动画。",
       toastAnimMapResetOk: "动画和音效覆盖已清空。",
+      toastAnimMapResetFailed: "重置覆盖失败。",
+      animMapResetConfirmTitle: "重置动画开关？",
+      animSessionRangePlus: "{min}+ 会话",
+      animSessionRangeSingle: "{min} 会话",
+      animSessionRangeExact: "{min} 会话",
+      animSessionRangeSpan: "{min}-{max} 会话",
+      animSubagentRangePlus: "{min}+ 个子代理",
+      animSubagentRangeSingle: "{min} 个子代理",
+      animSubagentRangeExact: "{min} 个子代理",
+      animSubagentRangeSpan: "{min}-{max} 个子代理",
+      animMapResetConfirmDetail:
+        "将当前主题的五个中断动画全部重新开启，不会清除自定义动画、音效和时长。",
+      animMapResetConfirmAction: "重置开关",
+      animOverridesResetAllConfirmTitle: "恢复主题默认设置？",
+      animOverridesResetAllConfirmDetail:
+        "清除当前主题的所有自定义动画、音效、时长、点击区域和开关覆盖。",
+      animOverridesResetAllConfirmAction: "恢复默认",
       animOverridesTitle: "动画 / 音效",
       animOverridesSubtitle:
         "按卡片换动画文件、调整当前主题的淡入淡出与返回时机，以及替换主题音效。",
@@ -3603,14 +3630,6 @@
       animOverridesOverriddenTooltip: "已修改（非默认值）",
       animOverridesUseOwnFile: "使用独立素材",
       animOverridesDurationIdle: "驻留时长",
-      animOverridesSessionRange: (min, max) =>
-        max == null ? `${min}+ 会话` : min === max ? `${min} 会话` : `${min}-${max} 会话`,
-      animOverridesSubagentRange: (min, max) =>
-        max == null
-          ? `${min}+ 个子代理`
-          : min === max
-            ? `${min} 个子代理`
-            : `${min}-${max} 个子代理`,
       animOverridesSectionIdle: "Idle",
       animOverridesSectionWork: "工作态",
       animOverridesSectionInterrupts: "打扰态",
@@ -3662,6 +3681,7 @@
       aboutTitle: "关于 Clawd",
       aboutSubtitle: "陪你写代码的像素螃蟹。",
       aboutTagline: "陪你 AI 编码的桌面伙伴。",
+      aboutCrabLabel: "Clawd 吉祥物",
       aboutVersionLabel: "版本",
       aboutCheckForUpdates: "检查更新",
       aboutCheckingForUpdates: "正在检查...",
@@ -3718,6 +3738,8 @@
       mobileConnPort: "端口",
       mobileConnUrl: "URL",
       mobileCopy: "复制",
+      mobileCopyFailed: "复制失败",
+      mobileRetry: "重试",
       mobileCopied: "已复制",
       mobileResetConfirmTitle: "重置手机访问？",
       mobileResetCancel: "取消",
@@ -4732,6 +4754,7 @@
       agentGroupAdvanced: "進階",
       agentGroupInfo: "資訊",
       rowDescToggle: "說明",
+      rowDescToggleFor: "{label} — 說明",
       agentDisconnectLink: "中斷 {agent}…",
       agentDisconnectDetail:
         "把 Clawd 寫進 {agent} 設定裡的 hooks / 外掛刪掉，這張卡回到「探索並新增」。",
@@ -5367,6 +5390,23 @@
       animMapCarryingLabel: "Worktree 搬運",
       animMapCarryingDesc: "建 worktree 時的搬運動畫。",
       toastAnimMapResetOk: "動畫和音效自訂設定已清除。",
+      toastAnimMapResetFailed: "重設自訂設定失敗。",
+      animMapResetConfirmTitle: "重設動畫開關？",
+      animSessionRangePlus: "{min}+ 工作階段",
+      animSessionRangeSingle: "{min} 工作階段",
+      animSessionRangeExact: "{min} 工作階段",
+      animSessionRangeSpan: "{min}-{max} 工作階段",
+      animSubagentRangePlus: "{min}+ 個子代理",
+      animSubagentRangeSingle: "{min} 個子代理",
+      animSubagentRangeExact: "{min} 個子代理",
+      animSubagentRangeSpan: "{min}-{max} 個子代理",
+      animMapResetConfirmDetail:
+        "將目前主題的五個中斷動畫全部重新開啟，不會清除自訂動畫、音效與時長。",
+      animMapResetConfirmAction: "重設開關",
+      animOverridesResetAllConfirmTitle: "還原主題預設值？",
+      animOverridesResetAllConfirmDetail:
+        "清除目前主題的所有自訂動畫、音效、時長、點擊區域與開關覆寫。",
+      animOverridesResetAllConfirmAction: "還原預設",
       animOverridesTitle: "動畫與音效",
       animOverridesSubtitle:
         "依卡片變更動畫檔，調整目前主題的淡化與自動回復時間，也能自訂主題音效。",
@@ -5405,18 +5445,6 @@
       animOverridesOverriddenTooltip: "已自訂（不是預設值）",
       animOverridesUseOwnFile: "使用自訂素材",
       animOverridesDurationIdle: "停留時長",
-      animOverridesSessionRange: (min, max) =>
-        max == null
-          ? `${min}+ 工作階段`
-          : min === max
-            ? `${min} 工作階段`
-            : `${min}-${max} 工作階段`,
-      animOverridesSubagentRange: (min, max) =>
-        max == null
-          ? `${min}+ 個子代理`
-          : min === max
-            ? `${min} 個子代理`
-            : `${min}-${max} 個子代理`,
       animOverridesSectionIdle: "閒置狀態",
       animOverridesSectionWork: "工作狀態",
       animOverridesSectionInterrupts: "打擾狀態",
@@ -5471,6 +5499,7 @@
       aboutTitle: "關於 Clawd",
       aboutSubtitle: "陪你寫程式的像素螃蟹。",
       aboutTagline: "陪你 AI 程式設計的桌面夥伴。",
+      aboutCrabLabel: "Clawd 吉祥物",
       aboutVersionLabel: "版本",
       aboutCheckForUpdates: "檢查更新",
       aboutCheckingForUpdates: "正在檢查...",
@@ -5527,6 +5556,8 @@
       mobileConnPort: "連接埠",
       mobileConnUrl: "URL",
       mobileCopy: "複製",
+      mobileCopyFailed: "複製失敗",
+      mobileRetry: "重試",
       mobileCopied: "已複製",
       mobileResetConfirmTitle: "重設手機存取？",
       mobileResetCancel: "取消",
@@ -6610,6 +6641,7 @@
       agentGroupAdvanced: "고급",
       agentGroupInfo: "정보",
       rowDescToggle: "설명",
+      rowDescToggleFor: "{label} — 설명",
       agentDisconnectLink: "{agent} 연결 해제…",
       agentDisconnectDetail:
         "{agent} 설정에 Clawd가 기록한 hooks / 플러그인을 삭제하며, 카드는 '검색 및 추가'로 돌아갑니다.",
@@ -7292,6 +7324,23 @@
       animMapCarryingLabel: "워크트리 운반",
       animMapCarryingDesc: "worktree가 생성될 때 재생되는 운반 애니메이션입니다.",
       toastAnimMapResetOk: "애니메이션과 음향 덮어쓰기를 초기화했습니다.",
+      toastAnimMapResetFailed: "덮어쓰기를 초기화하지 못했습니다.",
+      animMapResetConfirmTitle: "표시 스위치를 초기화할까요?",
+      animSessionRangePlus: "{min}+ 세션",
+      animSessionRangeSingle: "{min} 세션",
+      animSessionRangeExact: "{min} 세션",
+      animSessionRangeSpan: "{min}-{max} 세션",
+      animSubagentRangePlus: "하위 에이전트 {min}개 이상",
+      animSubagentRangeSingle: "하위 에이전트 {min}개",
+      animSubagentRangeExact: "하위 에이전트 {min}개",
+      animSubagentRangeSpan: "하위 에이전트 {min}-{max}개",
+      animMapResetConfirmDetail:
+        "이 테마의 5가지 인터럽트 애니메이션을 모두 다시 켭니다. 사용자 지정 애니메이션, 음향, 타이밍은 유지됩니다.",
+      animMapResetConfirmAction: "표시 초기화",
+      animOverridesResetAllConfirmTitle: "테마 기본값으로 복원할까요?",
+      animOverridesResetAllConfirmDetail:
+        "이 테마의 모든 사용자 지정 애니메이션, 음향, 타이밍, 히트박스 및 표시 덮어쓰기를 제거합니다.",
+      animOverridesResetAllConfirmAction: "기본값 복원",
       animOverridesTitle: "애니메이션 · 음향",
       animOverridesSubtitle:
         "현재 테마의 카드별 애니메이션 파일을 바꾸고, 페이드/복귀 타이밍을 조정하며, 테마 음향을 교체합니다.",
@@ -7331,14 +7380,6 @@
       animOverridesOverriddenTooltip: "기본값에서 변경됨",
       animOverridesUseOwnFile: "개별 파일 사용",
       animOverridesDurationIdle: "유지 시간",
-      animOverridesSessionRange: (min, max) =>
-        max == null ? `${min}+ 세션` : min === max ? `${min} 세션` : `${min}-${max} 세션`,
-      animOverridesSubagentRange: (min, max) =>
-        max == null
-          ? `하위 에이전트 ${min}개 이상`
-          : min === max
-            ? `하위 에이전트 ${min}개`
-            : `하위 에이전트 ${min}-${max}개`,
       animOverridesSectionIdle: "Idle",
       animOverridesSectionWork: "작업",
       animOverridesSectionInterrupts: "인터럽트",
@@ -7394,6 +7435,7 @@
       aboutTitle: "Clawd 정보",
       aboutSubtitle: "당신의 AI 코딩 세션을 지켜보는 픽셀 게.",
       aboutTagline: "AI 코딩 여정을 함께하는 데스크톱 동반자.",
+      aboutCrabLabel: "Clawd 마스코트",
       aboutVersionLabel: "버전",
       aboutCheckForUpdates: "업데이트 확인",
       aboutCheckingForUpdates: "확인 중...",
@@ -7453,6 +7495,8 @@
       mobileConnPort: "포트",
       mobileConnUrl: "URL",
       mobileCopy: "복사",
+      mobileCopyFailed: "복사 실패",
+      mobileRetry: "다시 시도",
       mobileCopied: "복사됨",
       mobileResetConfirmTitle: "휴대폰 액세스를 초기화할까요?",
       mobileResetCancel: "취소",
@@ -8574,6 +8618,7 @@
       agentGroupAdvanced: "詳細設定",
       agentGroupInfo: "情報",
       rowDescToggle: "詳細",
+      rowDescToggleFor: "{label} — 詳細",
       agentDisconnectLink: "{agent} を切断…",
       agentDisconnectDetail:
         "{agent} の設定に Clawd が書き込んだ hooks / プラグインを削除します。カードは「検出して追加」に戻ります。",
@@ -9270,6 +9315,23 @@
       animMapCarryingLabel: "Worktree 運搬",
       animMapCarryingDesc: "worktree 作成時の運搬アニメーション。",
       toastAnimMapResetOk: "アニメーションと効果音の差し替えをリセットしました。",
+      toastAnimMapResetFailed: "オーバーライドのリセットに失敗しました。",
+      animMapResetConfirmTitle: "表示トグルをリセットしますか？",
+      animSessionRangePlus: "{min}+ セッション",
+      animSessionRangeSingle: "{min} セッション",
+      animSessionRangeExact: "{min} セッション",
+      animSessionRangeSpan: "{min}-{max} セッション",
+      animSubagentRangePlus: "サブエージェント {min}+",
+      animSubagentRangeSingle: "サブエージェント {min}",
+      animSubagentRangeExact: "サブエージェント {min}",
+      animSubagentRangeSpan: "サブエージェント {min}-{max}",
+      animMapResetConfirmDetail:
+        "このテーマの 5 つの割り込みアニメーションをすべてオンに戻します。カスタムアニメーション・効果音・タイミングは保持されます。",
+      animMapResetConfirmAction: "表示をリセット",
+      animOverridesResetAllConfirmTitle: "テーマのデフォルトに戻しますか？",
+      animOverridesResetAllConfirmDetail:
+        "このテーマのカスタムアニメーション、効果音、タイミング、ヒットボックス、表示オーバーライドをすべて削除します。",
+      animOverridesResetAllConfirmAction: "デフォルトに戻す",
       animOverridesTitle: "アニメーション・サウンド",
       animOverridesSubtitle:
         "現在のテーマのカード別アニメ差し替え、フェード/復帰タイミング調整、サウンド差し替えを行います。",
@@ -9310,18 +9372,6 @@
       animOverridesOverriddenTooltip: "デフォルトから変更済み",
       animOverridesUseOwnFile: "独自ファイルを使う",
       animOverridesDurationIdle: "プール保持時間",
-      animOverridesSessionRange: (min, max) =>
-        max == null
-          ? `セッション ${min}+`
-          : min === max
-            ? `セッション ${min}`
-            : `セッション ${min}-${max}`,
-      animOverridesSubagentRange: (min, max) =>
-        max == null
-          ? `サブエージェント ${min}+`
-          : min === max
-            ? `サブエージェント ${min}`
-            : `サブエージェント ${min}-${max}`,
       animOverridesSectionIdle: "Idle",
       animOverridesSectionWork: "作業",
       animOverridesSectionInterrupts: "割り込み",
@@ -9377,6 +9427,7 @@
       aboutTitle: "Clawd について",
       aboutSubtitle: "あなたの AI コーディングを見守るピクセル蟹。",
       aboutTagline: "AI コーディングのデスクトップ相棒。",
+      aboutCrabLabel: "Clawd マスコット",
       aboutVersionLabel: "バージョン",
       aboutCheckForUpdates: "アップデートを確認",
       aboutCheckingForUpdates: "確認中...",
@@ -9437,6 +9488,8 @@
       mobileConnPort: "ポート",
       mobileConnUrl: "URL",
       mobileCopy: "コピー",
+      mobileCopyFailed: "コピー失敗",
+      mobileRetry: "再試行",
       mobileCopied: "コピーしました",
       mobileResetConfirmTitle: "スマートフォンアクセスをリセットしますか？",
       mobileResetCancel: "キャンセル",
@@ -10565,6 +10618,7 @@
       agentGroupAdvanced: "Avançado",
       agentGroupInfo: "Informações",
       rowDescToggle: "Detalhes",
+      rowDescToggleFor: "{label} — Detalhes",
       agentDisconnectLink: "Desconectar {agent}…",
       agentDisconnectDetail:
         "Remove os hooks / plugin que o Clawd gravou na configuração de {agent}; o cartão volta para Descobrir e adicionar.",
@@ -11272,6 +11326,23 @@
       animMapCarryingLabel: "Carregando worktree",
       animMapCarryingDesc: "A animação de carregar quando uma worktree é criada.",
       toastAnimMapResetOk: "Personalizações de animação e som limpas.",
+      toastAnimMapResetFailed: "Falha ao redefinir personalizações.",
+      animMapResetConfirmTitle: "Redefinir visibilidade?",
+      animSessionRangePlus: "{min}+ sessões",
+      animSessionRangeSingle: "{min} sessão",
+      animSessionRangeExact: "{min} sessões",
+      animSessionRangeSpan: "{min}-{max} sessões",
+      animSubagentRangePlus: "{min}+ subagentes",
+      animSubagentRangeSingle: "{min} subagente",
+      animSubagentRangeExact: "{min} subagentes",
+      animSubagentRangeSpan: "{min}-{max} subagentes",
+      animMapResetConfirmDetail:
+        "Reativa todas as cinco animações de interrupção deste tema. Animações, sons e tempos personalizados serão mantidos.",
+      animMapResetConfirmAction: "Redefinir visibilidade",
+      animOverridesResetAllConfirmTitle: "Restaurar padrões do tema?",
+      animOverridesResetAllConfirmDetail:
+        "Remove todas as animações, sons, tempos, áreas de clique e substituições de visibilidade deste tema.",
+      animOverridesResetAllConfirmAction: "Restaurar padrões",
       animOverridesTitle: "Animação e som",
       animOverridesSubtitle:
         "Troque os arquivos de animação de cada card, ajuste os tempos de fade e retorno e substitua os efeitos sonoros do tema.",
@@ -11313,18 +11384,6 @@
       animOverridesOverriddenTooltip: "Alterado em relação ao padrão",
       animOverridesUseOwnFile: "Usar arquivo próprio",
       animOverridesDurationIdle: "Duração no pool",
-      animOverridesSessionRange: (min, max) =>
-        max == null
-          ? `${min}+ sessões`
-          : min === max
-            ? `${min} ${min === 1 ? "sessão" : "sessões"}`
-            : `${min}-${max} sessões`,
-      animOverridesSubagentRange: (min, max) =>
-        max == null
-          ? `${min}+ subagentes`
-          : min === max
-            ? `${min} ${min === 1 ? "subagente" : "subagentes"}`
-            : `${min}-${max} subagentes`,
       animOverridesSectionIdle: "Ocioso",
       animOverridesSectionWork: "Trabalho",
       animOverridesSectionInterrupts: "Interrupções",
@@ -11381,6 +11440,7 @@
       aboutSubtitle:
         "O caranguejo pixelado que fica de olho nas suas sessões de programação com IA.",
       aboutTagline: "Um companheiro de mesa para a sua jornada de programação com IA.",
+      aboutCrabLabel: "Mascote Clawd",
       aboutVersionLabel: "Versão",
       aboutCheckForUpdates: "Verificar atualizações",
       aboutCheckingForUpdates: "Verificando...",
@@ -11444,6 +11504,8 @@
       mobileConnPort: "Porta",
       mobileConnUrl: "URL",
       mobileCopy: "Copiar",
+      mobileCopyFailed: "Falha ao copiar",
+      mobileRetry: "Tentar novamente",
       mobileCopied: "Copiado",
       mobileResetConfirmTitle: "Redefinir o acesso do celular?",
       mobileResetCancel: "Cancelar",
@@ -12581,6 +12643,7 @@
       agentGroupAdvanced: "Avanzado",
       agentGroupInfo: "Información",
       rowDescToggle: "Detalles",
+      rowDescToggleFor: "{label} — Detalles",
       agentDisconnectLink: "Desconectar {agent}…",
       agentDisconnectDetail:
         "Elimina los hooks / plugin que Clawd escribió en la configuración de {agent}; la tarjeta vuelve a Descubrir y añadir.",
@@ -13293,6 +13356,23 @@
       animMapCarryingLabel: "Cargar worktree",
       animMapCarryingDesc: "La animación de carga cuando se crea un worktree.",
       toastAnimMapResetOk: "Personalizaciones de animación y sonido borradas.",
+      toastAnimMapResetFailed: "No se pudieron restablecer las personalizaciones.",
+      animMapResetConfirmTitle: "¿Restablecer visibilidad?",
+      animSessionRangePlus: "{min}+ sesiones",
+      animSessionRangeSingle: "{min} sesión",
+      animSessionRangeExact: "{min} sesiones",
+      animSessionRangeSpan: "{min}-{max} sesiones",
+      animSubagentRangePlus: "{min}+ subagentes",
+      animSubagentRangeSingle: "{min} subagente",
+      animSubagentRangeExact: "{min} subagentes",
+      animSubagentRangeSpan: "{min}-{max} subagentes",
+      animMapResetConfirmDetail:
+        "Vuelve a activar las cinco animaciones de interrupción de este tema. Se conservarán las animaciones, sonidos y tiempos personalizados.",
+      animMapResetConfirmAction: "Restablecer visibilidad",
+      animOverridesResetAllConfirmTitle: "¿Restaurar valores predeterminados del tema?",
+      animOverridesResetAllConfirmDetail:
+        "Elimina todas las animaciones, sonidos, tiempos, áreas de clic y anulaciones de visibilidad de este tema.",
+      animOverridesResetAllConfirmAction: "Restaurar valores",
       animOverridesTitle: "Animación y sonido",
       animOverridesSubtitle:
         "Cambia los archivos de animación de cada tarjeta, ajusta los tiempos de desvanecimiento / retorno y reemplaza los efectos de sonido del tema.",
@@ -13334,18 +13414,6 @@
       animOverridesOverriddenTooltip: "Modificado respecto al valor por defecto",
       animOverridesUseOwnFile: "Usar archivo propio",
       animOverridesDurationIdle: "Retención del grupo",
-      animOverridesSessionRange: (min, max) =>
-        max == null
-          ? `${min}+ sesiones`
-          : min === max
-            ? `${min} ${min === 1 ? "sesión" : "sesiones"}`
-            : `${min}-${max} sesiones`,
-      animOverridesSubagentRange: (min, max) =>
-        max == null
-          ? `${min}+ subagentes`
-          : min === max
-            ? `${min} ${min === 1 ? "subagente" : "subagentes"}`
-            : `${min}-${max} subagentes`,
       animOverridesSectionIdle: "Inactivo",
       animOverridesSectionWork: "Trabajo",
       animOverridesSectionInterrupts: "Interrupciones",
@@ -13402,6 +13470,7 @@
       aboutTitle: "Acerca de Clawd",
       aboutSubtitle: "El cangrejo de píxeles que vigila tus sesiones de programación con IA.",
       aboutTagline: "Un compañero de escritorio para tu camino de programación con IA.",
+      aboutCrabLabel: "Mascota Clawd",
       aboutVersionLabel: "Versión",
       aboutCheckForUpdates: "Buscar actualizaciones",
       aboutCheckingForUpdates: "Buscando...",
@@ -13465,6 +13534,8 @@
       mobileConnPort: "Puerto",
       mobileConnUrl: "URL",
       mobileCopy: "Copiar",
+      mobileCopyFailed: "Error al copiar",
+      mobileRetry: "Reintentar",
       mobileCopied: "Copiado",
       mobileResetConfirmTitle: "¿Restablecer el acceso del móvil?",
       mobileResetCancel: "Cancelar",

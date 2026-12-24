@@ -15,7 +15,6 @@ const {
   computePreviewContentRatio,
   computePreviewContentOffsetPct,
 } = require("../src/theme-metadata");
-const { i18n, SUPPORTED_LANGS } = require("../src/i18n");
 
 const tempDirs = [];
 
@@ -192,11 +191,15 @@ describe("theme metadata variants", () => {
 
     const variants = buildVariantMetadata(raw, themeDir, false);
 
-    const expectedDefaultName = Object.fromEntries(
-      SUPPORTED_LANGS.map((lang) => [lang, i18n[lang].themeVariantDefault])
-    );
-    assert.deepStrictEqual(variants[0].name, expectedDefaultName);
-    assert.deepStrictEqual(Object.keys(variants[0].name), SUPPORTED_LANGS);
+    assert.deepStrictEqual(variants[0].name, {
+      en: "Standard",
+      zh: "标准",
+      "zh-TW": "標準",
+      ko: "표준",
+      ja: "標準",
+      "pt-BR": "Padrão",
+      es: "Estándar",
+    });
     assert.ok(variants.find((v) => v.id === "cozy").previewFileUrl.includes("cozy.svg"));
     assert.deepStrictEqual(variants.find((v) => v.id === "cozy").name, { en: "Cozy", zh: "舒适" });
     assert.deepStrictEqual(variants.find((v) => v.id === "cozy").description, { en: "Softer" });

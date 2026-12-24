@@ -106,29 +106,63 @@
     const rows = ANIM_MAP_ROWS.map((spec) => buildAnimMapRow(spec, themeId));
     parent.appendChild(helpers.buildSection("", rows));
 
-    const hasAny = readers.readThemeOverrideMap(themeId) !== null;
+    const hasAnyDisabled = () =>
+      ANIM_MAP_ROWS.some((spec) => isStateDisabled(themeId, spec.stateKey));
     const resetWrap = document.createElement("div");
     resetWrap.className = "anim-map-reset";
     const resetBtn = document.createElement("button");
     resetBtn.type = "button";
     resetBtn.className = "theme-delete-btn anim-map-reset-btn";
     resetBtn.textContent = t("animMapResetAll");
-    if (!hasAny) resetBtn.disabled = true;
+    if (!hasAnyDisabled()) resetBtn.disabled = true;
     state.mountedControls.animMapReset = {
       element: resetBtn,
       themeId,
       syncFromSnapshot: () => {
-        resetBtn.disabled = readers.readThemeOverrideMap(themeId) === null;
+        resetBtn.disabled = !hasAnyDisabled();
       },
     };
-    helpers.attachActivation(resetBtn, () =>
-      window.settingsAPI.command("resetThemeOverrides", { themeId }).then((result) => {
-        if (result && result.status === "ok" && !result.noop) {
-          ops.showToast(t("toastAnimMapResetOk"));
+    helpers.attachActivation(resetBtn, async () => {
+      const disabledKeys = ANIM_MAP_ROWS.filter((spec) =>
+        isStateDisabled(themeId, spec.stateKey)
+      ).map((spec) => spec.stateKey);
+      if (disabledKeys.length === 0) return { status: "ok", noop: true };
+      if (typeof helpers.showSettingsConfirmModal === "function") {
+        const confirmed = await helpers.showSettingsConfirmModal({
+          title: t("animMapResetConfirmTitle"),
+          detail: t("animMapResetConfirmDetail"),
+          confirmLabel: t("animMapResetConfirmAction"),
+          cancelLabel: t("permissionAutomationCancel"),
+          tone: "danger",
+        });
+        if (!confirmed || confirmed === "cancel") return { status: "ok", noop: true };
+      }
+      let changed = false;
+      for (const stateKey of disabledKeys) {
+        let result;
+        try {
+          result = await window.settingsAPI.command("setThemeOverrideDisabled", {
+            themeId,
+            stateKey,
+            disabled: false,
+          });
+        } catch (err) {
+          ops.showToast((err && err.message) || t("toastAnimMapResetFailed"), { error: true });
+          return { status: "error", message: err && err.message };
         }
-        return result;
-      })
-    );
+        if (!result || result.status !== "ok") {
+          ops.showToast((result && result.message) || t("toastAnimMapResetFailed"), {
+            error: true,
+          });
+          return result || { status: "error" };
+        }
+        if (!result.noop) changed = true;
+      }
+      if (changed) {
+        ops.showToast(t("toastAnimMapResetOk"));
+      }
+      return { status: "ok", noop: !changed };
+    });
     resetWrap.appendChild(resetBtn);
     parent.appendChild(resetWrap);
   }

@@ -900,20 +900,29 @@
   }
 
   function formatSessionRange(minSessions, maxSessions) {
-    const formatter = helpers.t("animOverridesSessionRange");
-    if (typeof formatter === "function") return formatter(minSessions, maxSessions);
-    if (maxSessions == null) return `${minSessions}+ sessions`;
-    if (minSessions === maxSessions) return `${minSessions} session${minSessions === 1 ? "" : "s"}`;
-    return `${minSessions}-${maxSessions} sessions`;
+    if (maxSessions == null) {
+      return t("animSessionRangePlus").replace("{min}", String(minSessions));
+    }
+    if (minSessions === maxSessions) {
+      const key = minSessions === 1 ? "animSessionRangeSingle" : "animSessionRangeExact";
+      return t(key).replace("{min}", String(minSessions));
+    }
+    return t("animSessionRangeSpan")
+      .replace("{min}", String(minSessions))
+      .replace("{max}", String(maxSessions));
   }
 
   function formatSubagentRange(minSessions, maxSessions) {
-    const formatter = helpers.t("animOverridesSubagentRange");
-    if (typeof formatter === "function") return formatter(minSessions, maxSessions);
-    if (maxSessions == null) return `${minSessions}+ subagents`;
-    if (minSessions === maxSessions)
-      return `${minSessions} subagent${minSessions === 1 ? "" : "s"}`;
-    return `${minSessions}-${maxSessions} subagents`;
+    if (maxSessions == null) {
+      return t("animSubagentRangePlus").replace("{min}", String(minSessions));
+    }
+    if (minSessions === maxSessions) {
+      const key = minSessions === 1 ? "animSubagentRangeSingle" : "animSubagentRangeExact";
+      return t(key).replace("{min}", String(minSessions));
+    }
+    return t("animSubagentRangeSpan")
+      .replace("{min}", String(minSessions))
+      .replace("{max}", String(maxSessions));
   }
 
   function getAnimOverrideTriggerLabel(card) {
@@ -1581,17 +1590,35 @@
 
     const resetAllBtn = document.createElement("button");
     resetAllBtn.type = "button";
-    resetAllBtn.className = "soft-btn";
+    resetAllBtn.className = "soft-btn danger";
     resetAllBtn.textContent = t("animOverridesResetAll");
     resetAllBtn.disabled = !themeId || !readers.hasAnyThemeOverride(themeId);
-    helpers.attachActivation(resetAllBtn, () =>
-      window.settingsAPI.command("resetThemeOverrides", { themeId }).then((result) => {
+    helpers.attachActivation(resetAllBtn, async () => {
+      if (typeof helpers.showSettingsConfirmModal === "function") {
+        const confirmed = await helpers.showSettingsConfirmModal({
+          title: t("animOverridesResetAllConfirmTitle"),
+          detail: t("animOverridesResetAllConfirmDetail"),
+          confirmLabel: t("animOverridesResetAllConfirmAction"),
+          cancelLabel: t("permissionAutomationCancel"),
+          tone: "danger",
+        });
+        if (!confirmed || confirmed === "cancel") return { status: "ok", noop: true };
+      }
+      try {
+        const result = await window.settingsAPI.command("resetThemeOverrides", { themeId });
         if (result && result.status === "ok" && !result.noop) {
           ops.showToast(t("toastAnimMapResetOk"));
+        } else if (!result || result.status !== "ok") {
+          ops.showToast((result && result.message) || t("toastAnimMapResetFailed"), {
+            error: true,
+          });
         }
         return result;
-      })
-    );
+      } catch (err) {
+        ops.showToast((err && err.message) || t("toastAnimMapResetFailed"), { error: true });
+        return { status: "error", message: err && err.message };
+      }
+    });
     secondaryActions.appendChild(resetAllBtn);
     themeMeta.appendChild(secondaryActions);
 
@@ -1937,7 +1964,7 @@
 
     const badge = document.createElement("button");
     badge.type = "button";
-    badge.className = "anim-override-reset-chip";
+    badge.className = "anim-override-reset-chip a11y-target-hit";
     badge.textContent = t("animOverridesWideHitboxResetToTheme");
     badge.hidden = !wideHitboxResetVisible(card);
     badge.disabled = pending || !wideHitboxResetVisible(card);
@@ -2197,6 +2224,7 @@
       formatValueText: (v) => `${v} ms`,
     });
     const range = rangeControl.element;
+    range.classList.add("a11y-target");
     row.appendChild(range);
 
     const numberControl = helpers.buildFormField({

@@ -874,16 +874,16 @@ describe("i18n locales", () => {
       "updateBubbleModeError",
     ];
     for (const lang of SUPPORTED_LANGS) {
-      for (const key of [...modeKeys, "themeVariantDefault"]) {
+      for (const key of [...modeKeys, "themeVariantStandard"]) {
         assert.strictEqual(typeof i18n[lang][key], "string", `${lang}.${key}`);
         assert.ok(i18n[lang][key].trim(), `${lang}.${key} must not be empty`);
       }
     }
     for (const lang of ["zh", "zh-TW", "ko", "ja", "pt-BR", "es"]) {
       assert.notStrictEqual(
-        i18n[lang].themeVariantDefault,
-        i18n.en.themeVariantDefault,
-        `${lang}.themeVariantDefault should not fall back to English`
+        i18n[lang].themeVariantStandard,
+        i18n.en.themeVariantStandard,
+        `${lang}.themeVariantStandard should not fall back to English`
       );
       assert.notStrictEqual(
         i18n[lang].updateBubbleModeAvailable,
@@ -891,51 +891,51 @@ describe("i18n locales", () => {
         `${lang}.updateBubbleModeAvailable should not fall back to English`
       );
     }
-    assert.strictEqual(i18n.ja.updateBubbleModeAvailable, "更新あり");
+    assert.strictEqual(i18n.ja.updateBubbleModeAvailable, "利用可能");
     assert.strictEqual(i18n.ja.updateBubbleModeDownloading, "ダウンロード中");
-    assert.strictEqual(i18n.ja.themeVariantDefault, "標準");
+    assert.strictEqual(i18n.ja.themeVariantStandard, "標準");
   });
 
   it("localizes Animation Overrides session and subagent ranges in every Settings locale", () => {
     const strings = loadSettingsI18nStrings();
+    const sessionKeys = [
+      "animSessionRangePlus",
+      "animSessionRangeSingle",
+      "animSessionRangeExact",
+      "animSessionRangeSpan",
+    ];
+    const subagentKeys = [
+      "animSubagentRangePlus",
+      "animSubagentRangeSingle",
+      "animSubagentRangeExact",
+      "animSubagentRangeSpan",
+    ];
     for (const lang of SUPPORTED_LANGS) {
-      const sessionRange = strings[lang].animOverridesSessionRange;
-      const subagentRange = strings[lang].animOverridesSubagentRange;
-      assert.strictEqual(typeof sessionRange, "function", `${lang}.animOverridesSessionRange`);
-      assert.strictEqual(typeof subagentRange, "function", `${lang}.animOverridesSubagentRange`);
-      for (const [min, max] of [
-        [1, 1],
-        [2, 3],
-        [4, null],
-      ]) {
-        const s = sessionRange(min, max);
-        const sub = subagentRange(min, max);
-        assert.strictEqual(typeof s, "string", `${lang} session(${min},${max})`);
-        assert.ok(s.trim(), `${lang} session(${min},${max}) non-empty`);
-        assert.strictEqual(typeof sub, "string", `${lang} subagent(${min},${max})`);
-        assert.ok(sub.trim(), `${lang} subagent(${min},${max}) non-empty`);
+      for (const key of [...sessionKeys, ...subagentKeys]) {
+        assert.strictEqual(typeof strings[lang][key], "string", `${lang}.${key}`);
+        assert.ok(strings[lang][key].trim(), `${lang}.${key} non-empty`);
       }
     }
     for (const lang of ["zh", "zh-TW", "ko", "ja", "pt-BR", "es"]) {
       assert.doesNotMatch(
-        strings[lang].animOverridesSessionRange(2, 3),
+        strings[lang].animSessionRangeSpan,
         /\bsessions?\b/i,
         `${lang} session range must not fall back to English`
       );
       assert.doesNotMatch(
-        strings[lang].animOverridesSubagentRange(2, 3),
+        strings[lang].animSubagentRangeSpan,
         /\bsubagents?\b/i,
         `${lang} subagent range must not fall back to English`
       );
     }
-    assert.strictEqual(strings.ja.animOverridesSessionRange(1, 1), "セッション 1");
-    assert.strictEqual(strings.ja.animOverridesSessionRange(2, 3), "セッション 2-3");
-    assert.strictEqual(strings.ja.animOverridesSessionRange(4, null), "セッション 4+");
-    assert.strictEqual(strings.ja.animOverridesSubagentRange(2, null), "サブエージェント 2+");
-    assert.strictEqual(strings["pt-BR"].animOverridesSessionRange(1, 1), "1 sessão");
-    assert.strictEqual(strings["pt-BR"].animOverridesSessionRange(2, 2), "2 sessões");
-    assert.strictEqual(strings.es.animOverridesSessionRange(1, 1), "1 sesión");
-    assert.strictEqual(strings.es.animOverridesSessionRange(2, 2), "2 sesiones");
+    assert.strictEqual(strings.ja.animSessionRangeSingle, "{min} セッション");
+    assert.strictEqual(strings.ja.animSessionRangeSpan, "{min}-{max} セッション");
+    assert.strictEqual(strings.ja.animSessionRangePlus, "{min}+ セッション");
+    assert.strictEqual(strings.ja.animSubagentRangePlus, "サブエージェント {min}+");
+    assert.strictEqual(strings["pt-BR"].animSessionRangeSingle, "{min} sessão");
+    assert.strictEqual(strings["pt-BR"].animSessionRangeExact, "{min} sessões");
+    assert.strictEqual(strings.es.animSessionRangeSingle, "{min} sesión");
+    assert.strictEqual(strings.es.animSessionRangeExact, "{min} sesiones");
   });
 
   it("blocks new unguarded inline locale maps in src/", () => {
@@ -1281,7 +1281,7 @@ describe("document-lang helper and language picker lang support", () => {
     mixedControl.dispose();
   });
 
-  it("loads document-lang.js before renderer scripts in all eight localized HTML windows and sets lang on Resume Session modal", () => {
+  it("loads document-lang.js before renderer scripts in all nine localized HTML windows", () => {
     const windows = [
       ["settings.html", "settings-ui-core.js"],
       ["dashboard.html", "dashboard-renderer.js"],
@@ -1291,6 +1291,7 @@ describe("document-lang helper and language picker lang support", () => {
       ["session-hud.html", "session-hud-renderer.js"],
       ["quota-ring.html", "quota-ring-renderer.js"],
       ["update-bubble.html", "<script>"],
+      ["resume-session-dialog.html", "resume-session-dialog-renderer.js"],
     ];
     for (const [htmlFile, rendererMarker] of windows) {
       const markup = fs.readFileSync(path.join(ROOT, "src", htmlFile), "utf8");
@@ -1307,8 +1308,8 @@ describe("document-lang helper and language picker lang support", () => {
     const mainSource = fs.readFileSync(path.join(ROOT, "src", "main.js"), "utf8");
     assert.match(
       mainSource,
-      /<!DOCTYPE html><html lang="\$\{normalizeHtmlLang\(lang\)\}">/,
-      "src/main.js Resume Session modal should set lang via normalizeHtmlLang(lang)"
+      /resume-session-dialog\.html/,
+      "src/main.js Resume Session modal should load standalone resume-session-dialog.html"
     );
   });
 });

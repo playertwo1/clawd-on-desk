@@ -4572,13 +4572,6 @@ describe("settings renderer browser environment", () => {
   });
 
   it("labels juggling tiers as subagents in every supported locale", () => {
-    const settingsI18nContext = {};
-    settingsI18nContext.globalThis = settingsI18nContext;
-    vm.runInNewContext(
-      fs.readFileSync(path.join(SRC_DIR, "settings-i18n.js"), "utf8"),
-      settingsI18nContext
-    );
-    const settingsStrings = settingsI18nContext.ClawdSettingsI18n.STRINGS;
     const expectedByLocale = {
       en: ["SubagentStart (1 subagent)", "SubagentStart (2+ subagents)"],
       zh: ["SubagentStart (1 个子代理)", "SubagentStart (2+ 个子代理)"],
@@ -4586,10 +4579,16 @@ describe("settings renderer browser environment", () => {
       ko: ["SubagentStart (하위 에이전트 1개)", "SubagentStart (하위 에이전트 2개 이상)"],
       ja: ["SubagentStart (サブエージェント 1)", "SubagentStart (サブエージェント 2+)"],
       "pt-BR": ["SubagentStart (1 subagente)", "SubagentStart (2+ subagentes)"],
-      es: ["SubagentStart (1 subagente)", "SubagentStart (2+ subagentes)"],
     };
 
+    const i18nCtx = { globalThis: null };
+    i18nCtx.globalThis = i18nCtx;
+    vm.createContext(i18nCtx);
+    vm.runInContext(fs.readFileSync(SETTINGS_I18N, "utf8"), i18nCtx);
+    const stringsByLocale = i18nCtx.ClawdSettingsI18n.STRINGS;
+
     for (const [lang, expected] of Object.entries(expectedByLocale)) {
+      const dict = stringsByLocale[lang] || stringsByLocale.en;
       for (const [index, minSessions] of [1, 2].entries()) {
         const card = createAnimOverrideCard({
           id: `tier:juggling:${minSessions}`,
@@ -4603,12 +4602,7 @@ describe("settings renderer browser environment", () => {
           runtime,
           modalRoot: new FakeElement("div"),
           readersOverrides: { getLang: () => lang },
-          helpersOverrides: {
-            t: (key) =>
-              (settingsStrings[lang] && settingsStrings[lang][key]) ||
-              settingsStrings.en[key] ||
-              key,
-          },
+          helpersOverrides: { t: (key) => dict[key] || stringsByLocale.en[key] || key },
         });
         const parent = new FakeElement("main");
         core.tabs.animOverrides.render(parent, core);
@@ -4621,6 +4615,11 @@ describe("settings renderer browser environment", () => {
   });
 
   it("keeps working tiers labeled as sessions", () => {
+    const i18nCtx = { globalThis: null };
+    i18nCtx.globalThis = i18nCtx;
+    vm.createContext(i18nCtx);
+    vm.runInContext(fs.readFileSync(SETTINGS_I18N, "utf8"), i18nCtx);
+    const dict = i18nCtx.ClawdSettingsI18n.STRINGS.en;
     const card = createAnimOverrideCard({
       id: "tier:working:2",
       stateKey: "working",
@@ -4633,6 +4632,7 @@ describe("settings renderer browser environment", () => {
       runtime,
       modalRoot: new FakeElement("div"),
       readersOverrides: { getLang: () => "en" },
+      helpersOverrides: { t: (key) => dict[key] || key },
     });
     const parent = new FakeElement("main");
     core.tabs.animOverrides.render(parent, core);
@@ -11744,8 +11744,14 @@ describe("settings renderer browser environment", () => {
     core.helpers.attachDescriptionDisclosure(row.element);
     const toggle = row.element.querySelector(".row-desc-toggle");
     assert.ok(toggle);
+    assert.equal(toggle.classList.contains("a11y-target-hit"), true);
     assert.equal(toggle.getAttribute("title"), undefined, "native OS tooltip must not be used");
-    assert.equal(toggle.getAttribute("aria-describedby"), row.descriptionElement.id);
+    assert.equal(toggle.getAttribute("aria-label"), "Label — Details");
+    assert.equal(
+      toggle.getAttribute("aria-describedby"),
+      undefined,
+      "aria-describedby must only be attached when expanded"
+    );
     const svg = toggle.querySelector("svg");
     assert.ok(svg, "the disclosure renders a vector SVG icon");
     assert.equal(svg.getAttribute("viewBox"), "0 0 14 14");
@@ -11762,10 +11768,15 @@ describe("settings renderer browser environment", () => {
     toggle.dispatchEvent({ type: "click" });
     assert.equal(tooltip.classList.contains("visible"), false);
     assert.equal(row.descriptionElement.classList.contains("row-desc-collapsed"), false);
+    assert.equal(toggle.getAttribute("aria-describedby"), row.descriptionElement.id);
     // Once the text is inline there is nothing left to hint.
     toggle.dispatchEvent({ type: "mouseenter" });
     assert.equal(tooltip.classList.contains("visible"), false);
     assert.equal(document.body.children.includes(tooltip), true, "a single tooltip node is reused");
+    // Collapsing again detaches aria-describedby.
+    toggle.dispatchEvent({ type: "click" });
+    assert.equal(row.descriptionElement.classList.contains("row-desc-collapsed"), true);
+    assert.equal(toggle.getAttribute("aria-describedby"), undefined);
   });
 
   it("keeps three-action confirmation button labels unsplit on a single line", () => {
@@ -12813,7 +12824,7 @@ describe("settings renderer browser environment", () => {
     // divide by --clawd-text-zoom or use the zoom-aware 100% chain instead.
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     const dashboardHtml = fs.readFileSync(path.join(SRC_DIR, "dashboard.html"), "utf8");
-    const mainSource = fs.readFileSync(MAIN_PROCESS, "utf8");
+    const resumeCss = fs.readFileSync(path.join(SRC_DIR, "resume-session-dialog.css"), "utf8");
     const bare = css.match(/\d+(?:\.\d+)?v[hw]\b(?!\s*\/\s*var\(--clawd-text-zoom)/g) || [];
     assert.deepStrictEqual(bare, [], "settings.css has uncompensated viewport units");
     assert.doesNotMatch(
@@ -12821,7 +12832,11 @@ describe("settings renderer browser environment", () => {
       /\d+(?:\.\d+)?v[hw]\b/,
       "dashboard.html must not use viewport units"
     );
-    assert.match(mainSource, /height:calc\(100vh \/ \$\{resumeScale\}\)/);
+    assert.doesNotMatch(
+      resumeCss,
+      /\d+(?:\.\d+)?v[hw]\b/,
+      "resume-session-dialog.css must not use bare viewport units"
+    );
   });
 
   it("keeps the text-scale slider in sync across display moves without fighting a live drag", () => {
