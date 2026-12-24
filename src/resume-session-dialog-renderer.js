@@ -7,6 +7,16 @@ const sidInput = document.getElementById("sid");
 const cancelButton = document.getElementById("cancel");
 const okButton = document.getElementById("ok");
 
+function syncDocumentLang(lang) {
+  const helper = globalThis.ClawdDocumentLang;
+  if (helper && typeof helper.syncDocumentLang === "function") {
+    return helper.syncDocumentLang(lang, document);
+  }
+  const normalized = typeof lang === "string" && lang.trim() ? lang.trim() : "en";
+  document.documentElement.lang = normalized;
+  return normalized;
+}
+
 function submit(value) {
   if (bridge && typeof bridge.submit === "function") {
     bridge.submit(value);
@@ -29,8 +39,7 @@ if (bridge && typeof bridge.onState === "function") {
     const confirmText =
       typeof state.confirmLabel === "string" && state.confirmLabel ? state.confirmLabel : "OK";
 
-    document.documentElement.lang =
-      typeof state.lang === "string" && state.lang ? state.lang : "en";
+    syncDocumentLang(state.lang);
     document.title = titleText;
     dialogTitle.textContent = titleText;
     sidLabel.textContent = labelText;
