@@ -661,6 +661,131 @@
       if (input && typeof input.focus === "function") input.focus();
     }
 
+    verifyAndSwapPairing(code, callbacks) {
+      var cb = callbacks || {};
+      var onSuccess = typeof cb.onSuccess === "function" ? cb.onSuccess : function () {};
+      var onError = typeof cb.onError === "function" ? cb.onError : function () {};
+      this._prepareCid();
+      if (!this.storageOk || !this._markMigrated()) {
+        onError(t("storageError"));
+        return { cancel: function () {} };
+      }
+      var normalized = String(code || "")
+        .trim()
+        .toUpperCase()
+        .replace(/-/g, "");
+      if (!normalized) {
+        onError(t("pairEmpty"));
+        return { cancel: function () {} };
+      }
+      if (!this.config || !this.config.host || !this.config.port) {
+        onError(t("repairFailedKept"));
+        return { cancel: function () {} };
+      }
+      var scheme = window.location.protocol === "https:" ? "wss://" : "ws://";
+      var host =
+        this.config.host.indexOf(":") !== -1
+          ? "[" + this.config.host.replace(/^\[|\]$/g, "") + "]"
+          : this.config.host;
+      var url =
+        scheme +
+        host +
+        ":" +
+        this.config.port +
+        "/ws?pair=" +
+        encodeURIComponent(normalized) +
+        "&proto=2&cid=" +
+        encodeURIComponent(this.cid);
+      var standalone =
+        navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+      if (standalone) url += "&mode=pwa";
+
+      var probeWs;
+      try {
+        probeWs = new WebSocket(url);
+      } catch {
+        onError(t("repairFailedKept"));
+        return { cancel: function () {} };
+      }
+      var self = this;
+      var settled = false;
+      var cleanup = function () {
+        if (!probeWs) return;
+        probeWs.onopen = null;
+        probeWs.onmessage = null;
+        probeWs.onclose = null;
+        probeWs.onerror = null;
+        try {
+          probeWs.close(1000);
+        } catch {}
+        probeWs = null;
+      };
+      probeWs.onmessage = function (event) {
+        if (settled) return;
+        try {
+          var msg = JSON.parse(event.data);
+          if (msg.type !== "token_rotate") return;
+          if (
+            !/^d_[a-f0-9]{16}$/.test(msg.deviceId) ||
+            !Number.isInteger(msg.gen) ||
+            msg.gen < 1 ||
+            typeof msg.newToken !== "string" ||
+            !msg.newToken
+          ) {
+            return;
+          }
+          var nextValue = {
+            host: self.config.host,
+            port: self.config.port,
+            deviceId: msg.deviceId,
+            gen: msg.gen,
+            token: msg.newToken,
+            prevToken: null,
+          };
+          if (!self._writeCredential(nextValue)) {
+            settled = true;
+            cleanup();
+            onError(t("pairStorageFail"));
+            return;
+          }
+          settled = true;
+          try {
+            probeWs.send(JSON.stringify({ type: "token_rotate_ack" }));
+          } catch {}
+          cleanup();
+          self.config = nextValue;
+          self.backupPair = null;
+          self.latestSwitches = 0;
+          self.prevTried = false;
+          self.authBlocked = false;
+          log("Transactional re-pair succeeded; swapping active session");
+          self._doConnect();
+          onSuccess();
+        } catch {}
+      };
+      probeWs.onclose = function (event) {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        var errMsg =
+          event.code === 4005
+            ? t("pairDeviceLimit")
+            : event.code === 4004 || event.code === 1008
+              ? t("pairInvalid")
+              : t("repairFailedKept");
+        onError(errMsg);
+      };
+      probeWs.onerror = function () {};
+      return {
+        cancel: function () {
+          if (settled) return;
+          settled = true;
+          cleanup();
+        },
+      };
+    }
+
     rePair(code) {
       this._prepareCid();
       if (!this.storageOk || !this._markMigrated()) {
@@ -1651,8 +1776,8 @@
           "</span></span>";
       }
       if (s.updatedAt) {
-        if (s.basename) bodyHtml += '<span class="meta-sep">&middot;</span>';
         bodyHtml +=
+          (s.basename ? '<span class="meta-sep">&middot;</span>' : "") +
           '<span class="meta-item meta-time" data-ts="' +
           s.updatedAt +
           '">' +
@@ -1823,8 +1948,8 @@
           "</span></span>";
       }
       if (s.updatedAt) {
-        if (s.basename) html += '<span class="meta-sep">&middot;</span>';
         html +=
+          (s.basename ? '<span class="meta-sep">&middot;</span>' : "") +
           '<span class="meta-item meta-time" data-ts="' +
           s.updatedAt +
           '">' +
@@ -2240,13 +2365,115 @@
             self.connection.reconnectNow();
           },
           onRepair: function () {
-            self.connection.showManualPairing();
+            self._openRepairModal();
           },
           onEnableAlerts: function () {
             self._handleEnableAlerts();
           },
         });
       }
+    }
+
+    _openRepairModal() {
+      var modal = document.getElementById("repair-modal");
+      var form = document.getElementById("repair-modal-form");
+      var titleEl = document.getElementById("repair-modal-title");
+      var descEl = document.getElementById("repair-modal-desc");
+      var input = document.getElementById("repair-code-input");
+      var statusEl = document.getElementById("repair-modal-status");
+      var cancelBtn = document.getElementById("repair-cancel-btn");
+      var submitBtn = document.getElementById("repair-submit-btn");
+      if (!modal || !form || !input) {
+        this.connection.showManualPairing();
+        return;
+      }
+      if (titleEl) titleEl.textContent = t("repairModalTitle");
+      if (descEl) descEl.textContent = t("repairModalDesc");
+      if (cancelBtn) cancelBtn.textContent = t("repairCancel");
+      if (statusEl) {
+        statusEl.textContent = "";
+        statusEl.classList.remove("error");
+      }
+      input.value = "";
+      input.disabled = false;
+      if (submitBtn) submitBtn.disabled = false;
+      modal.classList.remove("hidden");
+
+      var self = this;
+      if (this._activeRepairProbe && typeof this._activeRepairProbe.cancel === "function") {
+        this._activeRepairProbe.cancel();
+        this._activeRepairProbe = null;
+      }
+
+      if (!this._repairModalBound) {
+        this._repairModalBound = true;
+        var closeModal = function () {
+          if (self._activeRepairProbe && typeof self._activeRepairProbe.cancel === "function") {
+            self._activeRepairProbe.cancel();
+            self._activeRepairProbe = null;
+          }
+          modal.classList.add("hidden");
+          var repairTrigger = document.getElementById("btn-settings-repair");
+          if (repairTrigger && typeof repairTrigger.focus === "function") {
+            repairTrigger.focus();
+          }
+        };
+        this._closeRepairModal = closeModal;
+        if (cancelBtn) {
+          cancelBtn.addEventListener("click", closeModal);
+        }
+        modal.addEventListener("click", function (e) {
+          if (e.target === modal) closeModal();
+        });
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "Escape" && !modal.classList.contains("hidden")) {
+            e.preventDefault();
+            closeModal();
+          }
+        });
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var code = input.value.trim();
+          if (!code) {
+            if (statusEl) {
+              statusEl.textContent = t("pairEmpty");
+              statusEl.classList.add("error");
+            }
+            return;
+          }
+          if (self._activeRepairProbe && typeof self._activeRepairProbe.cancel === "function") {
+            self._activeRepairProbe.cancel();
+          }
+          input.disabled = true;
+          if (submitBtn) submitBtn.disabled = true;
+          if (statusEl) {
+            statusEl.textContent = t("repairVerifying");
+            statusEl.classList.remove("error");
+          }
+          self._activeRepairProbe = self.connection.verifyAndSwapPairing(code, {
+            onSuccess: function () {
+              self._activeRepairProbe = null;
+              input.disabled = false;
+              if (submitBtn) submitBtn.disabled = false;
+              closeModal();
+              showToast(t("repairSuccess"), "success");
+              self._renderSettings();
+            },
+            onError: function (msg) {
+              self._activeRepairProbe = null;
+              input.disabled = false;
+              if (submitBtn) submitBtn.disabled = false;
+              if (statusEl) {
+                statusEl.textContent = msg;
+                statusEl.classList.add("error");
+              }
+              if (typeof input.focus === "function") input.focus();
+            },
+          });
+        });
+      }
+
+      if (typeof input.focus === "function") input.focus();
     }
 
     _handleEnableAlerts() {

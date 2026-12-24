@@ -10,7 +10,7 @@
   <link rel="manifest" href="/mobile/manifest.json">
   <link rel="stylesheet" href="/mobile/a11y-base.css">
   <link rel="stylesheet" href="/mobile/style.css?v=__CLAWD_APP_VERSION__">
-  <title>Clawd Mobile</title>
+  <title>__CLAWD_T_APP_TITLE__</title>
   <script>window.__CLAWD_I18N__ = __CLAWD_STRINGS_JSON__; window.__CLAWD_AGENT_LABELS__ = __CLAWD_AGENT_LABELS_JSON__;</script>
 </head>
 <body>
@@ -48,7 +48,7 @@
 
   <!-- Bottom Navigation -->
   <footer class="bottom-nav-shell">
-    <nav id="bottom-nav" role="tablist" aria-label="Primary">
+    <nav id="bottom-nav" role="tablist" aria-label="__CLAWD_T_NAV_PRIMARY__">
       <button type="button" id="tab-sessions" class="nav-tab active" role="tab" aria-selected="true" aria-controls="page-sessions" tabindex="0" data-tab="sessions">
         <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
         <span>__CLAWD_T_NAV_SESSIONS__</span>
@@ -59,6 +59,21 @@
       </button>
     </nav>
   </footer>
+
+  <!-- Transactional Re-pair Modal -->
+  <div id="repair-modal" class="repair-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="repair-modal-title" aria-describedby="repair-modal-desc">
+    <form id="repair-modal-form" class="repair-modal-card">
+      <h2 id="repair-modal-title" class="repair-modal-title"></h2>
+      <p id="repair-modal-desc" class="repair-modal-desc"></p>
+      <label id="repair-code-label" for="repair-code-input" class="repair-modal-label">__CLAWD_T_PAIR_LABEL__</label>
+      <input id="repair-code-input" name="repair-code" type="text" placeholder="K7Q2-9MXA" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+      <p id="repair-modal-status" class="repair-modal-status" role="status" aria-live="polite"></p>
+      <div class="repair-modal-actions">
+        <button id="repair-cancel-btn" type="button" class="secondary-btn"></button>
+        <button id="repair-submit-btn" type="submit" class="primary-btn">__CLAWD_T_PAIR_SUBMIT__</button>
+      </div>
+    </form>
+  </div>
 
   <!-- Toast -->
   <div id="toast-container" role="status" aria-live="polite" aria-atomic="false"></div>

@@ -315,7 +315,7 @@ describe("PWA narrow-viewport overflow and toast CSS contracts", () => {
     assert.match(toastContainer, /max-width:\s*calc\(100vw\s*-\s*32px\)/);
 
     const toast = extractCssRule(CSS_SOURCE, ".toast");
-    assert.match(toast, /max-width:\s*100%/);
+    assert.match(toast, /max-width:\s*calc\(100vw\s*-\s*32px\)/);
     assert.match(toast, /overflow-wrap:\s*anywhere/);
   });
 });

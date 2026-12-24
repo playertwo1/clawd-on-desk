@@ -655,8 +655,12 @@ function createRecapJournal(options = {}) {
       Number.isSafeInteger(optionsValue.maxRecords) && optionsValue.maxRecords >= 0
         ? optionsValue.maxRecords
         : MAX_RETAINED_RESTORE_RECORDS;
+    // Validate the managed root and events directory once per hydration call
+    // rather than repeating root/events lstatSync + realpathSync per daily file.
+    const eventsDir = store.childPath("events");
     for (const localDate of dates) {
-      const filePath = eventPath(localDate);
+      parseLocalDate(localDate);
+      const filePath = path.join(eventsDir, `${localDate}.jsonl`);
       try {
         const stat = fs.lstatSync(filePath);
         if (!stat.isFile() || stat.isSymbolicLink()) {
@@ -683,6 +687,7 @@ function createRecapJournal(options = {}) {
         : 250;
     const yieldToMain =
       optionsValue.yieldToMain || (() => new Promise((resolve) => setImmediate(resolve)));
+    const chunkBuffer = Buffer.allocUnsafe(RESTORE_READ_CHUNK_BYTES);
     let processed = 0;
     let warnedInvalid = false;
     for (const snapshot of snapshots) {
@@ -696,17 +701,29 @@ function createRecapJournal(options = {}) {
           return { dates, truncated: false, aborted: true };
         }
         const requested = Math.min(RESTORE_READ_CHUNK_BYTES, snapshot.size - position);
-        const buffer = Buffer.allocUnsafe(requested);
         let bytesRead = 0;
-        const fd = fs.openSync(snapshot.filePath, "r");
+        let handle = null;
         try {
-          bytesRead = fs.readSync(fd, buffer, 0, requested, position);
+          handle = await fs.promises.open(snapshot.filePath, "r");
+          if (generation !== memoryGeneration) {
+            return { dates, truncated: false, aborted: true };
+          }
+          const readResult = await handle.read(chunkBuffer, 0, requested, position);
+          bytesRead = readResult.bytesRead;
+          if (generation !== memoryGeneration) {
+            return { dates, truncated: false, aborted: true };
+          }
+        } catch (err) {
+          if (generation !== memoryGeneration) {
+            return { dates, truncated: false, aborted: true };
+          }
+          throw err;
         } finally {
-          fs.closeSync(fd);
+          if (handle) await handle.close();
         }
         if (bytesRead <= 0) break;
         position += bytesRead;
-        let chunk = decoder.write(buffer.subarray(0, bytesRead));
+        let chunk = decoder.write(chunkBuffer.subarray(0, bytesRead));
         if (discardingOversizedLine) {
           const newline = chunk.indexOf("\n");
           if (newline === -1) {

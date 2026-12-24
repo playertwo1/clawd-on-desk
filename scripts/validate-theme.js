@@ -18,7 +18,6 @@
 
 const fs = require("fs");
 const path = require("path");
-const themeLoader = require("../src/theme-loader");
 const themeSchema = require("../src/theme-schema");
 const { inspectDarkAppearance, collectRelativeFiles } = require("../src/theme-appearance");
 const { sanitizeSvg, collectSafeRasterRefs } = require("../src/theme-sanitizer");
@@ -52,7 +51,7 @@ const {
   // biome-ignore lint/correctness/noUnusedVariables: pre-existing
   deriveIdleMode,
   deriveSleepMode,
-} = themeLoader;
+} = themeSchema;
 
 // ── Main ──
 
