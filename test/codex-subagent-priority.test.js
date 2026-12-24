@@ -9,6 +9,9 @@ const { resolveSessionIdentity } = require("../src/session-key");
 const { resolveDominantSessionState } = require("../src/state-priority");
 const createPresentation = require("../src/codex-subagent-presentation");
 
+// Built-in pools draw at random; always take the first entry so asserts stay exact.
+Math.random = () => 0;
+
 const raw = suffix => `codex:00000000-0000-4000-8000-${String(suffix).padStart(12, "0")}`;
 const key = suffix => resolveSessionIdentity(raw(suffix), "local").sessionId;
 
@@ -51,7 +54,7 @@ describe("Codex verified-child visual priority", () => {
     assert.equal(row().focusTarget, null);
     assert.deepEqual(state.sessions.get(key(1)), before);
     child(3, "stop");
-    assert.equal(svg(), "clawd-headphones-groove.svg");
+    assert.equal(svg(), "clawd-dev-subagents.svg");
     child(4, "stop");
     assert.equal(state.resolveDisplayState(), "thinking");
     assert.equal(row().hiddenFromHud, true);

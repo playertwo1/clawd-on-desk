@@ -4,6 +4,9 @@ const path = require("path");
 
 // Load default theme for test ctx
 const themeLoader = require("../src/theme-loader");
+
+// Built-in pools draw at random; always take the first entry so asserts stay exact.
+Math.random = () => 0;
 themeLoader.init(path.join(__dirname, "..", "src"));
 const _defaultTheme = themeLoader.loadTheme("clawd");
 
@@ -383,6 +386,8 @@ describe("multi-file thinking / working pools", () => {
     useRolls(0.99);
     const ctx = makeCtx();
     ctx.theme = structuredClone(_defaultTheme);
+    ctx.theme.states.thinking = ["clawd-working-thinking.svg"];
+    for (const tier of ctx.theme.workingTiers) delete tier.files;
     ctx.theme.timings.minDisplay = Object.fromEntries(
       Object.keys(ctx.theme.timings.minDisplay).map((state) => [state, 0]),
     );

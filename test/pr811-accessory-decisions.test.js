@@ -53,6 +53,21 @@ const HIDDEN_MOUTH_FILES = Object.freeze([
   "clawd-mini-typing.svg",
   "clawd-mini-enter-sleep.svg",
   "clawd-mini-sleep.svg",
+  "clawd-dev-treadmill.svg",
+  "clawd-dev-checklist.svg",
+  "clawd-dev-tug.svg",
+  "clawd-dev-duck.svg",
+  "clawd-dev-subagents.svg",
+  "clawd-dev-confetti.svg",
+  "clawd-dev-rocket.svg",
+  "clawd-dev-fire.svg",
+  "clawd-dev-press.svg",
+  "clawd-dev-fishing.svg",
+  "clawd-dev-umbrella.svg",
+  "clawd-dev-plant.svg",
+  "clawd-dev-clockout.svg",
+  "clawd-dev-headless.svg",
+  "clawd-dev-box.svg",
 ]);
 
 const OPTIONAL_LIBRARY_FILES = Object.freeze([
@@ -69,7 +84,7 @@ const OPTIONAL_LIBRARY_FILES = Object.freeze([
   "clawd-working-wizard.svg",
 ]);
 
-test("mouth policy covers the approved 38 stock sprites exactly", () => {
+test("mouth policy covers the approved 53 stock sprites exactly", () => {
   const theme = themeLoader.loadTheme("clawd", { strict: true });
   const files = theme.customization.mouthAccessories.files;
   const stockFiles = Object.fromEntries(
@@ -83,7 +98,7 @@ test("mouth policy covers the approved 38 stock sprites exactly", () => {
     new Set(Object.keys(stockFiles)),
     new Set([...VISIBLE_MOUTH_FILES, ...HIDDEN_MOUTH_FILES])
   );
-  assert.strictEqual(Object.keys(stockFiles).length, 38);
+  assert.strictEqual(Object.keys(stockFiles).length, 53);
   assert.deepStrictEqual(files["clawd-outlaw-bender.svg"], { visibility: "hidden" });
   assert.deepStrictEqual(
     files["clawd-working-typing-boss.svg"],
@@ -296,6 +311,12 @@ test("Clawd lists its long-lived animations as object-channel SVGs", () => {
     "clawd-working-typing.svg",
     "clawd-mini-typing.svg",
     "clawd-working-building.svg",
+    "clawd-dev-treadmill.svg",
+    "clawd-dev-checklist.svg",
+    "clawd-dev-tug.svg",
+    "clawd-dev-duck.svg",
+    "clawd-dev-subagents.svg",
+    "clawd-dev-press.svg",
   ]);
 });
 
@@ -325,6 +346,12 @@ test("Clawd caps its long-lived object-channel animations to 24 discrete steps p
     "clawd-working-typing.svg": 24,
     "clawd-mini-typing.svg": 24,
     "clawd-working-building.svg": 24,
+    "clawd-dev-treadmill.svg": 24,
+    "clawd-dev-checklist.svg": 24,
+    "clawd-dev-tug.svg": 24,
+    "clawd-dev-duck.svg": 24,
+    "clawd-dev-subagents.svg": 24,
+    "clawd-dev-press.svg": 24,
   });
 });
 

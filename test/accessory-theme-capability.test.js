@@ -71,8 +71,8 @@ describe("built-in accessory capability contracts", () => {
     const usages = projectThemeVisualUsages(raw);
     const files = collectRequiredAssetFiles(raw);
 
-    assert.strictEqual(usages.length, 52);
-    assert.strictEqual(files.length, 50);
+    assert.strictEqual(usages.length, 67);
+    assert.strictEqual(files.length, 65);
     assert.deepStrictEqual(
       new Set(files),
       new Set(fs.readdirSync(path.join(ROOT, "assets", "svg")).filter((file) => file.endsWith(".svg"))),
@@ -122,6 +122,7 @@ describe("built-in accessory capability contracts", () => {
     assert.deepStrictEqual(headphonesTier, {
       minSessions: 2,
       file: "clawd-headphones-groove.svg",
+      files: ["clawd-headphones-groove.svg", "clawd-dev-tug.svg"],
     });
     assert.deepStrictEqual(
       raw.customization.accessories.files[headphonesTier.file],

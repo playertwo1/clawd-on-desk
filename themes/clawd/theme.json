@@ -29,7 +29,13 @@
       "clawd-mini-crabwalk.svg",
       "clawd-working-typing.svg",
       "clawd-mini-typing.svg",
-      "clawd-working-building.svg"
+      "clawd-working-building.svg",
+      "clawd-dev-treadmill.svg",
+      "clawd-dev-checklist.svg",
+      "clawd-dev-tug.svg",
+      "clawd-dev-duck.svg",
+      "clawd-dev-subagents.svg",
+      "clawd-dev-press.svg"
     ],
     "discreteSampling": {
       "clawd-working-thinking.svg": 24,
@@ -54,7 +60,13 @@
       "clawd-outlaw-bender.svg": 24,
       "clawd-working-typing.svg": 24,
       "clawd-mini-typing.svg": 24,
-      "clawd-working-building.svg": 24
+      "clawd-working-building.svg": 24,
+      "clawd-dev-treadmill.svg": 24,
+      "clawd-dev-checklist.svg": 24,
+      "clawd-dev-tug.svg": 24,
+      "clawd-dev-duck.svg": 24,
+      "clawd-dev-subagents.svg": 24,
+      "clawd-dev-press.svg": 24
     }
   },
   "customization": {
@@ -548,6 +560,51 @@
         "clawd-outlaw-bender.svg": {
           "visibility": "hidden"
         },
+        "clawd-dev-treadmill.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-checklist.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-tug.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-duck.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-subagents.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-confetti.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-rocket.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-fire.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-press.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-fishing.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-umbrella.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-plant.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-clockout.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-headless.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-box.svg": {
+          "visibility": "hidden"
+        },
         "clawd-sleeping.svg": {
           "staticFrame": {
             "cx": 7.5,
@@ -1013,6 +1070,51 @@
         "clawd-outlaw-bender.svg": {
           "visibility": "hidden"
         },
+        "clawd-dev-treadmill.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-checklist.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-tug.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-duck.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-subagents.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-confetti.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-rocket.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-fire.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-press.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-fishing.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-umbrella.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-plant.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-clockout.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-headless.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-dev-box.svg": {
+          "visibility": "hidden"
+        },
         "clawd-sleeping.svg": {
           "visibility": "hidden"
         },
@@ -1165,7 +1267,8 @@
       "clawd-collapse-sleep.svg"
     ],
     "thinking": [
-      "clawd-working-thinking.svg"
+      "clawd-working-thinking.svg",
+      "clawd-dev-duck.svg"
     ],
     "working": [
       "clawd-working-typing.svg"
@@ -1174,13 +1277,17 @@
       "clawd-headphones-groove.svg"
     ],
     "sweeping": [
-      "clawd-working-sweeping.svg"
+      "clawd-working-sweeping.svg",
+      "clawd-dev-press.svg"
     ],
     "error": [
-      "clawd-error.svg"
+      "clawd-error.svg",
+      "clawd-dev-fire.svg"
     ],
     "attention": [
-      "clawd-happy.svg"
+      "clawd-happy.svg",
+      "clawd-dev-confetti.svg",
+      "clawd-dev-rocket.svg"
     ],
     "notification": [
       "clawd-notification.svg"
@@ -1205,21 +1312,37 @@
     },
     {
       "minSessions": 2,
-      "file": "clawd-headphones-groove.svg"
+      "file": "clawd-headphones-groove.svg",
+      "files": [
+        "clawd-headphones-groove.svg",
+        "clawd-dev-tug.svg"
+      ]
     },
     {
       "minSessions": 1,
-      "file": "clawd-working-typing.svg"
+      "file": "clawd-working-typing.svg",
+      "files": [
+        "clawd-working-typing.svg",
+        "clawd-dev-treadmill.svg",
+        "clawd-dev-checklist.svg"
+      ]
     }
   ],
   "jugglingTiers": [
     {
       "minSessions": 2,
-      "file": "clawd-working-juggling.svg"
+      "file": "clawd-working-juggling.svg",
+      "files": [
+        "clawd-working-juggling.svg",
+        "clawd-dev-subagents.svg"
+      ]
     },
     {
       "minSessions": 1,
-      "file": "clawd-headphones-groove.svg"
+      "file": "clawd-headphones-groove.svg",
+      "files": [
+        "clawd-dev-subagents.svg"
+      ]
     }
   ],
   "idleAnimations": [
@@ -1235,6 +1358,26 @@
     {
       "file": "clawd-idle-reading.svg",
       "duration": 14000
+    },
+    {
+      "file": "clawd-dev-fishing.svg",
+      "duration": 9000
+    },
+    {
+      "file": "clawd-dev-umbrella.svg",
+      "duration": 12000
+    },
+    {
+      "file": "clawd-dev-plant.svg",
+      "duration": 9000
+    },
+    {
+      "file": "clawd-dev-clockout.svg",
+      "duration": 8000
+    },
+    {
+      "file": "clawd-dev-box.svg",
+      "duration": 7000
     }
   ],
   "idleEasterEggs": [
@@ -1332,6 +1475,12 @@
     }
   },
   "fileHitBoxes": {
+    "clawd-dev-tug.svg": {
+      "x": -13,
+      "y": 5,
+      "w": 41,
+      "h": 12
+    },
     "clawd-working-typing.svg": {
       "x": -2,
       "y": -7,
@@ -1378,7 +1527,8 @@
     "double": {
       "files": [
         "clawd-react-double.svg",
-        "clawd-react-double-jump.svg"
+        "clawd-react-double-jump.svg",
+        "clawd-dev-headless.svg"
       ],
       "duration": 3500
     }

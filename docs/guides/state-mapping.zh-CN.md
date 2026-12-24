@@ -4,7 +4,7 @@
 
 大多数 agent 生命周期事件会映射到同一组 Clawd 状态。
 
-Subagent 事件仍映射到逻辑 `juggling` 状态，但 Clawd 主题现在会按 live 子代理数量选择分层素材：1 个子代理使用 `clawd-headphones-groove.svg`，2 个以上使用 `clawd-working-juggling.svg`。旧版 Clawd conducting 素材已退役；Calico 和云宝的 2+ 子代理分层仍使用各自的 conducting 动画。
+Subagent 事件仍映射到逻辑 `juggling` 状态，但 Clawd 主题现在会按 live 子代理数量选择分层素材：1 个子代理使用 `clawd-dev-subagents.svg`，2 个以上使用 `clawd-working-juggling.svg`。旧版 Clawd conducting 素材已退役；Calico 和云宝的 2+ 子代理分层仍使用各自的 conducting 动画。
 
 下表的 idle 行描述主题原本的默认行为。用户也可以在“设置 → 动画 / 音效 → 动画”中，从当前主题声明的 idle 视觉里选择一个常驻静置造型。这个选项只改变逻辑状态为 `idle` 时显示的画面；任务、权限、完成、睡眠、互动反应和自由漫步仍会优先覆盖，结束后再回到所选造型。选择按主题分别保存，文件被主题更新删除时会回退到主题默认。非主题默认的 idle 视觉有意不启用鼠标眼球跟随或转圈头晕反应。
 
@@ -18,7 +18,7 @@ Clawd 还有一个条件触发的 Outlaw idle 彩蛋：同时选中西部牛仔�
 | PreToolUse / PostToolUse（1 个会话） | 工作（打字） | 打字 | <img src="../../assets/gif/clawd-typing.gif" width="160"> | <img src="../../assets/gif/calico-typing.gif" width="130"> | <img src="../../assets/gif/cloudling-typing.gif" width="140"> |
 | PreToolUse / PostToolUse（2 个会话） | 工作（2 会话分层） | 耳机律动 | <img src="../../assets/gif/clawd-headphones-groove.gif" width="160"> | <img src="../../assets/gif/calico-juggling.gif" width="130"> | <img src="../../assets/gif/cloudling-juggling.gif" width="140"> |
 | PreToolUse（3+ 会话） | 工作（建造） | 建造 | <img src="../../assets/gif/clawd-building.gif" width="160"> | <img src="../../assets/gif/calico-building.gif" width="130"> | <img src="../../assets/gif/cloudling-building.gif" width="140"> |
-| SubagentStart（1 个活跃子代理） | 杂耍 | 耳机律动 | <img src="../../assets/gif/clawd-headphones-groove.gif" width="160"> | <img src="../../assets/gif/calico-juggling.gif" width="130"> | <img src="../../assets/gif/cloudling-juggling.gif" width="140"> |
+| SubagentStart（1 个活跃子代理） | 杂耍 | 召唤子代理（Clawd）/ 杂耍 | <img src="../../assets/gif/clawd-dev-subagents.gif" width="160"> | <img src="../../assets/gif/calico-juggling.gif" width="130"> | <img src="../../assets/gif/cloudling-juggling.gif" width="140"> |
 | SubagentStart（2+ 个活跃子代理） | 杂耍（2+ 分层） | 三球杂耍 | <img src="../../assets/gif/clawd-juggling.gif" width="160"> | <img src="../../assets/gif/calico-conducting.gif" width="130"> | <img src="../../assets/gif/cloudling-conducting.gif" width="140"> |
 | PostToolUseFailure | 报错 | 报错 | <img src="../../assets/gif/clawd-error.gif" width="160"> | <img src="../../assets/gif/calico-error.gif" width="130"> | <img src="../../assets/gif/cloudling-error.gif" width="140"> |
 | Stop / PostCompact | 注意 | 开心 | <img src="../../assets/gif/clawd-happy.gif" width="160"> | <img src="../../assets/gif/calico-happy.gif" width="130"> | <img src="../../assets/gif/cloudling-attention.gif" width="140"> |
@@ -28,6 +28,28 @@ Clawd 还有一个条件触发的 Outlaw idle 彩蛋：同时选中西部牛仔�
 | WorktreeCreate | 搬运 | 搬箱子 | <img src="../../assets/gif/clawd-carrying.gif" width="160"> | <img src="../../assets/gif/calico-carrying.gif" width="130"> | <img src="../../assets/gif/cloudling-carrying.gif" width="140"> |
 | 60 秒鼠标静止 | 睡觉 | 睡眠 | <img src="../../assets/gif/clawd-sleeping.gif" width="160"> | <img src="../../assets/gif/calico-sleeping.gif" width="130"> | <img src="../../assets/gif/cloudling-sleeping.gif" width="140"> |
 | SessionEnd | 删除会话；无其他 live 会话时回到 idle | 不触发睡眠过渡 | | | |
+
+### Clawd“开发日常”动画
+
+Clawd 主题会在同一状态的原有动画与下列动画之间随机抽取；播放时头部与嘴部配饰会隐藏。2 个以上子代理时在三球杂耍与“召唤子代理”之间抽取。
+
+| 时机 | 状态 | 动画 | Clawd |
+|---|---|---|---|
+| UserPromptSubmit | 思考 | 橡皮鸭 | <img src="../../assets/gif/clawd-dev-duck.gif" width="160"> |
+| 1 个工作会话 | 工作 | 死循环跑步机 | <img src="../../assets/gif/clawd-dev-treadmill.gif" width="160"> |
+| 1 个工作会话 | 工作 | 待办清单 | <img src="../../assets/gif/clawd-dev-checklist.gif" width="160"> |
+| 2 个工作会话 | 工作 | 合并拔河 | <img src="../../assets/gif/clawd-dev-tug.gif" width="160"> |
+| 子代理运行中 | 杂耍 | 召唤子代理 | <img src="../../assets/gif/clawd-dev-subagents.gif" width="160"> |
+| Stop / PostCompact | 注意 | 测试通过 | <img src="../../assets/gif/clawd-dev-confetti.gif" width="160"> |
+| Stop / PostCompact | 注意 | 火箭上线 | <img src="../../assets/gif/clawd-dev-rocket.gif" width="160"> |
+| PostToolUseFailure | 报错 | 一切尽在掌握 | <img src="../../assets/gif/clawd-dev-fire.gif" width="160"> |
+| PreCompact | 扫地 | 压缩上下文 | <img src="../../assets/gif/clawd-dev-press.gif" width="160"> |
+| 空闲（随机） | 空闲 | 钓鱼 | <img src="../../assets/gif/clawd-dev-fishing.gif" width="160"> |
+| 空闲（随机） | 空闲 | 内存泄漏 | <img src="../../assets/gif/clawd-dev-umbrella.gif" width="160"> |
+| 空闲（随机） | 空闲 | 浇花 | <img src="../../assets/gif/clawd-dev-plant.gif" width="160"> |
+| 空闲（随机） | 空闲 | 下班 | <img src="../../assets/gif/clawd-dev-clockout.gif" width="160"> |
+| 空闲（随机） | 空闲 | 躲进箱子 | <img src="../../assets/gif/clawd-dev-box.gif" width="160"> |
+| 快速点击四次 | 反应 | 头身分离 | <img src="../../assets/gif/clawd-dev-headless.gif" width="160"> |
 
 在 Clawd 主题下，直接执行 Claude Code 的 `/design` 命令会通过 `UserPromptExpansion` 选中画画造型。主会话被接受的 `Stop` 会选中爱心眼；这只表示一轮已完成，不表示发布成功。临时工具失败、通知和自动压缩会为续跑保留 design 提示，而终止性失败、会话结束和下一条普通 prompt 会清除它。两个造型都保留已选中的头部配件，并临时隐藏嘴部配件；在支持的普通姿势上嘴部配件会恢复。其他主题使用各自的状态视觉。
 

@@ -5,6 +5,9 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const loader = require("../src/theme-loader");
 const { createMemoryRecapSink } = require("../src/recap-sink");
+
+// Built-in pools draw at random; always take the first entry so asserts stay exact.
+Math.random = () => 0;
 loader.init(path.join(__dirname, "..", "src"));
 
 function runtime(t, overrides = {}) {

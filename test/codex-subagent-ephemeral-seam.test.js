@@ -8,6 +8,9 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const themeLoader = require("../src/theme-loader");
 const { resolveSessionIdentity } = require("../src/session-key");
+
+// Built-in pools draw at random; always take the first entry so asserts stay exact.
+Math.random = () => 0;
 const { isHudSession } = require("../src/session-hud").__test;
 
 const rawParent = "codex:aaaaaaaa-2222-4222-8222-222222222222";
@@ -60,7 +63,7 @@ describe("Codex delegated children x temporary-chat collapse", () => {
     assert.equal(row().activeSubagentCount, 1);
     assert.equal(isHudSession(row()), true);
     assert.equal(state.resolveDisplayState(), "juggling");
-    assert.equal(state.getSvgOverride("juggling"), "clawd-headphones-groove.svg");
+    assert.equal(state.getSvgOverride("juggling"), "clawd-dev-subagents.svg");
 
     assert.equal(child("stop"), true);
     assert.equal(row().activeSubagentCount, 0);

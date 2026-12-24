@@ -65,6 +65,7 @@ docs/**
 !docs/project/theme-state-ui.md
 !docs/plans/
 !docs/plans/2026-10-24-apt-linux-updates.md
+!docs/plans/2026-12-24-clawd-dev-moments.md
 !docs/investigations/apt-linux-updates-2026-10-24/
 !docs/investigations/apt-linux-updates-2026-10-24/adjudication.md
 !docs/investigations/apt-linux-updates-2026-10-24/pre-review-validation.md
