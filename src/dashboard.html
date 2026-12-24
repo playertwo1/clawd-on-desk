@@ -488,11 +488,15 @@ h1 {
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
   padding-left: 34px;
-  opacity: 0.55;
+  background: var(--surface-stale);
+  border-style: dashed;
+  border-color: var(--border-stale);
 }
 
 .card-quick-tombstone .quick-digit-badge {
-  background: var(--subtle);
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--border-stale);
 }
 
 .session-id-badge {

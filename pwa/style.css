@@ -40,6 +40,9 @@
   --focus-ring-inner: #18181b;
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
+  /* Mirrored dark-theme stale-surface tokens from src/theme-tokens.css */
+  --surface-stale: #1e1e22;
+  --border-stale: #7e7e88;
 }
 
 @media (prefers-color-scheme: light) {
@@ -75,6 +78,8 @@
     --control-track: #76767e;
     --focus-ring-color: #c2410c;
     --focus-ring-inner: #ffffff;
+    --surface-stale: #f0f0f3;
+    --border-stale: #76767e;
   }
 }
 
@@ -84,6 +89,8 @@
     --control-track: ButtonBorder;
     --focus-ring-color: Highlight;
     --focus-ring-inner: Canvas;
+    --surface-stale: Canvas;
+    --border-stale: ButtonBorder;
   }
 }
 
@@ -286,9 +293,15 @@ a:focus-visible,
   font-size: 11px;
 }
 .permission-state-stale .permission-card {
-  border-color: var(--card-border);
+  background: var(--surface-stale);
+  border-style: dashed;
+  border-color: var(--border-stale);
   animation: none;
-  opacity: 0.68;
+}
+.permission-state-stale .permission-readonly-badge {
+  color: var(--muted);
+  background: var(--badge-bg);
+  border-color: var(--badge-border);
 }
 .permission-stale-note { color: var(--amber); }
 
@@ -372,8 +385,8 @@ a:focus-visible,
 .session-card { background: var(--card); border: 0.5px solid var(--card-border); border-radius: var(--radius); padding: 12px 14px 10px; }
 .session-card.stale {
   border-style: dashed;
-  border-color: var(--control-border);
-  background: var(--surface-subtle);
+  border-color: var(--border-stale);
+  background: var(--surface-stale);
 }
 .card-header { display: flex; align-items: center; justify-content: space-between; }
 .card-agent { display: flex; align-items: center; gap: 5px; }

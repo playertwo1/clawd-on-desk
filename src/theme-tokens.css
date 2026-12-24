@@ -1,9 +1,12 @@
 /* Shared WCAG 2.2 AA semantic color tokens for Electron desktop windows (SC 1.4.3, G18, F24).
  * Verified >= 4.5:1 text contrast across light and dark desktop surfaces, with
- * system keyword fallbacks under @media (forced-colors: active). */
+ * system keyword fallbacks under @media (forced-colors: active).
+ * Keep inline mirrors of stale-surface tokens in pwa/style.css in sync. */
 :root {
   --text-secondary: #52525b;
   --text-tertiary: #63636b;
+  --surface-stale: #f0f0f3;
+  --border-stale: #76767e;
   --accent: #d97757;
   --accent-hover: #c4684a;
   --on-accent: #111318;
@@ -24,6 +27,8 @@
   :root {
     --text-secondary: #a1a1aa;
     --text-tertiary: #94949e;
+    --surface-stale: #1e1e22;
+    --border-stale: #7e7e88;
     --accent-text: #d97757;
     --danger-text: #f87171;
   }
@@ -33,6 +38,8 @@
   :root {
     --text-secondary: CanvasText;
     --text-tertiary: CanvasText;
+    --surface-stale: Canvas;
+    --border-stale: ButtonBorder;
     --accent: Highlight;
     --accent-hover: Highlight;
     --on-accent: HighlightText;
