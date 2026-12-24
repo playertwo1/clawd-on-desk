@@ -301,7 +301,8 @@ function modeLabel(payload, mode) {
   if (payload && typeof payload.modeLabel === "string" && payload.modeLabel.trim()) {
     return payload.modeLabel;
   }
-  return mode;
+  const text = String(mode || "").trim();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
 }
 
 function reportHeight() {

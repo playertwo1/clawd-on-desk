@@ -834,9 +834,8 @@ module.exports = function initSessionHud(ctx) {
       hiddenQuotaProviders: Array.isArray(ctx.quotaRingHiddenProviders)
         ? ctx.quotaRingHiddenProviders
         : [],
-      shownQuotaProviders: Array.isArray(ctx.quotaRingShownProviders)
-        ? ctx.quotaRingShownProviders
-        : null,
+      // biome-ignore format: keep single-line shownQuotaProviders contract
+      shownQuotaProviders: Array.isArray(ctx.quotaRingShownProviders) ? ctx.quotaRingShownProviders : null,
       side,
     });
   }

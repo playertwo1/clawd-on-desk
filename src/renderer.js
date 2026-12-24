@@ -139,6 +139,18 @@ const rt = {
   _layerTargetDx: 0,
   _layerTargetDy: 0,
 };
+for (const key of ["clawdEl", "currentDisplayedSvg", "pendingNext"]) {
+  Object.defineProperty(globalThis, key, {
+    configurable: true,
+    enumerable: false,
+    get() {
+      return rt[key];
+    },
+    set(value) {
+      rt[key] = value;
+    },
+  });
+}
 
 globalThis.ClawdRendererAudio.create();
 const samplingPower = globalThis.ClawdRendererSamplingPower.create({

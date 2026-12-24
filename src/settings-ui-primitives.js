@@ -481,7 +481,11 @@
       toggle.setAttribute("aria-expanded", "false");
       toggle.setAttribute("aria-controls", [desc.id, ...extras.map((extra) => extra.id)].join(" "));
       const scopedTemplate = t("rowDescToggleFor");
-      const baseToggleLabel = t("rowDescToggle");
+      const rawBaseToggleLabel = t("rowDescToggle");
+      const baseToggleLabel =
+        rawBaseToggleLabel && rawBaseToggleLabel !== "rowDescToggle"
+          ? rawBaseToggleLabel
+          : "Details";
       const toggleLabel = labelText
         ? scopedTemplate && scopedTemplate !== "rowDescToggleFor"
           ? scopedTemplate.replace("{label}", labelText)

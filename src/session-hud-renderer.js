@@ -792,6 +792,8 @@ function render() {
   const langKey = i18nPayload && i18nPayload.lang ? i18nPayload.lang : "en";
   const desiredNodes = [];
   const expandedIds = new Set();
+  const canReconcileInPlace =
+    typeof hudEl.insertBefore === "function" && typeof hudEl.removeChild === "function";
 
   for (const session of expanded) {
     expandedIds.add(session.id);
@@ -801,7 +803,12 @@ function render() {
       desiredNodes.push(existing.node);
     } else {
       const nextNode = createRowForSession(session, now);
-      if (existing && existing.node.parentNode === hudEl) {
+      if (
+        canReconcileInPlace &&
+        typeof hudEl.replaceChild === "function" &&
+        existing &&
+        existing.node.parentNode === hudEl
+      ) {
         hudEl.replaceChild(nextNode, existing.node);
       }
       renderedRows.set(session.id, { node: nextNode, sig });
@@ -811,7 +818,7 @@ function render() {
 
   for (const [sessionId, entry] of renderedRows.entries()) {
     if (!expandedIds.has(sessionId)) {
-      if (entry.node.parentNode === hudEl) hudEl.removeChild(entry.node);
+      if (canReconcileInPlace && entry.node.parentNode === hudEl) hudEl.removeChild(entry.node);
       renderedRows.delete(sessionId);
     }
   }
@@ -822,14 +829,21 @@ function render() {
       desiredNodes.push(foldedRowEntry.node);
     } else {
       const nextFolded = createFoldedRow(folded.length);
-      if (foldedRowEntry && foldedRowEntry.node.parentNode === hudEl) {
+      if (
+        canReconcileInPlace &&
+        typeof hudEl.replaceChild === "function" &&
+        foldedRowEntry &&
+        foldedRowEntry.node.parentNode === hudEl
+      ) {
         hudEl.replaceChild(nextFolded, foldedRowEntry.node);
       }
       foldedRowEntry = { node: nextFolded, sig: foldedSig };
       desiredNodes.push(nextFolded);
     }
   } else if (foldedRowEntry) {
-    if (foldedRowEntry.node.parentNode === hudEl) hudEl.removeChild(foldedRowEntry.node);
+    if (canReconcileInPlace && foldedRowEntry.node.parentNode === hudEl) {
+      hudEl.removeChild(foldedRowEntry.node);
+    }
     foldedRowEntry = null;
   }
 
@@ -848,18 +862,27 @@ function render() {
   }
 
   // Reconcile child order in place without tearing down unchanged nodes.
-  let cursor = hudEl.firstChild;
-  for (const node of desiredNodes) {
-    if (node === cursor) {
-      cursor = cursor.nextSibling;
-    } else {
-      hudEl.insertBefore(node, cursor);
+  if (canReconcileInPlace) {
+    let cursor = hudEl.firstChild;
+    for (const node of desiredNodes) {
+      if (node === cursor) {
+        cursor = cursor.nextSibling;
+      } else {
+        hudEl.insertBefore(node, cursor);
+      }
     }
-  }
-  while (cursor) {
-    const next = cursor.nextSibling;
-    hudEl.removeChild(cursor);
-    cursor = next;
+    while (cursor) {
+      const next = cursor.nextSibling;
+      hudEl.removeChild(cursor);
+      cursor = next;
+    }
+  } else if (typeof hudEl.replaceChildren === "function") {
+    hudEl.replaceChildren(...desiredNodes);
+  } else {
+    hudEl.innerHTML = "";
+    for (const node of desiredNodes) {
+      hudEl.appendChild(node);
+    }
   }
 
   const focusStillInside =

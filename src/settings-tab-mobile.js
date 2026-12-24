@@ -123,18 +123,25 @@
         showCopyFailure();
         return;
       }
-      Promise.resolve(navigator.clipboard.writeText(String(value == null ? "" : value))).then(
-        () => {
-          helpers.setButtonState(copy, { labelKey: "mobileCopied" });
-          setTimeout(() => {
-            if (copy.isConnected === false) return;
-            helpers.setButtonState(copy, { labelKey: "mobileCopy" });
-          }, 1500);
-        },
-        () => {
-          showCopyFailure();
-        }
-      );
+      const showCopySuccess = () => {
+        helpers.setButtonState(copy, { labelKey: "mobileCopied" });
+        setTimeout(() => {
+          if (copy.isConnected === false) return;
+          helpers.setButtonState(copy, { labelKey: "mobileCopy" });
+        }, 1500);
+      };
+      let writeResult;
+      try {
+        writeResult = navigator.clipboard.writeText(String(value == null ? "" : value));
+      } catch {
+        showCopyFailure();
+        return;
+      }
+      if (writeResult && typeof writeResult.then === "function") {
+        writeResult.then(showCopySuccess, showCopyFailure);
+      } else {
+        showCopySuccess();
+      }
     });
     control.appendChild(copy);
     row.appendChild(control);
