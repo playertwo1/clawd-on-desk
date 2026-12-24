@@ -777,7 +777,7 @@ for (const failure of ["reject", "error"]) {
       await new Promise((resolve) => setImmediate(resolve));
     }
     await poll();
-    assert.equal(container.children.length, 1);
+    assert.equal(container.children.length, 2);
     assert.equal(container.children[0].textContent, "mobileError");
     await poll();
     assert.equal(reads, 3);

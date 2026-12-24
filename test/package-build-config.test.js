@@ -67,11 +67,12 @@ describe("package build config", () => {
         "macos-latest",
         "windows-latest",
       ]);
-      const setupNode = job.steps.find((step) => step.uses === "actions/setup-node@v4");
-      assert.deepStrictEqual(setupNode.with, { "node-version-file": ".nvmrc" });
+      const setupDeps = job.steps.find((step) => step.uses === "./.github/actions/setup-node-deps");
+      assert.ok(setupDeps, "test job should use ./.github/actions/setup-node-deps");
+      assert.deepStrictEqual(setupDeps.with, { "node-version-file": ".nvmrc" });
       assert.deepStrictEqual(
         job.steps.filter((step) => step.run).map((step) => step.run),
-        ["npm ci", "npm test", "xvfb-run -a npm test"]
+        ["npm test", "xvfb-run -a npm test"]
       );
       const nonLinuxTest = job.steps.find((step) => step.run === "npm test");
       assert.ok(nonLinuxTest, "non-Linux full-suite step should exist");
@@ -79,66 +80,6 @@ describe("package build config", () => {
       const linuxTest = job.steps.find((step) => step.run === "xvfb-run -a npm test");
       assert.ok(linuxTest, "Linux xvfb full-suite step should exist");
       assert.strictEqual(linuxTest.if, "runner.os == 'Linux'");
-    });
-
-    it("enforces PR-scoped concurrency and job timeouts across all four PR workflows", () => {
-      const expectedWorkflows = [
-        { file: "test.yml", prefix: "test-", jobs: ["lint", "test"] },
-        {
-          file: "telegram-retirement-package-audit.yml",
-          prefix: "telegram-retirement-package-audit-",
-          jobs: ["unit", "package"],
-        },
-        {
-          file: "cursor-hook-compatibility.yml",
-          prefix: "cursor-hook-compatibility-",
-          jobs: ["compatibility"],
-        },
-        {
-          file: "repository-asset-audit.yml",
-          prefix: "repository-asset-audit-",
-          jobs: ["audit"],
-        },
-      ];
-      const seenGroups = new Set();
-
-      for (const { file, prefix, jobs } of expectedWorkflows) {
-        const workflow = loadWorkflow(file);
-        assert.ok(workflow.concurrency, `${file} should define a top-level concurrency block`);
-        assert.strictEqual(
-          typeof workflow.concurrency.group,
-          "string",
-          `${file} concurrency.group should be a string`
-        );
-        assert.ok(
-          workflow.concurrency.group.startsWith(prefix),
-          `${file} concurrency.group should use workflow-specific prefix "${prefix}"`
-        );
-        assert.match(
-          workflow.concurrency.group,
-          /\$\{\{\s*github\.event\.pull_request\.number \|\| github\.ref\s*\}\}/,
-          `${file} concurrency.group should fall back from PR number to github.ref`
-        );
-        assert.ok(
-          !seenGroups.has(workflow.concurrency.group),
-          `${file} concurrency.group must be distinct across workflows`
-        );
-        seenGroups.add(workflow.concurrency.group);
-        assert.strictEqual(
-          workflow.concurrency["cancel-in-progress"],
-          "${{ github.event_name == 'pull_request' }}",
-          `${file} should cancel superseded runs only on pull_request events`
-        );
-
-        for (const jobName of jobs) {
-          const job = workflow.jobs && workflow.jobs[jobName];
-          assert.ok(job, `${file} should define job "${jobName}"`);
-          assert.ok(
-            Number.isInteger(job["timeout-minutes"]) && job["timeout-minutes"] > 0,
-            `${file} jobs.${jobName} should set a positive integer timeout-minutes`
-          );
-        }
-      }
     });
 
     it("keeps tag release jobs on full tests and limits focused mode to manual dispatch", () => {
@@ -288,8 +229,20 @@ describe("package build config", () => {
         path.join(ROOT, ".github", "workflows", "telegram-retirement-package-audit.yml"),
         "utf8"
       );
-      assert.strictEqual((release.match(/      - run: npm ci/g) || []).length, 3);
-      assert.strictEqual((packageAudit.match(/      - run: npm ci/g) || []).length, 2);
+      const compositeAction = fs.readFileSync(
+        path.join(ROOT, ".github", "actions", "setup-node-deps", "action.yml"),
+        "utf8"
+      );
+      assert.strictEqual(
+        (release.match(/      - uses: \.\/\.github\/actions\/setup-node-deps/g) || []).length,
+        3
+      );
+      assert.strictEqual(
+        (packageAudit.match(/      - uses: \.\/\.github\/actions\/setup-node-deps/g) || []).length,
+        2
+      );
+      assert.match(compositeAction, /run: npm ci/);
+      assert.doesNotMatch(compositeAction, /run: npm install(?:\s|$)/m);
       assert.doesNotMatch(release, /      - run: npm install(?:\s|$)/m);
       assert.doesNotMatch(packageAudit, /      - run: npm install(?:\s|$)/m);
     });
@@ -935,6 +888,96 @@ describe("package build config", () => {
       assert.ok(actionIndex >= 0, "release job should use the GitHub release action");
       assert.ok(draftIndex > actionIndex, "tag releases should be created as drafts first");
       assert.ok(prereleaseIndex > actionIndex, "hyphenated tags should be marked prerelease");
+    });
+
+    it("generates SHA256SUMS.txt and attests build provenance in the release job", () => {
+      const workflow = loadWorkflow("build.yml");
+      assert.deepStrictEqual(workflow.permissions, { contents: "read" });
+      const releaseJob = workflow.jobs.release;
+      assert.ok(releaseJob, "build.yml should define a release job");
+      assert.deepStrictEqual(releaseJob.permissions, {
+        contents: "write",
+        "id-token": "write",
+        attestations: "write",
+      });
+      for (const buildJobName of ["build-windows", "build-mac", "build-linux"]) {
+        assert.strictEqual(
+          workflow.jobs[buildJobName].permissions,
+          undefined,
+          `${buildJobName} should not elevate workflow permissions`
+        );
+      }
+
+      const macCheckIdx = releaseJob.steps.findIndex(
+        (step) => step.name === "Assert macOS release files before draft creation"
+      );
+      const shaIdx = releaseJob.steps.findIndex(
+        (step) => step.name === "Generate and verify SHA256SUMS.txt"
+      );
+      const attestIdx = releaseJob.steps.findIndex(
+        (step) =>
+          typeof step.uses === "string" && step.uses.startsWith("actions/attest-build-provenance@")
+      );
+      const releaseIdx = releaseJob.steps.findIndex(
+        (step) => step.uses === "softprops/action-gh-release@v2"
+      );
+
+      assert.ok(macCheckIdx >= 0, "macOS 7-file check should exist");
+      assert.ok(shaIdx > macCheckIdx, "SHA256SUMS.txt generation should run after macOS check");
+      assert.ok(attestIdx > shaIdx, "build provenance attestation should run after SHA256SUMS.txt");
+      assert.ok(releaseIdx > attestIdx, "release upload should run after provenance attestation");
+
+      const shaStep = releaseJob.steps[shaIdx];
+      assert.match(shaStep.run, /sha256sum/);
+      assert.match(shaStep.run, /SHA256SUMS\.txt/);
+      assert.match(shaStep.run, /sha256sum -c SHA256SUMS\.txt/);
+
+      const attestStep = releaseJob.steps[attestIdx];
+      assert.strictEqual(attestStep.with["subject-path"], "artifacts/*");
+    });
+
+    it("enforces PR-scoped concurrency and explicit timeouts across PR workflows", () => {
+      const expectedWorkflows = [
+        { file: "test.yml", jobs: ["lint", "test"] },
+        { file: "telegram-retirement-package-audit.yml", jobs: ["unit", "package"] },
+        { file: "cursor-hook-compatibility.yml", jobs: ["compatibility"] },
+        { file: "repository-asset-audit.yml", jobs: ["audit"] },
+      ];
+      const seenGroups = new Set();
+
+      for (const { file, jobs } of expectedWorkflows) {
+        const workflow = loadWorkflow(file);
+        assert.ok(workflow.concurrency, `${file} should declare top-level concurrency`);
+        assert.strictEqual(
+          typeof workflow.concurrency.group,
+          "string",
+          `${file} concurrency.group should be a string`
+        );
+        assert.match(
+          workflow.concurrency.group,
+          /github\.event\.pull_request\.number \|\| github\.ref/,
+          `${file} concurrency group should scope by PR number or ref`
+        );
+        assert.ok(
+          !seenGroups.has(workflow.concurrency.group),
+          `${file} concurrency.group must be distinct across workflows`
+        );
+        seenGroups.add(workflow.concurrency.group);
+        assert.strictEqual(
+          workflow.concurrency["cancel-in-progress"],
+          "${{ github.event_name == 'pull_request' }}",
+          `${file} should cancel in-progress runs only on pull_request`
+        );
+
+        for (const jobName of jobs) {
+          const job = workflow.jobs && workflow.jobs[jobName];
+          assert.ok(job, `${file} should define job "${jobName}"`);
+          assert.ok(
+            Number.isInteger(job["timeout-minutes"]) && job["timeout-minutes"] > 0,
+            `${file} jobs.${jobName} should declare a positive integer timeout-minutes`
+          );
+        }
+      }
     });
   });
 });

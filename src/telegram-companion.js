@@ -30,8 +30,7 @@ const {
 // adding it here alone would do nothing (the badge gate below filters first).
 // Covering Copilot needs a deriveSessionBadge change (affects desktop), tracked
 // as a follow-up. See docs limitations note.
-const COMPLETION_EVENTS = new Set(["Stop", "StopFailure", "ApiError", "event_msg:task_complete"]);
-const DONE_BADGES = new Set(["done", "interrupted"]);
+const { COMPLETION_EVENTS, isCompletion } = require("./notify-delivery-helpers");
 const COMPLETION_OUTPUT_MODES = new Set(["off", "full"]);
 const OUTPUT_FULL_MAX = 2600;
 const NOTIFICATION_TEXT_MAX = 3600;
@@ -98,17 +97,6 @@ const NOTIFICATION_LOCALES = Object.freeze({
 function dedupeKey(entry) {
   const le = entry && entry.lastEvent;
   return `${entry.id}:${le ? le.rawEvent : ""}:${le ? le.at : ""}`;
-}
-
-function isCompletion(entry) {
-  // Codex subagent sessions are intentionally headless. Their rollout files
-  // can contain a replay of many historical turns when a parent task starts;
-  // forwarding those internal completions would both leak implementation
-  // detail and flood the user's chat. Only user-facing sessions can become a
-  // Telegram completion target.
-  if (!entry || entry.headless === true || !DONE_BADGES.has(entry.badge)) return false;
-  const le = entry.lastEvent;
-  return !!(le && COMPLETION_EVENTS.has(le.rawEvent));
 }
 
 // cwd may be POSIX or Windows (remote hosts), so split on both separators.

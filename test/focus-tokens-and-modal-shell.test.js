@@ -916,6 +916,111 @@ describe("non-text contrast tokens, mirror parity, and WCAG 2.2 luminance ratios
     assert.match(hudHtml, /\.pin-btn\.pinned\s*\{[^}]*color:\s*#b45309/);
     assert.match(hudHtml, /\.completion-bell\s*\{[^}]*color:\s*#b45309/);
   });
+
+  it("achieves >= 3.0:1 contrast for semantic hover, accent, and danger control border tokens and binds all 15 audited desktop selectors", () => {
+    const tokens = extractRootTokenScopes(fs.readFileSync(FOCUS_TOKENS_CSS, "utf8"));
+    const settingsCss = fs.readFileSync(SETTINGS_CSS, "utf8");
+    const dashboardHtml = fs.readFileSync(path.join(SRC, "dashboard.html"), "utf8");
+    const tutorialHtml = fs.readFileSync(path.join(SRC, "tutorial.html"), "utf8");
+
+    const lightSurfaces = [
+      ["surface #ffffff", "#ffffff"],
+      ["surface-alt #ececef", "#ececef"],
+      ["bg #f5f5f7", "#f5f5f7"],
+    ];
+    const darkSurfaces = [
+      ["surface #232327", "#232327"],
+      ["bg #1c1c1f", "#1c1c1f"],
+      ["surface-alt #18181b", "#18181b"],
+    ];
+    for (const token of [
+      "--control-border-hover",
+      "--control-border-accent",
+      "--control-border-danger",
+    ]) {
+      const lightHex = tokens.base.get(token);
+      const darkHex = tokens.dark.get(token);
+      assert.ok(lightHex, `Missing light token ${token}`);
+      assert.ok(darkHex, `Missing dark token ${token}`);
+      for (const [name, surface] of lightSurfaces) {
+        assert.ok(
+          contrastRatio(lightHex, surface) >= 3.0,
+          `Light ${token} (${lightHex}) on ${name} must meet >= 3.0:1`
+        );
+      }
+      for (const [name, surface] of darkSurfaces) {
+        assert.ok(
+          contrastRatio(darkHex, surface) >= 3.0,
+          `Dark ${token} (${darkHex}) on ${name} must meet >= 3.0:1`
+        );
+      }
+      assert.ok(tokens.forced.get(token), `Missing forced-colors fallback for ${token}`);
+    }
+
+    // Settings (9+ selectors)
+    assert.match(
+      settingsCss,
+      /\.agent-rescan-button\s*\{[^}]*border-color:\s*var\(--control-border\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.custom-tool-wsl-scan\s+\.agent-instance-scan-btn\s*\{[^}]*border-color:\s*var\(--control-border\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.theme-customize-btn\s*\{[^}]*border:\s*1px solid var\(--control-border-accent\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.theme-uninstall-btn\s*\{[^}]*border:\s*1px solid var\(--control-border-danger\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.soft-btn\.accent\s*\{[^}]*border-color:\s*var\(--control-border-accent\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.settings-text-input:hover:not\(:disabled\):not\(\.invalid\)\s*\{[^}]*border-color:\s*var\(--control-border-hover\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.soft-btn\.danger\s*\{[^}]*border-color:\s*var\(--control-border-danger\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.anim-override-reset-chip\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.doctor-close\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.theme-official-showcase-btn\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+
+    // Dashboard (4 selectors)
+    assert.match(
+      dashboardHtml,
+      /\.session-history-toggle\s*\{[^}]*border-color:\s*var\(--control-border\);/
+    );
+    assert.match(
+      dashboardHtml,
+      /\.session-action-feedback-dismiss\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+    assert.match(
+      dashboardHtml,
+      /\.open-folder-button\s*\{[^}]*border-color:\s*var\(--control-border\);/
+    );
+    assert.match(
+      dashboardHtml,
+      /\.mark-read-button\s*\{[^}]*border-color:\s*var\(--control-border\);/
+    );
+
+    // Tutorial (2 selectors)
+    assert.match(tutorialHtml, /\.sc-btn\s*\{[^}]*border:\s*1px solid var\(--control-border\);/);
+    assert.match(tutorialHtml, /\.btn\s*\{[^}]*border:\s*1px solid var\(--control-border\);/);
+  });
 });
 
 // ── 2. attachSettingsModalShell unit tests ──────────────────────────────────
