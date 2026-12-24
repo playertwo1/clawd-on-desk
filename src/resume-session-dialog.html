@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Resume Session</title>
+<link rel="stylesheet" href="a11y-base.css">
+<link rel="stylesheet" href="focus-tokens.css">
+<link rel="stylesheet" href="theme-tokens.css">
+<link rel="stylesheet" href="resume-session-dialog.css">
+</head>
+<body>
+<main class="resume-dialog" role="dialog" aria-modal="true" aria-labelledby="resumeTitle">
+  <h1 class="resume-title" id="resumeTitle">Resume Session</h1>
+  <form class="resume-form" id="resumeForm">
+    <label class="resume-label" id="resumeLabel" for="sid">Enter Session ID</label>
+    <input class="resume-input" id="sid" type="text" autocomplete="off" spellcheck="false" autofocus>
+    <div class="resume-actions">
+      <button type="button" class="resume-btn resume-btn-cancel" id="cancelBtn">Cancel</button>
+      <button type="submit" class="resume-btn resume-btn-confirm" id="confirmBtn">OK</button>
+    </div>
+  </form>
+</main>
+<script src="document-lang.js"></script>
+<script src="resume-session-dialog-renderer.js"></script>
+</body>
+</html>

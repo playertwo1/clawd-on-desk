@@ -32,7 +32,7 @@
     --control-border: ButtonBorder;
     --control-border-hover: Highlight;
     --control-border-accent: Highlight;
-    --control-border-danger: ButtonBorder;
+    --control-border-danger: Highlight;
     --control-track: ButtonBorder;
     --focus-ring-color: Highlight;
     --focus-ring-inner: Canvas;

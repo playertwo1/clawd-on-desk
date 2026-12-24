@@ -60,10 +60,9 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-node-deps
         with:
           node-version-file: .nvmrc
-      - run: npm ci
       - run: node --test test/updater.test.js test/update-install-format.test.js test/verify-updater-metadata.test.js
       - run: npx electron-builder --linux --publish never
       - name: Assert final Linux package identities

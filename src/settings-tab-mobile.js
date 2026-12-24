@@ -6,6 +6,7 @@
 
   let helpers = null;
   let state = null;
+  let ops = null;
   let infoContainer = null;
   let permissionPreviewRow = null;
   let changeListenerRegistered = false;
@@ -108,14 +109,39 @@
       className: "mobile-copy",
     });
     copy.addEventListener("click", () => {
-      if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") return;
-      navigator.clipboard.writeText(String(value == null ? "" : value)).then(() => {
+      const showCopyFailure = () => {
+        helpers.setButtonState(copy, { labelKey: "mobileCopyFailed" });
+        if (ops && typeof ops.showToast === "function") {
+          ops.showToast(t("mobileCopyFailed"), { error: true });
+        }
+        setTimeout(() => {
+          if (copy.isConnected === false) return;
+          helpers.setButtonState(copy, { labelKey: "mobileCopy" });
+        }, 1500);
+      };
+      if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+        showCopyFailure();
+        return;
+      }
+      const showCopySuccess = () => {
         helpers.setButtonState(copy, { labelKey: "mobileCopied" });
         setTimeout(() => {
           if (copy.isConnected === false) return;
           helpers.setButtonState(copy, { labelKey: "mobileCopy" });
         }, 1500);
-      });
+      };
+      let writeResult;
+      try {
+        writeResult = navigator.clipboard.writeText(String(value == null ? "" : value));
+      } catch {
+        showCopyFailure();
+        return;
+      }
+      if (writeResult && typeof writeResult.then === "function") {
+        writeResult.then(showCopySuccess, showCopyFailure);
+      } else {
+        showCopySuccess();
+      }
     });
     control.appendChild(copy);
     row.appendChild(control);
@@ -299,7 +325,17 @@
       const error = document.createElement("p");
       error.className = "mobile-info-error";
       error.textContent = (result && result.message) || t("mobileDevicesError");
+      const retry = helpers.buildButton({
+        labelKey: "mobileRetry",
+        size: "compact",
+        className: "mobile-retry-btn",
+      });
+      retry.addEventListener("click", () => {
+        lastDevices = null;
+        void renderDevices(container);
+      });
       container.appendChild(error);
+      container.appendChild(retry);
       return result;
     }
     for (const device of result.devices) container.appendChild(buildDeviceRow(device));
@@ -328,12 +364,30 @@
       className: "channel-foot-link mobile-refresh-pair-code",
     });
     refresh.addEventListener("click", () => {
+      if (refresh.disabled) return;
       if (!window.settingsAPI || typeof window.settingsAPI.refreshMobilePairCode !== "function")
         return;
-      window.settingsAPI.refreshMobilePairCode().then((result) => {
-        if (result && result.status === "ok") refreshMobileData();
-        else showPairingError(result, "mobileRefreshPairCode");
-      });
+      if (typeof helpers.setButtonState === "function") {
+        helpers.setButtonState(refresh, { pending: true });
+      }
+      refresh.disabled = true;
+      const finish = () => {
+        if (typeof helpers.setButtonState === "function") {
+          helpers.setButtonState(refresh, { pending: false });
+        }
+        refresh.disabled = false;
+      };
+      Promise.resolve(window.settingsAPI.refreshMobilePairCode()).then(
+        (result) => {
+          if (result && result.status === "ok") {
+            refreshMobileData();
+            finish();
+            return;
+          }
+          return Promise.resolve(showPairingError(result, "mobileRefreshPairCode")).finally(finish);
+        },
+        (err) => Promise.resolve(showPairingError(err, "mobileRefreshPairCode")).finally(finish)
+      );
     });
     const reset = helpers.buildButton({
       labelKey: "mobileReset",
@@ -342,6 +396,7 @@
       className: "channel-foot-link danger mobile-reset",
     });
     reset.addEventListener("click", async () => {
+      if (reset.disabled) return;
       const actionId = await helpers.showSettingsConfirmModal({
         title: t("mobileResetConfirmTitle"),
         detail: t("mobileResetConfirm"),
@@ -352,10 +407,22 @@
       });
       if (actionId !== "reset") return;
       if (!window.settingsAPI || typeof window.settingsAPI.resetMobileAccess !== "function") return;
-      window.settingsAPI.resetMobileAccess().then((result) => {
+      if (typeof helpers.setButtonState === "function") {
+        helpers.setButtonState(reset, { pending: true });
+      }
+      reset.disabled = true;
+      try {
+        const result = await window.settingsAPI.resetMobileAccess();
         if (result && result.status === "ok") refreshMobileData();
-        else showPairingError(result, "mobileReset");
-      });
+        else await showPairingError(result, "mobileReset");
+      } catch (err) {
+        await showPairingError(err, "mobileReset");
+      } finally {
+        if (typeof helpers.setButtonState === "function") {
+          helpers.setButtonState(reset, { pending: false });
+        }
+        reset.disabled = false;
+      }
     });
     foot.appendChild(refresh);
     foot.appendChild(reset);
@@ -431,7 +498,17 @@
         const error = document.createElement("p");
         error.className = "mobile-info-error";
         error.textContent = t("mobileError") || "Unable to load connection info.";
+        const retry = helpers.buildButton({
+          labelKey: "mobileRetry",
+          size: "compact",
+          className: "mobile-retry-btn",
+        });
+        retry.addEventListener("click", () => {
+          lastInfo = null;
+          renderConnectionInfo(container, 0, false);
+        });
         container.appendChild(error);
+        container.appendChild(retry);
         return;
       }
 
@@ -597,6 +674,7 @@
   function init(core) {
     helpers = core.helpers;
     state = core.state;
+    ops = core.ops || null;
     // No standalone tab registration: mobile renders as a channel card body
     // inside the Permissions tab's LAN preview sub-page.
   }

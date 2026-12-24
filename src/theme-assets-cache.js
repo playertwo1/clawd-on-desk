@@ -5,22 +5,11 @@
 
 const fs = require("fs");
 const path = require("path");
-const {
-  sanitizeSvg,
-  collectSafeRasterRefs,
-} = require("./theme-sanitizer");
+const { isPathInsideDir } = require("./path-containment");
+const { sanitizeSvg, collectSafeRasterRefs } = require("./theme-sanitizer");
 
 function isPlainObject(value) {
   return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
-function isPathInsideDir(baseDir, candidatePath) {
-  if (!baseDir || !candidatePath) return false;
-  const base = path.resolve(baseDir);
-  const candidate = path.resolve(candidatePath);
-  const relative = path.relative(base, candidate);
-  const firstSegment = relative.split(/[\\/]/)[0];
-  return relative === "" || (!!relative && firstSegment !== ".." && !path.isAbsolute(relative));
 }
 
 function externalAssetsSourceDir(themeDir) {
@@ -38,7 +27,10 @@ function emptyCacheMeta() {
 }
 
 function normalizeCacheMeta(value) {
-  if (value && (value.version === CACHE_META_VERSION || value.version === 3 || value.version === 2)) {
+  if (
+    value &&
+    (value.version === CACHE_META_VERSION || value.version === 3 || value.version === 2)
+  ) {
     const stale = value.version !== CACHE_META_VERSION;
     return {
       meta: {
@@ -57,7 +49,11 @@ function normalizeCacheMeta(value) {
       if (!isPlainObject(entry)) continue;
       svgs[file] = entry;
     }
-    return { meta: { version: CACHE_META_VERSION, svgs, rasters: {} }, changed: true, invalidateSvgs: true };
+    return {
+      meta: { version: CACHE_META_VERSION, svgs, rasters: {} },
+      changed: true,
+      invalidateSvgs: true,
+    };
   }
   return { meta: emptyCacheMeta(), changed: true, invalidateSvgs: true };
 }
@@ -79,7 +75,9 @@ function copyRasterToCache(sourceAbs, destAbs, stat) {
     }
     fs.renameSync(tmp, destAbs);
   } catch (e) {
-    try { fs.rmSync(tmp, { force: true }); } catch {}
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {}
     throw e;
   }
 }
@@ -96,7 +94,9 @@ function syncRasterCache(themeId, cacheDir, cacheMeta, rasterRefs, requireComple
       try {
         stat = fs.statSync(ref.sourceAbs);
       } catch {
-        console.warn(`[theme-loader] Missing raster dependency for theme "${themeId}": ${ref.sourceRel}`);
+        console.warn(
+          `[theme-loader] Missing raster dependency for theme "${themeId}": ${ref.sourceRel}`
+        );
         missing.push(ref.sourceRel);
         removeCachedRaster(cacheDir, destRel);
         if (cacheMeta.rasters[destRel]) {
@@ -108,7 +108,9 @@ function syncRasterCache(themeId, cacheDir, cacheMeta, rasterRefs, requireComple
       sourceStats.set(ref.sourceKey, stat);
     }
     if (!stat.isFile()) {
-      console.warn(`[theme-loader] Raster dependency is not a file for theme "${themeId}": ${ref.sourceRel}`);
+      console.warn(
+        `[theme-loader] Raster dependency is not a file for theme "${themeId}": ${ref.sourceRel}`
+      );
       missing.push(ref.sourceRel);
       removeCachedRaster(cacheDir, destRel);
       if (cacheMeta.rasters[destRel]) {
@@ -121,15 +123,17 @@ function syncRasterCache(themeId, cacheDir, cacheMeta, rasterRefs, requireComple
     const destAbs = path.join(cacheDir, ...destRel.split("/"));
     const cached = cacheMeta.rasters[destRel];
     let destStat = null;
-    try { destStat = fs.statSync(destAbs); } catch {}
+    try {
+      destStat = fs.statSync(destAbs);
+    } catch {}
     if (
-      cached
-      && cached.source === ref.sourceRel
-      && cached.mtime === stat.mtimeMs
-      && cached.size === stat.size
-      && destStat
-      && destStat.isFile()
-      && destStat.size === stat.size
+      cached &&
+      cached.source === ref.sourceRel &&
+      cached.mtime === stat.mtimeMs &&
+      cached.size === stat.size &&
+      destStat &&
+      destStat.isFile() &&
+      destStat.size === stat.size
     ) {
       continue;
     }
@@ -143,7 +147,10 @@ function syncRasterCache(themeId, cacheDir, cacheMeta, rasterRefs, requireComple
       };
       changed = true;
     } catch (e) {
-      console.error(`[theme-loader] Failed to cache raster ${ref.sourceRel} for theme "${themeId}":`, e.message);
+      console.error(
+        `[theme-loader] Failed to cache raster ${ref.sourceRel} for theme "${themeId}":`,
+        e.message
+      );
       if (requireCompleteAssets) missing.push(ref.sourceRel);
       removeCachedRaster(cacheDir, destRel);
       if (cacheMeta.rasters[destRel]) {
@@ -191,7 +198,9 @@ function resolveExternalAssetsDir(themeId, themeDir, opts = {}) {
     cacheMeta = normalized.meta;
     metaChanged = normalized.changed;
     forceSvgRefresh = normalized.invalidateSvgs;
-  } catch { /* no cache yet */ }
+  } catch {
+    /* no cache yet */
+  }
 
   fs.mkdirSync(cacheDir, { recursive: true });
 
@@ -201,22 +210,30 @@ function resolveExternalAssetsDir(themeId, themeDir, opts = {}) {
     for (const file of files) {
       const srcFile = path.join(sourceAssetsDir, file);
 
-      const resolvedSrc = path.resolve(srcFile);
-      if (!resolvedSrc.startsWith(path.resolve(sourceAssetsDir) + path.sep) &&
-          resolvedSrc !== path.resolve(sourceAssetsDir)) {
+      if (!isPathInsideDir(sourceAssetsDir, srcFile)) {
         console.warn(`[theme-loader] Skipping suspicious path: ${file}`);
         continue;
       }
 
       let stat;
-      try { stat = fs.statSync(srcFile); } catch { continue; }
+      try {
+        stat = fs.statSync(srcFile);
+      } catch {
+        continue;
+      }
       if (!stat.isFile()) continue;
 
       if (file.endsWith(".svg")) {
         const cachedSvgPath = path.join(cacheDir, file);
         const cached = cacheMeta.svgs[file];
         let sanitized = null;
-        if (!forceSvgRefresh && cached && cached.mtime === stat.mtimeMs && cached.size === stat.size && fs.existsSync(cachedSvgPath)) {
+        if (
+          !forceSvgRefresh &&
+          cached &&
+          cached.mtime === stat.mtimeMs &&
+          cached.size === stat.size &&
+          fs.existsSync(cachedSvgPath)
+        ) {
           try {
             sanitized = fs.readFileSync(cachedSvgPath, "utf8");
           } catch {
@@ -237,7 +254,9 @@ function resolveExternalAssetsDir(themeId, themeDir, opts = {}) {
           }
         } catch (e) {
           if (requireCompleteAssets) {
-            const error = new Error(`Failed to cache SVG "${file}": ${e?.message ?? String(e)}`, { cause: e });
+            const error = new Error(`Failed to cache SVG "${file}": ${e?.message ?? String(e)}`, {
+              cause: e,
+            });
             error.code = e?.code;
             throw error;
           }
@@ -250,7 +269,13 @@ function resolveExternalAssetsDir(themeId, themeDir, opts = {}) {
     console.error(`[theme-loader] Failed to scan assets for theme "${themeId}":`, e.message);
   }
 
-  const rasterCopyResult = syncRasterCache(themeId, cacheDir, cacheMeta, rasterRefs, requireCompleteAssets);
+  const rasterCopyResult = syncRasterCache(
+    themeId,
+    cacheDir,
+    cacheMeta,
+    rasterRefs,
+    requireCompleteAssets
+  );
   if (rasterCopyResult.changed) metaChanged = true;
 
   if (metaChanged) {

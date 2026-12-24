@@ -478,6 +478,55 @@ test("retained restore holds no file handle across a yield and aborts after rese
   assert.equal(result.aborted, true);
 });
 
+test("forEachRetainedAsync streams multi-chunk files with zero sync open/read/close calls", async (t) => {
+  const { journal, store } = fixture(t);
+  const localDate = "2026-08-30";
+  const record = journal.buildRecord({
+    occurredAt: Date.UTC(2026, 7, 29, 18),
+    agentId: "codex",
+    scope: "local",
+    metrics: ["activity"],
+  });
+  const line = `${JSON.stringify(record)}\n`;
+  // Write > 192 KiB (at least 3 x 64 KiB chunks) so multiple async reads occur.
+  const lineCount = Math.ceil((200 * 1024) / Buffer.byteLength(line, "utf8"));
+  fs.writeFileSync(store.childPath("events", `${localDate}.jsonl`), line.repeat(lineCount));
+
+  const syncCalls = [];
+  const spiedKeys = ["openSync", "readSync", "closeSync", "lstatSync"];
+  const originals = {};
+  for (const key of spiedKeys) {
+    originals[key] = fs[key];
+    fs[key] = function spySync(...args) {
+      syncCalls.push(key);
+      return originals[key].apply(this, args);
+    };
+  }
+  let seen = 0;
+  try {
+    const result = await journal.forEachRetainedAsync(localDate, () => {
+      seen += 1;
+    });
+    assert.equal(result.truncated, false);
+    assert.equal(seen, lineCount);
+  } finally {
+    for (const key of spiedKeys) {
+      fs[key] = originals[key];
+    }
+  }
+
+  assert.equal(
+    syncCalls.filter((k) => k === "openSync" || k === "readSync" || k === "closeSync").length,
+    0,
+    "chunk streaming must not call openSync/readSync/closeSync"
+  );
+  // 1 root lstat + 1 events dir lstat + at most 14 daily file lstats = <= 16
+  assert.ok(
+    syncCalls.filter((k) => k === "lstatSync").length <= 16,
+    `expected <= 16 lstatSync calls, got ${syncCalls.filter((k) => k === "lstatSync").length}`
+  );
+});
+
 test("journal.append executes zero synchronous fs calls in steady state", async (t) => {
   const { journal, store } = fixture(t);
   const base = Date.UTC(2026, 7, 30, 2);

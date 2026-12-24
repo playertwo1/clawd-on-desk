@@ -93,6 +93,8 @@ describe("mobile PWA strings", () => {
       "__CLAWD_T_PAIR_SUBMIT__",
       "__CLAWD_T_NAV_SESSIONS__",
       "__CLAWD_T_NAV_SETTINGS__",
+      "__CLAWD_T_NAV_PRIMARY__",
+      "__CLAWD_T_APP_TITLE__",
     ]) {
       assert.ok(HTML_SOURCE.includes(token), `${token} present`);
     }
