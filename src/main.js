@@ -977,7 +977,6 @@ themeRuntime = createThemeRuntime({
   isManagedTheme: (themeId) => codexPetMain && codexPetMain.isManagedTheme(themeId),
   isOfficialManagedTheme: (themeId) => !!(officialThemeMain && officialThemeMain.isManagedTheme(themeId)),
 });
-themeLoader.bindActiveThemeRuntime(themeRuntime);
 
 function getActiveTheme() {
   return themeRuntime ? themeRuntime.getActiveTheme() : null;
@@ -3106,7 +3105,9 @@ function focusTerminalSession(session, sessionId, requestSource) {
 }
 
 function focusDashboardSession(sessionId, options = {}) {
-  const structured = options && options.structured === true;
+  const structured = Boolean(
+    options && (options.structured === true || options.structuredResult === true)
+  );
   const okResult = (reason) => (reason ? { status: "ok", reason } : { status: "ok" });
   const errorResult = (reason, message) => ({
     status: "error",
@@ -3119,6 +3120,13 @@ function focusDashboardSession(sessionId, options = {}) {
     if (typeof raw === "object") {
       if (raw.status === "ok" || raw.status === "error") return raw;
       const reason = typeof raw.reason === "string" && raw.reason ? raw.reason : "";
+      if (raw.ok === true) return okResult(reason || undefined);
+      if (raw.ok === false) {
+        return errorResult(
+          reason || fallbackReason || "window-not-found",
+          raw.message || raw.error
+        );
+      }
       if (
         raw.confirmed === true
         || raw.submitted === true
@@ -3142,7 +3150,7 @@ function focusDashboardSession(sessionId, options = {}) {
       ) {
         return okResult(reason || undefined);
       }
-      return errorResult(reason || fallbackReason || "window-not-found", raw.message);
+      return errorResult(reason || fallbackReason || "window-not-found", raw.message || raw.error);
     }
     return errorResult(fallbackReason || "window-not-found");
   };
@@ -3832,12 +3840,10 @@ async function runLaunchClaudeSession(t, mode, cwd, sessionId) {
 
 function showResumeInput(t) {
   return new Promise((resolve) => {
-    // data: URL — outside the file:// zoom map, so the scale is baked into the
-    // window size and an inline body zoom instead.
     const resumeScale = getTextScaleForPetWindows();
     const inputWin = new BrowserWindow({
       width: scaleWidth(420, resumeScale),
-      height: scaleHeight(180, resumeScale),
+      height: scaleHeight(196, resumeScale),
       resizable: false,
       alwaysOnTop: true,
       frame: false,
@@ -3845,49 +3851,63 @@ function showResumeInput(t) {
       skipTaskbar: true,
       parent: win && !win.isDestroyed() ? win : undefined,
       modal: true,
-      webPreferences: { nodeIntegration: false, contextIsolation: true },
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+        preload: path.join(__dirname, "preload-resume-session.js"),
+      },
     });
-    const title = t("resumeSessionTitle") || "Resume Session";
-    const hint = t("resumeSessionHint") || "Enter Session ID";
-    const confirmLabel = t("confirm") || "OK";
-    const cancelLabel = t("dismiss") || "Cancel";
-    const html = `<!DOCTYPE html><html lang="${normalizeHtmlLang(lang)}"><head><style>
-      *{margin:0;padding:0;box-sizing:border-box}
-      body{zoom:${resumeScale};font-family:system-ui,-apple-system,sans-serif;background:#1e1e2e;color:#cdd6f4;display:flex;flex-direction:column;height:calc(100vh / ${resumeScale});padding:16px;border-radius:12px;overflow:hidden}
-      .title{font-size:14px;font-weight:600;margin-bottom:12px}
-      input{width:100%;padding:8px 12px;border:1px solid #45475a;border-radius:6px;background:#313244;color:#cdd6f4;font-size:13px;outline:none}
-      input:focus{border-color:#89b4fa}
-      input::placeholder{color:#6c7086}
-      .btns{display:flex;gap:8px;margin-top:14px;justify-content:flex-end}
-      button{padding:6px 16px;border:none;border-radius:6px;font-size:12px;cursor:pointer}
-      .ok{background:#89b4fa;color:#1e1e2e;font-weight:600}
-      .cancel{background:#45475a;color:#cdd6f4}
-    </style></head><body>
-      <div class="title">${title}</div>
-      <input id="sid" type="text" placeholder="${hint}" autofocus />
-      <div class="btns">
-        <button class="cancel" onclick="result(null)">${cancelLabel}</button>
-        <button class="ok" onclick="result(document.getElementById('sid').value)">${confirmLabel}</button>
-      </div>
-      <script>
-        function result(v){window._resolve(v)}
-        document.getElementById('sid').addEventListener('keydown',e=>{
-          if(e.key==='Enter')result(document.getElementById('sid').value);
-          if(e.key==='Escape')result(null);
-        });
-      </script>
-    </body></html>`;
-    inputWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    const dialogConfig = {
+      lang: normalizeHtmlLang(lang),
+      title: t("resumeSessionTitle") || "Resume Session",
+      hint: t("resumeSessionHint") || "Enter Session ID",
+      confirmLabel: t("confirm") || "OK",
+      cancelLabel: t("dismiss") || "Cancel",
+    };
+
+    let settled = false;
+    const isSender = (event) =>
+      !!(event && inputWin && !inputWin.isDestroyed() && event.sender === inputWin.webContents);
+
+    const handleGetConfig = (event) => (isSender(event) ? dialogConfig : null);
+    const handleSubmit = (event, rawValue) => {
+      if (!isSender(event)) return;
+      const sessionId = typeof rawValue === "string" ? rawValue.trim() : "";
+      finish(sessionId || null);
+    };
+    const handleCancel = (event) => {
+      if (!isSender(event)) return;
+      finish(null);
+    };
+
+    const cleanup = () => {
+      try { ipcMain.removeHandler("resume-session-dialog:get-config"); } catch {}
+      ipcMain.removeListener("resume-session-dialog:submit", handleSubmit);
+      ipcMain.removeListener("resume-session-dialog:cancel", handleCancel);
+    };
+
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(value);
+      try {
+        if (!inputWin.isDestroyed()) inputWin.close();
+      } catch {}
+    };
+
+    try { ipcMain.removeHandler("resume-session-dialog:get-config"); } catch {}
+    ipcMain.handle("resume-session-dialog:get-config", handleGetConfig);
+    ipcMain.on("resume-session-dialog:submit", handleSubmit);
+    ipcMain.on("resume-session-dialog:cancel", handleCancel);
+
     inputWin.webContents.on("did-finish-load", () => {
-      inputWin.webContents.executeJavaScript(
-        "new Promise(r=>{window._resolve=r})"
-      ).then((val) => {
-        const sessionId = typeof val === "string" ? val.trim() : "";
-        resolve(sessionId || null);
-        try { inputWin.close(); } catch {}
-      });
+      try {
+        inputWin.webContents.setZoomFactor(resumeScale);
+      } catch {}
     });
-    inputWin.on("closed", () => resolve(null));
+    inputWin.on("closed", () => finish(null));
+    inputWin.loadFile(path.join(__dirname, "resume-session-dialog.html"));
   });
 }
 
@@ -4270,6 +4290,7 @@ animationOverridesMain = createSettingsAnimationOverridesMain({
   themeLoader,
   settingsController: _settingsController,
   getActiveTheme: () => getActiveTheme(),
+  getAssetPath: (filename) => themeRuntime.getAssetPath(filename),
   getSettingsWindow,
   getLang: () => lang,
   getThemeReloadInProgress: () => themeRuntime.isReloadInProgress(),
@@ -4469,6 +4490,8 @@ const settingsIpcRuntime = registerSettingsIpc({
   officialThemeMain,
   getSettingsWindow,
   getActiveTheme: () => getActiveTheme(),
+  getSoundUrl: (soundName) => themeRuntime.getSoundUrl(soundName),
+  getPreviewSoundUrl: () => themeRuntime.getPreviewSoundUrl(),
   getLang: () => lang,
   roamFenceSettings,
   roamFencePicker: roamFencePickerRuntime,

@@ -1982,6 +1982,131 @@ test("connectOnLaunchProfiles keeps going when one connect throws", async () => 
   ipc.dispose();
 });
 
+test("connectOnLaunchProfiles runs distinct fingerprints in parallel, preserves started order, and serializes shared fingerprints", async () => {
+  const ipcMain = mockIpcMain();
+  const { BrowserWindow } = mockBrowserWindow();
+  const rt = mockRuntime();
+  const connectedOrder = [];
+  const connectOptionsById = new Map();
+  let refreshCount = 0;
+  rt.refreshSshDetection = () => {
+    refreshCount += 1;
+    return { available: true, version: "OpenSSH_9.0" };
+  };
+  rt.connect = (p, opts) => {
+    connectedOrder.push(p.id);
+    connectOptionsById.set(p.id, opts || null);
+  };
+
+  let releaseP1;
+  const p1Gate = new Promise((resolve) => {
+    releaseP1 = resolve;
+  });
+  let p1Entered = false;
+  const sameHostOrder = [];
+  let bindingCalls = 0;
+
+  const sc = mockSettingsController([
+    { ...readyProfile, id: "p1", host: "slow.example", connectOnLaunch: true },
+    { ...readyProfile, id: "p2", host: "fast-a.example", connectOnLaunch: true },
+    { ...readyProfile, id: "p3", host: "fast-b.example", connectOnLaunch: true },
+    { ...readyProfile, id: "p4", host: "fast-a.example", connectOnLaunch: true },
+  ]);
+  const ipc = registerRemoteSshIpc({
+    ipcMain,
+    settingsController: sc,
+    remoteSshRuntime: rt,
+    BrowserWindow,
+    spawn: makeSucceedingSpawn().spawn,
+    getInstallationIdentity: async () => {
+      bindingCalls += 1;
+      return { installId: sc.getSnapshot().remoteSsh.installId };
+    },
+    transportCoordinator: {
+      acquireConnection: async (profile) => {
+        if (profile.id === "p1") {
+          p1Entered = true;
+          await p1Gate;
+        }
+        if (profile.host === "fast-a.example") {
+          sameHostOrder.push(`start:${profile.id}`);
+          await new Promise((resolve) => setTimeout(resolve, 15));
+          sameHostOrder.push(`end:${profile.id}`);
+        }
+        return { ok: true, serialized: false, inspection: { mode: "parallel" } };
+      },
+      release: () => {},
+    },
+  });
+
+  const sweepPromise = ipc.connectOnLaunchProfiles();
+  // Wait for fast profiles to finish while p1 is still gated.
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(p1Entered, true);
+  assert.ok(connectedOrder.includes("p2"), "fast profile p2 must connect before slow p1 finishes");
+  assert.ok(connectedOrder.includes("p3"), "fast profile p3 must connect before slow p1 finishes");
+  assert.ok(connectedOrder.includes("p4"), "fast profile p4 must connect before slow p1 finishes");
+  assert.ok(!connectedOrder.includes("p1"), "p1 should still be gated");
+
+  releaseP1();
+  const started = await sweepPromise;
+  // Returned started array must preserve configured launchProfiles order.
+  assert.deepEqual(started, ["p1", "p2", "p3", "p4"]);
+  // Profiles sharing the same fingerprint (p2 & p4) must execute sequentially.
+  assert.deepEqual(sameHostOrder, ["start:p2", "end:p2", "start:p4", "end:p4"]);
+  // Shared preflight runs once and refreshSshDetection runs once.
+  assert.equal(bindingCalls, 1);
+  assert.equal(refreshCount, 1);
+  for (const id of ["p1", "p2", "p3", "p4"]) {
+    assert.equal(connectOptionsById.get(id)?.reuseSshDetection, true);
+  }
+  ipc.dispose();
+});
+
+test("remoteSshRuntime.connect reuses ssh detection only when reuseSshDetection is true", () => {
+  const { createRemoteSshRuntime } = require("../src/remote-ssh-runtime");
+  let detectCalls = 0;
+  const spawned = [];
+  const runtime = createRemoteSshRuntime({
+    getHookServerPort: () => 23335,
+    detectSsh: () => {
+      detectCalls += 1;
+      return { available: true, version: "OpenSSH_9.6p1" };
+    },
+    spawn: () => {
+      const child = new (require("events").EventEmitter)();
+      child.stdout = new (require("events").EventEmitter)();
+      child.stderr = new (require("events").EventEmitter)();
+      child.stdin = { write: () => {}, end: () => {}, on: () => {} };
+      child.kill = () => {};
+      spawned.push(child);
+      return child;
+    },
+  });
+  try {
+    runtime.refreshSshDetection();
+    assert.equal(detectCalls, 1);
+    runtime.connect(
+      { ...readyProfile, id: "reuse-1", host: "h1.example" },
+      { reuseSshDetection: true }
+    );
+    runtime.connect(
+      { ...readyProfile, id: "reuse-2", host: "h2.example" },
+      { reuseSshDetection: true }
+    );
+    assert.equal(detectCalls, 1, "launch sweep with reuseSshDetection must not re-run detectSsh");
+    // Manual connect (reuseSshDetection omitted) resets sshDetectionCache and re-runs detectSsh.
+    runtime.connect({ ...readyProfile, id: "manual-1", host: "h3.example" });
+    assert.equal(
+      detectCalls,
+      2,
+      "manual connect must reset sshDetectionCache and re-run detectSsh"
+    );
+  } finally {
+    runtime.cleanup();
+  }
+});
+
 test("connectOnLaunchProfiles skips profiles that require deployment", async () => {
   const ipcMain = mockIpcMain();
   const { BrowserWindow } = mockBrowserWindow();

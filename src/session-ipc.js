@@ -134,6 +134,17 @@ function registerSessionIpc(options = {}) {
       if (result === false || result == null) {
         return { status: "error", reason: "window-not-found" };
       }
+      if (result.ok === true) {
+        return result.reason ? { status: "ok", reason: result.reason } : { status: "ok" };
+      }
+      if (result.ok === false) {
+        const message = result.message || result.error;
+        return {
+          status: "error",
+          reason: result.reason || "focus-failed",
+          ...(message ? { message } : {}),
+        };
+      }
       if (
         result.confirmed === true ||
         result.submitted === true ||
@@ -142,10 +153,11 @@ function registerSessionIpc(options = {}) {
       ) {
         return result.reason ? { status: "ok", reason: result.reason } : { status: "ok" };
       }
+      const message = result.message || result.error;
       return {
         status: "error",
         reason: result.reason || "focus-failed",
-        ...(result.message ? { message: result.message } : {}),
+        ...(message ? { message } : {}),
       };
     } catch (err) {
       return {
