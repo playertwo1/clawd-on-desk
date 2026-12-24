@@ -750,11 +750,11 @@ describe("PWA interactive semantics and connection states", () => {
     const repairBtn = h.document.getElementById("btn-settings-repair");
     const backdrop = h.document.getElementById("repair-modal-backdrop");
     backdrop.classList.add("hidden");
-    const cancelBtn = h.document.getElementById("repair-modal-cancel");
-    const input = h.document.getElementById("repair-code");
+    const cancelBtn = h.document.getElementById("repair-cancel-btn");
+    const input = h.document.getElementById("repair-code-input");
     const form = h.document.getElementById("repair-modal-form");
     const statusEl = h.document.getElementById("repair-modal-status");
-    const submitBtn = h.document.getElementById("repair-modal-submit");
+    const submitBtn = h.document.getElementById("repair-submit-btn");
     const sessionList = h.document.getElementById("session-list");
 
     const conn = new h.classes.ConnectionManager();

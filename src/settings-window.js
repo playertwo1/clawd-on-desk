@@ -9,6 +9,16 @@ const {
   getSettingsWindowTaskbarDetails,
 } = require("./settings-window-icon");
 const { clampTextScale, scaleWidth, scaleHeight, applyZoomToWindow } = require("./text-scale");
+const {
+  FALLBACK_WORK_AREA,
+  isUsableBounds,
+  normalizeWorkArea,
+  clampBoundsToWorkArea,
+  roundedBounds,
+  sameBounds,
+  getNormalWindowBounds,
+  createWindowBoundsPersistence,
+} = require("./window-bounds");
 
 const DEFAULT_WIDTH = 800;
 const DEFAULT_HEIGHT = 660;
@@ -16,59 +26,11 @@ const MIN_WIDTH = 640;
 const MIN_HEIGHT = 480;
 const READY_TO_SHOW_FALLBACK_MS = 2000;
 const SETTINGS_FRONT_LIFT_MS = 200;
-const BOUNDS_SAVE_DEBOUNCE_MS = 500;
 const RECAP_CHANGED_DEBOUNCE_MS = 500;
-const FALLBACK_WORK_AREA = { x: 0, y: 0, width: 1280, height: 800 };
 
 function requiredDependency(value, name) {
   if (!value) throw new Error(`createSettingsWindowRuntime requires ${name}`);
   return value;
-}
-
-function isUsableBounds(bounds) {
-  return (
-    !!bounds &&
-    Number.isFinite(bounds.x) &&
-    Number.isFinite(bounds.y) &&
-    Number.isFinite(bounds.width) &&
-    Number.isFinite(bounds.height) &&
-    bounds.width > 0 &&
-    bounds.height > 0
-  );
-}
-
-function normalizeWorkArea(workArea) {
-  return isUsableBounds(workArea) ? workArea : FALLBACK_WORK_AREA;
-}
-
-function clampBoundsToWorkArea(bounds, workArea) {
-  const width = Math.min(bounds.width, workArea.width);
-  const height = Math.min(bounds.height, workArea.height);
-  const minX = workArea.x;
-  const minY = workArea.y;
-  const maxX = workArea.x + workArea.width - width;
-  const maxY = workArea.y + workArea.height - height;
-  return {
-    x: Math.round(Math.min(Math.max(bounds.x, minX), maxX)),
-    y: Math.round(Math.min(Math.max(bounds.y, minY), maxY)),
-    width: Math.round(width),
-    height: Math.round(height),
-  };
-}
-
-function roundedBounds(bounds) {
-  if (!isUsableBounds(bounds)) return null;
-  const normalized = {
-    x: Math.round(bounds.x),
-    y: Math.round(bounds.y),
-    width: Math.round(bounds.width),
-    height: Math.round(bounds.height),
-  };
-  return isUsableBounds(normalized) ? normalized : null;
-}
-
-function sameBounds(a, b) {
-  return !!a && !!b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
 
 function createSettingsWindowRuntime(options = {}) {
@@ -93,12 +55,17 @@ function createSettingsWindowRuntime(options = {}) {
   let settingsWindow = null;
   let readyToShowFallbackTimer = null;
   let liftTimer = null;
-  let saveBoundsTimer = null;
   let recapChangedTimer = null;
-  let lastSavedBounds = null;
   let showPendingSettingsWindow = null;
   let pendingRequestedTab = null;
   let settingsRendererLoaded = false;
+
+  const boundsPersistence = createWindowBoundsPersistence({
+    onSaveBounds: options.onSaveBounds,
+    setTimeout: scheduleLater,
+    clearTimeout: clearScheduled,
+    logLabel: "Settings",
+  });
 
   const ALLOWED_TABS = new Set([
     "general",
@@ -163,9 +130,7 @@ function createSettingsWindowRuntime(options = {}) {
   }
 
   function clearSaveBoundsTimer() {
-    if (!saveBoundsTimer) return;
-    clearScheduled(saveBoundsTimer);
-    saveBoundsTimer = null;
+    boundsPersistence.clearTimer();
   }
 
   function clearRecapChangedTimer() {
@@ -260,60 +225,12 @@ function createSettingsWindowRuntime(options = {}) {
     );
   }
 
-  function getNormalWindowBounds(win) {
-    if (!isLiveWindow(win)) return null;
-    try {
-      if (typeof win.getNormalBounds === "function") {
-        const bounds = roundedBounds(win.getNormalBounds());
-        if (bounds) return bounds;
-      }
-    } catch {}
-    try {
-      return typeof win.getBounds === "function" ? roundedBounds(win.getBounds()) : null;
-    } catch {
-      return null;
-    }
-  }
-
   function persistWindowBoundsNow(win) {
-    clearSaveBoundsTimer();
-    if (typeof options.onSaveBounds !== "function") return false;
-    const bounds = getNormalWindowBounds(win);
-    if (!bounds || sameBounds(bounds, lastSavedBounds)) return false;
-    try {
-      const result = options.onSaveBounds(bounds);
-      if (result && typeof result.then === "function") {
-        const attemptedBounds = bounds;
-        Promise.resolve(result).then(
-          (response) => {
-            if (!response || response.status !== "error") return;
-            if (sameBounds(lastSavedBounds, attemptedBounds)) lastSavedBounds = null;
-            console.warn("Clawd: failed to persist Settings window bounds:", response.message);
-          },
-          (err) => {
-            if (sameBounds(lastSavedBounds, attemptedBounds)) lastSavedBounds = null;
-            console.warn("Clawd: failed to persist Settings window bounds:", err && err.message);
-          }
-        );
-      } else if (result && result.status === "error") {
-        console.warn("Clawd: failed to persist Settings window bounds:", result.message);
-        return false;
-      }
-      lastSavedBounds = bounds;
-      return true;
-    } catch (err) {
-      console.warn("Clawd: failed to persist Settings window bounds:", err && err.message);
-      return false;
-    }
+    return boundsPersistence.persistNow(win);
   }
 
   function scheduleWindowBoundsSave(win) {
-    if (typeof options.onSaveBounds !== "function") return;
-    clearSaveBoundsTimer();
-    saveBoundsTimer = scheduleTimer(() => {
-      saveBoundsTimer = null;
-      persistWindowBoundsNow(win);
-    }, BOUNDS_SAVE_DEBOUNCE_MS);
+    boundsPersistence.scheduleSave(win);
   }
 
   function getTitle() {
@@ -542,7 +459,7 @@ function createSettingsWindowRuntime(options = {}) {
     // Closing an untouched window must not rewrite prefs, and any platform
     // that cannot adopt the requested rectangle exactly must not feed its
     // constructor/frame quantization back into the next launch.
-    lastSavedBounds = getNormalWindowBounds(createdWindow) || bounds;
+    boundsPersistence.setLastSavedBounds(getNormalWindowBounds(createdWindow) || bounds);
     if (isWin && typeof createdWindow.setAppDetails === "function") {
       const taskbarDetails = getTaskbarDetails();
       if (taskbarDetails && taskbarDetails.appIconPath) {

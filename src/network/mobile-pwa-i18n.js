@@ -117,6 +117,8 @@ const STRINGS = {
     repairModalClose: "Close",
     navSessions: "Sessions",
     navSettings: "Settings",
+    navPrimaryLabel: "Primary",
+    navAppTitle: "Clawd Mobile",
   },
 
   zh: {
@@ -225,6 +227,8 @@ const STRINGS = {
     repairModalClose: "关闭",
     navSessions: "会话",
     navSettings: "设置",
+    navPrimaryLabel: "主导航",
+    navAppTitle: "Clawd 移动版",
   },
 
   "zh-TW": {
@@ -333,6 +337,8 @@ const STRINGS = {
     repairModalClose: "關閉",
     navSessions: "會話",
     navSettings: "設定",
+    navPrimaryLabel: "主導覽",
+    navAppTitle: "Clawd 行動版",
   },
 
   ko: {
@@ -446,6 +452,8 @@ const STRINGS = {
     repairModalClose: "닫기",
     navSessions: "세션",
     navSettings: "설정",
+    navPrimaryLabel: "기본 탐색",
+    navAppTitle: "Clawd 모바일",
   },
 
   ja: {
@@ -559,6 +567,8 @@ const STRINGS = {
     repairModalClose: "閉じる",
     navSessions: "セッション",
     navSettings: "設定",
+    navPrimaryLabel: "メインナビゲーション",
+    navAppTitle: "Clawd モバイル",
   },
 
   "pt-BR": {
@@ -674,6 +684,8 @@ const STRINGS = {
     repairModalClose: "Fechar",
     navSessions: "Sessões",
     navSettings: "Configurações",
+    navPrimaryLabel: "Navegação principal",
+    navAppTitle: "Clawd Mobile",
   },
 
   es: {
@@ -789,6 +801,8 @@ const STRINGS = {
     repairModalClose: "Cerrar",
     navSessions: "Sesiones",
     navSettings: "Ajustes",
+    navPrimaryLabel: "Navegación principal",
+    navAppTitle: "Clawd Mobile",
   },
 };
 

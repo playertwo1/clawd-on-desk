@@ -693,6 +693,19 @@
     }
 
     startTransactionalRePair(code, callbacks) {
+      var handle = this.verifyAndSwapPairing(code, callbacks);
+      return !!(handle && handle.started);
+    }
+
+    showManualPairing() {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+      this._showPairing(t("pairPrompt"));
+      var input = document.getElementById("pair-code");
+      if (input && typeof input.focus === "function") input.focus();
+    }
+
+    verifyAndSwapPairing(code, callbacks) {
       var cb = callbacks || {};
       this.cancelTransactionalRePair();
       var normalized = String(code || "")
@@ -701,7 +714,7 @@
         .replace(/-/g, "");
       if (!normalized) {
         if (typeof cb.onError === "function") cb.onError(t("pairEmpty"));
-        return false;
+        return { started: false, cancel: function () {} };
       }
       if (!this.config) {
         var loc = window.location;
@@ -713,7 +726,7 @@
       this._prepareCid();
       if (!this.storageOk || !this._markMigrated()) {
         if (typeof cb.onError === "function") cb.onError(t("storageError"));
-        return false;
+        return { started: false, cancel: function () {} };
       }
       var url = this._buildWsUrl("pair=" + encodeURIComponent(normalized));
       var socket;
@@ -722,7 +735,7 @@
       } catch {
         log("Pair WS create failed");
         if (typeof cb.onError === "function") cb.onError(t("pairRetryLater"));
-        return false;
+        return { started: false, cancel: function () {} };
       }
       this.pairWs = socket;
       var self = this;
@@ -753,7 +766,7 @@
             if (saved.token === msg.newToken) reuse = true;
             else if (msg.gen <= saved.gen) return;
           }
-          var value = reuse
+          var nextValue = reuse
             ? saved
             : {
                 host: self.config.host,
@@ -763,7 +776,7 @@
                 token: msg.newToken,
                 prevToken: null,
               };
-          if (!reuse && (!self._markMigrated() || !self._writeCredential(value))) {
+          if (!reuse && (!self._markMigrated() || !self._writeCredential(nextValue))) {
             finishError(t("pairStorageFail"));
             return;
           }
@@ -774,7 +787,7 @@
             } catch {}
           }
           self.cancelTransactionalRePair();
-          self.config = value;
+          self.config = nextValue;
           self.backupPair = null;
           self.latestSwitches = 0;
           self.prevTried = false;
@@ -782,7 +795,7 @@
           clearTimeout(self.reconnectTimer);
           self.reconnectTimer = null;
           log("Token rotated");
-          if (typeof cb.onSuccess === "function") cb.onSuccess(value);
+          if (typeof cb.onSuccess === "function") cb.onSuccess(nextValue);
           self._doConnect();
         } catch {}
       };
@@ -797,15 +810,14 @@
         if (socket !== self.pairWs || settled) return;
         finishError(t("pairRetryLater"));
       };
-      return true;
-    }
-
-    showManualPairing() {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-      this._showPairing(t("pairPrompt"));
-      var input = document.getElementById("pair-code");
-      if (input && typeof input.focus === "function") input.focus();
+      return {
+        started: true,
+        cancel: function () {
+          if (settled) return;
+          settled = true;
+          if (self.pairWs === socket) self.cancelTransactionalRePair();
+        },
+      };
     }
 
     rePair(code) {
@@ -1788,7 +1800,8 @@
       }
       if (s.updatedAt) {
         bodyHtml +=
-          '<span class="meta-sep">&middot;</span><span class="meta-item meta-time" data-ts="' +
+          (s.basename ? '<span class="meta-sep">&middot;</span>' : "") +
+          '<span class="meta-item meta-time" data-ts="' +
           s.updatedAt +
           '">' +
           formatAgo(s.updatedAt) +
@@ -1959,7 +1972,8 @@
       }
       if (s.updatedAt) {
         html +=
-          '<span class="meta-sep">&middot;</span><span class="meta-item meta-time" data-ts="' +
+          (s.basename ? '<span class="meta-sep">&middot;</span>' : "") +
+          '<span class="meta-item meta-time" data-ts="' +
           s.updatedAt +
           '">' +
           formatAgo(s.updatedAt) +
@@ -2401,7 +2415,7 @@
       var titleEl = document.getElementById("repair-modal-title");
       var noteEl = document.getElementById("repair-modal-note");
       var closeBtn = document.getElementById("repair-modal-close");
-      var cancelBtn = document.getElementById("repair-modal-cancel");
+      var cancelBtn = document.getElementById("repair-cancel-btn");
       var form = document.getElementById("repair-modal-form");
 
       if (titleEl) titleEl.textContent = t("repairModalTitle");
@@ -2429,7 +2443,7 @@
       if (form) {
         form.addEventListener("submit", function (event) {
           if (event && typeof event.preventDefault === "function") event.preventDefault();
-          var input = document.getElementById("repair-code");
+          var input = document.getElementById("repair-code-input");
           var code = input ? input.value : "";
           if (!String(code).trim()) {
             self._setRepairModalStatus(t("pairEmpty"), true);
@@ -2472,8 +2486,8 @@
     }
 
     _setRepairModalBusy(busy) {
-      var submitBtn = document.getElementById("repair-modal-submit");
-      var input = document.getElementById("repair-code");
+      var submitBtn = document.getElementById("repair-submit-btn");
+      var input = document.getElementById("repair-code-input");
       if (submitBtn) {
         submitBtn.disabled = !!busy;
         if (submitBtn.setAttribute) {
@@ -2488,7 +2502,7 @@
       this._bindRepairModal();
       var backdrop = document.getElementById("repair-modal-backdrop");
       if (!backdrop) return;
-      var input = document.getElementById("repair-code");
+      var input = document.getElementById("repair-code-input");
       if (input) input.value = "";
       this._setRepairModalBusy(false);
       this._setRepairModalStatus(t("pairPrompt"), false);

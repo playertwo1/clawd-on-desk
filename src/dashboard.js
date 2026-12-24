@@ -7,67 +7,26 @@ const { clampTextScale, scaleWidth, scaleHeight, applyZoomToWebContents } = requ
 const { createDashboardHost } = require("./dashboard-host");
 const { createDashboardQuickMode } = require("./dashboard-quick-mode");
 const { getAgentLabelMap } = require("../agents/registry");
+const {
+  FALLBACK_WORK_AREA,
+  isUsableBounds,
+  normalizeWorkArea,
+  clampBoundsToWorkArea,
+  roundedBounds,
+  sameBounds,
+  getNormalWindowBounds,
+  createWindowBoundsPersistence,
+} = require("./window-bounds");
 
 const DEFAULT_WIDTH = 480;
 const DEFAULT_HEIGHT = 600;
 const MIN_WIDTH = 320;
 const MIN_HEIGHT = 400;
-const BOUNDS_SAVE_DEBOUNCE_MS = 500;
 const LIGHT_BACKGROUND = "#f5f5f7";
 const DARK_BACKGROUND = "#1c1c1f";
 
 function getDashboardBackgroundColor() {
   return nativeTheme.shouldUseDarkColors ? DARK_BACKGROUND : LIGHT_BACKGROUND;
-}
-
-const FALLBACK_WORK_AREA = { x: 0, y: 0, width: 1280, height: 800 };
-
-function isUsableBounds(bounds) {
-  return (
-    !!bounds &&
-    Number.isFinite(bounds.x) &&
-    Number.isFinite(bounds.y) &&
-    Number.isFinite(bounds.width) &&
-    Number.isFinite(bounds.height) &&
-    bounds.width > 0 &&
-    bounds.height > 0
-  );
-}
-
-// Displays can transiently report zero-size work areas during unplug or
-// session reconnect; a degenerate rect would collapse the window to nothing.
-function normalizeWorkArea(workArea) {
-  return isUsableBounds(workArea) ? workArea : FALLBACK_WORK_AREA;
-}
-
-function clampBoundsToWorkArea(bounds, workArea) {
-  const width = Math.min(bounds.width, workArea.width);
-  const height = Math.min(bounds.height, workArea.height);
-  const minX = workArea.x;
-  const minY = workArea.y;
-  const maxX = workArea.x + workArea.width - width;
-  const maxY = workArea.y + workArea.height - height;
-  return {
-    x: Math.round(Math.min(Math.max(bounds.x, minX), maxX)),
-    y: Math.round(Math.min(Math.max(bounds.y, minY), maxY)),
-    width: Math.round(width),
-    height: Math.round(height),
-  };
-}
-
-function roundedBounds(bounds) {
-  if (!isUsableBounds(bounds)) return null;
-  const normalized = {
-    x: Math.round(bounds.x),
-    y: Math.round(bounds.y),
-    width: Math.round(bounds.width),
-    height: Math.round(bounds.height),
-  };
-  return isUsableBounds(normalized) ? normalized : null;
-}
-
-function sameBounds(a, b) {
-  return !!a && !!b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
 
 module.exports = function initDashboard(ctx) {
@@ -76,25 +35,24 @@ module.exports = function initDashboard(ctx) {
   // Host wrapper for the single Dashboard page: BaseWindow + WebContentsView
   // on darwin/win32, plain BrowserWindow on Linux.
   let dashboardHost = null;
-  let saveBoundsTimer = null;
-  let lastSavedBounds = null;
   let programmaticEventBounds = null;
   let programmaticBoundsMutationDepth = 0;
-  let pendingUserBounds = null;
-  let pendingUserBoundsRevision = 0;
   const scheduleLater = typeof ctx.setTimeout === "function" ? ctx.setTimeout : setTimeout;
   const clearScheduled = typeof ctx.clearTimeout === "function" ? ctx.clearTimeout : clearTimeout;
 
-  function scheduleTimer(callback, delayMs) {
-    const timer = scheduleLater(callback, delayMs);
-    if (timer && typeof timer.unref === "function") timer.unref();
-    return timer;
-  }
+  const boundsPersistence = createWindowBoundsPersistence({
+    onSaveBounds: ctx.onSaveBounds,
+    setTimeout: scheduleLater,
+    clearTimeout: clearScheduled,
+    trackPendingUserBounds: true,
+    logLabel: "Dashboard",
+    onPersistDispatched: () => {
+      programmaticEventBounds = null;
+    },
+  });
 
   function clearSaveBoundsTimer() {
-    if (!saveBoundsTimer) return;
-    clearScheduled(saveBoundsTimer);
-    saveBoundsTimer = null;
+    boundsPersistence.clearTimer();
   }
 
   function getSavedDashboardBounds() {
@@ -112,21 +70,6 @@ module.exports = function initDashboard(ctx) {
       return normalizeWorkArea(ctx.getNearestWorkArea(cx, cy));
     } catch {
       return FALLBACK_WORK_AREA;
-    }
-  }
-
-  function getNormalWindowBounds(win) {
-    if (!win || (typeof win.isDestroyed === "function" && win.isDestroyed())) return null;
-    try {
-      if (typeof win.getNormalBounds === "function") {
-        const bounds = roundedBounds(win.getNormalBounds());
-        if (bounds) return bounds;
-      }
-    } catch {}
-    try {
-      return typeof win.getBounds === "function" ? roundedBounds(win.getBounds()) : null;
-    } catch {
-      return null;
     }
   }
 
@@ -166,7 +109,7 @@ module.exports = function initDashboard(ctx) {
   function rebaseProgrammaticBounds(win, fallbackBounds = null) {
     clearSaveBoundsTimer();
     const persistenceBaseline = getNormalWindowBounds(win) || roundedBounds(fallbackBounds);
-    if (persistenceBaseline) lastSavedBounds = persistenceBaseline;
+    if (persistenceBaseline) boundsPersistence.setLastSavedBounds(persistenceBaseline);
     programmaticEventBounds = getCurrentWindowBounds(win) || persistenceBaseline;
   }
 
@@ -188,88 +131,12 @@ module.exports = function initDashboard(ctx) {
     }
   }
 
-  function rememberPendingUserBounds(bounds) {
-    // Keep the latest user rectangle as retry debt until persistence confirms
-    // success. Programmatic rebases may change lastSavedBounds, but must never
-    // consume geometry that has not reached prefs yet.
-    const normalized = roundedBounds(bounds);
-    if (!normalized) return null;
-    if (!sameBounds(normalized, pendingUserBounds)) {
-      pendingUserBounds = normalized;
-      pendingUserBoundsRevision += 1;
-    }
-    return {
-      bounds: pendingUserBounds,
-      revision: pendingUserBoundsRevision,
-    };
-  }
-
-  function clearPersistedUserBounds(attempt) {
-    if (!attempt || attempt.revision === null) return;
-    if (
-      pendingUserBoundsRevision === attempt.revision &&
-      sameBounds(pendingUserBounds, attempt.bounds)
-    ) {
-      pendingUserBounds = null;
-    }
-  }
-
   function persistWindowBoundsNow(win) {
-    clearSaveBoundsTimer();
-    if (!win || (typeof win.isDestroyed === "function" && win.isDestroyed())) return false;
-    if (typeof ctx.onSaveBounds !== "function") return false;
-    const currentBounds = getNormalWindowBounds(win);
-    const bounds = pendingUserBounds || currentBounds;
-    // A retry debt can equal a later programmatic baseline (for example when a
-    // scale change only updates zoom and minimum size), so only dedupe geometry
-    // that has no outstanding user write behind it.
-    if (!bounds || (!pendingUserBounds && sameBounds(bounds, lastSavedBounds))) return false;
-    const attempt = {
-      bounds,
-      revision: pendingUserBounds ? pendingUserBoundsRevision : null,
-    };
-    try {
-      const result = ctx.onSaveBounds(bounds);
-      if (result && typeof result.then === "function") {
-        const attemptedBounds = bounds;
-        Promise.resolve(result).then(
-          (response) => {
-            if (!response || response.status !== "error") {
-              clearPersistedUserBounds(attempt);
-              return;
-            }
-            if (sameBounds(lastSavedBounds, attemptedBounds)) lastSavedBounds = null;
-            console.warn("Clawd: failed to persist Dashboard window bounds:", response.message);
-          },
-          (err) => {
-            if (sameBounds(lastSavedBounds, attemptedBounds)) lastSavedBounds = null;
-            console.warn("Clawd: failed to persist Dashboard window bounds:", err && err.message);
-          }
-        );
-      } else if (result && result.status === "error") {
-        console.warn("Clawd: failed to persist Dashboard window bounds:", result.message);
-        return false;
-      }
-      if (!result || typeof result.then !== "function") clearPersistedUserBounds(attempt);
-      programmaticEventBounds = null;
-      lastSavedBounds = bounds;
-      return true;
-    } catch (err) {
-      console.warn("Clawd: failed to persist Dashboard window bounds:", err && err.message);
-      return false;
-    }
+    return boundsPersistence.persistNow(win);
   }
 
   function scheduleWindowBoundsSave(win) {
-    if (typeof ctx.onSaveBounds !== "function") return;
-    const bounds = getNormalWindowBounds(win);
-    if (!pendingUserBounds && sameBounds(bounds, lastSavedBounds)) return;
-    rememberPendingUserBounds(bounds);
-    clearSaveBoundsTimer();
-    saveBoundsTimer = scheduleTimer(() => {
-      saveBoundsTimer = null;
-      persistWindowBoundsNow(win);
-    }, BOUNDS_SAVE_DEBOUNCE_MS);
+    boundsPersistence.scheduleSave(win);
   }
 
   function getCurrentSnapshot() {
@@ -507,7 +374,9 @@ module.exports = function initDashboard(ctx) {
         dashboardWindow.setBounds(placement.bounds);
       }
     } catch {}
-    lastSavedBounds = getNormalWindowBounds(dashboardWindow) || placement.bounds;
+    boundsPersistence.setLastSavedBounds(
+      getNormalWindowBounds(dashboardWindow) || placement.bounds
+    );
     dashboardWindow.setMenuBarVisibility(false);
     dashboardHost.loadFile(path.join(__dirname, "dashboard.html"));
     // textScale is per-display: re-resolve after the user drags the window
@@ -715,7 +584,7 @@ module.exports = function initDashboard(ctx) {
       // move. The re-anchor below drops that timer and rebases the baseline,
       // so without flushing first the placement is lost for good — the close
       // flush cannot recover it once the baseline matches the anchor.
-      if (options.source === "settings" && saveBoundsTimer) {
+      if (options.source === "settings" && boundsPersistence.hasScheduledSave()) {
         persistWindowBoundsNow(dashboardWindow);
       }
       applySettingsPlacement(options);
@@ -752,7 +621,7 @@ module.exports = function initDashboard(ctx) {
     // A pending debounce represents the user's pre-scale geometry. Flush it
     // before minimum-size enforcement can grow the native window; otherwise
     // the timer would later read and persist the programmatic rectangle.
-    if (options.flushPendingUserBounds !== false && saveBoundsTimer) {
+    if (options.flushPendingUserBounds !== false && boundsPersistence.hasScheduledSave()) {
       persistWindowBoundsNow(dashboardWindow);
     }
     runProgrammaticBoundsMutation(() => {

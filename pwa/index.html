@@ -10,7 +10,7 @@
   <link rel="manifest" href="/mobile/manifest.json">
   <link rel="stylesheet" href="/mobile/a11y-base.css">
   <link rel="stylesheet" href="/mobile/style.css?v=__CLAWD_APP_VERSION__">
-  <title>Clawd Mobile</title>
+  <title>__CLAWD_T_APP_TITLE__</title>
   <script>window.__CLAWD_I18N__ = __CLAWD_STRINGS_JSON__; window.__CLAWD_AGENT_LABELS__ = __CLAWD_AGENT_LABELS_JSON__;</script>
 </head>
 <body>
@@ -48,7 +48,7 @@
 
   <!-- Bottom Navigation -->
   <footer class="bottom-nav-shell">
-    <nav id="bottom-nav" role="tablist" aria-label="Primary">
+    <nav id="bottom-nav" role="tablist" aria-label="__CLAWD_T_NAV_PRIMARY__">
       <button type="button" id="tab-sessions" class="nav-tab active" role="tab" aria-selected="true" aria-controls="page-sessions" tabindex="0" data-tab="sessions">
         <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
         <span>__CLAWD_T_NAV_SESSIONS__</span>
@@ -74,13 +74,13 @@
       </div>
       <form id="repair-modal-form" class="repair-modal-form">
         <div class="repair-modal-field">
-          <label id="repair-code-label" for="repair-code">__CLAWD_T_PAIR_LABEL__</label>
-          <input id="repair-code" name="repair-code" type="text" class="repair-modal-input" placeholder="K7Q2-9MXA" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+          <label id="repair-code-label" for="repair-code-input">__CLAWD_T_PAIR_LABEL__</label>
+          <input id="repair-code-input" name="repair-code" type="text" class="repair-modal-input" placeholder="K7Q2-9MXA" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
           <p id="repair-modal-status" class="repair-modal-status" role="status" aria-live="polite"></p>
         </div>
         <div class="repair-modal-actions">
-          <button type="button" id="repair-modal-cancel" class="secondary-btn"></button>
-          <button type="submit" id="repair-modal-submit" class="primary-btn">__CLAWD_T_PAIR_SUBMIT__</button>
+          <button type="button" id="repair-cancel-btn" class="secondary-btn"></button>
+          <button type="submit" id="repair-submit-btn" class="primary-btn">__CLAWD_T_PAIR_SUBMIT__</button>
         </div>
       </form>
     </div>
