@@ -4572,6 +4572,13 @@ describe("settings renderer browser environment", () => {
   });
 
   it("labels juggling tiers as subagents in every supported locale", () => {
+    const settingsI18nContext = {};
+    settingsI18nContext.globalThis = settingsI18nContext;
+    vm.runInNewContext(
+      fs.readFileSync(path.join(SRC_DIR, "settings-i18n.js"), "utf8"),
+      settingsI18nContext
+    );
+    const settingsStrings = settingsI18nContext.ClawdSettingsI18n.STRINGS;
     const expectedByLocale = {
       en: ["SubagentStart (1 subagent)", "SubagentStart (2+ subagents)"],
       zh: ["SubagentStart (1 个子代理)", "SubagentStart (2+ 个子代理)"],
@@ -4579,6 +4586,7 @@ describe("settings renderer browser environment", () => {
       ko: ["SubagentStart (하위 에이전트 1개)", "SubagentStart (하위 에이전트 2개 이상)"],
       ja: ["SubagentStart (サブエージェント 1)", "SubagentStart (サブエージェント 2+)"],
       "pt-BR": ["SubagentStart (1 subagente)", "SubagentStart (2+ subagentes)"],
+      es: ["SubagentStart (1 subagente)", "SubagentStart (2+ subagentes)"],
     };
 
     for (const [lang, expected] of Object.entries(expectedByLocale)) {
@@ -4595,6 +4603,12 @@ describe("settings renderer browser environment", () => {
           runtime,
           modalRoot: new FakeElement("div"),
           readersOverrides: { getLang: () => lang },
+          helpersOverrides: {
+            t: (key) =>
+              (settingsStrings[lang] && settingsStrings[lang][key]) ||
+              settingsStrings.en[key] ||
+              key,
+          },
         });
         const parent = new FakeElement("main");
         core.tabs.animOverrides.render(parent, core);

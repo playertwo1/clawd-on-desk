@@ -74,7 +74,14 @@ describe("mobile PWA strings", () => {
       for (const group of match.slice(1)) if (group) used.add(group);
     }
     for (const key of Object.keys(STRINGS.en)) {
-      if (key === "pairLabel" || key === "pairSubmit" || key.startsWith("nav")) continue; // html-side tokens
+      if (
+        key === "pageTitle" ||
+        key === "pairLabel" ||
+        key === "pairSubmit" ||
+        key.startsWith("nav")
+      ) {
+        continue; // html-side tokens
+      }
       assert.ok(used.has(key), `en.${key} is referenced by pwa/app.js`);
     }
   });
@@ -89,6 +96,8 @@ describe("mobile PWA strings", () => {
     assert.ok(HTML_SOURCE.includes('<html lang="__CLAWD_LANG__">'));
     assert.ok(HTML_SOURCE.includes("window.__CLAWD_I18N__ = __CLAWD_STRINGS_JSON__;"));
     for (const token of [
+      "__CLAWD_T_PAGE_TITLE__",
+      "__CLAWD_T_NAV_PRIMARY__",
       "__CLAWD_T_PAIR_LABEL__",
       "__CLAWD_T_PAIR_SUBMIT__",
       "__CLAWD_T_NAV_SESSIONS__",

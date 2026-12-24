@@ -1794,6 +1794,18 @@
       animOverridesOverriddenTooltip: "Modified from default",
       animOverridesUseOwnFile: "Use own file",
       animOverridesDurationIdle: "Pool hold",
+      animOverridesSessionRange: (min, max) =>
+        max == null
+          ? `${min}+ sessions`
+          : min === max
+            ? `${min} session${min === 1 ? "" : "s"}`
+            : `${min}-${max} sessions`,
+      animOverridesSubagentRange: (min, max) =>
+        max == null
+          ? `${min}+ subagents`
+          : min === max
+            ? `${min} subagent${min === 1 ? "" : "s"}`
+            : `${min}-${max} subagents`,
       animOverridesSectionIdle: "Idle",
       animOverridesSectionWork: "Work",
       animOverridesSectionInterrupts: "Interrupts",
@@ -3591,6 +3603,14 @@
       animOverridesOverriddenTooltip: "已修改（非默认值）",
       animOverridesUseOwnFile: "使用独立素材",
       animOverridesDurationIdle: "驻留时长",
+      animOverridesSessionRange: (min, max) =>
+        max == null ? `${min}+ 会话` : min === max ? `${min} 会话` : `${min}-${max} 会话`,
+      animOverridesSubagentRange: (min, max) =>
+        max == null
+          ? `${min}+ 个子代理`
+          : min === max
+            ? `${min} 个子代理`
+            : `${min}-${max} 个子代理`,
       animOverridesSectionIdle: "Idle",
       animOverridesSectionWork: "工作态",
       animOverridesSectionInterrupts: "打扰态",
@@ -5385,6 +5405,18 @@
       animOverridesOverriddenTooltip: "已自訂（不是預設值）",
       animOverridesUseOwnFile: "使用自訂素材",
       animOverridesDurationIdle: "停留時長",
+      animOverridesSessionRange: (min, max) =>
+        max == null
+          ? `${min}+ 工作階段`
+          : min === max
+            ? `${min} 工作階段`
+            : `${min}-${max} 工作階段`,
+      animOverridesSubagentRange: (min, max) =>
+        max == null
+          ? `${min}+ 個子代理`
+          : min === max
+            ? `${min} 個子代理`
+            : `${min}-${max} 個子代理`,
       animOverridesSectionIdle: "閒置狀態",
       animOverridesSectionWork: "工作狀態",
       animOverridesSectionInterrupts: "打擾狀態",
@@ -7299,6 +7331,14 @@
       animOverridesOverriddenTooltip: "기본값에서 변경됨",
       animOverridesUseOwnFile: "개별 파일 사용",
       animOverridesDurationIdle: "유지 시간",
+      animOverridesSessionRange: (min, max) =>
+        max == null ? `${min}+ 세션` : min === max ? `${min} 세션` : `${min}-${max} 세션`,
+      animOverridesSubagentRange: (min, max) =>
+        max == null
+          ? `하위 에이전트 ${min}개 이상`
+          : min === max
+            ? `하위 에이전트 ${min}개`
+            : `하위 에이전트 ${min}-${max}개`,
       animOverridesSectionIdle: "Idle",
       animOverridesSectionWork: "작업",
       animOverridesSectionInterrupts: "인터럽트",
@@ -9270,6 +9310,18 @@
       animOverridesOverriddenTooltip: "デフォルトから変更済み",
       animOverridesUseOwnFile: "独自ファイルを使う",
       animOverridesDurationIdle: "プール保持時間",
+      animOverridesSessionRange: (min, max) =>
+        max == null
+          ? `セッション ${min}+`
+          : min === max
+            ? `セッション ${min}`
+            : `セッション ${min}-${max}`,
+      animOverridesSubagentRange: (min, max) =>
+        max == null
+          ? `サブエージェント ${min}+`
+          : min === max
+            ? `サブエージェント ${min}`
+            : `サブエージェント ${min}-${max}`,
       animOverridesSectionIdle: "Idle",
       animOverridesSectionWork: "作業",
       animOverridesSectionInterrupts: "割り込み",
@@ -11261,6 +11313,18 @@
       animOverridesOverriddenTooltip: "Alterado em relação ao padrão",
       animOverridesUseOwnFile: "Usar arquivo próprio",
       animOverridesDurationIdle: "Duração no pool",
+      animOverridesSessionRange: (min, max) =>
+        max == null
+          ? `${min}+ sessões`
+          : min === max
+            ? `${min} ${min === 1 ? "sessão" : "sessões"}`
+            : `${min}-${max} sessões`,
+      animOverridesSubagentRange: (min, max) =>
+        max == null
+          ? `${min}+ subagentes`
+          : min === max
+            ? `${min} ${min === 1 ? "subagente" : "subagentes"}`
+            : `${min}-${max} subagentes`,
       animOverridesSectionIdle: "Ocioso",
       animOverridesSectionWork: "Trabalho",
       animOverridesSectionInterrupts: "Interrupções",
@@ -13270,6 +13334,18 @@
       animOverridesOverriddenTooltip: "Modificado respecto al valor por defecto",
       animOverridesUseOwnFile: "Usar archivo propio",
       animOverridesDurationIdle: "Retención del grupo",
+      animOverridesSessionRange: (min, max) =>
+        max == null
+          ? `${min}+ sesiones`
+          : min === max
+            ? `${min} ${min === 1 ? "sesión" : "sesiones"}`
+            : `${min}-${max} sesiones`,
+      animOverridesSubagentRange: (min, max) =>
+        max == null
+          ? `${min}+ subagentes`
+          : min === max
+            ? `${min} ${min === 1 ? "subagente" : "subagentes"}`
+            : `${min}-${max} subagentes`,
       animOverridesSectionIdle: "Inactivo",
       animOverridesSectionWork: "Trabajo",
       animOverridesSectionInterrupts: "Interrupciones",

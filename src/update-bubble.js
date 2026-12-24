@@ -2,6 +2,23 @@ const { BrowserWindow } = require("electron");
 const path = require("path");
 const { keepOutOfTaskbar } = require("./taskbar");
 const { clampTextScale, scaleWidth, scaleHeight, applyZoomToWindow } = require("./text-scale");
+const { i18n } = require("./i18n");
+
+const UPDATE_BUBBLE_MODE_KEYS = Object.freeze({
+  checking: "updateBubbleModeChecking",
+  available: "updateBubbleModeAvailable",
+  downloading: "updateBubbleModeDownloading",
+  ready: "updateBubbleModeReady",
+  "up-to-date": "updateBubbleModeUpToDate",
+  error: "updateBubbleModeError",
+});
+
+function resolveUpdateBubbleModeLabel(mode, lang) {
+  const key = UPDATE_BUBBLE_MODE_KEYS[mode];
+  if (!key) return mode || "";
+  const dict = i18n[lang] || i18n.en;
+  return (dict && dict[key]) || i18n.en[key] || mode || "";
+}
 
 const isLinux = process.platform === "linux";
 const isMac = process.platform === "darwin";
@@ -22,9 +39,21 @@ function requiredDependency(value, name, owner) {
 
 function registerUpdateBubbleIpc(options = {}) {
   const ipcMain = requiredDependency(options.ipcMain, "ipcMain", "registerUpdateBubbleIpc");
-  const updateBubble = requiredDependency(options.updateBubble, "updateBubble", "registerUpdateBubbleIpc");
-  requiredDependency(updateBubble.handleUpdateBubbleHeight, "updateBubble.handleUpdateBubbleHeight", "registerUpdateBubbleIpc");
-  requiredDependency(updateBubble.handleUpdateBubbleAction, "updateBubble.handleUpdateBubbleAction", "registerUpdateBubbleIpc");
+  const updateBubble = requiredDependency(
+    options.updateBubble,
+    "updateBubble",
+    "registerUpdateBubbleIpc"
+  );
+  requiredDependency(
+    updateBubble.handleUpdateBubbleHeight,
+    "updateBubble.handleUpdateBubbleHeight",
+    "registerUpdateBubbleIpc"
+  );
+  requiredDependency(
+    updateBubble.handleUpdateBubbleAction,
+    "updateBubble.handleUpdateBubbleAction",
+    "registerUpdateBubbleIpc"
+  );
   const disposers = [];
 
   function on(channel, listener) {
@@ -32,8 +61,12 @@ function registerUpdateBubbleIpc(options = {}) {
     disposers.push(() => ipcMain.removeListener(channel, listener));
   }
 
-  on("update-bubble-height", (event, height) => updateBubble.handleUpdateBubbleHeight(event, height));
-  on("update-bubble-action", (event, actionId) => updateBubble.handleUpdateBubbleAction(event, actionId));
+  on("update-bubble-height", (event, height) =>
+    updateBubble.handleUpdateBubbleHeight(event, height)
+  );
+  on("update-bubble-action", (event, actionId) =>
+    updateBubble.handleUpdateBubbleAction(event, actionId)
+  );
 
   return {
     dispose() {
@@ -105,21 +138,18 @@ function normalizeFixedCorner(value) {
 
 function isUsableRect(rect) {
   return !!(
-    rect
-    && Number.isFinite(rect.x)
-    && Number.isFinite(rect.y)
-    && Number.isFinite(rect.width)
-    && rect.width > 0
-    && Number.isFinite(rect.height)
-    && rect.height > 0
+    rect &&
+    Number.isFinite(rect.x) &&
+    Number.isFinite(rect.y) &&
+    Number.isFinite(rect.width) &&
+    rect.width > 0 &&
+    Number.isFinite(rect.height) &&
+    rect.height > 0
   );
 }
 
 function rectsIntersect(a, b) {
-  return a.x < b.x + b.width
-    && a.x + a.width > b.x
-    && a.y < b.y + b.height
-    && a.y + a.height > b.y;
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
 function normalizeAvoidRects(avoidRects) {
@@ -197,14 +227,7 @@ function computeUpdateBubbleBounds({
       ? workArea.y + edgeMargin
       : workArea.y + workArea.height - edgeMargin - height - permissionStackOffset;
     const baseRect = { x, y: idealY, width, height };
-    const y = findDirectionalY(
-      baseRect,
-      blockers,
-      workArea,
-      edgeMargin,
-      gap,
-      top ? "down" : "up"
-    );
+    const y = findDirectionalY(baseRect, blockers, workArea, edgeMargin, gap, top ? "down" : "up");
     if (y !== undefined && y !== null) return { ...baseRect, y };
     if (!allowCollisionFallback) return null;
     return {
@@ -231,11 +254,12 @@ function computeUpdateBubbleBounds({
     const spaceLeft = followLeft - workArea.x;
     const autoSideOrder = spaceRight >= spaceLeft ? ["right", "left"] : ["left", "right"];
     const preference = normalizeFollowPreference(followPreference);
-    const candidateOrder = preference === "left"
-      ? ["left", "below", "above", "right"]
-      : (preference === "right"
-        ? ["right", "below", "above", "left"]
-        : ["below", "above", ...autoSideOrder]);
+    const candidateOrder =
+      preference === "left"
+        ? ["left", "below", "above", "right"]
+        : preference === "right"
+          ? ["right", "below", "above", "left"]
+          : ["below", "above", ...autoSideOrder];
 
     const tryVertical = (direction) => {
       const x = Math.max(minX, Math.min(followCx - Math.round(width / 2), maxX));
@@ -257,9 +281,10 @@ function computeUpdateBubbleBounds({
     const trySide = (side) => {
       if (side === "right" && spaceRight < width) return null;
       if (side === "left" && spaceLeft < width) return null;
-      const x = side === "right"
-        ? Math.min(followRight + gap, maxX)
-        : Math.max(minX, followLeft - gap - width);
+      const x =
+        side === "right"
+          ? Math.min(followRight + gap, maxX)
+          : Math.max(minX, followLeft - gap - width);
       const baseRect = {
         x,
         y: followCy - Math.round(height / 2),
@@ -271,9 +296,10 @@ function computeUpdateBubbleBounds({
     };
 
     for (const candidate of candidateOrder) {
-      const result = candidate === "below" || candidate === "above"
-        ? tryVertical(candidate)
-        : trySide(candidate);
+      const result =
+        candidate === "below" || candidate === "above"
+          ? tryVertical(candidate)
+          : trySide(candidate);
       if (result) return result;
     }
     return buildFixedCandidate("bottom-right", true);
@@ -302,11 +328,14 @@ module.exports = function initUpdateBubble(ctx) {
   let autoCloseElapsedVisibleMs = 0;
 
   function notifyOrbitGeometryChanged() {
-    const reposition = typeof ctx.repositionQuotaRing === "function"
-      ? ctx.repositionQuotaRing
-      : ctx.repositionSessionHud;
+    const reposition =
+      typeof ctx.repositionQuotaRing === "function"
+        ? ctx.repositionQuotaRing
+        : ctx.repositionSessionHud;
     if (typeof reposition !== "function") return;
-    try { reposition(); } catch {}
+    try {
+      reposition();
+    } catch {}
   }
 
   function getTextScale(workArea) {
@@ -370,7 +399,8 @@ module.exports = function initUpdateBubble(ctx) {
       presentationActive = false;
       notifyOrbitGeometryChanged();
       if (resolveAction) {
-        const fallback = activePayload && activePayload.defaultAction != null ? activePayload.defaultAction : null;
+        const fallback =
+          activePayload && activePayload.defaultAction != null ? activePayload.defaultAction : null;
         const resolver = resolveAction;
         resolveAction = null;
         resolver({ action: fallback, source: "closed" });
@@ -380,8 +410,8 @@ module.exports = function initUpdateBubble(ctx) {
     bubble.webContents.once("did-finish-load", () => {
       // Explicit even though same-origin propagation usually covers it — a
       // stale partition-persisted factor must never win over prefs.
-      const petBounds = ctx.getPetWindowBounds();
-      applyZoomToWindow(bubble, getTextScale(getTargetWorkArea(petBounds)));
+      const loadedPetBounds = ctx.getPetWindowBounds();
+      applyZoomToWindow(bubble, getTextScale(getTargetWorkArea(loadedPetBounds)));
       if (activePayload) bubble.webContents.send("update-bubble-show", activePayload);
     });
 
@@ -395,9 +425,10 @@ module.exports = function initUpdateBubble(ctx) {
     const wa = target && target.workArea ? target.workArea : getTargetWorkArea(petBounds);
     const scale = target && Number.isFinite(target.scale) ? target.scale : getTextScale(wa);
     const height = scaleHeight(measuredHeight || estimateHeight(activePayload), scale);
-    const anchorRect = ctx.bubbleFollowPet && typeof ctx.getUpdateBubbleAnchorRect === "function"
-      ? ctx.getUpdateBubbleAnchorRect(petBounds)
-      : null;
+    const anchorRect =
+      ctx.bubbleFollowPet && typeof ctx.getUpdateBubbleAnchorRect === "function"
+        ? ctx.getUpdateBubbleAnchorRect(petBounds)
+        : null;
     const hitRect = ctx.bubbleFollowPet ? ctx.getHitRectScreen(petBounds) : null;
 
     return computeUpdateBubbleBounds({
@@ -432,8 +463,9 @@ module.exports = function initUpdateBubble(ctx) {
 
   function syncVisibility(hiddenOverride) {
     if (!bubble || bubble.isDestroyed()) return false;
-    const hidden = fullscreenSuppressed
-      || (typeof hiddenOverride === "boolean" ? hiddenOverride : ctx.petHidden);
+    const hidden =
+      fullscreenSuppressed ||
+      (typeof hiddenOverride === "boolean" ? hiddenOverride : ctx.petHidden);
     if (hidden) {
       bubble.hide();
       return false;
@@ -536,19 +568,36 @@ module.exports = function initUpdateBubble(ctx) {
       return false;
     }
     if (
-      !presentationActive
-      || bubble.webContents.isLoading()
-      || fullscreenSuppressed
-      || visibilityRestorePending
-      || ctx.petHidden
-    ) return true;
+      !presentationActive ||
+      bubble.webContents.isLoading() ||
+      fullscreenSuppressed ||
+      visibilityRestorePending ||
+      ctx.petHidden
+    )
+      return true;
     scheduleAutoCloseAfterResume(activePayload, remainingMs);
     return true;
   }
 
   function showUpdateBubble(payload) {
+    const resolvedPayload =
+      payload && typeof payload === "object"
+        ? {
+            ...payload,
+            modeLabel:
+              typeof payload.modeLabel === "string" && payload.modeLabel.trim()
+                ? payload.modeLabel
+                : resolveUpdateBubbleModeLabel(
+                    payload.mode || "checking",
+                    payload.lang || ctx.lang || "en"
+                  ),
+          }
+        : payload;
     const policy = getPolicy(ctx);
-    const fallback = payload && payload.defaultAction != null ? payload.defaultAction : null;
+    const fallback =
+      resolvedPayload && resolvedPayload.defaultAction != null
+        ? resolvedPayload.defaultAction
+        : null;
     if (hideTimer) {
       clearTimeout(hideTimer);
       hideTimer = null;
@@ -557,7 +606,7 @@ module.exports = function initUpdateBubble(ctx) {
     if (resolveAction) {
       settlePrevious(fallback, "closed");
     }
-    activePayload = payload;
+    activePayload = resolvedPayload;
     visibilityRestorePending = fullscreenSuppressed;
     autoCloseElapsedVisibleMs = 0;
     visibleSince = 0;
@@ -572,7 +621,7 @@ module.exports = function initUpdateBubble(ctx) {
       measuredHeight = 0;
       repositionUpdateBubble();
       if (win && !win.isDestroyed()) {
-        win.webContents.send("update-bubble-show", payload);
+        win.webContents.send("update-bubble-show", resolvedPayload);
         syncVisibility();
         notifyOrbitGeometryChanged();
       }
@@ -584,7 +633,7 @@ module.exports = function initUpdateBubble(ctx) {
       send();
     }
 
-    if (!payload.requireAction) {
+    if (!resolvedPayload.requireAction) {
       resolveAction = null;
       return Promise.resolve({ action: fallback, source: "autoClose" });
     }
@@ -618,10 +667,10 @@ module.exports = function initUpdateBubble(ctx) {
     const policy = getPolicy(ctx);
     captureVisibleAutoCloseElapsed();
     if (
-      visibilityRestorePending
-      && policy.enabled
-      && policy.autoCloseMs > 0
-      && getAutoCloseRemainingMs(policy) <= 0
+      visibilityRestorePending &&
+      policy.enabled &&
+      policy.autoCloseMs > 0 &&
+      getAutoCloseRemainingMs(policy) <= 0
     ) {
       expireAutoClose(activePayload);
     }
@@ -646,12 +695,13 @@ module.exports = function initUpdateBubble(ctx) {
 
   function restoreSuspendedPresentation(hiddenOverride) {
     if (
-      fullscreenSuppressed
-      || !visibilityRestorePending
-      || !bubble
-      || bubble.isDestroyed()
-      || !activePayload
-    ) return false;
+      fullscreenSuppressed ||
+      !visibilityRestorePending ||
+      !bubble ||
+      bubble.isDestroyed() ||
+      !activePayload
+    )
+      return false;
     const hidden = typeof hiddenOverride === "boolean" ? hiddenOverride : ctx.petHidden;
     if (hidden) return false;
     if (bubble.webContents.isLoading()) return false;
@@ -694,7 +744,8 @@ module.exports = function initUpdateBubble(ctx) {
 
   function hideForPolicy() {
     if (resolveAction) {
-      const fallback = activePayload && activePayload.defaultAction != null ? activePayload.defaultAction : null;
+      const fallback =
+        activePayload && activePayload.defaultAction != null ? activePayload.defaultAction : null;
       settlePrevious(fallback, "policy");
     }
     hideUpdateBubble();
@@ -711,13 +762,13 @@ module.exports = function initUpdateBubble(ctx) {
     const senderWin = BrowserWindow.fromWebContents(event.sender);
     if (!bubble || senderWin !== bubble) return;
     if (actionId === "copy-error") {
-      const feedback = activePayload && activePayload.copyFeedback || {};
+      const feedback = (activePayload && activePayload.copyFeedback) || {};
       let status = "ok";
       try {
         if (!ctx.clipboard || typeof ctx.clipboard.writeText !== "function") {
           throw new Error("clipboard unavailable");
         }
-        ctx.clipboard.writeText(String(activePayload && activePayload.copyText || ""));
+        ctx.clipboard.writeText(String((activePayload && activePayload.copyText) || ""));
       } catch (_) {
         status = "error";
       }
@@ -746,7 +797,10 @@ module.exports = function initUpdateBubble(ctx) {
   function cleanup() {
     if (hideTimer) clearTimeout(hideTimer);
     clearAutoCloseTimer();
-    settlePrevious(activePayload && activePayload.defaultAction != null ? activePayload.defaultAction : null, "closed");
+    settlePrevious(
+      activePayload && activePayload.defaultAction != null ? activePayload.defaultAction : null,
+      "closed"
+    );
     if (bubble && !bubble.isDestroyed()) bubble.destroy();
     bubble = null;
     presentationActive = false;

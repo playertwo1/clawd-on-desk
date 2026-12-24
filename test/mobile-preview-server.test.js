@@ -53,7 +53,13 @@ function connectClient(port, token) {
       const existing = messages.find((m) => m.type === type);
       if (existing) return Promise.resolve(existing);
       return new Promise((resolve, reject) => {
-        const waiter = { type, resolve: (msg) => { clearTimeout(timer); resolve(msg); } };
+        const waiter = {
+          type,
+          resolve: (msg) => {
+            clearTimeout(timer);
+            resolve(msg);
+          },
+        };
         const timer = setTimeout(() => {
           waiters.splice(waiters.indexOf(waiter), 1);
           reject(new Error(`Timeout waiting for ${type}`));
@@ -61,60 +67,58 @@ function connectClient(port, token) {
         waiters.push(waiter);
       });
     },
-    close() { ws.close(); },
+    close() {
+      ws.close();
+    },
   };
 }
 
 function waitForOpen(ws, timeoutMs = 3000) {
   return new Promise((resolve, reject) => {
-    if (ws.readyState === WebSocket.OPEN) { resolve(); return; }
+    if (ws.readyState === WebSocket.OPEN) {
+      resolve();
+      return;
+    }
     const timer = setTimeout(() => reject(new Error("Timeout waiting for open")), timeoutMs);
-    ws.once("open", () => { clearTimeout(timer); resolve(); });
-  });
-}
-
-function waitForPort(getPortFn, timeoutMs = 5000) {
-  return new Promise((resolve, reject) => {
-    const start = Date.now();
-    const check = () => {
-      const p = getPortFn();
-      if (typeof p === "number" && p > 0) { resolve(p); return; }
-      if (Date.now() - start > timeoutMs) { reject(new Error("Timeout waiting for port")); return; }
-      setTimeout(check, 50);
-    };
-    check();
+    ws.once("open", () => {
+      clearTimeout(timer);
+      resolve();
+    });
   });
 }
 
 function httpGet(port, pathStr) {
   return new Promise((resolve, reject) => {
-    http.get({ hostname: "127.0.0.1", port, path: pathStr }, (res) => {
-      let body = "";
-      res.setEncoding("utf8");
-      res.on("data", (chunk) => { body += chunk; });
-      res.on("end", () => resolve({ status: res.statusCode, body, headers: res.headers }));
-    }).on("error", reject);
+    http
+      .get({ hostname: "127.0.0.1", port, path: pathStr }, (res) => {
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => {
+          body += chunk;
+        });
+        res.on("end", () => resolve({ status: res.statusCode, body, headers: res.headers }));
+      })
+      .on("error", reject);
   });
 }
 
 function httpGetBuffer(port, pathStr) {
   return new Promise((resolve, reject) => {
-    http.get({ hostname: "127.0.0.1", port, path: pathStr }, (res) => {
-      const chunks = [];
-      res.on("data", (chunk) => { chunks.push(chunk); });
-      res.on("end", () => resolve({
-        status: res.statusCode,
-        body: Buffer.concat(chunks),
-        headers: res.headers,
-      }));
-    }).on("error", reject);
-  });
-}
-
-function waitForClose(ws, timeoutMs = 3000) {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(null), timeoutMs);
-    ws.on("close", (code) => { clearTimeout(timer); resolve(code); });
+    http
+      .get({ hostname: "127.0.0.1", port, path: pathStr }, (res) => {
+        const chunks = [];
+        res.on("data", (chunk) => {
+          chunks.push(chunk);
+        });
+        res.on("end", () =>
+          resolve({
+            status: res.statusCode,
+            body: Buffer.concat(chunks),
+            headers: res.headers,
+          })
+        );
+      })
+      .on("error", reject);
   });
 }
 
@@ -143,7 +147,9 @@ describe("Mobile Preview Server port fallback", () => {
       assert.strictEqual(JSON.parse(res.body).port, port);
     } finally {
       await server.cleanup();
-      try { fs.rmSync(tmpTokenDir, { recursive: true }); } catch {}
+      try {
+        fs.rmSync(tmpTokenDir, { recursive: true });
+      } catch {}
     }
   });
 
@@ -170,7 +176,9 @@ describe("Mobile Preview Server port fallback", () => {
         });
       }
 
-      close() { this.listening = false; }
+      close() {
+        this.listening = false;
+      }
     }
     class SyntheticWebSocketServer extends EventEmitter {
       close() {}
@@ -189,7 +197,9 @@ describe("Mobile Preview Server port fallback", () => {
       assert.deepStrictEqual(attempts, [23334, 23335]);
     } finally {
       server.cleanup();
-      try { fs.rmSync(tmpTokenDir, { recursive: true }); } catch {}
+      try {
+        fs.rmSync(tmpTokenDir, { recursive: true });
+      } catch {}
     }
   });
 
@@ -219,7 +229,9 @@ describe("Mobile Preview Server port fallback", () => {
       assert.deepStrictEqual(JSON.parse(fs.readFileSync(tokenPath, "utf8")), originalState);
     } finally {
       server.cleanup();
-      try { fs.rmSync(tmpTokenDir, { recursive: true }); } catch {}
+      try {
+        fs.rmSync(tmpTokenDir, { recursive: true });
+      } catch {}
     }
   });
 
@@ -241,7 +253,9 @@ describe("Mobile Preview Server port fallback", () => {
     } finally {
       server.cleanup();
       await new Promise((resolve) => setTimeout(resolve, 100));
-      try { fs.rmSync(tmpTokenDir, { recursive: true }); } catch {}
+      try {
+        fs.rmSync(tmpTokenDir, { recursive: true });
+      } catch {}
     }
 
     const cancelDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-start-cancel-"));
@@ -257,7 +271,9 @@ describe("Mobile Preview Server port fallback", () => {
       assert.equal(cancellable.getPort(), null);
     } finally {
       cancellable.cleanup();
-      try { fs.rmSync(cancelDir, { recursive: true }); } catch {}
+      try {
+        fs.rmSync(cancelDir, { recursive: true });
+      } catch {}
     }
   });
 
@@ -270,7 +286,9 @@ describe("Mobile Preview Server port fallback", () => {
       }
 
       listen() {}
-      close() { this.listening = false; }
+      close() {
+        this.listening = false;
+      }
     }
     const server = initMobilePreviewServer({
       sessions: new Map(),
@@ -289,7 +307,9 @@ describe("Mobile Preview Server port fallback", () => {
       await assert.rejects(replacement, (err) => err && err.code === "ECANCELED");
     } finally {
       server.cleanup();
-      try { fs.rmSync(tmpTokenDir, { recursive: true }); } catch {}
+      try {
+        fs.rmSync(tmpTokenDir, { recursive: true });
+      } catch {}
     }
   });
 
@@ -300,7 +320,9 @@ describe("Mobile Preview Server port fallback", () => {
       getPendingPermissions: () => [],
       tokenPath: path.join(tmpTokenDir, "mobile-token.json"),
       WebSocketServer: class ThrowingWebSocketServer {
-        constructor() { throw new Error("synthetic ws attach failure"); }
+        constructor() {
+          throw new Error("synthetic ws attach failure");
+        }
       },
     });
     try {
@@ -309,7 +331,9 @@ describe("Mobile Preview Server port fallback", () => {
     } finally {
       server.cleanup();
       await new Promise((resolve) => setTimeout(resolve, 100));
-      try { fs.rmSync(tmpTokenDir, { recursive: true }); } catch {}
+      try {
+        fs.rmSync(tmpTokenDir, { recursive: true });
+      } catch {}
     }
   });
 
@@ -341,7 +365,9 @@ describe("Mobile Preview Server port fallback", () => {
     } finally {
       server.cleanup();
       await new Promise((resolve) => setTimeout(resolve, 100));
-      try { fs.rmSync(tmpTokenDir, { recursive: true }); } catch {}
+      try {
+        fs.rmSync(tmpTokenDir, { recursive: true });
+      } catch {}
     }
   });
 });
@@ -382,7 +408,9 @@ describe("Mobile Preview Server", () => {
     server.cleanup();
     sessions.clear();
     pendingPermissions = [];
-    try { fs.rmSync(tmpTokenDir, { recursive: true }); } catch {}
+    try {
+      fs.rmSync(tmpTokenDir, { recursive: true });
+    } catch {}
   });
 
   it("protocol version is v1", () => {
@@ -427,7 +455,10 @@ describe("Mobile Preview Server", () => {
     const info = server.getConnectionInfo();
     assert.strictEqual(info.status, "ok");
     assert.ok(typeof info.pairUrl === "string" && info.pairUrl.startsWith("http://"));
-    assert.strictEqual(info.pairQrSvg, require("../src/mobile-pair-qr").buildPairQrSvg(info.pairUrl));
+    assert.strictEqual(
+      info.pairQrSvg,
+      require("../src/mobile-pair-qr").buildPairQrSvg(info.pairUrl)
+    );
     assert.ok(info.pairQrSvg.startsWith("<svg"));
 
     const res = await httpGet(port, "/api/connection-info");
@@ -445,8 +476,13 @@ describe("Mobile Preview Server", () => {
   it("serves the PWA fully localized with no leftover placeholders (#1299 D)", async () => {
     const res = await httpGet(port, "/mobile/");
     assert.strictEqual(res.status, 200);
-    for (const token of ["__CLAWD_LANG__", "__CLAWD_STRINGS_JSON__", "__CLAWD_APP_VERSION__", "__CLAWD_T_"]) {
-      assert.ok(!res.body.includes(token), `${token} must be replaced before serving`);
+    for (const placeholder of [
+      "__CLAWD_LANG__",
+      "__CLAWD_STRINGS_JSON__",
+      "__CLAWD_APP_VERSION__",
+      "__CLAWD_T_",
+    ]) {
+      assert.ok(!res.body.includes(placeholder), `${placeholder} must be replaced before serving`);
     }
     assert.ok(res.body.includes('<html lang="en">')); // main describe has no getLang → en
     assert.ok(res.body.includes("window.__CLAWD_I18N__ = {"));
@@ -455,12 +491,16 @@ describe("Mobile Preview Server", () => {
   });
 
   it("serves the PWA in the injected desktop language", async () => {
-    const tmpTokenDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-i18n-"));
-    fs.writeFileSync(path.join(tmpTokenDir, "mobile-token.json"), JSON.stringify({ token: "a".repeat(32) }), { mode: 0o600 });
+    const localizedTokenDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-i18n-"));
+    fs.writeFileSync(
+      path.join(localizedTokenDir, "mobile-token.json"),
+      JSON.stringify({ token: "a".repeat(32) }),
+      { mode: 0o600 }
+    );
     const localized = initMobilePreviewServer({
       sessions: new Map(),
       getPendingPermissions: () => [],
-      tokenPath: path.join(tmpTokenDir, "mobile-token.json"),
+      tokenPath: path.join(localizedTokenDir, "mobile-token.json"),
       getLang: () => "ko",
     });
     try {
@@ -473,7 +513,49 @@ describe("Mobile Preview Server", () => {
     } finally {
       localized.cleanup();
       await new Promise((resolve) => setTimeout(resolve, 100));
-      try { fs.rmSync(tmpTokenDir, { recursive: true }); } catch {}
+      try {
+        fs.rmSync(localizedTokenDir, { recursive: true });
+      } catch {}
+    }
+  });
+
+  it("localizes <title> and #bottom-nav aria-label for all seven supported languages", async () => {
+    const { SUPPORTED_LANGS } = require("../src/i18n");
+    const { resolveStrings } = require("../src/network/mobile-pwa-i18n");
+    const allLangsTokenDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-i18n-all-"));
+    fs.writeFileSync(
+      path.join(allLangsTokenDir, "mobile-token.json"),
+      JSON.stringify({ token: "b".repeat(32) }),
+      { mode: 0o600 }
+    );
+    let activeLang = "en";
+    const localized = initMobilePreviewServer({
+      sessions: new Map(),
+      getPendingPermissions: () => [],
+      tokenPath: path.join(allLangsTokenDir, "mobile-token.json"),
+      getLang: () => activeLang,
+    });
+    try {
+      const localizedPort = await localized.start();
+      for (const lang of SUPPORTED_LANGS) {
+        activeLang = lang;
+        const strings = resolveStrings(lang);
+        const res = await httpGet(localizedPort, "/mobile/");
+        assert.strictEqual(res.status, 200, lang);
+        assert.ok(res.body.includes(`<title>${strings.pageTitle}</title>`), `${lang} <title>`);
+        assert.ok(
+          res.body.includes(
+            `<nav id="bottom-nav" role="tablist" aria-label="${strings.navPrimary}">`
+          ),
+          `${lang} #bottom-nav aria-label`
+        );
+      }
+    } finally {
+      localized.cleanup();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      try {
+        fs.rmSync(allLangsTokenDir, { recursive: true });
+      } catch {}
     }
   });
 
@@ -638,13 +720,16 @@ describe("Mobile permission observation protocol", () => {
           feature: Object.freeze({ supported: true, enabled }),
           records: Object.freeze(records.slice()),
         };
-        for (const listener of listeners) listener({
-          type: "replace",
-          feature: state.feature,
-          records: state.records,
-        });
+        for (const listener of listeners)
+          listener({
+            type: "replace",
+            feature: state.feature,
+            records: state.records,
+          });
       },
-      emit(event) { for (const listener of listeners) listener(event); },
+      emit(event) {
+        for (const listener of listeners) listener(event);
+      },
       listenerCount: () => listeners.size,
     };
   }
@@ -698,18 +783,30 @@ describe("Mobile permission observation protocol", () => {
       { requestId: dismissed.requestId, reason: dismissed.reason, decided: dismissed.decided },
       { requestId: "2".repeat(32), reason: "resolved", decided: true }
     );
-    assert.ok(auditLogs.some((line) => /type=permission_snapshot source=connect clients=1/.test(line)));
-    assert.ok(auditLogs.some((line) => new RegExp(`type=permission_request requestId=${"2".repeat(32)} clients=1`).test(line)));
-    assert.ok(auditLogs.some((line) => /type=permission_dismissed .*reason=resolved decided=true clients=1/.test(line)));
+    assert.ok(
+      auditLogs.some((line) => /type=permission_snapshot source=connect clients=1/.test(line))
+    );
+    assert.ok(
+      auditLogs.some((line) =>
+        new RegExp(`type=permission_request requestId=${"2".repeat(32)} clients=1`).test(line)
+      )
+    );
+    assert.ok(
+      auditLogs.some((line) =>
+        /type=permission_dismissed .*reason=resolved decided=true clients=1/.test(line)
+      )
+    );
     const auditText = auditLogs.join("\n");
     assert.doesNotMatch(auditText, /Run tests|folder|summary|project|toolInput|cwd/);
 
     // A client-shaped decision message is intentionally inert.
-    client.ws.send(JSON.stringify({
-      type: "permission_response",
-      requestId: record.requestId,
-      decision: "allow",
-    }));
+    client.ws.send(
+      JSON.stringify({
+        type: "permission_response",
+        requestId: record.requestId,
+        decision: "allow",
+      })
+    );
     await new Promise((resolve) => setTimeout(resolve, 25));
     assert.strictEqual(observation.snapshot().records.length, 1);
 
@@ -771,13 +868,16 @@ describe("Mobile permission observation protocol", () => {
   it("cleans observation and token timers after every candidate port fails", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-observation-start-fail-"));
     const tokenPath = path.join(dir, "token.json");
-    fs.writeFileSync(tokenPath, JSON.stringify({
-      token: "a".repeat(32),
-      previous: null,
-      graceUntil: null,
-      rotatedAt: Date.now() - (24 * 60 * 60 * 1000) + 40,
-      rotationPending: false,
-    }));
+    fs.writeFileSync(
+      tokenPath,
+      JSON.stringify({
+        token: "a".repeat(32),
+        previous: null,
+        graceUntil: null,
+        rotatedAt: Date.now() - 24 * 60 * 60 * 1000 + 40,
+        rotationPending: false,
+      })
+    );
     const observation = createObservation();
     const persisted = [];
     let listenCalls = 0;
@@ -790,16 +890,23 @@ describe("Mobile permission observation protocol", () => {
           this.emit("error", error);
         });
       }
-      close(callback) { if (callback) callback(); }
+      close(callback) {
+        if (callback) callback();
+      }
     }
     class FakeWebSocketServer extends EventEmitter {
-      close(callback) { if (callback) callback(); }
+      close(callback) {
+        if (callback) callback();
+      }
     }
     const server = initMobilePreviewServer({
       sessions: new Map([["stale", { state: "idle", updatedAt: Date.now() }]]),
       permissionObservation: observation,
       tokenPath,
-      writeTokenState(_path, state) { persisted.push(state); return true; },
+      writeTokenState(_path, state) {
+        persisted.push(state);
+        return true;
+      },
       listenPorts: [23334, 23335, 23336, 23337, 23338],
       createHttpServer: () => new FailingHttpServer(),
       createWebSocketServer: () => new FakeWebSocketServer(),

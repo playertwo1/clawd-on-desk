@@ -15,6 +15,7 @@ const {
   computePreviewContentRatio,
   computePreviewContentOffsetPct,
 } = require("../src/theme-metadata");
+const { i18n, SUPPORTED_LANGS } = require("../src/i18n");
 
 const tempDirs = [];
 
@@ -78,9 +79,14 @@ describe("theme metadata preview helpers", () => {
     );
     fs.writeFileSync(path.join(assetsSvgDir, "central-preview.svg"), "<svg/>", "utf8");
 
-    const url = buildPreviewUrl(validThemeJson({ preview: "../central-preview.svg" }), themeDir, true, {
-      assetsSvgDir,
-    });
+    const url = buildPreviewUrl(
+      validThemeJson({ preview: "../central-preview.svg" }),
+      themeDir,
+      true,
+      {
+        assetsSvgDir,
+      }
+    );
 
     assert.ok(url && url.includes("central-preview.svg"));
     assert.ok(!url.includes(".."));
@@ -88,7 +94,10 @@ describe("theme metadata preview helpers", () => {
 
   it("falls back from preview to states.idle[0] for theme-local assets", () => {
     const { userThemesDir } = makeTempRoot();
-    const raw = validThemeJson({ preview: null, states: { ...validThemeJson().states, idle: ["fallback.svg"] } });
+    const raw = validThemeJson({
+      preview: null,
+      states: { ...validThemeJson().states, idle: ["fallback.svg"] },
+    });
     const themeDir = writeTheme(userThemesDir, "user", raw, { "fallback.svg": "<svg/>" });
 
     const url = buildPreviewUrl(raw, themeDir, false);
@@ -111,14 +120,22 @@ describe("theme metadata preview helpers", () => {
     const layout = { contentBox: { x: 32, y: 96, width: 128, height: 128 } };
     const viewBox = { x: -128, y: -128, width: 512, height: 512 };
     const fileViewBox = { x: 0, y: 0, width: 256, height: 256 };
-    const placedIdle = validThemeJson({ viewBox, layout, fileViewBoxes: { "idle.svg": fileViewBox } });
+    const placedIdle = validThemeJson({
+      viewBox,
+      layout,
+      fileViewBoxes: { "idle.svg": fileViewBox },
+    });
     const placedPreview = validThemeJson({
       viewBox,
       layout,
       preview: "../still.svg",
       fileViewBoxes: { "still.svg": fileViewBox },
     });
-    const placedOther = validThemeJson({ viewBox, layout, fileViewBoxes: { "working.svg": fileViewBox } });
+    const placedOther = validThemeJson({
+      viewBox,
+      layout,
+      fileViewBoxes: { "working.svg": fileViewBox },
+    });
 
     for (const raw of [placedIdle, placedPreview]) {
       assert.strictEqual(computePreviewContentRatio(raw), 0.5);
@@ -175,7 +192,11 @@ describe("theme metadata variants", () => {
 
     const variants = buildVariantMetadata(raw, themeDir, false);
 
-    assert.deepStrictEqual(variants[0].name, { en: "Standard", zh: "标准", "zh-TW": "標準" });
+    const expectedDefaultName = Object.fromEntries(
+      SUPPORTED_LANGS.map((lang) => [lang, i18n[lang].themeVariantDefault])
+    );
+    assert.deepStrictEqual(variants[0].name, expectedDefaultName);
+    assert.deepStrictEqual(Object.keys(variants[0].name), SUPPORTED_LANGS);
     assert.ok(variants.find((v) => v.id === "cozy").previewFileUrl.includes("cozy.svg"));
     assert.deepStrictEqual(variants.find((v) => v.id === "cozy").name, { en: "Cozy", zh: "舒适" });
     assert.deepStrictEqual(variants.find((v) => v.id === "cozy").description, { en: "Softer" });
@@ -232,7 +253,10 @@ describe("theme metadata variants", () => {
 
     const variants = buildVariantMetadata(raw, themeDir, false);
 
-    assert.deepStrictEqual(variants.map((v) => v.id), ["default"]);
+    assert.deepStrictEqual(
+      variants.map((v) => v.id),
+      ["default"]
+    );
     assert.strictEqual(variants[0].name, "Default Variant");
   });
 });
@@ -287,7 +311,8 @@ describe("theme metadata facade helpers", () => {
       "standard"
     );
     assert.strictEqual(
-      buildThemeMetadata("forced-object", forcedObjectRaw, false, userDir).capabilities.powerProfile,
+      buildThemeMetadata("forced-object", forcedObjectRaw, false, userDir).capabilities
+        .powerProfile,
       "scripted"
     );
   });
@@ -295,7 +320,11 @@ describe("theme metadata facade helpers", () => {
   it("scans built-in and user metadata while skipping scaffold, malformed, and duplicate user themes", () => {
     const { builtinThemesDir, userThemesDir } = makeTempRoot();
     writeTheme(builtinThemesDir, "clawd", validThemeJson({ name: "Builtin Clawd" }));
-    writeTheme(builtinThemesDir, "template", validThemeJson({ name: "Template", _scaffoldOnly: true }));
+    writeTheme(
+      builtinThemesDir,
+      "template",
+      validThemeJson({ name: "Template", _scaffoldOnly: true })
+    );
     writeTheme(userThemesDir, "clawd", validThemeJson({ name: "User Clawd" }));
     writeTheme(userThemesDir, "user-cat", validThemeJson({ name: "User Cat" }));
     const malformedDir = path.join(userThemesDir, "broken");
@@ -304,7 +333,10 @@ describe("theme metadata facade helpers", () => {
 
     const themes = listThemesWithMetadata({ builtinThemesDir, userThemesDir });
 
-    assert.deepStrictEqual(themes.map((theme) => theme.id), ["clawd", "user-cat"]);
+    assert.deepStrictEqual(
+      themes.map((theme) => theme.id),
+      ["clawd", "user-cat"]
+    );
     assert.strictEqual(themes.find((theme) => theme.id === "clawd").name, "Builtin Clawd");
   });
 });
