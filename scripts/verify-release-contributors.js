@@ -11,6 +11,7 @@ const IDENTITY_OVERRIDES = new Map(Object.entries({
   "rullerzhou@gmail.com": null,
   "228746293+rullerzhou-afk@users.noreply.github.com": null,
   "cursoragent@cursor.com": null,
+  "315546542+google-labs-stitch[bot]@users.noreply.github.com": null,
   "noreply@anthropic.com": null,
   "cheesevickey@gmail.com": "CheeseAgent",
   "wang4433@purdue.edu": "wang4433",

@@ -82,6 +82,15 @@ Download and smoke-test the draft release assets before publishing the draft.
 If the draft is wrong, fix the issue before publishing; do not publish a known
 bad draft release.
 
+### v1.9.0 Draft Smoke Checklist
+
+Record platform, architecture, package hash and result for each check. Use NOT_RUN when the real host, account or published update is unavailable.
+
+- [ ] On each Windows target, verify the packaged app shows `1.9.0` metadata and About shows `v1.9.0`. Check updater metadata and verify installer SHA-256 against the release assets.
+- [ ] Upgrade from fork v1.8.0 on an existing profile and check that preferences, the pet and the HUD survive.
+- [ ] Open Settings at 200% text scale and check the Notifications push channels, confirmation modals and keyboard navigation.
+- [ ] Pair the Mobile PWA and check the loading, offline and empty states.
+
 ### v1.8.0 Draft Smoke Checklist
 
 Record platform, architecture, package hash and result for each check. Use NOT_RUN when the real host, account or published update is unavailable.
