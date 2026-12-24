@@ -329,9 +329,11 @@
     const hero = document.createElement("div");
     hero.className = "about-hero";
 
-    const crabWrap = document.createElement("div");
+    const crabWrap = document.createElement("button");
+    crabWrap.type = "button";
     crabWrap.className = "about-crab-wrap";
     crabWrap.title = "Clawd";
+    crabWrap.setAttribute("aria-label", t("aboutCrabLabel"));
 
     const title = document.createElement("h2");
     title.className = "about-title";
@@ -434,22 +436,25 @@
       vv.className = "about-info-value";
       vv.textContent = "v" + (safe.version || "?");
       vvWrap.appendChild(vv);
+      let updateHintBtn = null;
       if (safe.pendingUpdateVersion) {
-        const hint = document.createElement("span");
+        const hint = document.createElement("button");
+        hint.type = "button";
         hint.className = "about-update-hint";
-        hint.textContent =
-          "· " +
-          t("aboutUpdateAvailableHint").replace(
-            "{version}",
-            formatVersionForMessage(safe.pendingUpdateVersion)
-          );
-        hint.style.cursor = "pointer";
+        const hintText = t("aboutUpdateAvailableHint").replace(
+          "{version}",
+          formatVersionForMessage(safe.pendingUpdateVersion)
+        );
+        hint.textContent = "· " + hintText;
+        hint.setAttribute("aria-label", `${hintText} — ${t("aboutCheckForUpdates")}`);
         hint.addEventListener("click", () => {
           void runUpdateCheck();
         });
+        updateHintBtn = hint;
         vvWrap.appendChild(hint);
       }
       const updateBtn = document.createElement("button");
+      updateBtn.type = "button";
       updateBtn.className = "about-check-update-btn";
       const updateStatusHost = document.createElement("div");
       updateStatusHost.className = "about-update-status-host";
@@ -459,11 +464,16 @@
         runtime.about.updateCheckSnapshot = normalized;
         const busy = normalized.state === "checking" || normalized.state === "downloading";
         updateBtn.disabled = busy;
+        updateBtn.setAttribute("aria-busy", busy ? "true" : "false");
         updateBtn.classList.toggle("checking", normalized.state === "checking");
         updateBtn.textContent =
           normalized.state === "checking"
             ? t("aboutCheckingForUpdates")
             : t("aboutCheckForUpdates");
+        if (updateHintBtn) {
+          updateHintBtn.disabled = busy;
+          updateHintBtn.setAttribute("aria-busy", busy ? "true" : "false");
+        }
         helpers.disposeMountedDisposable(state.mountedControls.aboutUpdateErrorDisclosure);
         state.mountedControls.aboutUpdateErrorDisclosure = null;
         updateStatusHost.innerHTML = "";

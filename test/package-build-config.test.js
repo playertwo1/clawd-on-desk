@@ -49,7 +49,10 @@ describe("package build config", () => {
       ]);
       assert.deepStrictEqual(workflow.on.push.branches, ["main"]);
       assert.deepStrictEqual(workflow.permissions, { contents: "read" });
-      assert.strictEqual(workflow.concurrency["cancel-in-progress"], true);
+      assert.strictEqual(
+        workflow.concurrency["cancel-in-progress"],
+        "${{ github.event_name == 'pull_request' }}"
+      );
       assert.match(workflow.concurrency.group, /github\.ref/);
 
       const job = workflow.jobs.test;
@@ -61,11 +64,12 @@ describe("package build config", () => {
         "macos-latest",
         "windows-latest",
       ]);
-      const setupNode = job.steps.find((step) => step.uses === "actions/setup-node@v4");
-      assert.deepStrictEqual(setupNode.with, { "node-version-file": ".nvmrc" });
+      const setupDeps = job.steps.find((step) => step.uses === "./.github/actions/setup-node-deps");
+      assert.ok(setupDeps, "test job should use ./.github/actions/setup-node-deps");
+      assert.deepStrictEqual(setupDeps.with, { "node-version-file": ".nvmrc" });
       assert.deepStrictEqual(
         job.steps.filter((step) => step.run).map((step) => step.run),
-        ["npm ci", "npm test", "xvfb-run -a npm test"]
+        ["npm test", "xvfb-run -a npm test"]
       );
       const nonLinuxTest = job.steps.find((step) => step.run === "npm test");
       assert.ok(nonLinuxTest, "non-Linux full-suite step should exist");
@@ -222,8 +226,20 @@ describe("package build config", () => {
         path.join(ROOT, ".github", "workflows", "telegram-retirement-package-audit.yml"),
         "utf8"
       );
-      assert.strictEqual((release.match(/      - run: npm ci/g) || []).length, 3);
-      assert.strictEqual((packageAudit.match(/      - run: npm ci/g) || []).length, 2);
+      const compositeAction = fs.readFileSync(
+        path.join(ROOT, ".github", "actions", "setup-node-deps", "action.yml"),
+        "utf8"
+      );
+      assert.strictEqual(
+        (release.match(/      - uses: \.\/\.github\/actions\/setup-node-deps/g) || []).length,
+        3
+      );
+      assert.strictEqual(
+        (packageAudit.match(/      - uses: \.\/\.github\/actions\/setup-node-deps/g) || []).length,
+        2
+      );
+      assert.match(compositeAction, /run: npm ci/);
+      assert.doesNotMatch(compositeAction, /run: npm install(?:\s|$)/m);
       assert.doesNotMatch(release, /      - run: npm install(?:\s|$)/m);
       assert.doesNotMatch(packageAudit, /      - run: npm install(?:\s|$)/m);
     });
@@ -941,6 +957,42 @@ describe("package build config", () => {
       const releaseStep = steps[releaseIndex];
       assert.strictEqual(releaseStep.with?.files, "artifacts/*");
       assert.strictEqual(releaseStep.with?.draft, true);
+    });
+
+    it("enforces PR-scoped concurrency and explicit timeouts across PR workflows", () => {
+      for (const file of [
+        "test.yml",
+        "telegram-retirement-package-audit.yml",
+        "cursor-hook-compatibility.yml",
+        "repository-asset-audit.yml",
+      ]) {
+        const workflow = loadWorkflow(file);
+        assert.ok(workflow.concurrency, `${file} should declare top-level concurrency`);
+        assert.match(
+          workflow.concurrency.group,
+          /github\.event\.pull_request\.number \|\| github\.ref/,
+          `${file} concurrency group should scope by PR number or ref`
+        );
+        assert.strictEqual(
+          workflow.concurrency["cancel-in-progress"],
+          "${{ github.event_name == 'pull_request' }}",
+          `${file} should cancel in-progress runs only on pull_request`
+        );
+      }
+
+      const assetAudit = loadWorkflow("repository-asset-audit.yml");
+      assert.ok(
+        Number.isInteger(assetAudit.jobs.audit["timeout-minutes"]) &&
+          assetAudit.jobs.audit["timeout-minutes"] > 0,
+        "repository-asset-audit.yml jobs.audit should declare timeout-minutes"
+      );
+
+      const packageAudit = loadWorkflow("telegram-retirement-package-audit.yml");
+      assert.ok(
+        Number.isInteger(packageAudit.jobs.unit["timeout-minutes"]) &&
+          packageAudit.jobs.unit["timeout-minutes"] > 0,
+        "telegram-retirement-package-audit.yml jobs.unit should declare timeout-minutes"
+      );
     });
   });
 });

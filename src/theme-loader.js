@@ -15,24 +15,9 @@ const {
 } = require("./theme-metadata");
 const { inspectDarkAppearance: _inspectDarkAppearance } = require("./theme-appearance");
 const {
-  REQUIRED_STATES,
-  FULL_SLEEP_REQUIRED_STATES,
-  MINI_REQUIRED_STATES,
-  MINI_OPTIONAL_PEEK_STATES,
-  VISUAL_FALLBACK_STATES,
   validateTheme,
   mergeDefaults,
   isPlainObject: _isPlainObject,
-  hasNonEmptyArray: _hasNonEmptyArray,
-  getStateBindingEntry: _getStateBindingEntry,
-  getStateFiles: _getStateFiles,
-  hasStateFiles: _hasStateFiles,
-  hasStateBinding: _hasStateBinding,
-  normalizeStateBindings: _normalizeStateBindings,
-  hasReactionBindings: _hasReactionBindings,
-  supportsIdleTracking: _supportsIdleTracking,
-  deriveIdleMode: _deriveIdleMode,
-  deriveSleepMode: _deriveSleepMode,
   buildCapabilities: _buildCapabilities,
   deriveAccessoryCapability: _deriveAccessoryCapability,
   deriveMouthAccessoryCapability: _deriveMouthAccessoryCapability,
@@ -51,7 +36,6 @@ const {
 
 // ── State ──
 
-let runtimeOwner = null;
 let builtinThemesDir = null; // set by init()
 let assetsSvgDir = null; // assets/svg/ for built-in theme
 let assetsSoundsDir = null; // assets/sounds/ for built-in theme
@@ -93,18 +77,6 @@ function _createThemeContext(theme) {
     assetsSvgDir,
     assetsSoundsDir,
   });
-}
-
-function bindActiveThemeRuntime(owner) {
-  runtimeOwner = owner || null;
-}
-
-function _getActiveThemeContext() {
-  if (!runtimeOwner) return null;
-  if (typeof runtimeOwner.getActiveThemeContext === "function") {
-    return runtimeOwner.getActiveThemeContext();
-  }
-  throw new Error("theme-loader active facade requires runtimeOwner.getActiveThemeContext()");
 }
 
 /**
@@ -490,84 +462,9 @@ function _readThemeJsonOnce(themeId) {
   return { raw: null, isBuiltin: false, themeDir: null, lastError };
 }
 
-/**
- * Compatibility shim for legacy callers. Active theme ownership lives in
- * theme-runtime; this module only delegates when a runtime has been bound.
- * @returns {object|null} current active theme config
- */
-function getActiveTheme() {
-  return runtimeOwner && typeof runtimeOwner.getActiveTheme === "function"
-    ? runtimeOwner.getActiveTheme()
-    : null;
-}
-
-/**
- * Resolve a display hint filename to current theme's file.
- * @param {string} hookFilename - original filename from hook/server
- * @returns {string|null} theme-local filename, or null if not mapped
- */
-function resolveHint(hookFilename) {
-  const activeTheme = getActiveTheme();
-  if (!activeTheme || !activeTheme.displayHintMap) return null;
-  return activeTheme.displayHintMap[hookFilename] || null;
-}
-
-/**
- * Get the absolute directory path for assets of the active theme.
- * Built-in: assets/svg/. External: theme-cache for SVGs, theme dir for non-SVGs.
- * @returns {string} absolute directory path
- */
-/**
- * Get asset path for a specific file.
- * For external themes: SVGs come from cache, non-SVGs from source theme dir.
- * @param {string} filename
- * @returns {string} absolute file path
- */
-function getAssetPath(filename) {
-  const context = _getActiveThemeContext();
-  return context ? context.resolveAssetPath(filename) : null;
-}
-
 function _resolveAssetPath(theme, filename) {
   if (!theme) return null;
   return _createThemeContext(theme).resolveAssetPath(filename);
-}
-
-/**
- * Get asset path prefix for renderer (used in <object data="..."> and <img src="...">).
- * Built-in: relative path. External: file:// URL.
- * @returns {string} path prefix
- */
-function getRendererAssetsPath() {
-  const context = _getActiveThemeContext();
-  return context ? context.getRendererAssetsPath() : "../assets/svg";
-}
-
-/**
- * Get the base file:// URL for non-SVG assets of external themes.
- * For <img> loading of GIF/APNG/WebP files that live in the source theme dir.
- * @returns {string|null} file:// URL or null for built-in
- */
-function getRendererSourceAssetsPath() {
-  const context = _getActiveThemeContext();
-  return context ? context.getRendererSourceAssetsPath() : null;
-}
-
-/**
- * Build config object to inject into renderer process (via additionalArguments or IPC).
- * Contains only the subset renderer.js needs.
- */
-function getRendererConfig() {
-  const context = _getActiveThemeContext();
-  return context ? context.getRendererConfig() : null;
-}
-
-/**
- * Build config object to inject into hit-renderer process.
- */
-function getHitRendererConfig() {
-  const context = _getActiveThemeContext();
-  return context ? context.getHitRendererConfig() : null;
 }
 
 /**
@@ -684,21 +581,6 @@ function _validateRequiredAssets(theme) {
 }
 
 /**
- * Resolve a logical sound name to an absolute file:// URL.
- * Built-in themes: assets/sounds/. External themes: {themeDir}/sounds/.
- * @param {string} soundName - logical name (e.g. "complete")
- * @returns {string|null} file:// URL, or null if sound not defined
- */
-function getSoundUrl(soundName) {
-  const context = _getActiveThemeContext();
-  return context ? context.getSoundUrl(soundName) : null;
-}
-
-function getPreviewSoundUrl() {
-  return getSoundUrl("confirm") || getSoundUrl("complete") || null;
-}
-
-/**
  * Read metadata for a single theme WITHOUT activating it.
  * Returns null for missing/malformed themes.
  */
@@ -721,46 +603,17 @@ function listThemesWithMetadata() {
 
 module.exports = {
   init,
-  bindActiveThemeRuntime,
   discoverThemes,
   loadTheme,
   validateThemeShape,
-  getActiveTheme,
   getThemeMetadata,
   listThemesWithMetadata,
-  resolveHint,
-  getAssetPath,
-  getRendererAssetsPath,
-  getRendererSourceAssetsPath,
-  getRendererConfig,
-  getHitRendererConfig,
   ensureUserThemesDir,
   removeThemeCacheDir,
-  getSoundUrl,
-  getPreviewSoundUrl,
   getSoundOverridesDir,
   createThemeContext: _createThemeContext,
   _resolveAssetPath,
   _externalAssetsSourceDir,
   _validateRequiredAssets,
   isScannableThemeDirName,
-  // Schema constants + helpers are re-exported for backward compatibility with
-  // scripts/validate-theme.js and tests. New direct callers should require
-  // "./theme-schema".
-  REQUIRED_STATES,
-  FULL_SLEEP_REQUIRED_STATES,
-  MINI_REQUIRED_STATES,
-  MINI_OPTIONAL_PEEK_STATES,
-  VISUAL_FALLBACK_STATES,
-  isPlainObject: _isPlainObject,
-  hasNonEmptyArray: _hasNonEmptyArray,
-  getStateBindingEntry: _getStateBindingEntry,
-  getStateFiles: _getStateFiles,
-  hasStateFiles: _hasStateFiles,
-  hasStateBinding: _hasStateBinding,
-  normalizeStateBindings: _normalizeStateBindings,
-  hasReactionBindings: _hasReactionBindings,
-  supportsIdleTracking: _supportsIdleTracking,
-  deriveIdleMode: _deriveIdleMode,
-  deriveSleepMode: _deriveSleepMode,
 };

@@ -89,9 +89,10 @@ bad draft release.
 
 Every tagged release publishes `SHA256SUMS.txt` (standard GNU `sha256sum`
 format with bare filenames covering all Windows, macOS, and Linux release
-assets) alongside GitHub build provenance attestations. Updater YAML files
-(`latest.yml`, `latest-mac.yml`, `latest-linux.yml`) continue to serve base64
-SHA-512 metadata for `electron-updater`.
+assets) alongside native SLSA Build Level 2 provenance attestations generated
+via `actions/attest-build-provenance`. Updater YAML files (`latest.yml`,
+`latest-mac.yml`, `latest-linux.yml`) continue to serve base64 SHA-512 metadata
+for `electron-updater`.
 
 1. **Verify SHA-256 checksums** after downloading the release assets and
    `SHA256SUMS.txt` into the same directory:

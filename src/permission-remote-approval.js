@@ -2,16 +2,18 @@
 
 const { INTERACTION_INTENT, isValidInteraction } = require("./permission-automation-policy");
 
-function dispatchRemoteApprovalClient(deps, permEntry, { name, client }, payload, state) {
-  const {
-    ctx,
-    permLog,
-    compactRemoteApprovalText,
-    isRemoteApprovalDecision,
-    handleRemoteApprovalDecision,
-  } = deps;
+function dispatchRemoteApprovalClient(
+  state,
+  permEntry,
+  { name, client },
+  payload,
+  dispatchState,
+  handleRemoteApprovalDecision
+) {
+  const { ctx, permLog } = state;
+  const { compactRemoteApprovalText, isRemoteApprovalDecision } = state.remote;
   const controller = typeof AbortController === "function" ? new AbortController() : null;
-  if (controller) state.controllers.push(controller);
+  if (controller) dispatchState.controllers.push(controller);
   let request;
   try {
     if (
@@ -22,7 +24,7 @@ function dispatchRemoteApprovalClient(deps, permEntry, { name, client }, payload
       if (typeof client.requestElicitation !== "function") return;
       request = client.requestElicitation(payload, {
         ...(controller ? { signal: controller.signal } : {}),
-        onDelivered: state.onRemoteCardDelivered,
+        onDelivered: dispatchState.onRemoteCardDelivered,
       });
     } else {
       const clientPayload = {
@@ -33,17 +35,17 @@ function dispatchRemoteApprovalClient(deps, permEntry, { name, client }, payload
       };
       request = client.requestApproval(clientPayload, {
         ...(controller ? { signal: controller.signal } : {}),
-        onDelivered: state.onRemoteCardDelivered,
+        onDelivered: dispatchState.onRemoteCardDelivered,
       });
     }
-    state.remoteRequests.push({
+    dispatchState.remoteRequests.push({
       name,
       client,
       controller,
       signal: controller ? controller.signal : null,
     });
-    permEntry.remoteApprovalRequests = state.remoteRequests;
-    state.started = true;
+    permEntry.remoteApprovalRequests = dispatchState.remoteRequests;
+    dispatchState.started = true;
   } catch (err) {
     permLog(
       `${name} remote approval failed: ${compactRemoteApprovalText(err && err.message ? err.message : err, 200)}`
@@ -57,8 +59,8 @@ function dispatchRemoteApprovalClient(deps, permEntry, { name, client }, payload
           permLog(
             `${name} remote approval ignored decision=${compactRemoteApprovalText(decision, 40)}`
           );
-        state.settledWithoutDecision += 1;
-        state.maybeFallBackRemoteOnlyEntry();
+        dispatchState.settledWithoutDecision += 1;
+        dispatchState.maybeFallBackRemoteOnlyEntry();
         return;
       }
       // A decision can pass the shape check above yet still be unusable
@@ -66,20 +68,20 @@ function dispatchRemoteApprovalClient(deps, permEntry, { name, client }, payload
       // just as settled-without-a-decision as an invalid payload.
       if (
         handleRemoteApprovalDecision(permEntry, decision, name, client, () => {
-          state.settledWithoutDecision += 1;
-          state.maybeFallBackRemoteOnlyEntry();
+          dispatchState.settledWithoutDecision += 1;
+          dispatchState.maybeFallBackRemoteOnlyEntry();
         }) === false
       ) {
-        state.settledWithoutDecision += 1;
-        state.maybeFallBackRemoteOnlyEntry();
+        dispatchState.settledWithoutDecision += 1;
+        dispatchState.maybeFallBackRemoteOnlyEntry();
       }
     })
     .catch((err) => {
       permLog(
         `${name} remote approval failed: ${compactRemoteApprovalText(err && err.message ? err.message : err, 200)}`
       );
-      state.settledWithoutDecision += 1;
-      state.maybeFallBackRemoteOnlyEntry();
+      dispatchState.settledWithoutDecision += 1;
+      dispatchState.maybeFallBackRemoteOnlyEntry();
     })
     .finally(() => {
       if (!controller || !Array.isArray(permEntry.remoteApprovalAbortControllers)) return;
@@ -88,19 +90,16 @@ function dispatchRemoteApprovalClient(deps, permEntry, { name, client }, payload
     });
 }
 
-function runMaybeStartRemoteApproval(deps, permEntry, handleRemoteApprovalDecision) {
+function runMaybeStartRemoteApproval(state, permEntry, handleRemoteApprovalDecision) {
+  const { ctx, pendingPermissions, permLog, resolutionOptions } = state;
   const {
-    ctx,
-    pendingPermissions,
     isRemoteApprovalActionable,
     getRemoteApprovalClients,
     buildRemoteElicitationPayload,
     buildRemoteApprovalPayload,
     announceSlackPermission,
-    permLog,
-    resolvePermissionEntry,
-    resolutionOptions,
-  } = deps;
+  } = state.remote;
+  const { resolvePermissionEntry } = state.decisionResolver;
 
   if (!isRemoteApprovalActionable(permEntry)) return false;
   if (pendingPermissions.indexOf(permEntry) === -1) return false;
@@ -123,7 +122,7 @@ function runMaybeStartRemoteApproval(deps, permEntry, handleRemoteApprovalDecisi
   // is "no-decision" (drop the socket → the agent re-prompts in its own UI),
   // NOT an explicit deny: nobody actually said no — answering deny here would
   // decide on the user's behalf over a transient Telegram/Feishu failure.
-  const state = {
+  const dispatchState = {
     controllers: [],
     remoteRequests: [],
     started: false,
@@ -141,7 +140,7 @@ function runMaybeStartRemoteApproval(deps, permEntry, handleRemoteApprovalDecisi
     },
     maybeFallBackRemoteOnlyEntry() {
       if (!permEntry.remoteOnly) return;
-      if (state.settledWithoutDecision < state.remoteRequests.length) return;
+      if (dispatchState.settledWithoutDecision < dispatchState.remoteRequests.length) return;
       if (pendingPermissions.indexOf(permEntry) === -1) return;
       permLog(
         `remote-only approval: all remote requests settled without a decision, falling back (tool=${permEntry.toolName} session=${permEntry.sessionId})`
@@ -155,21 +154,27 @@ function runMaybeStartRemoteApproval(deps, permEntry, handleRemoteApprovalDecisi
     },
   };
 
-  const clientDeps = { ...deps, handleRemoteApprovalDecision };
   for (const clientEntry of clients) {
-    dispatchRemoteApprovalClient(clientDeps, permEntry, clientEntry, payload, state);
+    dispatchRemoteApprovalClient(
+      state,
+      permEntry,
+      clientEntry,
+      payload,
+      dispatchState,
+      handleRemoteApprovalDecision
+    );
   }
-  if (!state.started) return false;
-  permEntry.remoteApprovalRequests = state.remoteRequests;
-  if (state.controllers.length) {
-    permEntry.remoteApprovalAbortControllers = state.controllers;
-    permEntry.remoteApprovalAbortController = state.controllers[0];
+  if (!dispatchState.started) return false;
+  permEntry.remoteApprovalRequests = dispatchState.remoteRequests;
+  if (dispatchState.controllers.length) {
+    permEntry.remoteApprovalAbortControllers = dispatchState.controllers;
+    permEntry.remoteApprovalAbortController = dispatchState.controllers[0];
   }
-  return state.started;
+  return dispatchState.started;
 }
 
 function handleRemoteSessionTrustDecision(
-  deps,
+  state,
   permEntry,
   decision,
   sourceName,
@@ -177,7 +182,8 @@ function handleRemoteSessionTrustDecision(
   discardUnusedSessionTrustHandle,
   onSessionTrustSettledWithoutDecision
 ) {
-  const { ctx, pendingPermissions, permLog, compactRemoteApprovalText } = deps;
+  const { ctx, pendingPermissions, permLog } = state;
+  const { compactRemoteApprovalText } = state.remote;
   let reportedUnresolved = false;
   const reportUnresolved = () => {
     if (reportedUnresolved || pendingPermissions.indexOf(permEntry) === -1) return;
@@ -210,15 +216,10 @@ function handleRemoteSessionTrustDecision(
   return true;
 }
 
-function handleRemoteTerminalDecision(deps, permEntry, source, sourceName) {
-  const {
-    ctx,
-    setRemoteResolutionOutcome,
-    resolvePermissionEntry,
-    resolutionOptions,
-    buildPermissionFocusEntry,
-    dismissPermissionForTerminal,
-  } = deps;
+function handleRemoteTerminalDecision(state, permEntry, source, sourceName) {
+  const { ctx, resolutionOptions, buildPermissionFocusEntry, dismissPermissionForTerminal } = state;
+  const { setRemoteResolutionOutcome } = state.remote;
+  const { resolvePermissionEntry } = state.decisionResolver;
   setRemoteResolutionOutcome(
     permEntry,
     {
@@ -277,15 +278,11 @@ function handleRemoteTerminalDecision(deps, permEntry, source, sourceName) {
   return true;
 }
 
-function handleRemoteElicitationDecision(deps, permEntry, decision, source, sourceName) {
-  const {
-    validateAndRemapIndexedElicitationAnswers,
-    permLog,
-    buildElicitationUpdatedInput,
-    setRemoteResolutionOutcome,
-    resolvePermissionEntry,
-    resolutionOptions,
-  } = deps;
+function handleRemoteElicitationDecision(state, permEntry, decision, source, sourceName) {
+  const { permLog, resolutionOptions } = state;
+  const { validateAndRemapIndexedElicitationAnswers, buildElicitationUpdatedInput } = state.wire;
+  const { setRemoteResolutionOutcome } = state.remote;
+  const { resolvePermissionEntry } = state.decisionResolver;
   const wireInput = permEntry.elicitationWireInput || permEntry.toolInput;
   const validatedAnswers = validateAndRemapIndexedElicitationAnswers(wireInput, decision.answers);
   if (!validatedAnswers.ok) {
@@ -311,15 +308,11 @@ function handleRemoteElicitationDecision(deps, permEntry, decision, source, sour
   return true;
 }
 
-function handleRemoteSuggestionDecision(deps, permEntry, decision, source, sourceName) {
-  const {
-    applyRemotePermissionSuggestion,
-    permLog,
-    compactRemoteApprovalText,
-    setRemoteResolutionOutcome,
-    resolvePermissionEntry,
-    resolutionOptions,
-  } = deps;
+function handleRemoteSuggestionDecision(state, permEntry, decision, source, sourceName) {
+  const { permLog, resolutionOptions } = state;
+  const { applyRemotePermissionSuggestion, compactRemoteApprovalText, setRemoteResolutionOutcome } =
+    state.remote;
+  const { resolvePermissionEntry } = state.decisionResolver;
   const label = applyRemotePermissionSuggestion(permEntry, decision);
   if (!label) {
     permLog(
@@ -346,23 +339,21 @@ function handleRemoteSuggestionDecision(deps, permEntry, decision, source, sourc
 // remote-only entry can still fall back instead of hanging until the hook's
 // timeout. Every consumed/already-resolved path returns true.
 function runHandleRemoteApprovalDecision(
-  deps,
+  state,
   permEntry,
   decision,
   sourceName,
   sourceClient,
   onSessionTrustSettledWithoutDecision
 ) {
+  const { ctx, pendingPermissions, resolutionOptions } = state;
   const {
-    ctx,
-    pendingPermissions,
     remoteDecisionSource,
     normalizeRemoteApprovalDecision,
     setRemoteResolutionOutcome,
-    resolvePermissionEntry,
-    resolutionOptions,
     remoteApprovalDecisionLabel,
-  } = deps;
+  } = state.remote;
+  const { resolvePermissionEntry } = state.decisionResolver;
 
   const isSessionTrustDecision = !!(
     decision &&
@@ -390,7 +381,7 @@ function runHandleRemoteApprovalDecision(
   const source = remoteDecisionSource(sourceName);
   if (isSessionTrustDecision && typeof ctx.requestRemoteSessionTrust === "function") {
     return handleRemoteSessionTrustDecision(
-      deps,
+      state,
       permEntry,
       decision,
       sourceName,
@@ -408,7 +399,7 @@ function runHandleRemoteApprovalDecision(
         : normalizedLegacy.action;
   }
   if (decision === "terminal") {
-    return handleRemoteTerminalDecision(deps, permEntry, source, sourceName);
+    return handleRemoteTerminalDecision(state, permEntry, source, sourceName);
   }
   if (
     isValidInteraction(permEntry.interaction) &&
@@ -418,10 +409,10 @@ function runHandleRemoteApprovalDecision(
     typeof decision === "object" &&
     decision.type === "elicitation-submit"
   ) {
-    return handleRemoteElicitationDecision(deps, permEntry, decision, source, sourceName);
+    return handleRemoteElicitationDecision(state, permEntry, decision, source, sourceName);
   }
   if (typeof decision === "string" && decision.startsWith("suggestion:")) {
-    return handleRemoteSuggestionDecision(deps, permEntry, decision, source, sourceName);
+    return handleRemoteSuggestionDecision(state, permEntry, decision, source, sourceName);
   }
   setRemoteResolutionOutcome(
     permEntry,
@@ -436,7 +427,7 @@ function runHandleRemoteApprovalDecision(
   return true;
 }
 
-function createRemoteApprovalCoordinator(deps) {
+function createRemoteApprovalCoordinator(state) {
   function handleRemoteApprovalDecision(
     permEntry,
     decision,
@@ -445,7 +436,7 @@ function createRemoteApprovalCoordinator(deps) {
     onSessionTrustSettledWithoutDecision
   ) {
     return runHandleRemoteApprovalDecision(
-      deps,
+      state,
       permEntry,
       decision,
       sourceName,
@@ -454,7 +445,7 @@ function createRemoteApprovalCoordinator(deps) {
     );
   }
   function maybeStartRemoteApproval(permEntry) {
-    return runMaybeStartRemoteApproval(deps, permEntry, handleRemoteApprovalDecision);
+    return runMaybeStartRemoteApproval(state, permEntry, handleRemoteApprovalDecision);
   }
   return {
     maybeStartRemoteApproval,

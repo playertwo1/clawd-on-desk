@@ -488,11 +488,15 @@ h1 {
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
   padding-left: 34px;
-  opacity: 0.55;
+  background: var(--surface-stale);
+  border-style: dashed;
+  border-color: var(--border-stale);
 }
 
 .card-quick-tombstone .quick-digit-badge {
-  background: var(--subtle);
+  background: var(--surface-alt);
+  color: var(--text);
+  border: 1px solid var(--border-stale);
 }
 
 .session-id-badge {
@@ -745,7 +749,7 @@ h1 {
   margin-top: 10px;
   background: var(--surface-alt);
   color: var(--text);
-  border-color: var(--border);
+  border-color: var(--control-border);
 }
 
 .session-history-toggle:hover:not(:disabled) {
@@ -945,7 +949,7 @@ h1 {
   min-height: var(--a11y-target-min, 24px);
   height: auto;
   padding: 2px 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 6px;
   background: var(--surface-alt);
   color: var(--text);
@@ -969,13 +973,13 @@ h1 {
 .open-folder-button {
   background: var(--surface-alt);
   color: var(--text);
-  border-color: var(--border);
+  border-color: var(--control-border);
 }
 
 .mark-read-button {
   background: var(--surface-alt);
   color: var(--text);
-  border-color: var(--border);
+  border-color: var(--control-border);
 }
 
 .mark-read-button:hover:not(:disabled) {
