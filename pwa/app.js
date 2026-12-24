@@ -1651,8 +1651,9 @@
           "</span></span>";
       }
       if (s.updatedAt) {
+        if (s.basename) bodyHtml += '<span class="meta-sep">&middot;</span>';
         bodyHtml +=
-          '<span class="meta-sep">&middot;</span><span class="meta-item meta-time" data-ts="' +
+          '<span class="meta-item meta-time" data-ts="' +
           s.updatedAt +
           '">' +
           formatAgo(s.updatedAt) +
@@ -1822,8 +1823,9 @@
           "</span></span>";
       }
       if (s.updatedAt) {
+        if (s.basename) html += '<span class="meta-sep">&middot;</span>';
         html +=
-          '<span class="meta-sep">&middot;</span><span class="meta-item meta-time" data-ts="' +
+          '<span class="meta-item meta-time" data-ts="' +
           s.updatedAt +
           '">' +
           formatAgo(s.updatedAt) +
