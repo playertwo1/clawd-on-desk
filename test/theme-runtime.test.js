@@ -47,23 +47,25 @@ function makeFixture() {
     fs.mkdirSync(themeDir, { recursive: true });
     fs.writeFileSync(
       path.join(themeDir, "theme.json"),
-      JSON.stringify(validThemeJson({
-        name: id,
-        variants: id === "clawd"
-          ? {
-              default: { name: "Default" },
-              cozy: {
-                name: "Cozy",
-                timings: { idleMouseMoveThreshold: 42 },
-              },
-            }
-          : undefined,
-      })),
+      JSON.stringify(
+        validThemeJson({
+          name: id,
+          variants:
+            id === "clawd"
+              ? {
+                  default: { name: "Default" },
+                  cozy: {
+                    name: "Cozy",
+                    timings: { idleMouseMoveThreshold: 42 },
+                  },
+                }
+              : undefined,
+        })
+      ),
       "utf8"
     );
   }
   themeLoader.init(appDir, userData);
-  themeLoader.bindActiveThemeRuntime(null);
   return { tmp, appDir, userData };
 }
 
@@ -123,11 +125,10 @@ function createRuntime(options = {}) {
     getFadeSequencer: () => sequencer,
     getPetWindowBounds: () => options.petWindowBounds || { x: 10, y: 20, width: 100, height: 100 },
     applyPetWindowBounds: (bounds) => calls.push(["applyBounds", bounds]),
-    computeFinalDragBounds: (...args) => (
+    computeFinalDragBounds: (...args) =>
       typeof options.computeFinalDragBounds === "function"
         ? options.computeFinalDragBounds(...args)
-        : null
-    ),
+        : null,
     clampToScreenVisual: (x, y) => ({ x, y }),
     flushRuntimeStateToPrefs: () => calls.push("flushPrefs"),
     syncHitStateAfterLoad: () => calls.push("syncHitState"),
@@ -146,7 +147,6 @@ function createRuntime(options = {}) {
 
 afterEach(() => {
   mock.restoreAll();
-  themeLoader.bindActiveThemeRuntime(null);
   while (tempDirs.length) {
     fs.rmSync(tempDirs.pop(), { recursive: true, force: true });
   }
@@ -159,6 +159,9 @@ describe("theme-runtime active ownership", () => {
 
     assert.doesNotMatch(loaderSource, /\blet\s+activeTheme\b/);
     assert.doesNotMatch(loaderSource, /\blet\s+activeThemeContext\b/);
+    assert.doesNotMatch(loaderSource, /\blet\s+runtimeOwner\b/);
+    assert.strictEqual(themeLoader.bindActiveThemeRuntime, undefined);
+    assert.strictEqual(themeLoader.getActiveTheme, undefined);
     assert.doesNotMatch(mainSource, /\blet\s+activeTheme\b/);
     assert.ok(!mainSource.includes("_deferredActivateTheme"));
     assert.ok(!mainSource.includes("_deferredGetThemeInfo"));
@@ -166,10 +169,9 @@ describe("theme-runtime active ownership", () => {
     assert.ok(!mainSource.includes("function activateTheme("));
   });
 
-  it("keeps theme-loader stateless while legacy active facades delegate to the runtime", () => {
+  it("keeps theme-loader stateless while theme-runtime owns the active theme", () => {
     makeFixture();
     const { runtime } = createRuntime();
-    themeLoader.bindActiveThemeRuntime(runtime);
 
     const clawd = runtime.loadInitialTheme("clawd");
     const loadedCalico = themeLoader.loadTheme("calico", { strict: true });
@@ -177,23 +179,9 @@ describe("theme-runtime active ownership", () => {
     assert.strictEqual(clawd._id, "clawd");
     assert.strictEqual(loadedCalico._id, "calico");
     assert.strictEqual(runtime.getActiveTheme()._id, "clawd");
-    assert.strictEqual(themeLoader.getActiveTheme()._id, "clawd");
-    assert.deepStrictEqual(themeLoader.getRendererConfig(), runtime.getRendererConfig());
 
     runtime.loadInitialTheme("calico");
-    assert.strictEqual(themeLoader.getActiveTheme()._id, "calico");
-  });
-
-  it("fails fast when legacy active config facades bind an owner without a theme context", () => {
-    makeFixture();
-    themeLoader.bindActiveThemeRuntime({
-      getActiveTheme: () => ({ _id: "clawd" }),
-    });
-
-    assert.throws(
-      () => themeLoader.getRendererConfig(),
-      /requires runtimeOwner\.getActiveThemeContext/
-    );
+    assert.strictEqual(runtime.getActiveTheme()._id, "calico");
   });
 
   it("loads the startup theme with requested variant, overrides and retry budget", () => {
@@ -217,7 +205,10 @@ describe("theme-runtime active ownership", () => {
     assert.strictEqual(theme._variantId, "cozy");
     assert.strictEqual(theme.timings.idleMouseMoveThreshold, 42);
     assert.deepStrictEqual(theme.states.idle, ["idle-custom.svg"]);
-    assert.strictEqual(theme._overrideSignature, JSON.stringify({ states: { idle: { file: "idle-custom.svg" } } }));
+    assert.strictEqual(
+      theme._overrideSignature,
+      JSON.stringify({ states: { idle: { file: "idle-custom.svg" } } })
+    );
     assert.strictEqual(runtime.getActiveTheme(), theme);
   });
 
@@ -457,7 +448,12 @@ describe("theme-runtime reload settled signal", () => {
   it("swallows a synchronous sequencer throw after the runtime has switched", () => {
     makeFixture();
     const { runtime } = createRuntime({
-      sequencer: { run() { throw new Error("sequencer exploded"); }, cleanup() {} },
+      sequencer: {
+        run() {
+          throw new Error("sequencer exploded");
+        },
+        cleanup() {},
+      },
     });
     runtime.loadInitialTheme("clawd");
     // Must report success (the active theme already changed) and complete the

@@ -2,7 +2,7 @@
 
 const { normalizeThemeOverrides } = require("./prefs");
 const { requireString } = require("./settings-validators");
-const { isPlainObject } = require("./theme-loader");
+const { isPlainObject } = require("./theme-schema");
 
 const ANIMATION_OVERRIDES_EXPORT_VERSION = 1;
 

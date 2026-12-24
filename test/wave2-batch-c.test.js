@@ -1,0 +1,198 @@
+"use strict";
+
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const ROOT = path.join(__dirname, "..");
+const { registerSessionIpc } = require("../src/session-ipc");
+
+describe("Wave 2 Batch C: Focus IPC structured results", () => {
+  function makeIpc(focusSession) {
+    const handlers = new Map();
+    const ipcMain = {
+      handle: (ch, fn) => handlers.set(ch, fn),
+      on: () => {},
+      removeHandler: (ch) => handlers.delete(ch),
+      removeListener: () => {},
+    };
+    const noop = () => {};
+    registerSessionIpc({
+      ipcMain,
+      getSessionSnapshot: () => ({ sessions: [] }),
+      getI18n: () => ({ lang: "en", translations: {} }),
+      focusSession,
+      hideSession: noop,
+      setSessionAlias: noop,
+      showDashboard: noop,
+      setSessionHudPinned: noop,
+      ackSessionCompletion: () => true,
+      openSessionFolder: async () => ({ status: "ok" }),
+      setSessionAutomationOverride: async () => ({ status: "applied" }),
+      clearSessionAutomationGrant: () => ({ status: "applied" }),
+      getDashboardWebContents: () => null,
+      getKimiQuotaStatus: () => null,
+      refreshKimiQuota: () => null,
+      getSessionHistory: () => [],
+      resumeSessionFromHistory: () => ({ status: "ok" }),
+    });
+    return {
+      invoke: (ch, ...args) => handlers.get(ch)({ sender: "test" }, ...args),
+    };
+  }
+
+  it("returns structured { ok: true/false, reason, error } from dashboard and HUD focus handlers", async () => {
+    const okIpc = makeIpc(async () => ({ ok: true, reason: "opened" }));
+    assert.deepStrictEqual(await okIpc.invoke("dashboard:focus-session", "s1"), {
+      ok: true,
+      reason: "opened",
+    });
+
+    const failIpc = makeIpc(async () => ({ ok: false, reason: "session-not-found" }));
+    assert.deepStrictEqual(await failIpc.invoke("session-hud:focus-session", "s2"), {
+      ok: false,
+      reason: "session-not-found",
+    });
+
+    const boolFalseIpc = makeIpc(() => false);
+    assert.deepStrictEqual(await boolFalseIpc.invoke("dashboard:focus-session", "s3"), {
+      ok: false,
+      reason: "focus-failed",
+    });
+
+    const throwIpc = makeIpc(async () => {
+      throw new Error("window closed");
+    });
+    assert.deepStrictEqual(await throwIpc.invoke("session-hud:focus-session", "s4"), {
+      ok: false,
+      reason: "focus-error",
+      error: "window closed",
+    });
+
+    assert.deepStrictEqual(await okIpc.invoke("dashboard:focus-session", ""), {
+      ok: false,
+      reason: "invalid-session-id",
+    });
+  });
+});
+
+describe("Wave 2 Batch C: Standalone Resume Session dialog (Item 6)", () => {
+  it("provides semantic dialog HTML, shared token CSS, and no inline data:text/html in main.js", () => {
+    const html = fs.readFileSync(path.join(ROOT, "src", "resume-session-dialog.html"), "utf8");
+    assert.match(html, /<title>Resume Session<\/title>/);
+    assert.match(html, /role="dialog"/);
+    assert.match(html, /aria-modal="true"/);
+    assert.match(html, /<h1[^>]*id="resumeTitle"/);
+    assert.match(html, /<label[^>]*for="sid"/);
+    assert.match(html, /href="a11y-base\.css"/);
+    assert.match(html, /href="focus-tokens\.css"/);
+    assert.match(html, /href="theme-tokens\.css"/);
+    assert.match(html, /href="resume-session-dialog\.css"/);
+
+    const mainSrc = fs.readFileSync(path.join(ROOT, "src", "main.js"), "utf8");
+    assert.doesNotMatch(mainSrc, /loadURL\(`data:text\/html/);
+    assert.match(mainSrc, /resume-session-dialog\.html/);
+    assert.match(mainSrc, /preload-resume-session\.js/);
+  });
+
+  it("localizes labels, submits form values, and dismisses on document-level Escape", async () => {
+    const src = fs.readFileSync(
+      path.join(ROOT, "src", "resume-session-dialog-renderer.js"),
+      "utf8"
+    );
+    const listeners = new Map();
+    const makeEl = (id) => ({
+      id,
+      textContent: "",
+      value: "",
+      placeholder: "",
+      focused: false,
+      focus() {
+        this.focused = true;
+      },
+      addEventListener(type, fn) {
+        listeners.set(`${id}:${type}`, fn);
+      },
+    });
+    const elements = {
+      resumeTitle: makeEl("resumeTitle"),
+      resumeLabel: makeEl("resumeLabel"),
+      sid: makeEl("sid"),
+      resumeForm: makeEl("resumeForm"),
+      cancelBtn: makeEl("cancelBtn"),
+      confirmBtn: makeEl("confirmBtn"),
+    };
+    const submitted = [];
+    let cancelCount = 0;
+    let appliedLang = null;
+
+    const document = {
+      title: "",
+      getElementById: (id) => elements[id] || null,
+      addEventListener: (type, fn) => listeners.set(`document:${type}`, fn),
+    };
+    const windowObj = {
+      ClawdDocumentLang: { setDocumentLang: (l) => (appliedLang = l) },
+      resumeSessionAPI: {
+        getConfig: async () => ({
+          lang: "ja",
+          title: "セッションを再開",
+          hint: "Session ID を入力してください",
+          confirmLabel: "OK",
+          cancelLabel: "キャンセル",
+        }),
+        submit: (val) => submitted.push(val),
+        cancel: () => {
+          cancelCount += 1;
+        },
+      },
+    };
+    vm.runInNewContext(src, { document, window: windowObj, Promise });
+    await new Promise((r) => setImmediate(r));
+
+    assert.strictEqual(appliedLang, "ja");
+    assert.strictEqual(document.title, "セッションを再開");
+    assert.strictEqual(elements.resumeTitle.textContent, "セッションを再開");
+    assert.strictEqual(elements.resumeLabel.textContent, "Session ID を入力してください");
+    assert.strictEqual(elements.sid.placeholder, "Session ID を入力してください");
+    assert.strictEqual(elements.cancelBtn.textContent, "キャンセル");
+    assert.strictEqual(elements.sid.focused, true);
+
+    elements.sid.value = "sess-123";
+    listeners.get("resumeForm:submit")({ preventDefault() {} });
+    assert.deepStrictEqual(submitted, ["sess-123"]);
+
+    listeners.get("document:keydown")({ key: "Escape", preventDefault() {} });
+    assert.strictEqual(cancelCount, 1);
+
+    listeners.get("cancelBtn:click")();
+    assert.strictEqual(cancelCount, 2);
+  });
+});
+
+describe("Wave 2 Batch C: Permission bubble ARIA semantics (Item 9)", () => {
+  it("sets aria-controls and synced aria-expanded on btnExpand and radiogroup/group roles on elicitation option lists", () => {
+    const html = fs.readFileSync(path.join(ROOT, "src", "bubble.html"), "utf8");
+    const expandButtonMatch = html.match(/<button\b[^>]*\bid="btnExpand"[^>]*>/);
+    assert.ok(expandButtonMatch, "missing #btnExpand button in bubble.html");
+    assert.match(expandButtonMatch[0], /\baria-controls="detailScroll"/);
+    assert.match(expandButtonMatch[0], /\baria-expanded="false"/);
+
+    const renderer = fs.readFileSync(path.join(ROOT, "src", "bubble-renderer.js"), "utf8");
+    assert.match(
+      renderer,
+      /optionList\.setAttribute\("role",\s*question\.multiSelect\s*\?\s*"group"\s*:\s*"radiogroup"\)/
+    );
+    assert.match(
+      renderer,
+      /optionList\.setAttribute\("aria-labelledby",\s*String\(text\.textContent\)\.trim\(\)\s*\?\s*text\.id\s*:\s*header\.id\)/
+    );
+    assert.match(renderer, /optionList\.setAttribute\("aria-describedby",\s*hint\.id\)/);
+    assert.match(
+      renderer,
+      /btnExpand\.setAttribute\("aria-expanded",\s*String\(currentExpanded\)\)/
+    );
+  });
+});

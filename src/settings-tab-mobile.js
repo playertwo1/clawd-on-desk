@@ -6,6 +6,7 @@
 
   let helpers = null;
   let state = null;
+  let ops = null;
   let infoContainer = null;
   let permissionPreviewRow = null;
   let changeListenerRegistered = false;
@@ -27,7 +28,6 @@
     if (!button || button.isConnected === false) return;
     if (helpers && typeof helpers.setButtonState === "function") {
       helpers.setButtonState(button, patch);
-      return;
     }
     if (Object.hasOwn(patch, "pending") || Object.hasOwn(patch, "disabled")) {
       const pending = patch.pending === true;
@@ -40,10 +40,12 @@
         button.setAttribute("aria-busy", pending ? "true" : "false");
       }
     }
-    if (Object.hasOwn(patch, "labelKey")) {
-      button.textContent = t(patch.labelKey);
-    } else if (Object.hasOwn(patch, "label")) {
-      button.textContent = patch.label == null ? "" : String(patch.label);
+    if (!helpers || typeof helpers.setButtonState !== "function") {
+      if (Object.hasOwn(patch, "labelKey")) {
+        button.textContent = t(patch.labelKey);
+      } else if (Object.hasOwn(patch, "label")) {
+        button.textContent = patch.label == null ? "" : String(patch.label);
+      }
     }
   }
 
@@ -55,7 +57,7 @@
     const retry = helpers.buildButton({
       labelKey: "mobileRetry",
       size: "compact",
-      className: "mobile-retry",
+      className: "mobile-retry mobile-retry-btn",
     });
     retry.addEventListener("click", onRetry);
     error.appendChild(retry);
@@ -147,10 +149,13 @@
       className: "mobile-copy",
     });
     let copyResetTimer = null;
-    const showCopyFeedback = (feedbackKey) => {
+    const showCopyFeedback = (feedbackKey, isError = false) => {
       clearTimeout(copyResetTimer);
       if (copy.isConnected === false) return;
       setButtonState(copy, { labelKey: feedbackKey });
+      if (isError && ops && typeof ops.showToast === "function") {
+        ops.showToast(t(feedbackKey), { error: true });
+      }
       copyResetTimer = setTimeout(() => {
         copyResetTimer = null;
         if (copy.isConnected === false) return;
@@ -160,20 +165,20 @@
     copy.addEventListener("click", () => {
       const textValue = String(value == null ? "" : value);
       if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
-        showCopyFeedback("mobileCopyFailed");
+        showCopyFeedback("mobileCopyFailed", true);
         return;
       }
       let writeResult;
       try {
         writeResult = navigator.clipboard.writeText(textValue);
       } catch (_) {
-        showCopyFeedback("mobileCopyFailed");
+        showCopyFeedback("mobileCopyFailed", true);
         return;
       }
       if (writeResult && typeof writeResult.then === "function") {
         writeResult.then(
           () => showCopyFeedback("mobileCopied"),
-          () => showCopyFeedback("mobileCopyFailed")
+          () => showCopyFeedback("mobileCopyFailed", true)
         );
       } else {
         showCopyFeedback("mobileCopied");
@@ -362,7 +367,7 @@
       container.appendChild(
         buildErrorState(message, () => {
           lastDevices = null;
-          renderDevices(container);
+          void renderDevices(container);
         })
       );
       return result;
@@ -514,9 +519,10 @@
         lastInfo = null;
         container.innerHTML = "";
         container.appendChild(
-          buildErrorState(t("mobileError") || "Unable to load connection info.", () =>
-            renderConnectionInfo(container, 0, false)
-          )
+          buildErrorState(t("mobileError") || "Unable to load connection info.", () => {
+            lastInfo = null;
+            renderConnectionInfo(container, 0, false);
+          })
         );
         return;
       }
@@ -683,6 +689,7 @@
   function init(core) {
     helpers = core.helpers;
     state = core.state;
+    ops = core.ops || null;
     // No standalone tab registration: mobile renders as a channel card body
     // inside the Permissions tab's LAN preview sub-page.
   }
