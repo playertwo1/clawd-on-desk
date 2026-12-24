@@ -7,6 +7,14 @@
 const fs = require("fs");
 const path = require("path");
 const { pathToFileURL } = require("url");
+const { i18n } = require("./i18n");
+
+const DEFAULT_VARIANT_NAMES = Object.fromEntries(
+  Object.entries(i18n).map(([lang, dict]) => [
+    lang,
+    (dict && dict.themeVariantStandard) || "Standard",
+  ])
+);
 const {
   isPlainObject,
   getStateFiles,
@@ -17,13 +25,19 @@ const {
 const { inspectDarkAppearance } = require("./theme-appearance");
 
 function fileUrl(absPath) {
-  try { return pathToFileURL(absPath).href; } catch { return null; }
+  try {
+    return pathToFileURL(absPath).href;
+  } catch {
+    return null;
+  }
 }
 
 function getPreviewFile(raw) {
-  return (typeof raw.preview === "string" && raw.preview)
-    || getStateFiles(raw.states && raw.states.idle)[0]
-    || null;
+  return (
+    (typeof raw.preview === "string" && raw.preview) ||
+    getStateFiles(raw.states && raw.states.idle)[0] ||
+    null
+  );
 }
 
 // basenameOnly, not path.basename: the loader keys fileViewBoxes that way, so a
@@ -50,9 +64,11 @@ function buildPreviewUrl(raw, themeDir, isBuiltin, options = {}) {
 function getVariantPreviewFileCandidate(variantSpec) {
   if (!variantSpec) return null;
   if (typeof variantSpec.preview === "string" && variantSpec.preview) return variantSpec.preview;
-  if (Array.isArray(variantSpec.idleAnimations)
-      && variantSpec.idleAnimations[0]
-      && typeof variantSpec.idleAnimations[0].file === "string") {
+  if (
+    Array.isArray(variantSpec.idleAnimations) &&
+    variantSpec.idleAnimations[0] &&
+    typeof variantSpec.idleAnimations[0].file === "string"
+  ) {
     return variantSpec.idleAnimations[0].file;
   }
   return null;
@@ -88,7 +104,7 @@ function buildVariantMetadata(raw, themeDir, isBuiltin, options = {}) {
   if (!hasExplicitDefault) {
     out.push({
       id: "default",
-      name: { en: "Standard", zh: "标准", "zh-TW": "標準" },
+      name: { ...DEFAULT_VARIANT_NAMES },
       description: null,
       previewFileUrl: buildPreviewUrl(raw, themeDir, isBuiltin, options),
       ...buildPreviewGeometry(raw, getPreviewFile(raw)),
@@ -98,20 +114,25 @@ function buildVariantMetadata(raw, themeDir, isBuiltin, options = {}) {
     if (!isPlainObject(spec)) continue;
     out.push({
       id,
-      name: (spec.name != null) ? spec.name : id,
-      description: (spec.description != null) ? spec.description : null,
+      name: spec.name != null ? spec.name : id,
+      description: spec.description != null ? spec.description : null,
       previewFileUrl: buildVariantPreviewUrl(raw, spec, themeDir, isBuiltin, options),
-      ...buildPreviewGeometry(raw, resolveVariantPreviewFile(raw, spec, themeDir, isBuiltin, options)),
+      ...buildPreviewGeometry(
+        raw,
+        resolveVariantPreviewFile(raw, spec, themeDir, isBuiltin, options)
+      ),
     });
   }
   return out;
 }
 
 function boxContains(outer, inner) {
-  return inner.x >= outer.x
-    && inner.y >= outer.y
-    && inner.x + inner.width <= outer.x + outer.width
-    && inner.y + inner.height <= outer.y + outer.height;
+  return (
+    inner.x >= outer.x &&
+    inner.y >= outer.y &&
+    inner.x + inner.width <= outer.x + outer.width &&
+    inner.y + inner.height <= outer.y + outer.height
+  );
 }
 
 // The thumbnail shows only the preview file's own canvas. A file placed through
@@ -204,13 +225,19 @@ function scanMetadata(dir, builtin, themes, seen, options = {}) {
       if (!isScannableThemeDirName(entry.name)) continue;
       const jsonPath = path.join(dir, entry.name, "theme.json");
       let raw;
-      try { raw = JSON.parse(fs.readFileSync(jsonPath, "utf8")); } catch { continue; }
+      try {
+        raw = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
+      } catch {
+        continue;
+      }
       if (builtin && raw && raw._scaffoldOnly === true) continue;
       const themeDir = path.join(dir, entry.name);
       themes.push(buildThemeMetadata(entry.name, raw, builtin, themeDir, options));
       seen.add(entry.name);
     }
-  } catch { /* dir missing */ }
+  } catch {
+    /* dir missing */
+  }
 }
 
 module.exports = {

@@ -6,16 +6,22 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const RENDERER = path.join(__dirname, "..", "src", "renderer.js");
+const { getRendererScriptPaths } = require("./helpers/renderer-scripts");
+
+const SRC_DIR = path.join(__dirname, "..", "src");
 const RENDERER_BASE_URL = "file:///clawd/src/index.html";
-const ACCESSORY_LAYOUT = path.join(__dirname, "..", "src", "pet-accessory-layout.js");
-const ACCESSORY_MIRROR = path.join(__dirname, "..", "src", "pet-accessory-mirror.js");
-const ACCESSORY_DESCRIPTOR = path.join(__dirname, "..", "src", "pet-accessory-descriptor.js");
-const PRELOAD = path.join(__dirname, "..", "src", "preload.js");
-const MAIN = path.join(__dirname, "..", "src", "main.js");
+const PRELOAD = path.join(SRC_DIR, "preload.js");
+const MAIN = path.join(SRC_DIR, "main.js");
 
 function readNormalized(filePath) {
   return fs.readFileSync(filePath, "utf8").replace(/\r\n/g, "\n");
+}
+
+function readRendererSources() {
+  return getRendererScriptPaths(SRC_DIR)
+    .filter((filePath) => path.basename(filePath).startsWith("renderer"))
+    .map((filePath) => readNormalized(filePath))
+    .join("\n");
 }
 
 // biome-ignore lint/correctness/noUnusedVariables: pre-existing
@@ -477,10 +483,10 @@ function createRendererHarness(options = {}) {
   };
   context.globalThis = context;
 
-  const source = `${readNormalized(ACCESSORY_LAYOUT)}
-${readNormalized(ACCESSORY_MIRROR)}
-${readNormalized(ACCESSORY_DESCRIPTOR)}
-${readNormalized(RENDERER)}
+  const loadedScripts = getRendererScriptPaths(SRC_DIR)
+    .map((filePath) => readNormalized(filePath))
+    .join("\n");
+  const source = `${loadedScripts}
 globalThis.__rendererTest = {
   initWithConfig,
   swapToFile,
@@ -508,11 +514,11 @@ globalThis.__rendererTest = {
   attachEyeTracking,
   isEyeTrackingReady,
   setLowPowerIdleMode,
-  setCurrentState(value) { currentState = value; },
+  setCurrentState(value) { rt.currentState = value; },
   setLayeredTrackingForTest(document) {
-    _trackingLayers = { test: { wrappers: [], maxOffset: 1, ease: 1, x: 0, y: 0 } };
-    _layeredTrackingObj = clawdEl;
-    _layeredTrackingDocument = document;
+    rt._trackingLayers = { test: { wrappers: [], maxOffset: 1, ease: 1, x: 0, y: 0 } };
+    rt._layeredTrackingObj = rt.clawdEl;
+    rt._layeredTrackingDocument = document;
   },
   getPetMediaElements,
   normalizePetTintPayload,
@@ -525,27 +531,27 @@ globalThis.__rendererTest = {
   hideAccessory,
   accessoryFollowTick,
   applyEyeMove,
-  setBodyTargetForTest(value) { bodyTarget = value; },
-  setUseLayeredTrackingForTest(value) { _useLayeredTracking = value; },
-  setPendingSystemWakeId(value) { pendingSystemWakeId = value; },
-  get pendingNext() { return pendingNext; },
-  get pendingSvgFile() { return pendingSvgFile; },
-  get activeSwapToken() { return activeSwapToken; },
-  get clawdEl() { return clawdEl; },
-  get currentDisplayedState() { return currentDisplayedState; },
-  get currentDisplayedSvg() { return currentDisplayedSvg; },
-  get currentDisplayedAssetUrl() { return currentDisplayedAssetUrl; },
-  get currentDragSvg() { return currentDragSvg; },
-  get currentDragDirection() { return currentDragDirection; },
-  get isDragReacting() { return isDragReacting; },
-  get isReacting() { return isReacting; },
-  get accessoryAssetLoadTimer() { return _accessorySlots.head.assetLoadTimer; },
-  get accessoryAssetSettled() { return _accessorySlots.head.assetSettled; },
-  get accessorySlots() { return _accessorySlots; },
-  get jugglingFrontCallbacks() { return [jugglingFront.timer, jugglingFront.raf]; },
-  get lastAccessoryGeneration() { return _lastAccessoryGeneration; },
-  get lowPowerSvgPaused() { return lowPowerSvgPaused; },
-  get eyeTarget() { return eyeTarget; },
+  setBodyTargetForTest(value) { rt.bodyTarget = value; },
+  setUseLayeredTrackingForTest(value) { rt._useLayeredTracking = value; },
+  setPendingSystemWakeId(value) { rt.pendingSystemWakeId = value; },
+  get pendingNext() { return rt.pendingNext; },
+  get pendingSvgFile() { return rt.pendingSvgFile; },
+  get activeSwapToken() { return rt.activeSwapToken; },
+  get clawdEl() { return rt.clawdEl; },
+  get currentDisplayedState() { return rt.currentDisplayedState; },
+  get currentDisplayedSvg() { return rt.currentDisplayedSvg; },
+  get currentDisplayedAssetUrl() { return rt.currentDisplayedAssetUrl; },
+  get currentDragSvg() { return rt.currentDragSvg; },
+  get currentDragDirection() { return rt.currentDragDirection; },
+  get isDragReacting() { return rt.isDragReacting; },
+  get isReacting() { return rt.isReacting; },
+  get accessoryAssetLoadTimer() { return accessories._accessorySlots.head.assetLoadTimer; },
+  get accessoryAssetSettled() { return accessories._accessorySlots.head.assetSettled; },
+  get accessorySlots() { return accessories._accessorySlots; },
+  get jugglingFrontCallbacks() { return [accessories.jugglingFront.timer, accessories.jugglingFront.raf]; },
+  get lastAccessoryGeneration() { return rt._lastAccessoryGeneration; },
+  get lowPowerSvgPaused() { return rt.lowPowerSvgPaused; },
+  get eyeTarget() { return rt.eyeTarget; },
 };`;
   vm.runInNewContext(source, context);
 
@@ -2833,7 +2839,7 @@ describe("hidden pet page", () => {
 
 describe("renderer low-power idle mode", () => {
   it("keeps collapsing and sleeping in the renderer pause policy and tick pause set", () => {
-    const rendererSource = readNormalized(RENDERER);
+    const rendererSource = readRendererSources();
     const tickSource = readNormalized(path.join(__dirname, "..", "src", "tick.js"));
     const expected = '["idle", "mini-idle", "dozing", "collapsing", "sleeping"]';
 
@@ -3102,7 +3108,7 @@ describe("renderer low-power idle mode", () => {
   });
 
   it("waits for an animation boundary before pausing the current SVG", () => {
-    const source = readNormalized(RENDERER);
+    const source = readRendererSources();
 
     assert.ok(source.includes("function getLowPowerAnimationBoundaryDelayMs(root)"));
     assert.ok(source.includes("root.getAnimations({ subtree: true })"));
@@ -3111,7 +3117,7 @@ describe("renderer low-power idle mode", () => {
   });
 
   it("keeps the disabled-mode eye-move path cheap", () => {
-    const source = fs.readFileSync(RENDERER, "utf8");
+    const source = readRendererSources();
 
     assert.ok(source.includes("if (!shouldPauseForLowPower() && !lowPowerSvgPaused) return;"));
     assert.ok(!source.includes("if (lowPowerIdleMode) noteLowPowerActivity();"));
@@ -3142,7 +3148,7 @@ describe("renderer low-power idle mode", () => {
   });
 
   it("suppresses passive tracking while low-power paused and cancels layered RAF", () => {
-    const source = readNormalized(RENDERER);
+    const source = readRendererSources();
 
     assert.ok(source.includes("function shouldSuppressPassiveTrackingForLowPower()"));
     assert.ok(source.includes("return lowPowerSvgPaused && shouldPauseForLowPower();"));
@@ -3171,7 +3177,7 @@ describe("renderer low-power idle mode", () => {
   });
 
   it("notifies main only when the low-power paused state changes", () => {
-    const source = readNormalized(RENDERER);
+    const source = readRendererSources();
     const preload = readNormalized(PRELOAD);
 
     assert.ok(source.includes("function setLowPowerSvgPaused(paused)"));
@@ -3185,7 +3191,7 @@ describe("renderer low-power idle mode", () => {
   });
 
   it("relays low-power pauses to trusted scripted SVG runtimes", () => {
-    const source = readNormalized(RENDERER);
+    const source = readRendererSources();
 
     assert.ok(source.includes("function setCurrentScriptedSvgLowPowerPaused(paused)"));
     assert.ok(source.includes("target.contentWindow.__clawdSetLowPowerPaused"));
@@ -3559,7 +3565,7 @@ describe("renderer object-channel selection", () => {
   });
 
   it("allows built-in trusted scripted SVG files to use <object>", () => {
-    const source = readNormalized(RENDERER);
+    const source = readRendererSources();
 
     assert.ok(source.includes("_trustedScriptedSvgFiles = new Set"));
     assert.ok(source.includes("_forceSvgObjectChannel"));
@@ -3568,7 +3574,7 @@ describe("renderer object-channel selection", () => {
   });
 
   it("uses state-specific static image overrides whenever the pause policy applies", () => {
-    const source = readNormalized(RENDERER);
+    const source = readRendererSources();
 
     assert.ok(source.includes("function resolveLowPowerStaticImageOverride(state, file)"));
     assert.ok(source.includes("if (!shouldPauseAnimationsForState(state)) return null;"));
@@ -3680,7 +3686,7 @@ describe("renderer object-channel selection", () => {
   });
 
   it("gates idle eye-tracking attachment on the follow-idle file", () => {
-    const source = readNormalized(RENDERER);
+    const source = readRendererSources();
 
     assert.ok(source.includes("function needsEyeTracking(state)"));
     assert.ok(source.includes("function tracksEyesForFile(state, file)"));
@@ -3691,7 +3697,7 @@ describe("renderer object-channel selection", () => {
   });
 
   it("does not hard-code click or drag reactions to the img channel", () => {
-    const source = readNormalized(RENDERER);
+    const source = readRendererSources();
 
     assert.ok(source.includes("swapToFile(svgFile, null, undefined, { visualRequest });"));
     assert.ok(source.includes("swapToFile(dragSvg, null, undefined, { visualRequest });"));
@@ -3700,7 +3706,7 @@ describe("renderer object-channel selection", () => {
   });
 
   it("uses a monotonic cache-bust counter for remaining img-channel SVG swaps", () => {
-    const source = readNormalized(RENDERER);
+    const source = readRendererSources();
 
     assert.ok(source.includes("let _imgCacheBustSeq = 0;"));
     assert.ok(source.includes("++_imgCacheBustSeq"));
@@ -3709,7 +3715,7 @@ describe("renderer object-channel selection", () => {
   });
 
   it("deduplicates displayed files by resolved asset URL, not filename alone", () => {
-    const source = readNormalized(RENDERER);
+    const source = readRendererSources();
 
     assert.ok(source.includes("let currentDisplayedAssetUrl = null;"));
     assert.ok(source.includes("let pendingAssetUrl = null;"));
@@ -3890,7 +3896,7 @@ describe("renderer pet tint", () => {
   });
 
   it("wires an initial resolved payload and a narrow preload event channel", () => {
-    const source = readNormalized(RENDERER);
+    const source = readRendererSources();
     const preload = readNormalized(PRELOAD);
     const main = readNormalized(MAIN);
 
@@ -6169,7 +6175,7 @@ describe("renderer pet accessory wardrobe", () => {
   it("keeps the structural stages full-size and uses independent transform properties", () => {
     const html = readNormalized(path.join(__dirname, "..", "src", "index.html"));
     const css = readNormalized(path.join(__dirname, "..", "src", "styles.css"));
-    const renderer = readNormalized(RENDERER);
+    const renderer = readRendererSources();
     const preload = readNormalized(PRELOAD);
 
     assert.ok(html.indexOf('id="pet-media-layer"') < html.indexOf('id="pet-accessory-layer"'));
@@ -6214,7 +6220,7 @@ describe("renderer pet accessory wardrobe", () => {
 
 describe("renderer Cloudling pointer bridge", () => {
   it("bridges only selected Cloudling pointer states through the exporter API", () => {
-    const source = fs.readFileSync(RENDERER, "utf8");
+    const source = readRendererSources();
     const preload = fs.readFileSync(PRELOAD, "utf8");
 
     assert.ok(
@@ -6628,7 +6634,7 @@ describe("renderer glyph flip compensation", () => {
   });
 
   it("notifies object-channel SVGs when mini-left glyph compensation changes", () => {
-    const source = fs.readFileSync(RENDERER, "utf8");
+    const source = readRendererSources();
 
     assert.ok(source.includes('typeof svgWindow.__clawdSetGlyphFlipCompensation === "function"'));
     assert.ok(source.includes("svgWindow.__clawdSetGlyphFlipCompensation(true);"));
@@ -6676,7 +6682,7 @@ describe("renderer viewport offset X (#690)", () => {
   });
 
   it("keeps the setViewportOffsetX handler source strictly composite-only", () => {
-    const source = readNormalized(RENDERER);
+    const source = readRendererSources();
     const match = source.match(/function setViewportOffsetX\(offsetX\) \{[\s\S]*?\n\}/);
     assert.ok(match, "setViewportOffsetX() must exist in the renderer");
     const body = match[0];

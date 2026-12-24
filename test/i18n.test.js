@@ -1108,7 +1108,7 @@ describe("document-lang helper and language picker lang support", () => {
     mixedControl.dispose();
   });
 
-  it("loads document-lang.js before renderer scripts in all nine localized HTML windows and sets lang on Resume Session modal", () => {
+  it("loads document-lang.js before renderer scripts in all nine localized HTML windows", () => {
     const windows = [
       ["settings.html", "settings-ui-core.js"],
       ["dashboard.html", "dashboard-renderer.js"],
@@ -1135,6 +1135,11 @@ describe("document-lang helper and language picker lang support", () => {
     const mainSource = fs.readFileSync(path.join(ROOT, "src", "main.js"), "utf8");
     assert.match(
       mainSource,
+      /resume-session-dialog\.html/,
+      "src/main.js Resume Session modal should load standalone resume-session-dialog.html"
+    );
+    assert.match(
+      mainSource,
       /lang:\s*normalizeHtmlLang\(lang\)/,
       "src/main.js Resume Session modal should pass lang via normalizeHtmlLang(lang)"
     );
@@ -1144,7 +1149,7 @@ describe("document-lang helper and language picker lang support", () => {
     );
     assert.match(
       resumeRenderer,
-      /syncDocumentLang\(state\.lang\)/,
+      /syncDocumentLang\(config\.lang\)/,
       "src/resume-session-dialog-renderer.js should sync document lang via ClawdDocumentLang"
     );
   });

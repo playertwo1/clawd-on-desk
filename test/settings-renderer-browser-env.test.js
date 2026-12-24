@@ -4581,7 +4581,14 @@ describe("settings renderer browser environment", () => {
       "pt-BR": ["SubagentStart (1 subagente)", "SubagentStart (2+ subagentes)"],
     };
 
+    const i18nCtx = { globalThis: null };
+    i18nCtx.globalThis = i18nCtx;
+    vm.createContext(i18nCtx);
+    vm.runInContext(fs.readFileSync(SETTINGS_I18N, "utf8"), i18nCtx);
+    const stringsByLocale = i18nCtx.ClawdSettingsI18n.STRINGS;
+
     for (const [lang, expected] of Object.entries(expectedByLocale)) {
+      const dict = stringsByLocale[lang] || stringsByLocale.en;
       for (const [index, minSessions] of [1, 2].entries()) {
         const card = createAnimOverrideCard({
           id: `tier:juggling:${minSessions}`,
@@ -4595,6 +4602,7 @@ describe("settings renderer browser environment", () => {
           runtime,
           modalRoot: new FakeElement("div"),
           readersOverrides: { getLang: () => lang },
+          helpersOverrides: { t: (key) => dict[key] || stringsByLocale.en[key] || key },
         });
         const parent = new FakeElement("main");
         core.tabs.animOverrides.render(parent, core);
@@ -4607,6 +4615,11 @@ describe("settings renderer browser environment", () => {
   });
 
   it("keeps working tiers labeled as sessions", () => {
+    const i18nCtx = { globalThis: null };
+    i18nCtx.globalThis = i18nCtx;
+    vm.createContext(i18nCtx);
+    vm.runInContext(fs.readFileSync(SETTINGS_I18N, "utf8"), i18nCtx);
+    const dict = i18nCtx.ClawdSettingsI18n.STRINGS.en;
     const card = createAnimOverrideCard({
       id: "tier:working:2",
       stateKey: "working",
@@ -4619,6 +4632,7 @@ describe("settings renderer browser environment", () => {
       runtime,
       modalRoot: new FakeElement("div"),
       readersOverrides: { getLang: () => "en" },
+      helpersOverrides: { t: (key) => dict[key] || key },
     });
     const parent = new FakeElement("main");
     core.tabs.animOverrides.render(parent, core);
@@ -11730,8 +11744,14 @@ describe("settings renderer browser environment", () => {
     core.helpers.attachDescriptionDisclosure(row.element);
     const toggle = row.element.querySelector(".row-desc-toggle");
     assert.ok(toggle);
+    assert.equal(toggle.classList.contains("a11y-target-hit"), true);
     assert.equal(toggle.getAttribute("title"), undefined, "native OS tooltip must not be used");
-    assert.equal(toggle.getAttribute("aria-describedby"), row.descriptionElement.id);
+    assert.equal(toggle.getAttribute("aria-label"), "Label — Details");
+    assert.equal(
+      toggle.getAttribute("aria-describedby"),
+      undefined,
+      "aria-describedby must only be attached when expanded"
+    );
     const svg = toggle.querySelector("svg");
     assert.ok(svg, "the disclosure renders a vector SVG icon");
     assert.equal(svg.getAttribute("viewBox"), "0 0 14 14");
@@ -11748,10 +11768,15 @@ describe("settings renderer browser environment", () => {
     toggle.dispatchEvent({ type: "click" });
     assert.equal(tooltip.classList.contains("visible"), false);
     assert.equal(row.descriptionElement.classList.contains("row-desc-collapsed"), false);
+    assert.equal(toggle.getAttribute("aria-describedby"), row.descriptionElement.id);
     // Once the text is inline there is nothing left to hint.
     toggle.dispatchEvent({ type: "mouseenter" });
     assert.equal(tooltip.classList.contains("visible"), false);
     assert.equal(document.body.children.includes(tooltip), true, "a single tooltip node is reused");
+    // Collapsing again detaches aria-describedby.
+    toggle.dispatchEvent({ type: "click" });
+    assert.equal(row.descriptionElement.classList.contains("row-desc-collapsed"), true);
+    assert.equal(toggle.getAttribute("aria-describedby"), undefined);
   });
 
   it("keeps three-action confirmation button labels unsplit on a single line", () => {
@@ -12809,14 +12834,11 @@ describe("settings renderer browser environment", () => {
       /\d+(?:\.\d+)?v[hw]\b/,
       "dashboard.html must not use viewport units"
     );
-    const resumeBare =
-      resumeCss.match(/\d+(?:\.\d+)?v[hw]\b(?!\s*\/\s*var\(--clawd-text-zoom)/g) || [];
-    assert.deepStrictEqual(
-      resumeBare,
-      [],
-      "resume-session-dialog.css has uncompensated viewport units"
+    assert.doesNotMatch(
+      resumeCss,
+      /\d+(?:\.\d+)?v[hw]\b/,
+      "resume-session-dialog.css must not use bare viewport units"
     );
-    assert.match(resumeCss, /height:\s*calc\(100vh \/ var\(--clawd-text-zoom(?:,\s*1)?\)\)/);
     assert.doesNotMatch(
       resumeHtml,
       /\d+(?:\.\d+)?v[hw]\b/,

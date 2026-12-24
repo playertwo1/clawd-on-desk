@@ -1,72 +1,88 @@
 "use strict";
 
-const bridge = window.resumeSessionDialog;
-const dialogTitle = document.getElementById("dialog-title");
-const sidLabel = document.getElementById("sid-label");
-const sidInput = document.getElementById("sid");
-const cancelButton = document.getElementById("cancel");
-const okButton = document.getElementById("ok");
+(() => {
+  const titleEl = document.getElementById("resumeTitle");
+  const labelEl = document.getElementById("resumeLabel");
+  const inputEl = document.getElementById("sid");
+  const formEl = document.getElementById("resumeForm");
+  const cancelBtn = document.getElementById("cancelBtn");
+  const confirmBtn = document.getElementById("confirmBtn");
 
-function syncDocumentLang(lang) {
-  const helper = globalThis.ClawdDocumentLang;
-  if (helper && typeof helper.syncDocumentLang === "function") {
-    return helper.syncDocumentLang(lang, document);
+  function syncDocumentLang(lang) {
+    const helper =
+      (typeof window !== "undefined" && window.ClawdDocumentLang) || globalThis.ClawdDocumentLang;
+    if (helper && typeof helper.syncDocumentLang === "function") {
+      return helper.syncDocumentLang(lang, document);
+    }
+    if (helper && typeof helper.setDocumentLang === "function") {
+      return helper.setDocumentLang(lang);
+    }
+    const normalized = typeof lang === "string" && lang.trim() ? lang.trim() : "en";
+    if (document && document.documentElement) {
+      document.documentElement.lang = normalized;
+    }
+    return normalized;
   }
-  const normalized = typeof lang === "string" && lang.trim() ? lang.trim() : "en";
-  document.documentElement.lang = normalized;
-  return normalized;
-}
 
-function submit(value) {
-  if (bridge && typeof bridge.submit === "function") {
-    bridge.submit(value);
+  function applyConfig(config) {
+    if (!config || typeof config !== "object") return;
+    syncDocumentLang(config.lang);
+    if (typeof config.title === "string" && config.title) {
+      document.title = config.title;
+      if (titleEl) titleEl.textContent = config.title;
+    }
+    if (typeof config.hint === "string" && config.hint) {
+      if (labelEl) labelEl.textContent = config.hint;
+      if (inputEl) inputEl.placeholder = config.hint;
+    }
+    if (typeof config.confirmLabel === "string" && config.confirmLabel && confirmBtn) {
+      confirmBtn.textContent = config.confirmLabel;
+    }
+    if (typeof config.cancelLabel === "string" && config.cancelLabel && cancelBtn) {
+      cancelBtn.textContent = config.cancelLabel;
+    }
   }
-}
 
-if (bridge && typeof bridge.onState === "function") {
-  bridge.onState((state = {}) => {
-    const titleText =
-      typeof state.title === "string" && state.title ? state.title : "Resume Session";
-    const labelText =
-      typeof state.label === "string" && state.label
-        ? state.label
-        : typeof state.placeholder === "string" && state.placeholder
-          ? state.placeholder
-          : "Enter Session ID";
-    const placeholderText = typeof state.placeholder === "string" ? state.placeholder : labelText;
-    const cancelText =
-      typeof state.cancelLabel === "string" && state.cancelLabel ? state.cancelLabel : "Cancel";
-    const confirmText =
-      typeof state.confirmLabel === "string" && state.confirmLabel ? state.confirmLabel : "OK";
+  function submitCurrentValue() {
+    if (window.resumeSessionAPI && typeof window.resumeSessionAPI.submit === "function") {
+      window.resumeSessionAPI.submit(inputEl ? inputEl.value : "");
+    }
+  }
 
-    syncDocumentLang(state.lang);
-    document.title = titleText;
-    dialogTitle.textContent = titleText;
-    sidLabel.textContent = labelText;
-    sidInput.placeholder = placeholderText;
-    cancelButton.textContent = cancelText;
-    okButton.textContent = confirmText;
-    sidInput.focus();
+  function cancelDialog() {
+    if (window.resumeSessionAPI && typeof window.resumeSessionAPI.cancel === "function") {
+      window.resumeSessionAPI.cancel();
+    }
+  }
+
+  if (formEl) {
+    formEl.addEventListener("submit", (event) => {
+      event.preventDefault();
+      submitCurrentValue();
+    });
+  }
+
+  if (cancelBtn) {
+    cancelBtn.addEventListener("click", () => {
+      cancelDialog();
+    });
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      cancelDialog();
+    }
   });
-}
 
-if (bridge && typeof bridge.ready === "function") {
-  bridge.ready();
-}
-
-cancelButton.addEventListener("click", () => submit(null));
-okButton.addEventListener("click", () => submit(sidInput.value));
-
-sidInput.addEventListener("keydown", (event) => {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    submit(sidInput.value);
+  if (window.resumeSessionAPI && typeof window.resumeSessionAPI.getConfig === "function") {
+    Promise.resolve(window.resumeSessionAPI.getConfig())
+      .then((config) => {
+        applyConfig(config);
+        if (inputEl && typeof inputEl.focus === "function") {
+          inputEl.focus();
+        }
+      })
+      .catch(() => {});
   }
-});
-
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
-    event.preventDefault();
-    submit(null);
-  }
-});
+})();

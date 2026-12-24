@@ -1,10 +1,22 @@
 "use strict";
 
 const path = require("path");
+const { isPathInsideDir } = require("./path-containment");
 
 const DANGEROUS_TAGS = new Set([
-  "script", "foreignobject", "iframe", "embed", "object", "applet",
-  "meta", "link", "base", "form", "input", "textarea", "button",
+  "script",
+  "foreignobject",
+  "iframe",
+  "embed",
+  "object",
+  "applet",
+  "meta",
+  "link",
+  "base",
+  "form",
+  "input",
+  "textarea",
+  "button",
 ]);
 const DANGEROUS_ATTR_RE = /^on/i;
 const DANGEROUS_HREF_RE = /^\s*javascript\s*:/i;
@@ -64,14 +76,14 @@ function getAttributeCaseInsensitive(attribs, wanted) {
 function hasUnsafeDynamicAnimation(node) {
   if (!node || !node.attribs) return false;
   const rawAnimatedAttribute = getAttributeCaseInsensitive(node.attribs, "attributename");
-  const animatedAttribute = typeof rawAnimatedAttribute === "string"
-    ? xmlLocalName(rawAnimatedAttribute.trim())
-    : "";
+  const animatedAttribute =
+    typeof rawAnimatedAttribute === "string" ? xmlLocalName(rawAnimatedAttribute.trim()) : "";
   if (
-    DANGEROUS_ATTR_RE.test(animatedAttribute)
-    || HREF_ATTRS.has(animatedAttribute)
-    || animatedAttribute === "style"
-  ) return true;
+    DANGEROUS_ATTR_RE.test(animatedAttribute) ||
+    HREF_ATTRS.has(animatedAttribute) ||
+    animatedAttribute === "style"
+  )
+    return true;
 
   for (const key of DYNAMIC_VALUE_ATTRS) {
     const value = getAttributeCaseInsensitive(node.attribs, key);
@@ -80,12 +92,13 @@ function hasUnsafeDynamicAnimation(node) {
     const normalizedCss = normalizeCssSecurityText(value);
     const decodedNormalizedCss = decodeResourceTarget(normalizedCss);
     if (
-      DYNAMIC_JAVASCRIPT_RE.test(value)
-      || DYNAMIC_JAVASCRIPT_RE.test(decoded)
-      || DYNAMIC_JAVASCRIPT_RE.test(normalizedCss)
-      || DYNAMIC_JAVASCRIPT_RE.test(decodedNormalizedCss)
-      || containsUnsafeCssUrl(normalizedCss)
-    ) return true;
+      DYNAMIC_JAVASCRIPT_RE.test(value) ||
+      DYNAMIC_JAVASCRIPT_RE.test(decoded) ||
+      DYNAMIC_JAVASCRIPT_RE.test(normalizedCss) ||
+      DYNAMIC_JAVASCRIPT_RE.test(decodedNormalizedCss) ||
+      containsUnsafeCssUrl(normalizedCss)
+    )
+      return true;
   }
   return false;
 }
@@ -115,9 +128,8 @@ function restoreProcessingInstructionEnds(doc) {
     }
 
     const data = typeof child.data === "string" ? child.data : "";
-    const isXmlDeclaration = !firstNonWhitespaceSeen
-      && child.type === "directive"
-      && /^\?xml(?:\s|$)/.test(data);
+    const isXmlDeclaration =
+      !firstNonWhitespaceSeen && child.type === "directive" && /^\?xml(?:\s|$)/.test(data);
     firstNonWhitespaceSeen = true;
 
     if (isXmlDeclaration) {
@@ -155,7 +167,11 @@ function collectSafeRasterRefs(svgContent, sourceAssetsDir) {
         }
       }
     }
-    if ((node.type === "style" || (node.type === "tag" && (node.name || "").toLowerCase() === "style")) && node.children) {
+    if (
+      (node.type === "style" ||
+        (node.type === "tag" && (node.name || "").toLowerCase() === "style")) &&
+      node.children
+    ) {
       for (const child of node.children) {
         if (child.type === "text") collectCssUrlRefs(child.data, out, sourceAssetsDir);
       }
@@ -173,7 +189,7 @@ function unwrapCssUrlTarget(rawValue) {
   if (typeof rawValue !== "string") return "";
   const trimmed = rawValue.trim();
   const singleQuoted = trimmed.startsWith("'") && trimmed.endsWith("'");
-  const doubleQuoted = trimmed.startsWith("\"") && trimmed.endsWith("\"");
+  const doubleQuoted = trimmed.startsWith('"') && trimmed.endsWith('"');
   if ((singleQuoted || doubleQuoted) && trimmed.length >= 2) {
     return trimmed.slice(1, -1).trim();
   }
@@ -199,11 +215,13 @@ function stripUrlSuffix(value) {
 
 function hasUnsafeResourcePattern(target) {
   if (!target) return false;
-  return DANGEROUS_HREF_RE.test(target)
-    || EXTERNAL_RESOURCE_RE.test(target)
-    || PATH_TRAVERSAL_RE.test(target)
-    || WINDOWS_ABSOLUTE_PATH_RE.test(target)
-    || ROOT_ABSOLUTE_PATH_RE.test(target);
+  return (
+    DANGEROUS_HREF_RE.test(target) ||
+    EXTERNAL_RESOURCE_RE.test(target) ||
+    PATH_TRAVERSAL_RE.test(target) ||
+    WINDOWS_ABSOLUTE_PATH_RE.test(target) ||
+    ROOT_ABSOLUTE_PATH_RE.test(target)
+  );
 }
 
 function isUnsafeHrefTarget(rawValue) {
@@ -223,9 +241,9 @@ function sanitizeCssUrls(cssText) {
   if (typeof cssText !== "string" || !cssText) return cssText;
   return cssText
     .replace(/@import\b[^;]*/gi, "/* sanitized */")
-    .replace(/url\s*\(\s*([^)]*?)\s*\)/gi, (match, rawTarget) => (
+    .replace(/url\s*\(\s*([^)]*?)\s*\)/gi, (match, rawTarget) =>
       isUnsafeCssUrlTarget(rawTarget) ? "url()" : match
-    ));
+    );
 }
 
 function containsUnsafeCssUrl(cssText) {
@@ -247,7 +265,13 @@ function normalizeRasterReference(rawValue, sourceAssetsDir) {
   const withoutSuffix = stripUrlSuffix(decoded).replace(/\\/g, "/");
   if (!withoutSuffix || withoutSuffix.startsWith("#")) return null;
   const normalized = path.posix.normalize(withoutSuffix);
-  if (!normalized || normalized === "." || normalized.startsWith("../") || normalized === ".." || path.posix.isAbsolute(normalized)) {
+  if (
+    !normalized ||
+    normalized === "." ||
+    normalized.startsWith("../") ||
+    normalized === ".." ||
+    path.posix.isAbsolute(normalized)
+  ) {
     return null;
   }
 
@@ -266,15 +290,6 @@ function collectCssUrlRefs(value, out, sourceAssetsDir) {
     const ref = normalizeRasterReference(match[1], sourceAssetsDir);
     if (ref) out.set(ref.destRel, ref);
   }
-}
-
-function isPathInsideDir(baseDir, candidatePath) {
-  if (!baseDir || !candidatePath) return false;
-  const base = path.resolve(baseDir);
-  const candidate = path.resolve(candidatePath);
-  const relative = path.relative(base, candidate);
-  const firstSegment = relative.split(/[\\/]/)[0];
-  return relative === "" || (!!relative && firstSegment !== ".." && !path.isAbsolute(relative));
 }
 
 function sanitizeNode(node) {

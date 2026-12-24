@@ -12,16 +12,18 @@
 </head>
 <body>
   <main class="dialog-shell">
-    <div id="dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
-      <h1 id="dialog-title" class="title">Resume Session</h1>
-      <div class="field">
-        <label id="sid-label" for="sid" class="field-label">Enter Session ID</label>
-        <input id="sid" type="text" placeholder="Enter Session ID" autocomplete="off" spellcheck="false">
-      </div>
-      <div class="btns">
-        <button id="cancel" class="cancel a11y-target" type="button">Cancel</button>
-        <button id="ok" class="ok a11y-target" type="button">Confirm</button>
-      </div>
+    <div id="dialog" class="resume-dialog" role="dialog" aria-modal="true" aria-labelledby="resumeTitle">
+      <h1 id="resumeTitle" class="resume-title">Resume Session</h1>
+      <form id="resumeForm" class="resume-form">
+        <div class="field">
+          <label id="resumeLabel" for="sid" class="resume-label">Enter Session ID</label>
+          <input id="sid" class="resume-input" type="text" placeholder="Enter Session ID" autocomplete="off" spellcheck="false" autofocus>
+        </div>
+        <div class="resume-actions">
+          <button id="cancelBtn" class="resume-btn resume-btn-cancel a11y-target" type="button">Cancel</button>
+          <button id="confirmBtn" class="resume-btn resume-btn-confirm a11y-target" type="submit">OK</button>
+        </div>
+      </form>
     </div>
   </main>
   <script src="document-lang.js"></script>

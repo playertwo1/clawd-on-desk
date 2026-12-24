@@ -978,7 +978,6 @@ themeRuntime = createThemeRuntime({
   isManagedTheme: (themeId) => codexPetMain && codexPetMain.isManagedTheme(themeId),
   isOfficialManagedTheme: (themeId) => !!(officialThemeMain && officialThemeMain.isManagedTheme(themeId)),
 });
-themeLoader.bindActiveThemeRuntime(themeRuntime);
 
 function getActiveTheme() {
   return themeRuntime ? themeRuntime.getActiveTheme() : null;
@@ -3107,7 +3106,8 @@ function focusTerminalSession(session, sessionId, requestSource) {
 }
 
 function focusDashboardSession(sessionId, options = {}) {
-  if (!sessionId) return false;
+  const structured = options && options.structuredResult === true;
+  if (!sessionId) return structured ? { ok: false, reason: "invalid-session-id" } : false;
   const requestSource = options.requestSource || "dashboard";
   const id = String(sessionId);
   const session = sessions.get(id);
@@ -3116,20 +3116,35 @@ function focusDashboardSession(sessionId, options = {}) {
     : null;
   if (!session && !fallbackEntry) {
     focusLog(`focus result branch=none reason=session-not-found source=${requestSource} sid=${id}`);
-    return false;
+    return structured ? { ok: false, reason: "session-not-found" } : false;
   }
 
   const focusEntry = mergeSessionFocusEntry(session, fallbackEntry, id);
   const focusTarget = getSessionFocusTarget(focusEntry, { osPlatform: process.platform });
   if (focusTarget.type === "codex-app") {
     // Existing local process activation only: no protocol, resume or launcher.
-    Promise.resolve(focusProcessAppWindow({ sourcePid: focusEntry.sourcePid, agentPid: focusEntry.agentPid }))
-      .then(result => focusLog(`focus result branch=codex-app reason=${result.reason || "unknown"} source=${requestSource} sid=${id}`))
-      .catch(() => focusLog(`focus result branch=codex-app reason=process-focus-failed source=${requestSource} sid=${id}`));
-    return true;
+    const promise = Promise.resolve(
+      focusProcessAppWindow({ sourcePid: focusEntry.sourcePid, agentPid: focusEntry.agentPid })
+    )
+      .then((result) => {
+        const reason = (result && result.reason) || "unknown";
+        focusLog(`focus result branch=codex-app reason=${reason} source=${requestSource} sid=${id}`);
+        return result && result.submitted === true
+          ? { ok: true, reason }
+          : { ok: false, reason };
+      })
+      .catch((err) => {
+        focusLog(`focus result branch=codex-app reason=process-focus-failed source=${requestSource} sid=${id}`);
+        return {
+          ok: false,
+          reason: "process-focus-failed",
+          error: err && err.message ? err.message : String(err),
+        };
+      });
+    return structured ? promise : true;
   }
   if (focusTarget.type === "codex-thread" && focusTarget.url) {
-    focusCodexThreadTarget({
+    const promise = focusCodexThreadTarget({
       shell,
       focusEntry,
       sessionId: id,
@@ -3138,12 +3153,16 @@ function focusDashboardSession(sessionId, options = {}) {
       focusLog,
       focusTerminalSession,
     });
-    return true;
+    return structured
+      ? Promise.resolve(promise).then((res) =>
+          res && typeof res === "object" ? res : { ok: false, reason: "codex-thread-failed" }
+        )
+      : true;
   }
 
   if (focusTarget.type === "codebuddy-ide") {
     const isWindowsHost = process.platform === "win32";
-    focusCodeBuddyIdeTarget({
+    const promise = focusCodeBuddyIdeTarget({
       shell,
       focusEntry,
       sessionId: id,
@@ -3156,11 +3175,15 @@ function focusDashboardSession(sessionId, options = {}) {
       // without the route (or a failed deep link) use the window focus below.
       ...(isWindowsHost ? {} : { openApp: openCodeBuddyMacApp }),
     });
-    return true;
+    return structured
+      ? Promise.resolve(promise).then((res) =>
+          res && typeof res === "object" ? res : { ok: false, reason: "codebuddy-ide-failed" }
+        )
+      : true;
   }
 
   if (focusTarget.type === "dsh-desktop" && focusTarget.url) {
-    focusDshDesktopTarget({
+    const promise = focusDshDesktopTarget({
       shell,
       focusEntry,
       sessionId: id,
@@ -3169,19 +3192,27 @@ function focusDashboardSession(sessionId, options = {}) {
       focusLog,
       publishDshFocus,
     });
-    return true;
+    return structured
+      ? Promise.resolve(promise).then((res) =>
+          res && typeof res === "object" ? res : { ok: false, reason: "dsh-desktop-failed" }
+        )
+      : true;
   }
 
   if (focusTarget.type === "terminal") {
-    return focusTerminalSession(focusEntry, id, requestSource);
+    const focused = focusTerminalSession(focusEntry, id, requestSource);
+    if (!structured) return focused;
+    return focused
+      ? { ok: true, reason: "focused" }
+      : { ok: false, reason: "terminal-focus-failed" };
   }
 
-  if (focusEntry.platform === "webui") {
-    focusLog(`focus result branch=none reason=webui-unfocusable source=${requestSource} sid=${id}`);
-  } else {
-    focusLog(`focus result branch=none reason=${focusTarget.reason || "no-source-pid"} source=${requestSource} sid=${id}`);
-  }
-  return false;
+  const unavailableReason =
+    focusEntry.platform === "webui"
+      ? "webui-unfocusable"
+      : focusTarget.reason || "no-source-pid";
+  focusLog(`focus result branch=none reason=${unavailableReason} source=${requestSource} sid=${id}`);
+  return structured ? { ok: false, reason: unavailableReason } : false;
 }
 
 function hideDashboardSession(sessionId) {
@@ -3778,36 +3809,44 @@ function showResumeInput(t) {
       parent: win && !win.isDestroyed() ? win : undefined,
       modal: true,
       webPreferences: {
-        preload: path.join(__dirname, "preload-resume-session-dialog.js"),
         nodeIntegration: false,
         contextIsolation: true,
         sandbox: true,
+        preload: path.join(__dirname, "preload-resume-session.js"),
       },
     });
-    const title = t("resumeSessionTitle") || "Resume Session";
-    const hint = t("resumeSessionHint") || "Enter Session ID";
-    const confirmLabel = t("confirm") || "OK";
-    const cancelLabel = t("dismiss") || "Cancel";
-    const state = {
+    const dialogConfig = {
       lang: normalizeHtmlLang(lang),
-      title,
-      label: hint,
-      placeholder: hint,
-      confirmLabel,
-      cancelLabel,
+      title: t("resumeSessionTitle") || "Resume Session",
+      hint: t("resumeSessionHint") || "Enter Session ID",
+      confirmLabel: t("confirm") || "OK",
+      cancelLabel: t("dismiss") || "Cancel",
     };
 
     let settled = false;
-    let pageLoaded = false;
-    let rendererReady = false;
-    let stateSent = false;
+    const isSender = (event) =>
+      !!(event && inputWin && !inputWin.isDestroyed() && event.sender === inputWin.webContents);
 
-    const cleanup = () => {
-      ipcMain.removeListener("resume-session-dialog:ready", handleReady);
-      ipcMain.removeListener("resume-session-dialog:result", handleResult);
+    const handleGetConfig = (event) => (isSender(event) ? dialogConfig : null);
+    const handleSubmit = (event, rawValue) => {
+      if (!isSender(event)) return;
+      const sessionId = typeof rawValue === "string" ? rawValue.trim() : "";
+      finish(sessionId || null, true);
+    };
+    const handleCancel = (event) => {
+      if (!isSender(event)) return;
+      finish(null, true);
     };
 
-    const finish = (value, shouldClose) => {
+    const cleanup = () => {
+      try {
+        ipcMain.removeHandler("resume-session-dialog:get-config");
+      } catch {}
+      ipcMain.removeListener("resume-session-dialog:submit", handleSubmit);
+      ipcMain.removeListener("resume-session-dialog:cancel", handleCancel);
+    };
+
+    const finish = (value, shouldClose = true) => {
       if (settled) return;
       settled = true;
       cleanup();
@@ -3819,36 +3858,16 @@ function showResumeInput(t) {
       }
     };
 
-    const sendStateIfReady = () => {
-      if (settled || stateSent || !pageLoaded || !rendererReady || inputWin.isDestroyed()) return;
-      stateSent = true;
-      try {
-        inputWin.webContents.send("resume-session-dialog:state", state);
-      } catch {
-        finish(null, true);
-      }
-    };
-
-    const handleReady = (event) => {
-      if (inputWin.isDestroyed() || event.sender !== inputWin.webContents) return;
-      rendererReady = true;
-      sendStateIfReady();
-    };
-
-    const handleResult = (event, value) => {
-      if (inputWin.isDestroyed() || event.sender !== inputWin.webContents) return;
-      const sessionId = typeof value === "string" ? value.trim() : "";
-      finish(sessionId || null, true);
-    };
-
-    ipcMain.on("resume-session-dialog:ready", handleReady);
-    ipcMain.on("resume-session-dialog:result", handleResult);
+    try {
+      ipcMain.removeHandler("resume-session-dialog:get-config");
+    } catch {}
+    ipcMain.handle("resume-session-dialog:get-config", handleGetConfig);
+    ipcMain.on("resume-session-dialog:submit", handleSubmit);
+    ipcMain.on("resume-session-dialog:cancel", handleCancel);
 
     inputWin.webContents.once("did-finish-load", () => {
       if (settled || inputWin.isDestroyed()) return;
       applyZoomToWindow(inputWin, resumeScale);
-      pageLoaded = true;
-      sendStateIfReady();
     });
     inputWin.webContents.once("did-fail-load", (_event, _code, _desc, _url, isMainFrame) => {
       if (isMainFrame === false) return;
@@ -4243,6 +4262,7 @@ animationOverridesMain = createSettingsAnimationOverridesMain({
   themeLoader,
   settingsController: _settingsController,
   getActiveTheme: () => getActiveTheme(),
+  getAssetPath: (filename) => themeRuntime.getAssetPath(filename),
   getSettingsWindow,
   getLang: () => lang,
   getThemeReloadInProgress: () => themeRuntime.isReloadInProgress(),
@@ -4442,6 +4462,8 @@ const settingsIpcRuntime = registerSettingsIpc({
   officialThemeMain,
   getSettingsWindow,
   getActiveTheme: () => getActiveTheme(),
+  getSoundUrl: (soundName) => themeRuntime.getSoundUrl(soundName),
+  getPreviewSoundUrl: () => themeRuntime.getPreviewSoundUrl(),
   getLang: () => lang,
   roamFenceSettings,
   roamFencePicker: roamFencePickerRuntime,
@@ -4509,7 +4531,8 @@ registerSessionIpc({
   quickMode: _dashboard.quick,
   getKimiQuotaStatus: () => _kimiQuotaRuntime.getStatus(),
   refreshKimiQuota: () => _kimiQuotaRuntime.refresh(),
-  focusSession: (sessionId, options) => focusDashboardSession(sessionId, options),
+  focusSession: (sessionId, options) =>
+    focusDashboardSession(sessionId, { ...options, structuredResult: true }),
   hideSession: (sessionId) => hideDashboardSession(sessionId),
   openSessionFolder: (sessionId) => openDashboardSessionFolder(sessionId),
   ...(process.platform === "win32" ? { openSessionInTerminal: openOpencodeSessionInTerminal } : {}),

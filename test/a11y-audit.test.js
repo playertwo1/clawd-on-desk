@@ -88,7 +88,9 @@ function renderPwaIndexHtml(raw) {
     .replaceAll("__CLAWD_T_PAIR_LABEL__", strings.pairLabel)
     .replaceAll("__CLAWD_T_PAIR_SUBMIT__", strings.pairSubmit)
     .replaceAll("__CLAWD_T_NAV_SESSIONS__", strings.navSessions)
-    .replaceAll("__CLAWD_T_NAV_SETTINGS__", strings.navSettings);
+    .replaceAll("__CLAWD_T_NAV_SETTINGS__", strings.navSettings)
+    .replaceAll("__CLAWD_T_NAV_PRIMARY__", strings.navPrimaryLabel)
+    .replaceAll("__CLAWD_T_APP_TITLE__", strings.navAppTitle);
 }
 
 function startStaticFixtureServer() {
@@ -1099,26 +1101,21 @@ describe("Playwright + axe-core accessibility audit", () => {
         const page = await context.newPage();
         await page.addInitScript(() => {
           window.__submitted = [];
-          let onStateCb = null;
-          window.resumeSessionDialog = {
-            ready() {
-              if (onStateCb) {
-                onStateCb({
-                  lang: "en",
-                  title: "Resume Session",
-                  label: "Enter Session ID",
-                  placeholder: "Enter Session ID",
-                  confirmLabel: "Confirm",
-                  cancelLabel: "Cancel",
-                });
-              }
-            },
-            onState(cb) {
-              onStateCb = cb;
-              return () => {};
+          window.resumeSessionAPI = {
+            async getConfig() {
+              return {
+                lang: "en",
+                title: "Resume Session",
+                hint: "Enter Session ID",
+                confirmLabel: "Confirm",
+                cancelLabel: "Cancel",
+              };
             },
             submit(val) {
               window.__submitted.push(val);
+            },
+            cancel() {
+              window.__submitted.push(null);
             },
           };
         });
@@ -1126,14 +1123,17 @@ describe("Playwright + axe-core accessibility audit", () => {
         await page.goto(`${baseUrl}/src/resume-session-dialog.html`, {
           waitUntil: "domcontentloaded",
         });
+        await page.waitForFunction(
+          () => document.getElementById("confirmBtn").textContent.trim() === "Confirm"
+        );
 
         const semantics = await page.evaluate(() => {
           const dialog = document.getElementById("dialog");
-          const heading = document.getElementById("dialog-title");
+          const heading = document.getElementById("resumeTitle");
           const label = document.querySelector('label[for="sid"]');
           const input = document.getElementById("sid");
-          const cancelBtn = document.getElementById("cancel");
-          const okBtn = document.getElementById("ok");
+          const cancelBtn = document.getElementById("cancelBtn");
+          const okBtn = document.getElementById("confirmBtn");
           return {
             title: document.title,
             lang: document.documentElement.lang,
@@ -1154,18 +1154,18 @@ describe("Playwright + axe-core accessibility audit", () => {
         assert.equal(semantics.lang, "en");
         assert.equal(semantics.role, "dialog");
         assert.equal(semantics.ariaModal, "true");
-        assert.equal(semantics.ariaLabelledby, "dialog-title");
+        assert.equal(semantics.ariaLabelledby, "resumeTitle");
         assert.equal(semantics.headingTag, "H1");
         assert.equal(semantics.headingText, "Resume Session");
         assert.equal(semantics.labelText, "Enter Session ID");
         assert.equal(semantics.activeId, "sid", "Input #sid must receive initial focus");
         assert.ok(
           semantics.cancelRect.width >= 24 && semantics.cancelRect.height >= 24,
-          `[${colorScheme}] #cancel button below 24x24px minimum target`
+          `[${colorScheme}] #cancelBtn button below 24x24px minimum target`
         );
         assert.ok(
           semantics.okRect.width >= 24 && semantics.okRect.height >= 24,
-          `[${colorScheme}] #ok button below 24x24px minimum target`
+          `[${colorScheme}] #confirmBtn button below 24x24px minimum target`
         );
 
         // Axe-core contrast and label audit in light and dark schemes
@@ -1179,7 +1179,7 @@ describe("Playwright + axe-core accessibility audit", () => {
           `[${colorScheme}] resume-session-dialog.html axe-core violations: ${JSON.stringify(axeResults.violations, null, 2)}`
         );
 
-        // Verify :focus-visible outline and two-color ring on #sid, #cancel, and #ok via keyboard Tab
+        // Verify :focus-visible outline and two-color ring on #sid, #cancelBtn, and #confirmBtn via keyboard Tab
         const checkFocusVisible = async (expectedId) => {
           const info = await page.evaluate(() => {
             const el = document.activeElement;
@@ -1219,14 +1219,14 @@ describe("Playwright + axe-core accessibility audit", () => {
         await checkFocusVisible("sid");
         await page.keyboard.press("Escape");
 
-        // Tab to #cancel; verify focus-visible and document-level Escape from #cancel
+        // Tab to #cancelBtn; verify focus-visible and document-level Escape from #cancelBtn
         await page.keyboard.press("Tab");
-        await checkFocusVisible("cancel");
+        await checkFocusVisible("cancelBtn");
         await page.keyboard.press("Escape");
 
-        // Tab to #ok; verify focus-visible and document-level Escape from #ok
+        // Tab to #confirmBtn; verify focus-visible and document-level Escape from #confirmBtn
         await page.keyboard.press("Tab");
-        await checkFocusVisible("ok");
+        await checkFocusVisible("confirmBtn");
         await page.keyboard.press("Escape");
 
         // Enter on #sid submits the input value
@@ -1238,7 +1238,7 @@ describe("Playwright + axe-core accessibility audit", () => {
         assert.deepEqual(
           submitted,
           [null, null, null, "session-abc-123"],
-          `[${colorScheme}] Escape from #sid/#cancel/#ok must submit null and Enter on #sid must submit value`
+          `[${colorScheme}] Escape from #sid/#cancelBtn/#confirmBtn must cancel and Enter on #sid must submit value`
         );
 
         await page.close();
@@ -1265,8 +1265,8 @@ describe("Playwright + axe-core accessibility audit", () => {
         });
         const layout = await page.evaluate(() => {
           const dialog = document.getElementById("dialog");
-          const okRect = document.getElementById("ok").getBoundingClientRect();
-          const labelRect = document.getElementById("sid-label").getBoundingClientRect();
+          const okRect = document.getElementById("confirmBtn").getBoundingClientRect();
+          const labelRect = document.getElementById("resumeLabel").getBoundingClientRect();
           const dialogRect = dialog.getBoundingClientRect();
           return {
             overflowY: dialog.scrollHeight > dialog.clientHeight + 1,
