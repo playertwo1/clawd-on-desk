@@ -1,0 +1,57 @@
+name: Setup Node.js and dependencies
+description: Configure Node.js with npm caching, optional Electron binary caching, and clean npm ci install.
+
+inputs:
+  node-version-file:
+    description: Path to the Node.js version file (used when node-version is not set)
+    required: false
+    default: .nvmrc
+  node-version:
+    description: Explicit Node.js version (overrides node-version-file when non-empty)
+    required: false
+    default: ""
+  skip-electron:
+    description: Skip downloading the Electron binary (for Node-only jobs)
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Node.js (explicit version)
+      if: inputs.node-version != ''
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: npm
+
+    - name: Setup Node.js (version file)
+      if: inputs.node-version == ''
+      uses: actions/setup-node@v4
+      with:
+        node-version-file: ${{ inputs.node-version-file }}
+        cache: npm
+
+    - name: Configure Electron cache directory
+      if: inputs.skip-electron != 'true'
+      shell: bash
+      run: echo "ELECTRON_CACHE=${RUNNER_TEMP}/electron-cache" >> "$GITHUB_ENV"
+
+    - name: Cache Electron binary
+      if: inputs.skip-electron != 'true'
+      uses: actions/cache@v4
+      with:
+        path: ${{ env.ELECTRON_CACHE }}
+        key: electron-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+
+    - name: Install dependencies (Node-only)
+      if: inputs.skip-electron == 'true'
+      shell: bash
+      env:
+        ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      run: npm ci
+
+    - name: Install dependencies
+      if: inputs.skip-electron != 'true'
+      shell: bash
+      run: npm ci

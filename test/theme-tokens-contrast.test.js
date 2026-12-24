@@ -273,6 +273,77 @@ describe("shared desktop theme tokens and WCAG AA contrast", () => {
       "PWA light .state-badge.working must meet >= 4.5:1"
     );
     assert.doesNotMatch(pwaCss, /\.session-card\.stale\s*\{[^}]*opacity\s*:/);
+    assert.doesNotMatch(
+      pwaCss,
+      /\.permission-state-stale\s+\.permission-card\s*\{[^}]*opacity\s*:/
+    );
+    assert.doesNotMatch(dashboardHtml, /\.card-quick-tombstone\s*\{[^}]*opacity\s*:/);
+  });
+
+  it("defines shared stale card tokens with AA contrast and dashed borders across desktop and PWA", () => {
+    const lightStaleSurface = resolveColor(lightTheme, "--surface-stale");
+    const lightStaleBorder = resolveColor(lightTheme, "--border-stale");
+    const darkStaleSurface = resolveColor(darkTheme, "--surface-stale");
+    const darkStaleBorder = resolveColor(darkTheme, "--border-stale");
+
+    assert.ok(
+      contrastRatio(lightStaleBorder, lightStaleSurface) >= 3.0,
+      "Light --border-stale vs --surface-stale must meet >= 3.0:1"
+    );
+    assert.ok(
+      contrastRatio(darkStaleBorder, darkStaleSurface) >= 3.0,
+      "Dark --border-stale vs --surface-stale must meet >= 3.0:1"
+    );
+    for (const fgKey of ["--text-secondary", "--text-tertiary"]) {
+      assert.ok(
+        contrastRatio(resolveColor(lightTheme, fgKey), lightStaleSurface) >= 4.5,
+        `Light ${fgKey} on --surface-stale must meet >= 4.5:1`
+      );
+      assert.ok(
+        contrastRatio(resolveColor(darkTheme, fgKey), darkStaleSurface) >= 4.5,
+        `Dark ${fgKey} on --surface-stale must meet >= 4.5:1`
+      );
+    }
+
+    assert.match(
+      themeCss,
+      /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--surface-stale:\s*Canvas;[\s\S]*--border-stale:\s*GrayText;/
+    );
+
+    const dashboardHtml = fs.readFileSync(path.join(SRC_DIR, "dashboard.html"), "utf8");
+    const pwaCss = fs.readFileSync(path.join(__dirname, "..", "pwa", "style.css"), "utf8");
+
+    assert.match(
+      dashboardHtml,
+      /\.card-quick-tombstone\s*\{[^}]*background:\s*var\(--surface-stale\);[^}]*border-style:\s*dashed;[^}]*border-color:\s*var\(--border-stale\);/
+    );
+    assert.match(
+      dashboardHtml,
+      /\.card-quick-tombstone\s+\.quick-digit-badge\s*\{[^}]*background:\s*var\(--surface-alt\);[^}]*color:\s*var\(--text\);/
+    );
+
+    assert.match(pwaCss, /--surface-stale:\s*#202024;/);
+    assert.match(pwaCss, /--border-stale:\s*#7e7e88;/);
+    assert.match(
+      pwaCss,
+      /@media\s*\(prefers-color-scheme:\s*light\)\s*\{[\s\S]*--surface-stale:\s*#f4f4f6;[\s\S]*--border-stale:\s*#76767e;/
+    );
+    assert.match(
+      pwaCss,
+      /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--surface-stale:\s*Canvas;[\s\S]*--border-stale:\s*GrayText;/
+    );
+    assert.match(
+      pwaCss,
+      /\.session-card\.stale\s*\{[^}]*border-style:\s*dashed;[^}]*border-color:\s*var\(--border-stale\);[^}]*background:\s*var\(--surface-stale\);/
+    );
+    assert.match(
+      pwaCss,
+      /\.permission-state-stale\s+\.permission-card\s*\{[^}]*background:\s*var\(--surface-stale\);[^}]*border-style:\s*dashed;[^}]*border-color:\s*var\(--border-stale\);/
+    );
+    assert.match(
+      pwaCss,
+      /\.stale-pill\s*\{[^}]*color:\s*var\(--muted\);[^}]*background:\s*var\(--surface-stale\);[^}]*border:\s*1px dashed var\(--border-stale\);/
+    );
   });
 
   it("defines mirrored stale-surface tokens with forced-colors fallbacks and >= 4.5:1 contrast without container opacity", () => {
@@ -357,9 +428,9 @@ describe("shared desktop theme tokens and WCAG AA contrast", () => {
         );
       }
 
-      // Tombstone shortcut badge: --muted on --surface
-      const badgeFg = resolveTokenHex(dashTokens, themeTokens, "--muted");
-      const badgeBg = resolveColor(dashTokens, "--surface");
+      // Tombstone shortcut badge: --text on --surface-alt
+      const badgeFg = resolveTokenHex(dashTokens, themeTokens, "--text");
+      const badgeBg = resolveColor(dashTokens, "--surface-alt");
       const badgeRatio = contrastRatio(badgeFg, badgeBg);
       assert.ok(
         badgeRatio >= 4.5,
@@ -436,8 +507,8 @@ describe("shared desktop theme tokens and WCAG AA contrast", () => {
       tombstoneBadgeRule,
       "Expected .card-quick-tombstone .quick-digit-badge rule in src/dashboard.html"
     );
-    assert.match(tombstoneBadgeRule[1], /background:\s*var\(--surface\)/);
-    assert.match(tombstoneBadgeRule[1], /color:\s*var\(--muted\)/);
+    assert.match(tombstoneBadgeRule[1], /background:\s*var\(--surface-alt\)/);
+    assert.match(tombstoneBadgeRule[1], /color:\s*var\(--text\)/);
     assert.match(tombstoneBadgeRule[1], /border:\s*1px\s+solid\s+var\(--border-stale\)/);
   });
 });
