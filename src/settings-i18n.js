@@ -1067,6 +1067,7 @@
       agentGroupAdvanced: "Advanced",
       agentGroupInfo: "Info",
       rowDescToggle: "Details",
+      rowDescToggleFor: "{label} details",
       agentDisconnectLink: "Disconnect {agent}…",
       agentDisconnectDetail:
         "Removes the hooks / plugin Clawd wrote into {agent}'s config; the card moves back to Discover and add.",
@@ -2919,6 +2920,7 @@
       agentGroupAdvanced: "高级",
       agentGroupInfo: "信息",
       rowDescToggle: "说明",
+      rowDescToggleFor: "{label}说明",
       agentDisconnectLink: "断开 {agent}…",
       agentDisconnectDetail:
         "把 Clawd 写进 {agent} 配置里的 hooks / 插件删掉，这张卡回到「发现并添加」。",
@@ -4712,6 +4714,7 @@
       agentGroupAdvanced: "進階",
       agentGroupInfo: "資訊",
       rowDescToggle: "說明",
+      rowDescToggleFor: "{label}說明",
       agentDisconnectLink: "中斷 {agent}…",
       agentDisconnectDetail:
         "把 Clawd 寫進 {agent} 設定裡的 hooks / 外掛刪掉，這張卡回到「探索並新增」。",
@@ -6578,6 +6581,7 @@
       agentGroupAdvanced: "고급",
       agentGroupInfo: "정보",
       rowDescToggle: "설명",
+      rowDescToggleFor: "{label} 설명",
       agentDisconnectLink: "{agent} 연결 해제…",
       agentDisconnectDetail:
         "{agent} 설정에 Clawd가 기록한 hooks / 플러그인을 삭제하며, 카드는 '검색 및 추가'로 돌아갑니다.",
@@ -8534,6 +8538,7 @@
       agentGroupAdvanced: "詳細設定",
       agentGroupInfo: "情報",
       rowDescToggle: "詳細",
+      rowDescToggleFor: "{label}の詳細",
       agentDisconnectLink: "{agent} を切断…",
       agentDisconnectDetail:
         "{agent} の設定に Clawd が書き込んだ hooks / プラグインを削除します。カードは「検出して追加」に戻ります。",
@@ -10513,6 +10518,7 @@
       agentGroupAdvanced: "Avançado",
       agentGroupInfo: "Informações",
       rowDescToggle: "Detalhes",
+      rowDescToggleFor: "Detalhes de {label}",
       agentDisconnectLink: "Desconectar {agent}…",
       agentDisconnectDetail:
         "Remove os hooks / plugin que o Clawd gravou na configuração de {agent}; o cartão volta para Descobrir e adicionar.",
@@ -12517,6 +12523,7 @@
       agentGroupAdvanced: "Avanzado",
       agentGroupInfo: "Información",
       rowDescToggle: "Detalles",
+      rowDescToggleFor: "Detalles de {label}",
       agentDisconnectLink: "Desconectar {agent}…",
       agentDisconnectDetail:
         "Elimina los hooks / plugin que Clawd escribió en la configuración de {agent}; la tarjeta vuelve a Descubrir y añadir.",

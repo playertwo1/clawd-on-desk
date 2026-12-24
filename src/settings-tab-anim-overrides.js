@@ -1994,7 +1994,7 @@
 
     const badge = document.createElement("button");
     badge.type = "button";
-    badge.className = "anim-override-reset-chip";
+    badge.className = "anim-override-reset-chip a11y-target";
     badge.textContent = t("animOverridesWideHitboxResetToTheme");
     badge.hidden = !wideHitboxResetVisible(card);
     badge.disabled = pending || !wideHitboxResetVisible(card);

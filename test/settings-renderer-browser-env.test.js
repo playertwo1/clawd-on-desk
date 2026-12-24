@@ -120,6 +120,7 @@ function loadSettingsCoreForTest(
     document: documentOverride = null,
     localStorage: localStorageOverride = null,
     matchMedia = null,
+    strings = null,
     requestAnimationFrame = (cb) => {
       cb();
       return 1;
@@ -155,7 +156,7 @@ function loadSettingsCoreForTest(
       createSizeSliderController: () => ({}),
     },
     ClawdSettingsI18n: {
-      STRINGS: { en: {} },
+      STRINGS: strings || { en: {} },
       CONTRIBUTORS: [],
       MAINTAINERS: [],
     },
@@ -11722,7 +11723,18 @@ describe("settings renderer browser environment", () => {
       createElement: (tagName) => new FakeElement(tagName),
       getElementById: () => null,
     };
-    const core = loadSettingsCoreForTest({}, { document });
+    const core = loadSettingsCoreForTest(
+      {},
+      {
+        document,
+        strings: {
+          en: {
+            rowDescToggle: "Details",
+            rowDescToggleFor: "{label} details",
+          },
+        },
+      }
+    );
     const row = buildFakeSettingRow(document, {
       label: "Label",
       description: "Folded description",
@@ -11730,8 +11742,14 @@ describe("settings renderer browser environment", () => {
     core.helpers.attachDescriptionDisclosure(row.element);
     const toggle = row.element.querySelector(".row-desc-toggle");
     assert.ok(toggle);
+    assert.equal(toggle.classList.contains("a11y-target-hit"), true);
     assert.equal(toggle.getAttribute("title"), undefined, "native OS tooltip must not be used");
-    assert.equal(toggle.getAttribute("aria-describedby"), row.descriptionElement.id);
+    assert.equal(toggle.getAttribute("aria-label"), "Label details");
+    assert.equal(
+      toggle.getAttribute("aria-describedby"),
+      undefined,
+      "aria-describedby must be omitted while the description is collapsed"
+    );
     const svg = toggle.querySelector("svg");
     assert.ok(svg, "the disclosure renders a vector SVG icon");
     assert.equal(svg.getAttribute("viewBox"), "0 0 14 14");
@@ -11748,10 +11766,36 @@ describe("settings renderer browser environment", () => {
     toggle.dispatchEvent({ type: "click" });
     assert.equal(tooltip.classList.contains("visible"), false);
     assert.equal(row.descriptionElement.classList.contains("row-desc-collapsed"), false);
+    assert.equal(toggle.getAttribute("aria-expanded"), "true");
+    assert.equal(
+      toggle.getAttribute("aria-describedby"),
+      row.descriptionElement.id,
+      "aria-describedby must reference the description while expanded"
+    );
     // Once the text is inline there is nothing left to hint.
     toggle.dispatchEvent({ type: "mouseenter" });
     assert.equal(tooltip.classList.contains("visible"), false);
     assert.equal(document.body.children.includes(tooltip), true, "a single tooltip node is reused");
+
+    toggle.dispatchEvent({ type: "click" });
+    assert.equal(row.descriptionElement.classList.contains("row-desc-collapsed"), true);
+    assert.equal(toggle.getAttribute("aria-expanded"), "false");
+    assert.equal(
+      toggle.getAttribute("aria-describedby"),
+      undefined,
+      "aria-describedby must be removed when re-collapsed"
+    );
+
+    const blankLabelRow = buildFakeSettingRow(document, {
+      label: "   ",
+      description: "Fallback description",
+    });
+    core.helpers.attachDescriptionDisclosure(blankLabelRow.element);
+    assert.equal(
+      blankLabelRow.element.querySelector(".row-desc-toggle").getAttribute("aria-label"),
+      "Details",
+      "empty row labels must fall back to the generic rowDescToggle label"
+    );
   });
 
   it("keeps three-action confirmation button labels unsplit on a single line", () => {

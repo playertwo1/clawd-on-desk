@@ -471,14 +471,21 @@
         if (!extra.id) extra.id = createSettingsDomId("row-desc");
         extra.classList.add("row-desc-collapsed");
       }
+      const labelText = String(label.textContent || "")
+        .replace(/\s+/g, " ")
+        .trim();
+      const scopedTemplate = labelText ? t("rowDescToggleFor") : "";
+      const toggleLabel =
+        labelText && scopedTemplate && scopedTemplate.includes("{label}")
+          ? scopedTemplate.replace("{label}", () => labelText)
+          : t("rowDescToggle");
       const toggle = document.createElement("button");
       toggle.type = "button";
-      toggle.className = "row-desc-toggle";
+      toggle.className = "row-desc-toggle a11y-target-hit";
       populateDescriptionDisclosureIcon(toggle);
       toggle.setAttribute("aria-expanded", "false");
       toggle.setAttribute("aria-controls", [desc.id, ...extras.map((extra) => extra.id)].join(" "));
-      toggle.setAttribute("aria-label", t("rowDescToggle"));
-      toggle.setAttribute("aria-describedby", desc.id);
+      toggle.setAttribute("aria-label", toggleLabel);
       // The hint only adds information while the description is folded away;
       // once it is expanded the same text is already on screen.
       const showHint = () => {
@@ -495,6 +502,11 @@
         const collapsed = desc.classList.toggle("row-desc-collapsed");
         for (const extra of extras) extra.classList.toggle("row-desc-collapsed", collapsed);
         toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+        if (collapsed) {
+          toggle.removeAttribute("aria-describedby");
+        } else {
+          toggle.setAttribute("aria-describedby", desc.id);
+        }
       });
       label.appendChild(toggle);
       return row;
