@@ -1,7 +1,6 @@
 "use strict";
 
-const { VISUAL_FALLBACK_STATES } = require("./theme-loader");
-const { getTierFiles } = require("./theme-schema");
+const { VISUAL_FALLBACK_STATES, getTierFiles } = require("./theme-schema");
 const { getSubagentVisualCount } = require("./subagent-lifecycle");
 
 function buildStateBindings(nextTheme) {
@@ -11,7 +10,10 @@ function buildStateBindings(nextTheme) {
     for (const [stateKey, entry] of Object.entries(sourceBindings)) {
       bindings[stateKey] = {
         files: Array.isArray(entry && entry.files) ? [...entry.files] : [],
-        fallbackTo: typeof (entry && entry.fallbackTo) === "string" && entry.fallbackTo ? entry.fallbackTo : null,
+        fallbackTo:
+          typeof (entry && entry.fallbackTo) === "string" && entry.fallbackTo
+            ? entry.fallbackTo
+            : null,
       };
     }
   }
@@ -45,10 +47,12 @@ function buildStateBindings(nextTheme) {
     bindings.roam = { files: [], fallbackTo: "idle" };
   }
   if (nextTheme && nextTheme.states && !Array.isArray(nextTheme.states.roam)) {
-    const idleDefault = (nextTheme.states.idle && Array.isArray(nextTheme.states.idle)
-      && nextTheme.states.idle.length > 0)
-      ? nextTheme.states.idle[0]
-      : "idle.svg";
+    const idleDefault =
+      nextTheme.states.idle &&
+      Array.isArray(nextTheme.states.idle) &&
+      nextTheme.states.idle.length > 0
+        ? nextTheme.states.idle[0]
+        : "idle.svg";
     nextTheme.states.roam = [idleDefault];
   }
   return bindings;
@@ -66,13 +70,17 @@ function hasOwnVisualFiles(stateBindings, state) {
 }
 
 function getVisualState(state, stateSvgs = {}) {
-  return state === "executing" && !(Array.isArray(stateSvgs.executing) && stateSvgs.executing.length)
-    ? "working" : state;
+  return state === "executing" &&
+    !(Array.isArray(stateSvgs.executing) && stateSvgs.executing.length)
+    ? "working"
+    : state;
 }
 
 function resolveVisualBinding(state, stateBindings, options = {}) {
-  const pickFile = typeof options.pickStateFile === "function" ? options.pickStateFile : pickStateFile;
-  let cursor = state === "executing" && !hasOwnVisualFiles(stateBindings, state) ? "working" : state;
+  const pickFile =
+    typeof options.pickStateFile === "function" ? options.pickStateFile : pickStateFile;
+  let cursor =
+    state === "executing" && !hasOwnVisualFiles(stateBindings, state) ? "working" : state;
   let visited = null;
   for (let hops = 0; hops <= 3; hops += 1) {
     const entry = stateBindings && stateBindings[cursor];
@@ -117,9 +125,7 @@ function countLiveSubagents(sessions) {
   let count = 0;
   for (const [, session] of normalizeSessionsIterable(sessions)) {
     if (session.headless || session.state !== "juggling") continue;
-    const live = session.subagentTracker
-      ? getSubagentVisualCount(session)
-      : 1;
+    const live = session.subagentTracker ? getSubagentVisualCount(session) : 1;
     count += live;
   }
   return count;
@@ -179,21 +185,19 @@ function getWorkingSvg(options = {}) {
     new Set(["working", "executing", "thinking", "juggling"])
   );
   const stateSvgs = options.stateSvgs;
-  return getPickVisualFile(options)("working", selectTieredStateFiles(
-    options.theme && options.theme.workingTiers,
-    count,
-    stateSvgs.working
-  ));
+  return getPickVisualFile(options)(
+    "working",
+    selectTieredStateFiles(options.theme && options.theme.workingTiers, count, stateSvgs.working)
+  );
 }
 
 function getJugglingSvg(options = {}) {
   const count = countLiveSubagents(options.sessions);
   const stateSvgs = options.stateSvgs;
-  return getPickVisualFile(options)("juggling", selectTieredStateFiles(
-    options.theme && options.theme.jugglingTiers,
-    count,
-    stateSvgs.juggling
-  ));
+  return getPickVisualFile(options)(
+    "juggling",
+    selectTieredStateFiles(options.theme && options.theme.jugglingTiers, count, stateSvgs.juggling)
+  );
 }
 
 function getWinningSessionDisplayHint(sessions, targetState, displayHintMap = {}) {
@@ -212,13 +216,21 @@ function getWinningSessionDisplayHint(sessions, targetState, displayHintMap = {}
 }
 
 function getSvgOverride(state, options = {}) {
-  if (options.updateVisualState && state === options.updateVisualState && options.updateVisualSvgOverride) {
+  if (
+    options.updateVisualState &&
+    state === options.updateVisualState &&
+    options.updateVisualSvgOverride
+  ) {
     return options.updateVisualSvgOverride;
   }
   // #509: a user-selected default idle visual wins over the follow sprite.
   if (state === "idle") return options.idleDefaultVisual || options.idleFollowSvg;
   if (state === "working") {
-    const hinted = getWinningSessionDisplayHint(options.sessions, "working", options.displayHintMap);
+    const hinted = getWinningSessionDisplayHint(
+      options.sessions,
+      "working",
+      options.displayHintMap
+    );
     if (hinted) return hinted;
     return getWorkingSvg(options);
   }
@@ -232,12 +244,20 @@ function getSvgOverride(state, options = {}) {
     return hinted || getWorkingSvg(options);
   }
   if (state === "juggling") {
-    const hinted = getWinningSessionDisplayHint(options.sessions, "juggling", options.displayHintMap);
+    const hinted = getWinningSessionDisplayHint(
+      options.sessions,
+      "juggling",
+      options.displayHintMap
+    );
     if (hinted) return hinted;
     return getJugglingSvg(options);
   }
   if (state === "thinking") {
-    const hinted = getWinningSessionDisplayHint(options.sessions, "thinking", options.displayHintMap);
+    const hinted = getWinningSessionDisplayHint(
+      options.sessions,
+      "thinking",
+      options.displayHintMap
+    );
     if (hinted) return hinted;
     const stateSvgs = options.stateSvgs;
     return getPickVisualFile(options)("thinking", stateSvgs.thinking);

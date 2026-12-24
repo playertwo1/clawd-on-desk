@@ -246,6 +246,7 @@ function createSettingsAnimationOverridesMain(options = {}) {
   const path = options.path || defaultPath;
   const animationCycle = options.animationCycle || defaultAnimationCycle;
   const getActiveTheme = options.getActiveTheme || (() => null);
+  const getAssetPath = options.getAssetPath || (() => null);
   const getSettingsWindow = options.getSettingsWindow || (() => null);
   const getLang = options.getLang || (() => "en");
   const getThemeReloadInProgress = options.getThemeReloadInProgress || (() => false);
@@ -298,7 +299,7 @@ function createSettingsAnimationOverridesMain(options = {}) {
       const absPath =
         typeof themeLoader._resolveAssetPath === "function"
           ? themeLoader._resolveAssetPath(theme, filename)
-          : themeLoader.getAssetPath(filename);
+          : getAssetPath(filename);
       return absPath && fs.existsSync(absPath) ? absPath : null;
     } catch {
       return null;
@@ -374,7 +375,10 @@ function createSettingsAnimationOverridesMain(options = {}) {
     if (themeAssetsDir && fs.existsSync(themeAssetsDir)) return themeAssetsDir;
     const idleFile = theme.states && theme.states.idle && theme.states.idle[0];
     if (!idleFile) return null;
-    const resolved = themeLoader.getAssetPath(idleFile);
+    const resolved =
+      typeof themeLoader._resolveAssetPath === "function"
+        ? themeLoader._resolveAssetPath(theme, idleFile)
+        : getAssetPath(idleFile);
     return resolved ? path.dirname(resolved) : null;
   }
 

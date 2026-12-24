@@ -82,6 +82,26 @@ Download and smoke-test the draft release assets before publishing the draft.
 If the draft is wrong, fix the issue before publishing; do not publish a known
 bad draft release.
 
+### Verifying Release Checksums and Build Provenance
+
+Every tagged draft release includes `SHA256SUMS.txt` (standard GNU `sha256sum`
+format with bare filenames covering all Windows, macOS, and Linux release
+assets) and native SLSA Build Level 2 provenance attestations generated via
+`actions/attest-build-provenance`.
+
+To verify a downloaded installer's SHA-256 digest:
+
+```bash
+sha256sum -c SHA256SUMS.txt --ignore-missing
+```
+
+To verify GitHub build provenance attestations with the GitHub CLI:
+
+```bash
+gh attestation verify <installer-file> --repo playertwo1/clawd-on-desk
+gh attestation verify SHA256SUMS.txt --repo playertwo1/clawd-on-desk
+```
+
 ### v1.9.0 Draft Smoke Checklist
 
 Record platform, architecture, package hash and result for each check. Use NOT_RUN when the real host, account or published update is unavailable.
