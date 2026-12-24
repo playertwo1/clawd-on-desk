@@ -175,21 +175,24 @@ describe("Wave 2 Batch C: Standalone Resume Session dialog (Item 6)", () => {
 describe("Wave 2 Batch C: Permission bubble ARIA semantics (Item 9)", () => {
   it("sets aria-controls and synced aria-expanded on btnExpand and radiogroup/group roles on elicitation option lists", () => {
     const html = fs.readFileSync(path.join(ROOT, "src", "bubble.html"), "utf8");
-    assert.match(
-      html,
-      /<button[^>]*id="btnExpand"[^>]*aria-controls="detailScroll"[^>]*aria-expanded="false"/
-    );
+    const expandButtonMatch = html.match(/<button\b[^>]*\bid="btnExpand"[^>]*>/);
+    assert.ok(expandButtonMatch, "missing #btnExpand button in bubble.html");
+    assert.match(expandButtonMatch[0], /\baria-controls="detailScroll"/);
+    assert.match(expandButtonMatch[0], /\baria-expanded="false"/);
 
     const renderer = fs.readFileSync(path.join(ROOT, "src", "bubble-renderer.js"), "utf8");
     assert.match(
       renderer,
       /optionList\.setAttribute\("role",\s*question\.multiSelect\s*\?\s*"group"\s*:\s*"radiogroup"\)/
     );
-    assert.match(renderer, /optionList\.setAttribute\("aria-labelledby",\s*textId\)/);
-    assert.match(renderer, /optionList\.setAttribute\("aria-describedby",\s*hintId\)/);
     assert.match(
       renderer,
-      /btnExpand\.setAttribute\("aria-expanded",\s*currentExpanded\s*\?\s*"true"\s*:\s*"false"\)/
+      /optionList\.setAttribute\("aria-labelledby",\s*String\(text\.textContent\)\.trim\(\)\s*\?\s*text\.id\s*:\s*header\.id\)/
+    );
+    assert.match(renderer, /optionList\.setAttribute\("aria-describedby",\s*hint\.id\)/);
+    assert.match(
+      renderer,
+      /btnExpand\.setAttribute\("aria-expanded",\s*String\(currentExpanded\)\)/
     );
   });
 });

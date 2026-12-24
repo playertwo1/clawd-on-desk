@@ -987,8 +987,8 @@ function applyPresentationView() {
       btnExpand.textContent += ` · ${bubbleText(data.lang, "questionCount", { count: questions })}`;
     }
   }
+  btnExpand.setAttribute("aria-expanded", String(currentExpanded));
   btnExpand.classList.toggle("visible", !currentExpanded && needsExpansion);
-  btnExpand.setAttribute("aria-expanded", currentExpanded ? "true" : "false");
 
   if (!currentExpanded) {
     // Compact cards keep every pre-detail quick action. Ordinary permissions
@@ -1223,21 +1223,19 @@ function createElicitationQuestionCard(question, questionIndex) {
 
   const header = document.createElement("div");
   header.className = "question-header";
+  header.id = `elicitation-${questionIndex}-header`;
   header.textContent = getQuestionLabel(question, questionIndex);
   questionCard.appendChild(header);
 
-  const textId = `elicitation-q-${questionIndex}-text`;
-  const hintId = `elicitation-q-${questionIndex}-hint`;
-
   const text = document.createElement("div");
-  text.id = textId;
   text.className = "question-text";
+  text.id = `elicitation-${questionIndex}-text`;
   text.textContent = question.question || "";
   questionCard.appendChild(text);
 
   const hint = document.createElement("div");
-  hint.id = hintId;
   hint.className = "question-hint";
+  hint.id = `elicitation-${questionIndex}-hint`;
   hint.textContent = question.multiSelect
     ? bubbleText(currentLang, "chooseAtLeastOneOption")
     : bubbleText(currentLang, "chooseOneOption");
@@ -1246,8 +1244,8 @@ function createElicitationQuestionCard(question, questionIndex) {
   const optionList = document.createElement("div");
   optionList.className = "option-list";
   optionList.setAttribute("role", question.multiSelect ? "group" : "radiogroup");
-  optionList.setAttribute("aria-labelledby", textId);
-  optionList.setAttribute("aria-describedby", hintId);
+  optionList.setAttribute("aria-labelledby", String(text.textContent).trim() ? text.id : header.id);
+  optionList.setAttribute("aria-describedby", hint.id);
 
   const answer = ensureElicitationAnswer(questionIndex);
   const options = Array.isArray(question.options) ? question.options : [];

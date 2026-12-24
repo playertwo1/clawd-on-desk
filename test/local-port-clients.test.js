@@ -50,7 +50,7 @@ before(async () => {
   assert.equal(os.homedir(), home, "isolation must be effective before any module loads");
   fs.mkdirSync(path.dirname(runtimePath), { recursive: true });
   core = await import(pathToFileURL(path.join(root, "hooks/opencode-family-plugin/core.mjs")).href);
-  openclaw = await instrument("hooks/openclaw-plugin/index.js", "readRuntimePort");
+  openclaw = await instrument("hooks/openclaw-plugin/index.js", "readRuntimePort, cachedPort");
   dsh = await instrument("hooks/dsh-clawd-bridge/lib/clawd-client.js", "runtimePort");
   const piFamilyRuntimeModule = await import(
     pathToFileURL(path.join(root, "hooks/pi-family-extension-runtime.js")).href
@@ -309,6 +309,9 @@ test("each native client sends to dynamic runtime and recovers its first send af
     await until(() => old.requests.some((r) => r.method === "POST"));
     // Successful cached calls must survive a temporarily missing runtime file.
     if (["OpenCode v1", "MiMo", "OpenCode v2", "OpenClaw"].includes(name)) {
+      // OpenClaw is fire-and-forget: the server has the POST before the client
+      // has read the reply and cached the port.
+      if (name === "OpenClaw") await until(() => openclaw.cachedPort === old.port);
       fs.unlinkSync(runtimePath);
       await send({ ...body, event: "PostToolUse" });
       await until(() => old.requests.filter((r) => r.method === "POST").length === 2);
