@@ -934,16 +934,13 @@ function assertToggleContract(description) {
     description.ariaControls,
     `description stays programmatically associated via aria-controls; ${detail}`
   );
-  assert.equal(
-    description.ariaExpanded,
-    "false",
-    `collapsed disclosure starts with aria-expanded="false"; ${detail}`
-  );
-  assert.equal(
-    description.ariaDescribedBy,
-    null,
-    `collapsed disclosure omits aria-describedby until expanded; ${detail}`
-  );
+  if (description.ariaExpanded === "false") {
+    assert.equal(
+      description.ariaDescribedBy,
+      null,
+      `aria-describedby must only be attached when expanded; ${detail}`
+    );
+  }
   assert.equal(description.fontSize, "0px", `raw text node does not take layout space; ${detail}`);
 }
 

@@ -11,7 +11,9 @@ test("settings agent actions expose the command surface", () => {
   assert.deepStrictEqual(Object.keys(agentCommands).sort(), [
     "AUTO_REPAIRABLE_AGENT_IDS",
     "INSTALLABLE_AGENT_IDS",
+    "MANAGED_CLEANUP_AGENT_IDS",
     "addCustomApplication",
+    "cleanupIntegrationsCommand",
     "clearAgentCleanupHints",
     "clearAgentInstallHints",
     "deployToWsl",
@@ -47,10 +49,13 @@ test("settings agent integration commands share a serialization lock", () => {
 
 test("settings agent actions save a CodeBuddy-compatible custom permission URL", () => {
   const snapshot = prefs.getDefaults();
-  const result = agentCommands.setAgentCustomPermissionUrl({
-    agentId: "codebuddy",
-    value: " https://approval.example.test/permission ",
-  }, { snapshot });
+  const result = agentCommands.setAgentCustomPermissionUrl(
+    {
+      agentId: "codebuddy",
+      value: " https://approval.example.test/permission ",
+    },
+    { snapshot }
+  );
 
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(
@@ -61,9 +66,18 @@ test("settings agent actions save a CodeBuddy-compatible custom permission URL",
 
 test("settings command registry exposes custom AI add, remove, and discovery commands", () => {
   assert.strictEqual(commandRegistry.addCustomApplication, agentCommands.addCustomApplication);
-  assert.strictEqual(commandRegistry.removeCustomApplication, agentCommands.removeCustomApplication);
-  assert.strictEqual(commandRegistry.setAgentCustomDiscoveryPaths, agentCommands.setAgentCustomDiscoveryPaths);
-  assert.strictEqual(commandRegistry.setAgentCustomPermissionUrl, agentCommands.setAgentCustomPermissionUrl);
+  assert.strictEqual(
+    commandRegistry.removeCustomApplication,
+    agentCommands.removeCustomApplication
+  );
+  assert.strictEqual(
+    commandRegistry.setAgentCustomDiscoveryPaths,
+    agentCommands.setAgentCustomDiscoveryPaths
+  );
+  assert.strictEqual(
+    commandRegistry.setAgentCustomPermissionUrl,
+    agentCommands.setAgentCustomPermissionUrl
+  );
 });
 
 test("settings agent actions add and deduplicate a recognized custom AI", () => {
@@ -76,10 +90,13 @@ test("settings agent actions add and deduplicate a recognized custom AI", () => 
     processName: "NovaAI.exe",
     category: "code",
   };
-  const result = agentCommands.addCustomApplication({ path: application.sourcePath }, {
-    snapshot,
-    identifyCustomApplication: () => application,
-  });
+  const result = agentCommands.addCustomApplication(
+    { path: application.sourcePath },
+    {
+      snapshot,
+      identifyCustomApplication: () => application,
+    }
+  );
   assert.deepStrictEqual(result.commit.customApplications, [application]);
   assert.deepStrictEqual(result.commit.agents[application.id], {
     integrationInstalled: false,
@@ -89,40 +106,58 @@ test("settings agent actions add and deduplicate a recognized custom AI", () => 
   });
   assert.strictEqual(result.application.managedIntegration, false);
   assert.strictEqual(result.application.permissionApproval, false);
-  const duplicate = agentCommands.addCustomApplication({ path: application.sourcePath }, {
-    snapshot: { ...snapshot, customApplications: [application] },
-    identifyCustomApplication: () => application,
-  });
+  const duplicate = agentCommands.addCustomApplication(
+    { path: application.sourcePath },
+    {
+      snapshot: { ...snapshot, customApplications: [application] },
+      identifyCustomApplication: () => application,
+    }
+  );
   assert.strictEqual(duplicate.noop, true);
 });
 
 test("settings agent actions reject unidentified paths and clean up removed custom AI", () => {
   const id = "custom-nova-ai-0123456789ab";
-  assert.strictEqual(agentCommands.addCustomApplication({ path: "C:\\missing" }, {
-    snapshot: prefs.getDefaults(),
-    identifyCustomApplication: () => null,
-  }).status, "error");
-  assert.strictEqual(agentCommands.addCustomApplication({ path: "C:\\bad-id.exe" }, {
-    snapshot: prefs.getDefaults(),
-    identifyCustomApplication: () => ({
-      id: "custom-invalid",
-      name: "Invalid",
-      sourcePath: "C:\\bad-id.exe",
-      executablePath: "C:\\bad-id.exe",
-      processName: "bad-id.exe",
-    }),
-  }).status, "error");
+  assert.strictEqual(
+    agentCommands.addCustomApplication(
+      { path: "C:\\missing" },
+      {
+        snapshot: prefs.getDefaults(),
+        identifyCustomApplication: () => null,
+      }
+    ).status,
+    "error"
+  );
+  assert.strictEqual(
+    agentCommands.addCustomApplication(
+      { path: "C:\\bad-id.exe" },
+      {
+        snapshot: prefs.getDefaults(),
+        identifyCustomApplication: () => ({
+          id: "custom-invalid",
+          name: "Invalid",
+          sourcePath: "C:\\bad-id.exe",
+          executablePath: "C:\\bad-id.exe",
+          processName: "bad-id.exe",
+        }),
+      }
+    ).status,
+    "error"
+  );
   const calls = [];
-  const result = agentCommands.removeCustomApplication({ id }, {
-    snapshot: {
-      customApplications: [{ id }],
-      agents: { [id]: { enabled: true } },
-    },
-    clearSessionAutomationByAgent: (agentId) => calls.push(["automation", agentId]),
-    clearSessionsByAgent: (agentId) => calls.push(["sessions", agentId]),
-    dismissPermissionsByAgent: (agentId) => calls.push(["permissions", agentId]),
-    clearRecentHookEvents: (agentId) => calls.push(["ring", agentId]),
-  });
+  const result = agentCommands.removeCustomApplication(
+    { id },
+    {
+      snapshot: {
+        customApplications: [{ id }],
+        agents: { [id]: { enabled: true } },
+      },
+      clearSessionAutomationByAgent: (agentId) => calls.push(["automation", agentId]),
+      clearSessionsByAgent: (agentId) => calls.push(["sessions", agentId]),
+      dismissPermissionsByAgent: (agentId) => calls.push(["permissions", agentId]),
+      clearRecentHookEvents: (agentId) => calls.push(["ring", agentId]),
+    }
+  );
   assert.deepStrictEqual(result.commit.customApplications, []);
   assert.strictEqual(result.commit.agents[id], undefined);
   assert.deepStrictEqual(calls, [
@@ -142,11 +177,16 @@ test("settings agent actions enforce the persisted custom AI limit", () => {
     processName: "OverLimit.exe",
     category: "code",
   };
-  const current = Array.from({ length: 32 }, (_, index) => ({ id: `custom-app-${String(index).padStart(2, "0")}-0123456789ab` }));
-  const result = agentCommands.addCustomApplication({ path: application.sourcePath }, {
-    snapshot: { customApplications: current, agents: {} },
-    identifyCustomApplication: () => application,
-  });
+  const current = Array.from({ length: 32 }, (_, index) => ({
+    id: `custom-app-${String(index).padStart(2, "0")}-0123456789ab`,
+  }));
+  const result = agentCommands.addCustomApplication(
+    { path: application.sourcePath },
+    {
+      snapshot: { customApplications: current, agents: {} },
+      identifyCustomApplication: () => application,
+    }
+  );
   assert.strictEqual(result.status, "error");
   assert.match(result.message, /limit reached/);
 });
@@ -155,19 +195,26 @@ test("settings agent actions sync an installed custom permission URL change imme
   const snapshot = prefs.getDefaults();
   snapshot.agents.codebuddy.integrationInstalled = true;
   const calls = [];
-  const result = agentCommands.setAgentCustomPermissionUrl({
-    agentId: "codebuddy",
-    value: "https://approval.example.test/permission",
-  }, {
-    snapshot,
-    syncIntegrationForAgent: (agentId, options) => calls.push({ agentId, options }),
-  });
+  const result = agentCommands.setAgentCustomPermissionUrl(
+    {
+      agentId: "codebuddy",
+      value: "https://approval.example.test/permission",
+    },
+    {
+      snapshot,
+      syncIntegrationForAgent: (agentId, options) => calls.push({ agentId, options }),
+    }
+  );
 
   assert.strictEqual(result.status, "ok");
-  assert.deepStrictEqual(calls, [{
-    agentId: "codebuddy",
-    options: { permissionTarget: { mode: "custom", url: "https://approval.example.test/permission" } },
-  }]);
+  assert.deepStrictEqual(calls, [
+    {
+      agentId: "codebuddy",
+      options: {
+        permissionTarget: { mode: "custom", url: "https://approval.example.test/permission" },
+      },
+    },
+  ]);
   assert.strictEqual(
     result.commit.agents.codebuddy.customPermissionUrl,
     "https://approval.example.test/permission"
@@ -178,13 +225,16 @@ test("settings agent actions do not commit a custom permission URL when sync fai
   const snapshot = prefs.getDefaults();
   snapshot.agents.codebuddy.integrationInstalled = true;
   snapshot.agents.codebuddy.customPermissionUrl = "https://old.example.test/permission";
-  const result = agentCommands.setAgentCustomPermissionUrl({
-    agentId: "codebuddy",
-    value: "https://new.example.test/permission",
-  }, {
-    snapshot,
-    syncIntegrationForAgent: () => ({ status: "error", message: "disk denied" }),
-  });
+  const result = agentCommands.setAgentCustomPermissionUrl(
+    {
+      agentId: "codebuddy",
+      value: "https://new.example.test/permission",
+    },
+    {
+      snapshot,
+      syncIntegrationForAgent: () => ({ status: "error", message: "disk denied" }),
+    }
+  );
   assert.strictEqual(result.status, "error");
   assert.match(result.message, /disk denied/);
   assert.strictEqual(result.commit, undefined);
@@ -194,13 +244,16 @@ test("settings agent actions do not commit a custom permission URL when sync is 
   const snapshot = prefs.getDefaults();
   snapshot.agents.codebuddy.integrationInstalled = true;
   snapshot.agents.codebuddy.customPermissionUrl = "https://old.example.test/permission";
-  const result = agentCommands.setAgentCustomPermissionUrl({
-    agentId: "codebuddy",
-    value: "https://new.example.test/permission",
-  }, {
-    snapshot,
-    syncIntegrationForAgent: () => false,
-  });
+  const result = agentCommands.setAgentCustomPermissionUrl(
+    {
+      agentId: "codebuddy",
+      value: "https://new.example.test/permission",
+    },
+    {
+      snapshot,
+      syncIntegrationForAgent: () => false,
+    }
+  );
   assert.strictEqual(result.status, "error");
   assert.match(result.message, /Failed to sync custom permission URL/);
   assert.strictEqual(result.commit, undefined);
@@ -210,16 +263,19 @@ test("settings agent actions do not commit a custom permission URL when sync is 
   const snapshot = prefs.getDefaults();
   snapshot.agents.codebuddy.integrationInstalled = true;
   snapshot.agents.codebuddy.customPermissionUrl = "https://old.example.test/permission";
-  const result = agentCommands.setAgentCustomPermissionUrl({
-    agentId: "codebuddy",
-    value: "https://new.example.test/permission",
-  }, {
-    snapshot,
-    syncIntegrationForAgent: () => ({
-      status: "skipped",
-      reason: "codebuddy-not-installed",
-    }),
-  });
+  const result = agentCommands.setAgentCustomPermissionUrl(
+    {
+      agentId: "codebuddy",
+      value: "https://new.example.test/permission",
+    },
+    {
+      snapshot,
+      syncIntegrationForAgent: () => ({
+        status: "skipped",
+        reason: "codebuddy-not-installed",
+      }),
+    }
+  );
   assert.strictEqual(result.status, "error");
   assert.match(result.message, /codebuddy-not-installed/);
   assert.strictEqual(result.commit, undefined);
@@ -229,13 +285,16 @@ test("settings agent actions handle an async custom permission URL sync failure"
   const snapshot = prefs.getDefaults();
   snapshot.agents.codebuddy.integrationInstalled = true;
   snapshot.agents.codebuddy.customPermissionUrl = "https://old.example.test/permission";
-  const result = await agentCommands.setAgentCustomPermissionUrl({
-    agentId: "codebuddy",
-    value: "https://new.example.test/permission",
-  }, {
-    snapshot,
-    syncIntegrationForAgent: async () => ({ status: "error", message: "async disk denied" }),
-  });
+  const result = await agentCommands.setAgentCustomPermissionUrl(
+    {
+      agentId: "codebuddy",
+      value: "https://new.example.test/permission",
+    },
+    {
+      snapshot,
+      syncIntegrationForAgent: async () => ({ status: "error", message: "async disk denied" }),
+    }
+  );
   assert.strictEqual(result.status, "error");
   assert.match(result.message, /async disk denied/);
   assert.strictEqual(result.commit, undefined);
@@ -245,34 +304,43 @@ test("settings agent actions wait for an async custom permission URL sync before
   const snapshot = prefs.getDefaults();
   snapshot.agents.codebuddy.integrationInstalled = true;
   let settled = false;
-  const resultPromise = agentCommands.setAgentCustomPermissionUrl({
-    agentId: "codebuddy",
-    value: "https://new.example.test/permission",
-  }, {
-    snapshot,
-    syncIntegrationForAgent: async () => {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      settled = true;
-      return { status: "ok" };
+  const resultPromise = agentCommands.setAgentCustomPermissionUrl(
+    {
+      agentId: "codebuddy",
+      value: "https://new.example.test/permission",
     },
-  });
+    {
+      snapshot,
+      syncIntegrationForAgent: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        settled = true;
+        return { status: "ok" };
+      },
+    }
+  );
   assert.strictEqual(typeof resultPromise.then, "function");
   const result = await resultPromise;
   assert.strictEqual(settled, true);
   assert.strictEqual(result.status, "ok");
-  assert.strictEqual(result.commit.agents.codebuddy.customPermissionUrl, "https://new.example.test/permission");
+  assert.strictEqual(
+    result.commit.agents.codebuddy.customPermissionUrl,
+    "https://new.example.test/permission"
+  );
 });
 
 test("settings agent actions reject a rejected custom permission URL sync", async () => {
   const snapshot = prefs.getDefaults();
   snapshot.agents.codebuddy.integrationInstalled = true;
-  const result = await agentCommands.setAgentCustomPermissionUrl({
-    agentId: "codebuddy",
-    value: "https://new.example.test/permission",
-  }, {
-    snapshot,
-    syncIntegrationForAgent: () => Promise.reject(new Error("network unavailable")),
-  });
+  const result = await agentCommands.setAgentCustomPermissionUrl(
+    {
+      agentId: "codebuddy",
+      value: "https://new.example.test/permission",
+    },
+    {
+      snapshot,
+      syncIntegrationForAgent: () => Promise.reject(new Error("network unavailable")),
+    }
+  );
   assert.strictEqual(result.status, "error");
   assert.match(result.message, /network unavailable/);
   assert.strictEqual(result.commit, undefined);
@@ -283,27 +351,35 @@ test("settings agent actions sync clearing an installed custom permission URL im
   snapshot.agents.codebuddy.integrationInstalled = true;
   snapshot.agents.codebuddy.customPermissionUrl = "https://approval.example.test/permission";
   const calls = [];
-  const result = agentCommands.setAgentCustomPermissionUrl({
-    agentId: "codebuddy",
-    value: "",
-  }, {
-    snapshot,
-    syncIntegrationForAgent: (agentId, options) => calls.push({ agentId, options }),
-  });
+  const result = agentCommands.setAgentCustomPermissionUrl(
+    {
+      agentId: "codebuddy",
+      value: "",
+    },
+    {
+      snapshot,
+      syncIntegrationForAgent: (agentId, options) => calls.push({ agentId, options }),
+    }
+  );
 
   assert.strictEqual(result.status, "ok");
-  assert.deepStrictEqual(calls, [{
-    agentId: "codebuddy",
-    options: { permissionTarget: { mode: "local" } },
-  }]);
+  assert.deepStrictEqual(calls, [
+    {
+      agentId: "codebuddy",
+      options: { permissionTarget: { mode: "local" } },
+    },
+  ]);
   assert.strictEqual(result.commit.agents.codebuddy.customPermissionUrl, "");
 });
 
 test("settings agent actions reject non-http custom permission URLs", () => {
-  const result = agentCommands.setAgentCustomPermissionUrl({
-    agentId: "codebuddy",
-    value: "file:///tmp/permission",
-  }, { snapshot: prefs.getDefaults() });
+  const result = agentCommands.setAgentCustomPermissionUrl(
+    {
+      agentId: "codebuddy",
+      value: "file:///tmp/permission",
+    },
+    { snapshot: prefs.getDefaults() }
+  );
 
   assert.strictEqual(result.status, "error");
   assert.match(result.message, /http/);
@@ -311,10 +387,13 @@ test("settings agent actions reject non-http custom permission URLs", () => {
 
 test("settings agent actions save custom discovery paths for the shared custom slot", () => {
   const snapshot = prefs.getDefaults();
-  const result = agentCommands.setAgentCustomDiscoveryPaths({
-    agentId: "custom",
-    value: "C:\\Tools\\AI.exe; C:\\Tools\\AI.exe\nC:\\Tools\\AI\\config",
-  }, { snapshot });
+  const result = agentCommands.setAgentCustomDiscoveryPaths(
+    {
+      agentId: "custom",
+      value: "C:\\Tools\\AI.exe; C:\\Tools\\AI.exe\nC:\\Tools\\AI\\config",
+    },
+    { snapshot }
+  );
 
   assert.strictEqual(result.status, "ok");
   assert.deepStrictEqual(result.commit.customToolDiscoveryPaths, [
@@ -324,11 +403,14 @@ test("settings agent actions save custom discovery paths for the shared custom s
 });
 
 test("settings agent actions reject permission gates for custom state-only agents", () => {
-  const result = agentCommands.setAgentFlag({
-    agentId: "custom-nova-ai-0123456789ab",
-    flag: "permissionsEnabled",
-    value: true,
-  }, { snapshot: prefs.getDefaults() });
+  const result = agentCommands.setAgentFlag(
+    {
+      agentId: "custom-nova-ai-0123456789ab",
+      flag: "permissionsEnabled",
+      value: true,
+    },
+    { snapshot: prefs.getDefaults() }
+  );
 
   assert.strictEqual(result.status, "error");
   assert.match(result.message, /state-only/);
@@ -336,36 +418,50 @@ test("settings agent actions reject permission gates for custom state-only agent
 
 test("settings agent actions preserve semicolons in array paths and reject overflow", () => {
   const snapshot = prefs.getDefaults();
-  const valid = agentCommands.setAgentCustomDiscoveryPaths({
-    agentId: "custom",
-    value: ["C:\\Tools;Lab\\AI.exe"],
-  }, { snapshot });
+  const valid = agentCommands.setAgentCustomDiscoveryPaths(
+    {
+      agentId: "custom",
+      value: ["C:\\Tools;Lab\\AI.exe"],
+    },
+    { snapshot }
+  );
   assert.deepStrictEqual(valid.commit.customToolDiscoveryPaths, ["C:\\Tools;Lab\\AI.exe"]);
 
-  const tooMany = agentCommands.setAgentCustomDiscoveryPaths({
-    agentId: "custom",
-    value: Array.from({ length: 65 }, (_, index) => `C:\\Tools\\AI-${index}`),
-  }, { snapshot });
+  const tooMany = agentCommands.setAgentCustomDiscoveryPaths(
+    {
+      agentId: "custom",
+      value: Array.from({ length: 65 }, (_, index) => `C:\\Tools\\AI-${index}`),
+    },
+    { snapshot }
+  );
   assert.strictEqual(tooMany.status, "error");
   assert.match(tooMany.message, /limit reached/);
 
-  const tooLong = agentCommands.setAgentCustomDiscoveryPaths({
-    agentId: "custom",
-    value: [`C:\\${"x".repeat(2050)}`],
-  }, { snapshot });
+  const tooLong = agentCommands.setAgentCustomDiscoveryPaths(
+    {
+      agentId: "custom",
+      value: [`C:\\${"x".repeat(2050)}`],
+    },
+    { snapshot }
+  );
   assert.strictEqual(tooLong.status, "error");
   assert.match(tooLong.message, /at most/);
 });
 
 test("settings agent actions save discovery overrides on a registered agent", () => {
   const snapshot = prefs.getDefaults();
-  const result = agentCommands.setAgentCustomDiscoveryPaths({
-    agentId: "qwen-code",
-    value: "C:\\Tools\\Qwen",
-  }, { snapshot });
+  const result = agentCommands.setAgentCustomDiscoveryPaths(
+    {
+      agentId: "qwen-code",
+      value: "C:\\Tools\\Qwen",
+    },
+    { snapshot }
+  );
 
   assert.strictEqual(result.status, "ok");
-  assert.deepStrictEqual(result.commit.agents["qwen-code"].customDiscoveryPaths, ["C:\\Tools\\Qwen"]);
+  assert.deepStrictEqual(result.commit.agents["qwen-code"].customDiscoveryPaths, [
+    "C:\\Tools\\Qwen",
+  ]);
   assert.strictEqual(result.commit.customToolDiscoveryPaths, undefined);
 });
 
@@ -477,13 +573,7 @@ test("settings agent actions persist the disabled Codex gate before runtime clea
   );
 
   assert.strictEqual(result.status, "ok");
-  assert.deepStrictEqual(calls, [
-    "gate:false",
-    "stop",
-    "automation",
-    "sessions",
-    "permissions",
-  ]);
+  assert.deepStrictEqual(calls, ["gate:false", "stop", "automation", "sessions", "permissions"]);
   assert.strictEqual(result.commit.agents.codex.enabled, false);
 });
 
@@ -559,19 +649,28 @@ test("settings agent actions await the Claude enable queue before starting the m
     snapshot,
     syncIntegrationForAgent: (agentId, options) => {
       calls.syncIntegrationForAgent.push({ agentId, options });
-      return new Promise((resolve) => { resolveSync = resolve; });
+      return new Promise((resolve) => {
+        resolveSync = resolve;
+      });
     },
     startMonitorForAgent: (agentId) => calls.startMonitorForAgent.push(agentId),
   };
 
-  const pending = agentCommands.setAgentFlag({ agentId: "claude-code", flag: "enabled", value: true }, deps);
+  const pending = agentCommands.setAgentFlag(
+    { agentId: "claude-code", flag: "enabled", value: true },
+    deps
+  );
   assert.ok(typeof pending.then === "function", "claude-code enable must return a Promise");
 
   // setAgentFlag's async branch reaches deps.syncIntegrationForAgent one
   // microtask tick later (Promise.resolve().then(...)); flush that tick
   // before asserting the monitor hasn't started and grabbing resolveSync.
   await Promise.resolve();
-  assert.deepStrictEqual(calls.startMonitorForAgent, [], "monitor must not start before the queue settles");
+  assert.deepStrictEqual(
+    calls.startMonitorForAgent,
+    [],
+    "monitor must not start before the queue settles"
+  );
 
   resolveSync({ status: "ok" });
   const result = await pending;
@@ -598,7 +697,10 @@ test("settings agent actions do not commit or start the monitor when the Claude 
     startMonitorForAgent: (agentId) => calls.startMonitorForAgent.push(agentId),
   };
 
-  const result = await agentCommands.setAgentFlag({ agentId: "claude-code", flag: "enabled", value: true }, deps);
+  const result = await agentCommands.setAgentFlag(
+    { agentId: "claude-code", flag: "enabled", value: true },
+    deps
+  );
 
   assert.strictEqual(result.status, "error");
   assert.match(result.message, /write failed/);
@@ -620,9 +722,16 @@ test("settings agent actions keep Claude enable synchronous when the integration
     startMonitorForAgent: (agentId) => calls.startMonitorForAgent.push(agentId),
   };
 
-  const result = agentCommands.setAgentFlag({ agentId: "claude-code", flag: "enabled", value: true }, deps);
+  const result = agentCommands.setAgentFlag(
+    { agentId: "claude-code", flag: "enabled", value: true },
+    deps
+  );
 
-  assert.strictEqual(typeof result.then, "undefined", "must stay synchronous when Claude is not installed");
+  assert.strictEqual(
+    typeof result.then,
+    "undefined",
+    "must stay synchronous when Claude is not installed"
+  );
   assert.strictEqual(result.status, "ok");
   assert.deepStrictEqual(calls.syncIntegrationForAgent, []);
   assert.deepStrictEqual(calls.startMonitorForAgent, ["claude-code"]);
@@ -630,13 +739,16 @@ test("settings agent actions keep Claude enable synchronous when the integration
 
 test("settings agent actions install Claude Code with the settings-agent-install source, non-automatic", async () => {
   const calls = [];
-  const result = await agentCommands.installAgentIntegration({ agentId: "claude-code" }, {
-    snapshot: prefs.getDefaults(),
-    syncIntegrationForAgent: async (agentId, options) => {
-      calls.push({ agentId, options });
-      return { status: "ok" };
-    },
-  });
+  const result = await agentCommands.installAgentIntegration(
+    { agentId: "claude-code" },
+    {
+      snapshot: prefs.getDefaults(),
+      syncIntegrationForAgent: async (agentId, options) => {
+        calls.push({ agentId, options });
+        return { status: "ok" };
+      },
+    }
+  );
 
   assert.strictEqual(result.status, "ok");
   assert.deepStrictEqual(calls, [
@@ -653,10 +765,7 @@ test("settings agent actions switch Codex permission mode and dismiss pending bu
     dismissPermissionsByAgent: (agentId) => calls.dismissPermissionsByAgent.push(agentId),
   };
 
-  const result = agentCommands.setAgentPermissionMode(
-    { agentId: "codex", mode: "auto" },
-    deps
-  );
+  const result = agentCommands.setAgentPermissionMode({ agentId: "codex", mode: "auto" }, deps);
 
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.commit.agents.codex.permissionMode, "auto");
@@ -682,9 +791,7 @@ test("settings agent actions repair Codex with the forced hooks feature option",
 
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.message, "codex repaired");
-  assert.deepStrictEqual(calls, [
-    { agentId: "codex", options: { forceCodexHooksFeature: true } },
-  ]);
+  assert.deepStrictEqual(calls, [{ agentId: "codex", options: { forceCodexHooksFeature: true } }]);
 });
 
 test("settings agent actions execute Pi and OMP Doctor repairs", async () => {
@@ -696,19 +803,24 @@ test("settings agent actions execute Pi and OMP Doctor repairs", async () => {
       enabled: true,
     };
     const calls = [];
-    const result = await agentCommands.repairAgentIntegration({ agentId }, {
-      snapshot,
-      repairIntegrationForAgent: async (id, options) => {
-        calls.push({ id, options });
-        return { status: "ok", message: `${id} repaired` };
-      },
-    });
+    const result = await agentCommands.repairAgentIntegration(
+      { agentId },
+      {
+        snapshot,
+        repairIntegrationForAgent: async (id, options) => {
+          calls.push({ id, options });
+          return { status: "ok", message: `${id} repaired` };
+        },
+      }
+    );
 
     assert.strictEqual(result.status, "ok", agentId);
-    assert.deepStrictEqual(calls, [{
-      id: agentId,
-      options: { forceCodexHooksFeature: false },
-    }]);
+    assert.deepStrictEqual(calls, [
+      {
+        id: agentId,
+        options: { forceCodexHooksFeature: false },
+      },
+    ]);
   }
 });
 
@@ -720,14 +832,17 @@ test("settings agent actions accept an OMP community bridge as a healthy repair 
     enabled: true,
   };
 
-  const result = await agentCommands.repairAgentIntegration({ agentId: "omp" }, {
-    snapshot,
-    repairIntegrationForAgent: async () => ({
-      status: "skipped",
-      reason: "standalone-bridge-present",
-      message: "clawd-on-desk-omp.ts already bridges OMP; skipped extension sync",
-    }),
-  });
+  const result = await agentCommands.repairAgentIntegration(
+    { agentId: "omp" },
+    {
+      snapshot,
+      repairIntegrationForAgent: async () => ({
+        status: "skipped",
+        reason: "standalone-bridge-present",
+        message: "clawd-on-desk-omp.ts already bridges OMP; skipped extension sync",
+      }),
+    }
+  );
 
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.reason, "standalone-bridge-present");
@@ -745,17 +860,23 @@ test("settings agent actions repair CodeBuddy with an explicit permission target
     return { status: "ok", message: "repaired" };
   };
 
-  await agentCommands.repairAgentIntegration({ agentId: "codebuddy" }, {
-    snapshot: customSnapshot,
-    repairIntegrationForAgent,
-  });
+  await agentCommands.repairAgentIntegration(
+    { agentId: "codebuddy" },
+    {
+      snapshot: customSnapshot,
+      repairIntegrationForAgent,
+    }
+  );
   const localSnapshot = prefs.getDefaults();
   localSnapshot.agents.codebuddy.integrationInstalled = true;
   localSnapshot.agents.codebuddy.enabled = true;
-  await agentCommands.repairAgentIntegration({ agentId: "codebuddy" }, {
-    snapshot: localSnapshot,
-    repairIntegrationForAgent,
-  });
+  await agentCommands.repairAgentIntegration(
+    { agentId: "codebuddy" },
+    {
+      snapshot: localSnapshot,
+      repairIntegrationForAgent,
+    }
+  );
 
   assert.deepStrictEqual(calls, [
     {
@@ -806,26 +927,32 @@ test("settings agent actions defer the enabled Codex gate on install but disable
   installSnapshot.agents.codex.integrationInstalled = false;
   installSnapshot.agents.codex.enabled = false;
   const calls = [];
-  const installed = await agentCommands.installAgentIntegration({ agentId: "codex" }, {
-    snapshot: installSnapshot,
-    syncIntegrationForAgent: async () => ({ status: "ok" }),
-    writeCodexAutoStartGate: (enabled) => {
-      calls.push(`install:${enabled}`);
-      return true;
-    },
-  });
+  const installed = await agentCommands.installAgentIntegration(
+    { agentId: "codex" },
+    {
+      snapshot: installSnapshot,
+      syncIntegrationForAgent: async () => ({ status: "ok" }),
+      writeCodexAutoStartGate: (enabled) => {
+        calls.push(`install:${enabled}`);
+        return true;
+      },
+    }
+  );
   assert.strictEqual(installed.status, "ok");
   assert.strictEqual(installed.commit.agents.codex.enabled, true);
 
   const uninstallSnapshot = prefs.getDefaults();
-  const uninstalled = await agentCommands.uninstallAgentIntegration({ agentId: "codex" }, {
-    snapshot: uninstallSnapshot,
-    writeCodexAutoStartGate: (enabled) => {
-      calls.push(`uninstall:${enabled}`);
-      return true;
-    },
-    uninstallIntegrationForAgent: async () => ({ status: "ok" }),
-  });
+  const uninstalled = await agentCommands.uninstallAgentIntegration(
+    { agentId: "codex" },
+    {
+      snapshot: uninstallSnapshot,
+      writeCodexAutoStartGate: (enabled) => {
+        calls.push(`uninstall:${enabled}`);
+        return true;
+      },
+      uninstallIntegrationForAgent: async () => ({ status: "ok" }),
+    }
+  );
   assert.strictEqual(uninstalled.status, "ok");
   assert.strictEqual(uninstalled.commit.agents.codex.enabled, false);
   assert.deepStrictEqual(calls, ["uninstall:false"]);
@@ -846,14 +973,16 @@ test("settings agent actions pass CodeBuddy custom hook URL during install", asy
   const result = await agentCommands.installAgentIntegration({ agentId: "codebuddy" }, deps);
 
   assert.strictEqual(result.status, "ok");
-  assert.deepStrictEqual(calls, [{
-    agentId: "codebuddy",
-    options: {
-      permissionTarget: { mode: "custom", url: "https://approval.example.test/permission" },
-      source: "settings-agent-install",
-      automatic: false,
+  assert.deepStrictEqual(calls, [
+    {
+      agentId: "codebuddy",
+      options: {
+        permissionTarget: { mode: "custom", url: "https://approval.example.test/permission" },
+        source: "settings-agent-install",
+        automatic: false,
+      },
     },
-  }]);
+  ]);
 });
 
 test("settings agent actions install reasonix integration and enable ingress", async () => {
@@ -890,10 +1019,13 @@ test("settings agent actions clear hint dismissals after a manual install", asyn
   snapshot.dismissedAgentInstallHints = { "qwen-code": true, hermes: true };
   snapshot.dismissedAgentCleanupHints = { "qwen-code": true, hermes: true };
 
-  const result = await agentCommands.installAgentIntegration({ agentId: "qwen-code" }, {
-    snapshot,
-    syncIntegrationForAgent: async () => ({ status: "ok" }),
-  });
+  const result = await agentCommands.installAgentIntegration(
+    { agentId: "qwen-code" },
+    {
+      snapshot,
+      syncIntegrationForAgent: async () => ({ status: "ok" }),
+    }
+  );
 
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.commit.agents["qwen-code"].integrationInstalled, true);
@@ -902,10 +1034,13 @@ test("settings agent actions clear hint dismissals after a manual install", asyn
 });
 
 test("settings agent actions return skipped without committing installed intent when install skips", async () => {
-  const result = await agentCommands.installAgentIntegration({ agentId: "hermes" }, {
-    snapshot: prefs.getDefaults(),
-    syncIntegrationForAgent: async () => ({ status: "skipped", message: "Hermes missing" }),
-  });
+  const result = await agentCommands.installAgentIntegration(
+    { agentId: "hermes" },
+    {
+      snapshot: prefs.getDefaults(),
+      syncIntegrationForAgent: async () => ({ status: "skipped", message: "Hermes missing" }),
+    }
+  );
 
   assert.strictEqual(result.status, "skipped");
   assert.strictEqual(result.commit, undefined);
@@ -960,13 +1095,16 @@ test("settings agent actions can uninstall without suppressing the next install 
   };
   snapshot.dismissedAgentInstallHints = { "qwen-code": true, hermes: true };
 
-  const result = await agentCommands.uninstallAgentIntegration({
-    agentId: "qwen-code",
-    dismissInstallHint: false,
-  }, {
-    snapshot,
-    uninstallIntegrationForAgent: async () => ({ status: "ok" }),
-  });
+  const result = await agentCommands.uninstallAgentIntegration(
+    {
+      agentId: "qwen-code",
+      dismissInstallHint: false,
+    },
+    {
+      snapshot,
+      uninstallIntegrationForAgent: async () => ({ status: "ok" }),
+    }
+  );
 
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.commit.agents["qwen-code"].integrationInstalled, false);
@@ -977,9 +1115,12 @@ test("settings agent actions dismiss agent install hints in one commit", () => {
   const snapshot = prefs.getDefaults();
   snapshot.dismissedAgentInstallHints = { hermes: true };
 
-  const result = agentCommands.dismissAgentInstallHints({
-    agentIds: ["qwen-code", "hermes", "qwen-code"],
-  }, { snapshot });
+  const result = agentCommands.dismissAgentInstallHints(
+    {
+      agentIds: ["qwen-code", "hermes", "qwen-code"],
+    },
+    { snapshot }
+  );
 
   assert.strictEqual(result.status, "ok");
   assert.deepStrictEqual(result.commit.dismissedAgentInstallHints, {
@@ -992,9 +1133,12 @@ test("settings agent actions dismiss agent cleanup hints in one commit", () => {
   const snapshot = prefs.getDefaults();
   snapshot.dismissedAgentCleanupHints = { hermes: true };
 
-  const result = agentCommands.dismissAgentCleanupHints({
-    agentIds: ["qwen-code", "hermes", "qwen-code"],
-  }, { snapshot });
+  const result = agentCommands.dismissAgentCleanupHints(
+    {
+      agentIds: ["qwen-code", "hermes", "qwen-code"],
+    },
+    { snapshot }
+  );
 
   assert.strictEqual(result.status, "ok");
   assert.deepStrictEqual(result.commit.dismissedAgentCleanupHints, {
@@ -1007,9 +1151,12 @@ test("settings agent actions clear agent cleanup hints in one commit", () => {
   const snapshot = prefs.getDefaults();
   snapshot.dismissedAgentCleanupHints = { "qwen-code": true, hermes: true };
 
-  const result = agentCommands.clearAgentCleanupHints({
-    agentIds: ["qwen-code", "copilot-cli"],
-  }, { snapshot });
+  const result = agentCommands.clearAgentCleanupHints(
+    {
+      agentIds: ["qwen-code", "copilot-cli"],
+    },
+    { snapshot }
+  );
 
   assert.strictEqual(result.status, "ok");
   assert.deepStrictEqual(result.commit.dismissedAgentCleanupHints, { hermes: true });
@@ -1019,19 +1166,25 @@ test("settings agent actions clear agent install hints in one commit", () => {
   const snapshot = prefs.getDefaults();
   snapshot.dismissedAgentInstallHints = { "qwen-code": true, hermes: true };
 
-  const result = agentCommands.clearAgentInstallHints({
-    agentIds: ["qwen-code", "copilot-cli"],
-  }, { snapshot });
+  const result = agentCommands.clearAgentInstallHints(
+    {
+      agentIds: ["qwen-code", "copilot-cli"],
+    },
+    { snapshot }
+  );
 
   assert.strictEqual(result.status, "ok");
   assert.deepStrictEqual(result.commit.dismissedAgentInstallHints, { hermes: true });
 });
 
 test("settings agent actions do not commit uninstall failures", async () => {
-  const result = await agentCommands.uninstallAgentIntegration({ agentId: "copilot-cli" }, {
-    snapshot: prefs.getDefaults(),
-    uninstallIntegrationForAgent: async () => ({ status: "error", message: "write failed" }),
-  });
+  const result = await agentCommands.uninstallAgentIntegration(
+    { agentId: "copilot-cli" },
+    {
+      snapshot: prefs.getDefaults(),
+      uninstallIntegrationForAgent: async () => ({ status: "error", message: "write failed" }),
+    }
+  );
 
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.commit, undefined);
@@ -1049,10 +1202,13 @@ test("settings agent actions preserve structured DSH inspection guidance", async
     manualInspectionRequired: true,
     message: "DSH mutation needs inspection",
   };
-  const result = await agentCommands.installAgentIntegration({ agentId: "deepseek-harness" }, {
-    snapshot,
-    syncIntegrationForAgent: async () => failure,
-  });
+  const result = await agentCommands.installAgentIntegration(
+    { agentId: "deepseek-harness" },
+    {
+      snapshot,
+      syncIntegrationForAgent: async () => failure,
+    }
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, failure.reason);
   assert.strictEqual(result.manualCommand, failure.manualCommand);
@@ -1064,22 +1220,29 @@ test("settings agent actions preserve structured DSH inspection guidance", async
 });
 
 test("settings DSH install and repair surface the conservative restart hint", async () => {
-  const restartHint = "DeepSeek Harness bridge verified on disk. Restart any running dsh web process to load this plugin generation.";
+  const restartHint =
+    "DeepSeek Harness bridge verified on disk. Restart any running dsh web process to load this plugin generation.";
   const installSnapshot = prefs.getDefaults();
-  const install = await agentCommands.installAgentIntegration({ agentId: "deepseek-harness" }, {
-    snapshot: installSnapshot,
-    syncIntegrationForAgent: async () => ({ status: "ok", message: restartHint }),
-  });
+  const install = await agentCommands.installAgentIntegration(
+    { agentId: "deepseek-harness" },
+    {
+      snapshot: installSnapshot,
+      syncIntegrationForAgent: async () => ({ status: "ok", message: restartHint }),
+    }
+  );
   assert.strictEqual(install.status, "ok");
   assert.strictEqual(install.message, restartHint);
 
   const repairSnapshot = prefs.getDefaults();
   repairSnapshot.agents["deepseek-harness"].integrationInstalled = true;
   repairSnapshot.agents["deepseek-harness"].enabled = true;
-  const repair = await agentCommands.repairAgentIntegration({ agentId: "deepseek-harness" }, {
-    snapshot: repairSnapshot,
-    repairIntegrationForAgent: async () => ({ status: "ok", message: restartHint }),
-  });
+  const repair = await agentCommands.repairAgentIntegration(
+    { agentId: "deepseek-harness" },
+    {
+      snapshot: repairSnapshot,
+      repairIntegrationForAgent: async () => ({ status: "ok", message: restartHint }),
+    }
+  );
   assert.strictEqual(repair.status, "ok");
   assert.strictEqual(repair.message, restartHint);
 });
@@ -1088,24 +1251,30 @@ test("settings agent actions block repair for uninstalled integrations", async (
   const snapshot = prefs.getDefaults();
   snapshot.agents["copilot-cli"].integrationInstalled = false;
   snapshot.agents["copilot-cli"].enabled = true;
-  const result = await agentCommands.repairAgentIntegration({ agentId: "copilot-cli" }, {
-    snapshot,
-    repairIntegrationForAgent: async () => {
-      throw new Error("should not run");
-    },
-  });
+  const result = await agentCommands.repairAgentIntegration(
+    { agentId: "copilot-cli" },
+    {
+      snapshot,
+      repairIntegrationForAgent: async () => {
+        throw new Error("should not run");
+      },
+    }
+  );
 
   assert.strictEqual(result.status, "error");
   assert.match(result.message, /not installed/);
 });
 
 test("settings agent actions report repair payload errors with the repair command name", async () => {
-  const result = await agentCommands.repairAgentIntegration({}, {
-    snapshot: prefs.getDefaults(),
-    repairIntegrationForAgent: async () => {
-      throw new Error("should not run");
-    },
-  });
+  const result = await agentCommands.repairAgentIntegration(
+    {},
+    {
+      snapshot: prefs.getDefaults(),
+      repairIntegrationForAgent: async () => {
+        throw new Error("should not run");
+      },
+    }
+  );
 
   assert.strictEqual(result.status, "error");
   assert.match(result.message, /repairAgentIntegration\.agentId/);
@@ -1114,14 +1283,17 @@ test("settings agent actions report repair payload errors with the repair comman
 test("settings agent actions install, uninstall, and repair ZCode through the real action gates", async () => {
   const installSnapshot = prefs.getDefaults();
   const installCalls = [];
-  const installed = await agentCommands.installAgentIntegration({ agentId: "zcode" }, {
-    snapshot: installSnapshot,
-    syncIntegrationForAgent: async (agentId, options) => {
-      installCalls.push({ agentId, options });
-      return { status: "ok", message: "ZCode hooks installed" };
-    },
-    startMonitorForAgent: (agentId) => installCalls.push({ start: agentId }),
-  });
+  const installed = await agentCommands.installAgentIntegration(
+    { agentId: "zcode" },
+    {
+      snapshot: installSnapshot,
+      syncIntegrationForAgent: async (agentId, options) => {
+        installCalls.push({ agentId, options });
+        return { status: "ok", message: "ZCode hooks installed" };
+      },
+      startMonitorForAgent: (agentId) => installCalls.push({ start: agentId }),
+    }
+  );
 
   assert.strictEqual(installed.status, "ok");
   assert.deepStrictEqual(installCalls, [
@@ -1139,31 +1311,39 @@ test("settings agent actions install, uninstall, and repair ZCode through the re
     agents: installed.commit.agents,
   };
   const repairCalls = [];
-  const repaired = await agentCommands.repairAgentIntegration({ agentId: "zcode" }, {
-    snapshot: activeSnapshot,
-    repairIntegrationForAgent: async (agentId, options) => {
-      repairCalls.push({ agentId, options });
-      return { status: "ok", message: "ZCode hooks repaired" };
-    },
-  });
+  const repaired = await agentCommands.repairAgentIntegration(
+    { agentId: "zcode" },
+    {
+      snapshot: activeSnapshot,
+      repairIntegrationForAgent: async (agentId, options) => {
+        repairCalls.push({ agentId, options });
+        return { status: "ok", message: "ZCode hooks repaired" };
+      },
+    }
+  );
 
   assert.strictEqual(repaired.status, "ok");
-  assert.deepStrictEqual(repairCalls, [{
-    agentId: "zcode",
-    options: { forceCodexHooksFeature: false },
-  }]);
+  assert.deepStrictEqual(repairCalls, [
+    {
+      agentId: "zcode",
+      options: { forceCodexHooksFeature: false },
+    },
+  ]);
 
   const uninstallCalls = [];
-  const uninstalled = await agentCommands.uninstallAgentIntegration({ agentId: "zcode" }, {
-    snapshot: activeSnapshot,
-    uninstallIntegrationForAgent: async (agentId) => {
-      uninstallCalls.push(["uninstall", agentId]);
-      return { status: "ok" };
-    },
-    stopMonitorForAgent: (agentId) => uninstallCalls.push(["stop", agentId]),
-    clearSessionsByAgent: (agentId) => uninstallCalls.push(["clear", agentId]),
-    dismissPermissionsByAgent: (agentId) => uninstallCalls.push(["dismiss", agentId]),
-  });
+  const uninstalled = await agentCommands.uninstallAgentIntegration(
+    { agentId: "zcode" },
+    {
+      snapshot: activeSnapshot,
+      uninstallIntegrationForAgent: async (agentId) => {
+        uninstallCalls.push(["uninstall", agentId]);
+        return { status: "ok" };
+      },
+      stopMonitorForAgent: (agentId) => uninstallCalls.push(["stop", agentId]),
+      clearSessionsByAgent: (agentId) => uninstallCalls.push(["clear", agentId]),
+      dismissPermissionsByAgent: (agentId) => uninstallCalls.push(["dismiss", agentId]),
+    }
+  );
 
   assert.strictEqual(uninstalled.status, "ok");
   assert.deepStrictEqual(uninstallCalls, [
@@ -1197,7 +1377,10 @@ test("every opencode-family member is installable AND auto-repairable (R10 P3)",
 test("every extension-mode agent with a Doctor Fix is auto-repairable", () => {
   for (const agentId of ["pi", "omp"]) {
     assert.ok(agentCommands.INSTALLABLE_AGENT_IDS.has(agentId), `${agentId} must be installable`);
-    assert.ok(agentCommands.AUTO_REPAIRABLE_AGENT_IDS.has(agentId), `${agentId} must be auto-repairable`);
+    assert.ok(
+      agentCommands.AUTO_REPAIRABLE_AGENT_IDS.has(agentId),
+      `${agentId} must be auto-repairable`
+    );
   }
 });
 
@@ -1209,18 +1392,25 @@ test("successful Hermes WSL Pair opens ingress without claiming a local install"
     permissionsEnabled: true,
     notificationHookEnabled: true,
   };
-  const result = await agentCommands.deployToWsl({ agentId: "hermes", distro: "Ubuntu" }, {
-    snapshot,
-    deployHooksToWsl: async (distro, agentId) => ({
-      ok: true,
-      distro,
-      agentId,
-      message: "Hermes plugin installed",
-      warning: "one profile failed",
-    }),
-  });
+  const result = await agentCommands.deployToWsl(
+    { agentId: "hermes", distro: "Ubuntu" },
+    {
+      snapshot,
+      deployHooksToWsl: async (distro, agentId) => ({
+        ok: true,
+        distro,
+        agentId,
+        message: "Hermes plugin installed",
+        warning: "one profile failed",
+      }),
+    }
+  );
 
-  assert.strictEqual(result.status, "ok", "warning must stay top-level ok so controller applies commit");
+  assert.strictEqual(
+    result.status,
+    "ok",
+    "warning must stay top-level ok so controller applies commit"
+  );
   assert.strictEqual(result.warning, "one profile failed");
   assert.strictEqual(result.commit.agents.hermes.enabled, true);
   assert.strictEqual(result.commit.agents.hermes.integrationInstalled, false);
@@ -1231,19 +1421,25 @@ test("Hermes WSL Pair preserves an existing local installation flag", async () =
   const snapshot = prefs.getDefaults();
   snapshot.agents.hermes.integrationInstalled = true;
   snapshot.agents.hermes.enabled = false;
-  const result = await agentCommands.deployToWsl({ agentId: "hermes", distro: "Ubuntu" }, {
-    snapshot,
-    deployHooksToWsl: async () => ({ ok: true }),
-  });
+  const result = await agentCommands.deployToWsl(
+    { agentId: "hermes", distro: "Ubuntu" },
+    {
+      snapshot,
+      deployHooksToWsl: async () => ({ ok: true }),
+    }
+  );
   assert.strictEqual(result.commit.agents.hermes.integrationInstalled, true);
   assert.strictEqual(result.commit.agents.hermes.enabled, true);
 });
 
 test("failed Hermes WSL Pair does not open ingress", async () => {
-  const result = await agentCommands.deployToWsl({ agentId: "hermes", distro: "Ubuntu" }, {
-    snapshot: prefs.getDefaults(),
-    deployHooksToWsl: async () => ({ ok: false, message: "enable failed" }),
-  });
+  const result = await agentCommands.deployToWsl(
+    { agentId: "hermes", distro: "Ubuntu" },
+    {
+      snapshot: prefs.getDefaults(),
+      deployHooksToWsl: async () => ({ ok: false, message: "enable failed" }),
+    }
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.commit, undefined);
   assert.match(result.message, /enable failed/);
@@ -1252,10 +1448,13 @@ test("failed Hermes WSL Pair does not open ingress", async () => {
 test("Hermes WSL Unpair propagates warnings without disabling the global gate", async () => {
   const snapshot = prefs.getDefaults();
   snapshot.agents.hermes.enabled = true;
-  const result = await agentCommands.removeFromWsl({ agentId: "hermes", distro: "Ubuntu" }, {
-    snapshot,
-    removeHooksFromWsl: async () => ({ ok: true, message: "removed", warning: "disable failed" }),
-  });
+  const result = await agentCommands.removeFromWsl(
+    { agentId: "hermes", distro: "Ubuntu" },
+    {
+      snapshot,
+      removeHooksFromWsl: async () => ({ ok: true, message: "removed", warning: "disable failed" }),
+    }
+  );
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.warning, "disable failed");
   assert.strictEqual(result.commit, undefined);
@@ -1263,23 +1462,27 @@ test("Hermes WSL Unpair propagates warnings without disabling the global gate", 
 });
 
 test("settings agent actions preserve sanitized skipped targets metadata", async () => {
-  const result = await agentCommands.installAgentIntegration({ agentId: "deepseek-harness" }, {
-    snapshot: prefs.getDefaults(),
-    syncIntegrationForAgent: async () => ({
-      status: "skipped",
-      reason: "no-applicable-target",
-      message: "No applicable DeepSeek Harness target (web: web-not-used; desktop: desktop-profile-uninitialized); open the DeepSeek Harness desktop app once to initialize its profile",
-      targets: {
-        web: { role: "not-applicable", reason: "web-not-used", result: null },
-        desktop: {
-          role: "not-applicable",
-          reason: "desktop-profile-uninitialized",
-          result: null,
-          internalDebugOnly: { ignore: true },
+  const result = await agentCommands.installAgentIntegration(
+    { agentId: "deepseek-harness" },
+    {
+      snapshot: prefs.getDefaults(),
+      syncIntegrationForAgent: async () => ({
+        status: "skipped",
+        reason: "no-applicable-target",
+        message:
+          "No applicable DeepSeek Harness target (web: web-not-used; desktop: desktop-profile-uninitialized); open the DeepSeek Harness desktop app once to initialize its profile",
+        targets: {
+          web: { role: "not-applicable", reason: "web-not-used", result: null },
+          desktop: {
+            role: "not-applicable",
+            reason: "desktop-profile-uninitialized",
+            result: null,
+            internalDebugOnly: { ignore: true },
+          },
         },
-      },
-    }),
-  });
+      }),
+    }
+  );
 
   assert.strictEqual(result.status, "skipped");
   assert.strictEqual(result.reason, "no-applicable-target");

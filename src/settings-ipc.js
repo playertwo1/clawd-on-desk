@@ -363,6 +363,8 @@ function registerSettingsIpc(options = {}) {
   ).href;
   const getSettingsWindow = options.getSettingsWindow || (() => null);
   const getActiveTheme = options.getActiveTheme || (() => null);
+  const getSoundUrl = options.getSoundUrl || (() => null);
+  const getPreviewSoundUrl = options.getPreviewSoundUrl || (() => null);
   const getLang = options.getLang || (() => "en");
   const roamFenceSettings = requiredDependency(options.roamFenceSettings, "roamFenceSettings");
   const roamFencePicker = requiredDependency(options.roamFencePicker, "roamFencePicker");
@@ -774,7 +776,7 @@ function registerSettingsIpc(options = {}) {
   handle("settings:get-size-context", () => getSizeContext());
   handle("settings:get-preview-sound-url", () => {
     try {
-      return themeLoader.getPreviewSoundUrl();
+      return getPreviewSoundUrl();
     } catch {
       return null;
     }
@@ -877,7 +879,7 @@ function registerSettingsIpc(options = {}) {
       return cmdResult || { status: "error", message: "setSoundOverride failed" };
     }
     rememberRuntimeSoundOverrideFile({ getActiveTheme }, themeId, soundName, destPath);
-    const newUrl = themeLoader.getSoundUrl(soundName);
+    const newUrl = getSoundUrl(soundName);
     if (newUrl) {
       sendToRenderer("invalidate-sound-cache", newUrl);
       sendToRenderer("preload-sounds", { urls: [newUrl] });
@@ -895,7 +897,7 @@ function registerSettingsIpc(options = {}) {
     }
     if (getDoNotDisturb()) return { status: "skipped", reason: "dnd" };
     if (getSoundMuted()) return { status: "skipped", reason: "muted" };
-    const url = themeLoader.getSoundUrl(soundName);
+    const url = getSoundUrl(soundName);
     if (!url) return { status: "error", message: "sound unavailable" };
     const bustedUrl = `${url}${url.includes("?") ? "&" : "?"}_t=${now()}`;
     sendToRenderer("play-sound", { url: bustedUrl, volume: getSoundVolume() });
@@ -1223,14 +1225,20 @@ function registerSettingsIpc(options = {}) {
       const detectOptions = opts && typeof opts === "object" ? opts : {};
       const detectorOptions = { fs, path, now, snapshot: settingsController.getSnapshot() };
       if (detectOptions.refreshWsl) {
-        await refreshWslDetection({ ...detectorOptions, skipDefaultIntegrations: false });
+        const wslPromise = refreshWslDetection({
+          ...detectorOptions,
+          skipDefaultIntegrations: false,
+        });
         // The manual Scan waits for the Windows registry too, so the report it
-        // returns already sees the desktop app. Opening the page without a scan
-        // skips this to avoid a PowerShell on every visit.
+        // returns already sees the desktop app. Run it concurrently with WSL
+        // detection so PowerShell registry probing overlaps with wsl.exe.
         if (platform === "win32") {
-          try {
-            await refreshDshDesktopDiscovery();
-          } catch {}
+          const dshPromise = Promise.resolve()
+            .then(() => refreshDshDesktopDiscovery())
+            .catch(() => {});
+          await Promise.all([wslPromise, dshPromise]);
+        } else {
+          await wslPromise;
         }
         return detectAgentInstallations(detectorOptions);
       }

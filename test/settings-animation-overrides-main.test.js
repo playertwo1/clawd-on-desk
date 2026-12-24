@@ -7,9 +7,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const createSettingsAnimationOverridesMain = require("../src/settings-animation-overrides-main");
-const {
-  registerSettingsAnimationOverridesIpc,
-} = createSettingsAnimationOverridesMain;
+const { registerSettingsAnimationOverridesIpc } = createSettingsAnimationOverridesMain;
 const animationOverrideTest = createSettingsAnimationOverridesMain.__test;
 const themeLoader = require("../src/theme-loader");
 const { createTranslator } = require("../src/i18n");
@@ -118,9 +116,13 @@ function createRuntimeHarness(overrides = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-anim-main-"));
   const assetsDir = path.join(root, "assets");
   fs.mkdirSync(assetsDir, { recursive: true });
-  fs.writeFileSync(path.join(assetsDir, "idle.svg"), "<svg viewBox=\"0 0 100 100\"></svg>", "utf8");
-  fs.writeFileSync(path.join(assetsDir, "scripted.svg"), "<svg viewBox=\"0 0 100 100\"></svg>", "utf8");
-  fs.writeFileSync(path.join(assetsDir, "sleep.svg"), "<svg viewBox=\"0 0 100 100\"></svg>", "utf8");
+  fs.writeFileSync(path.join(assetsDir, "idle.svg"), '<svg viewBox="0 0 100 100"></svg>', "utf8");
+  fs.writeFileSync(
+    path.join(assetsDir, "scripted.svg"),
+    '<svg viewBox="0 0 100 100"></svg>',
+    "utf8"
+  );
+  fs.writeFileSync(path.join(assetsDir, "sleep.svg"), '<svg viewBox="0 0 100 100"></svg>', "utf8");
 
   const stateCalls = [];
   let themeReloadInProgress = !!overrides.themeReloadInProgress;
@@ -131,12 +133,14 @@ function createRuntimeHarness(overrides = {}) {
   let applyStateEarlyReturns = overrides.applyStateEarlyReturns === true;
   let applyStateThrows = overrides.applyStateThrows === true;
   let applyStateThrowsAfterLanding = overrides.applyStateThrowsAfterLanding === true;
-  const injectedStateRuntime = typeof overrides.stateRuntimeFactory === "function"
-    ? overrides.stateRuntimeFactory()
-    : (overrides.stateRuntime || null);
-  const activeTheme = typeof overrides.activeThemeFactory === "function"
-    ? overrides.activeThemeFactory(root)
-    : (overrides.activeTheme || makeTheme(root, overrides.themeOverrides));
+  const injectedStateRuntime =
+    typeof overrides.stateRuntimeFactory === "function"
+      ? overrides.stateRuntimeFactory()
+      : overrides.stateRuntime || null;
+  const activeTheme =
+    typeof overrides.activeThemeFactory === "function"
+      ? overrides.activeThemeFactory(root)
+      : overrides.activeTheme || makeTheme(root, overrides.themeOverrides);
   const runtime = createSettingsAnimationOverridesMain({
     app: { isPackaged: false, getVersion: () => "1.2.3" },
     BrowserWindow: FakeBrowserWindow,
@@ -149,47 +153,47 @@ function createRuntimeHarness(overrides = {}) {
     path,
     themeLoader: {
       _resolveAssetPath: (_theme, filename) => path.join(assetsDir, path.basename(filename)),
-      getAssetPath: (filename) => path.join(assetsDir, path.basename(filename)),
       getThemeMetadata: (themeId) => ({ name: `Theme ${themeId}` }),
     },
     animationCycle: overrides.animationCycle || {
       probeAssetCycle: () => ({ ms: null, status: "unavailable", source: null }),
     },
     settingsController: {
-      getSnapshot: () => (overrides.snapshot || { themeOverrides: {} }),
+      getSnapshot: () => overrides.snapshot || { themeOverrides: {} },
       applyCommand: async () => ({ status: "ok", importedThemeCount: 0 }),
     },
     getActiveTheme: () => activeTheme,
+    getAssetPath: (filename) => path.join(assetsDir, path.basename(filename)),
     getSettingsWindow: () => null,
     getLang: () => "en",
     getThemeReloadInProgress: () => themeReloadInProgress,
-    getStateRuntime: () => injectedStateRuntime || {
-      applyState: (...args) => {
-        stateCalls.push(["applyState", ...args]);
-        // Simulates applyState's early returns (mini transition, disabled
-        // one-shot): the call is recorded but the visual never changes.
-        if (applyStateThrows) throw new Error("applyState failed");
-        if (applyStateEarlyReturns) return;
-        currentState = args[0];
-        displayRevision += 1;
-        // Mirrors src/state.js: the settingsPreview marker is the only thing
-        // that makes the current visual settings-owned.
-        currentVisualSource = args[2] && args[2].settingsPreview === true
-          ? "settings-preview"
-          : null;
-        // One-shot: the visual is taken, then the apply fails. The follow-up
-        // hand-back must still be able to apply for real.
-        if (applyStateThrowsAfterLanding) {
-          applyStateThrowsAfterLanding = false;
-          throw new Error("applyState failed after landing");
-        }
+    getStateRuntime: () =>
+      injectedStateRuntime || {
+        applyState: (...args) => {
+          stateCalls.push(["applyState", ...args]);
+          // Simulates applyState's early returns (mini transition, disabled
+          // one-shot): the call is recorded but the visual never changes.
+          if (applyStateThrows) throw new Error("applyState failed");
+          if (applyStateEarlyReturns) return;
+          currentState = args[0];
+          displayRevision += 1;
+          // Mirrors src/state.js: the settingsPreview marker is the only thing
+          // that makes the current visual settings-owned.
+          currentVisualSource =
+            args[2] && args[2].settingsPreview === true ? "settings-preview" : null;
+          // One-shot: the visual is taken, then the apply fails. The follow-up
+          // hand-back must still be able to apply for real.
+          if (applyStateThrowsAfterLanding) {
+            applyStateThrowsAfterLanding = false;
+            throw new Error("applyState failed after landing");
+          }
+        },
+        getCurrentState: () => currentState,
+        getDisplayRevision: () => displayRevision,
+        isSettingsPreviewVisual: () => currentVisualSource === "settings-preview",
+        resolveDisplayState: () => displayState,
+        getSvgOverride: (state) => `${state}.svg`,
       },
-      getCurrentState: () => currentState,
-      getDisplayRevision: () => displayRevision,
-      isSettingsPreviewVisual: () => currentVisualSource === "settings-preview",
-      resolveDisplayState: () => displayState,
-      getSvgOverride: (state) => `${state}.svg`,
-    },
     sendToRenderer: (...args) => stateCalls.push(["sendToRenderer", ...args]),
   });
 
@@ -229,27 +233,52 @@ function createRuntimeHarness(overrides = {}) {
 }
 
 test("mini animation cards include optional peek states only when the theme declares them", () => {
-  const base = createRuntimeHarness({ activeTheme: makeTheme("/tmp", {
-    miniMode: { supported: true, states: { "mini-idle": ["idle.svg"], "mini-peek": ["idle.svg"], "mini-sleep": ["sleep.svg"] } },
-  }) });
+  const base = createRuntimeHarness({
+    activeTheme: makeTheme("/tmp", {
+      miniMode: {
+        supported: true,
+        states: {
+          "mini-idle": ["idle.svg"],
+          "mini-peek": ["idle.svg"],
+          "mini-sleep": ["sleep.svg"],
+        },
+      },
+    }),
+  });
   try {
-    const cards = base.runtime.buildAnimationOverrideSections().find((section) => section.id === "mini").cards;
-    assert.deepStrictEqual(cards.map((card) => card.stateKey), ["mini-idle", "mini-peek", "mini-sleep"]);
+    const cards = base.runtime
+      .buildAnimationOverrideSections()
+      .find((section) => section.id === "mini").cards;
+    assert.deepStrictEqual(
+      cards.map((card) => card.stateKey),
+      ["mini-idle", "mini-peek", "mini-sleep"]
+    );
   } finally {
     base.cleanup();
   }
 
-  const withOptional = createRuntimeHarness({ activeTheme: makeTheme("/tmp", {
-    miniMode: { supported: true, states: {
-      "mini-idle": ["idle.svg"], "mini-peek": ["idle.svg"],
-      "mini-peek-hold": ["idle.svg"], "mini-sleep": ["sleep.svg"],
-      "mini-sleep-peek": ["sleep.svg"],
-    } },
-  }) });
+  const withOptional = createRuntimeHarness({
+    activeTheme: makeTheme("/tmp", {
+      miniMode: {
+        supported: true,
+        states: {
+          "mini-idle": ["idle.svg"],
+          "mini-peek": ["idle.svg"],
+          "mini-peek-hold": ["idle.svg"],
+          "mini-sleep": ["sleep.svg"],
+          "mini-sleep-peek": ["sleep.svg"],
+        },
+      },
+    }),
+  });
   try {
-    const cards = withOptional.runtime.buildAnimationOverrideSections().find((section) => section.id === "mini").cards;
-    assert.deepStrictEqual(cards.map((card) => card.stateKey),
-      ["mini-idle", "mini-peek", "mini-peek-hold", "mini-sleep", "mini-sleep-peek"]);
+    const cards = withOptional.runtime
+      .buildAnimationOverrideSections()
+      .find((section) => section.id === "mini").cards;
+    assert.deepStrictEqual(
+      cards.map((card) => card.stateKey),
+      ["mini-idle", "mini-peek", "mini-peek-hold", "mini-sleep", "mini-sleep-peek"]
+    );
   } finally {
     withOptional.cleanup();
   }
@@ -261,9 +290,14 @@ test("execution animation card exists only for themes that author the state", ()
     if (own) theme.states.executing = ["working.svg"];
     const h = createRuntimeHarness({ activeTheme: theme });
     try {
-      const cards = h.runtime.buildAnimationOverrideSections().flatMap(section => section.cards);
-      assert.equal(cards.some(card => card.stateKey === "executing"), own);
-    } finally { h.cleanup(); }
+      const cards = h.runtime.buildAnimationOverrideSections().flatMap((section) => section.cards);
+      assert.equal(
+        cards.some((card) => card.stateKey === "executing"),
+        own
+      );
+    } finally {
+      h.cleanup();
+    }
   }
 });
 
@@ -302,12 +336,25 @@ test("animation override IPC registers owned channels, delegates, and disposes",
     "settings:preview-animation-override",
     "settings:preview-reaction",
   ]);
-  assert.deepStrictEqual(await ipcMain.invoke("settings:get-animation-overrides-data"), { status: "data" });
-  assert.deepStrictEqual(await ipcMain.invoke("settings:open-theme-assets-dir"), { status: "opened" });
-  assert.deepStrictEqual(await ipcMain.invoke("settings:preview-animation-override", { file: "a.svg" }), { status: "previewed" });
-  assert.deepStrictEqual(await ipcMain.invoke("settings:preview-reaction", { file: "b.svg" }), { status: "reaction" });
-  assert.deepStrictEqual(await ipcMain.invoke("settings:export-animation-overrides"), { status: "exported" });
-  assert.deepStrictEqual(await ipcMain.invoke("settings:import-animation-overrides"), { status: "imported" });
+  assert.deepStrictEqual(await ipcMain.invoke("settings:get-animation-overrides-data"), {
+    status: "data",
+  });
+  assert.deepStrictEqual(await ipcMain.invoke("settings:open-theme-assets-dir"), {
+    status: "opened",
+  });
+  assert.deepStrictEqual(
+    await ipcMain.invoke("settings:preview-animation-override", { file: "a.svg" }),
+    { status: "previewed" }
+  );
+  assert.deepStrictEqual(await ipcMain.invoke("settings:preview-reaction", { file: "b.svg" }), {
+    status: "reaction",
+  });
+  assert.deepStrictEqual(await ipcMain.invoke("settings:export-animation-overrides"), {
+    status: "exported",
+  });
+  assert.deepStrictEqual(await ipcMain.invoke("settings:import-animation-overrides"), {
+    status: "imported",
+  });
   assert.deepStrictEqual(calls, [
     ["previewAnimationOverride", { file: "a.svg" }],
     ["previewReaction", { file: "b.svg" }],
@@ -400,11 +447,18 @@ test("external object-channel SVG previews require posters without getting trust
       false
     );
     assert.strictEqual(
-      animationOverrideTest.needsScriptedAnimationPreviewPoster("scripted.svg", harness.activeTheme),
+      animationOverrideTest.needsScriptedAnimationPreviewPoster(
+        "scripted.svg",
+        harness.activeTheme
+      ),
       true
     );
     assert.deepStrictEqual(
-      harness.runtime.previewAnimationOverride({ stateKey: "thinking", file: "scripted.svg", durationMs: 12000 }),
+      harness.runtime.previewAnimationOverride({
+        stateKey: "thinking",
+        file: "scripted.svg",
+        durationMs: 12000,
+      }),
       { status: "ok", applied: true }
     );
     assert.deepStrictEqual(delays, [animationOverrideTest.PREVIEW_HOLD_MAX_MS]);
@@ -425,8 +479,8 @@ test("previews hold APNG and GIF files for their whole playthrough, bounded", ()
   };
   const harness = createRuntimeHarness({
     animationCycle: {
-      probeAssetCycle: (absPath) => cycles[path.basename(absPath)]
-        || { ms: null, status: "unavailable", source: null },
+      probeAssetCycle: (absPath) =>
+        cycles[path.basename(absPath)] || { ms: null, status: "unavailable", source: null },
     },
   });
   for (const name of Object.keys(cycles)) fs.writeFileSync(path.join(harness.assetsDir, name), "x");
@@ -440,7 +494,8 @@ test("previews hold APNG and GIF files for their whole playthrough, bounded", ()
     };
     global.clearTimeout = () => {};
 
-    const preview = (file, durationMs) => harness.runtime.previewAnimationOverride({ stateKey: "thinking", file, durationMs });
+    const preview = (file, durationMs) =>
+      harness.runtime.previewAnimationOverride({ stateKey: "thinking", file, durationMs });
     preview("long.apng", 15355);
     preview("long.apng");
     preview("corrupt.apng", 900000);
@@ -462,10 +517,19 @@ test("previews hold APNG and GIF files for their whole playthrough, bounded", ()
 
     harness.runtime.previewReaction({ file: "react.gif", durationMs: 5628 });
     harness.runtime.previewReaction({ file: "smil.svg", durationMs: 12000 });
-    assert.deepStrictEqual(harness.stateCalls.filter((call) => call[0] === "sendToRenderer"), [
-      ["sendToRenderer", "play-click-reaction", "react.gif", 5628, { settingsPreview: true }],
-      ["sendToRenderer", "play-click-reaction", "smil.svg", animationOverrideTest.PREVIEW_HOLD_MAX_MS, { settingsPreview: true }],
-    ]);
+    assert.deepStrictEqual(
+      harness.stateCalls.filter((call) => call[0] === "sendToRenderer"),
+      [
+        ["sendToRenderer", "play-click-reaction", "react.gif", 5628, { settingsPreview: true }],
+        [
+          "sendToRenderer",
+          "play-click-reaction",
+          "smil.svg",
+          animationOverrideTest.PREVIEW_HOLD_MAX_MS,
+          { settingsPreview: true },
+        ],
+      ]
+    );
   } finally {
     harness.cleanup();
     global.setTimeout = originalSetTimeout;
@@ -477,7 +541,7 @@ test("poster descriptors snapshot theme id, basename, file URL, size, and mtime 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-anim-descriptor-"));
   try {
     const absPath = path.join(root, "scripted.svg");
-    fs.writeFileSync(absPath, "<svg viewBox=\"0 0 10 10\"></svg>", "utf8");
+    fs.writeFileSync(absPath, '<svg viewBox="0 0 10 10"></svg>', "utf8");
     const descriptor = animationOverrideTest.buildAnimationPreviewPosterDescriptor(
       "../scripted.svg",
       { _id: "theme-a" },
@@ -488,10 +552,15 @@ test("poster descriptors snapshot theme id, basename, file URL, size, and mtime 
     assert.strictEqual(descriptor.filename, "scripted.svg");
     assert.strictEqual(descriptor.absPath, absPath);
     assert.ok(descriptor.fileUrl.startsWith("file:"));
-    assert.strictEqual(descriptor.posterVersion, animationOverrideTest.ANIMATION_OVERRIDE_PREVIEW_POSTER_VERSION);
+    assert.strictEqual(
+      descriptor.posterVersion,
+      animationOverrideTest.ANIMATION_OVERRIDE_PREVIEW_POSTER_VERSION
+    );
     assert.ok(descriptor.size > 0);
     assert.ok(Number.isFinite(descriptor.mtime));
-    assert.ok(descriptor.cacheKey.includes(`|theme-a|scripted.svg|${descriptor.size}|${descriptor.mtime}`));
+    assert.ok(
+      descriptor.cacheKey.includes(`|theme-a|scripted.svg|${descriptor.size}|${descriptor.mtime}`)
+    );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -501,7 +570,11 @@ test("animation preview requests defer while theme reload is in progress", () =>
   const harness = createRuntimeHarness({ themeReloadInProgress: true });
   try {
     assert.deepStrictEqual(
-      harness.runtime.previewAnimationOverride({ stateKey: "thinking", file: "scripted.svg", durationMs: 900 }),
+      harness.runtime.previewAnimationOverride({
+        stateKey: "thinking",
+        file: "scripted.svg",
+        durationMs: 900,
+      }),
       { status: "ok", deferred: true }
     );
     assert.deepStrictEqual(harness.stateCalls, []);
@@ -509,7 +582,12 @@ test("animation preview requests defer while theme reload is in progress", () =>
     harness.setThemeReloadInProgress(false);
     harness.runtime.runPendingPostReloadTasks();
 
-    assert.deepStrictEqual(harness.stateCalls[0], ["applyState", "thinking", "scripted.svg", { settingsPreview: true }]);
+    assert.deepStrictEqual(harness.stateCalls[0], [
+      "applyState",
+      "thinking",
+      "scripted.svg",
+      { settingsPreview: true },
+    ]);
   } finally {
     harness.cleanup();
   }
@@ -528,10 +606,11 @@ test("animation override cards expose theme-default wide hitbox state separately
         },
       },
     },
-    activeThemeFactory: (root) => makeTheme(root, {
-      wideHitboxFiles: [],
-      _baseWideHitboxFiles: ["scripted.svg"],
-    }),
+    activeThemeFactory: (root) =>
+      makeTheme(root, {
+        wideHitboxFiles: [],
+        _baseWideHitboxFiles: ["scripted.svg"],
+      }),
   });
   try {
     const data = harness.runtime.buildAnimationOverrideData();
@@ -559,14 +638,15 @@ test("animation override cards expose theme-default transition state separately 
         },
       },
     },
-    activeThemeFactory: (root) => makeTheme(root, {
-      transitions: {
-        "scripted.svg": { in: 160, out: 150 },
-      },
-      _baseTransitions: {
-        "scripted.svg": { in: 150, out: 150 },
-      },
-    }),
+    activeThemeFactory: (root) =>
+      makeTheme(root, {
+        transitions: {
+          "scripted.svg": { in: 160, out: 150 },
+        },
+        _baseTransitions: {
+          "scripted.svg": { in: 150, out: 150 },
+        },
+      }),
   });
   try {
     const data = harness.runtime.buildAnimationOverrideData();
@@ -596,23 +676,22 @@ test("animation override data builds tier cards with transition override metadat
         },
       },
     },
-    activeThemeFactory: (root) => makeTheme(root, {
-      _bindingBase: {
-        states: { idle: "idle.svg", thinking: "scripted.svg", sleeping: "sleep.svg" },
-        workingTiers: [{ originalFile: "scripted.svg" }],
-        jugglingTiers: [],
-        displayHintMap: {},
-      },
-      workingTiers: [
-        { file: "scripted.svg", minSessions: 2 },
-      ],
-      transitions: {
-        "scripted.svg": { in: 180, out: 150 },
-      },
-      _baseTransitions: {
-        "scripted.svg": { in: 150, out: 150 },
-      },
-    }),
+    activeThemeFactory: (root) =>
+      makeTheme(root, {
+        _bindingBase: {
+          states: { idle: "idle.svg", thinking: "scripted.svg", sleeping: "sleep.svg" },
+          workingTiers: [{ originalFile: "scripted.svg" }],
+          jugglingTiers: [],
+          displayHintMap: {},
+        },
+        workingTiers: [{ file: "scripted.svg", minSessions: 2 }],
+        transitions: {
+          "scripted.svg": { in: 180, out: 150 },
+        },
+        _baseTransitions: {
+          "scripted.svg": { in: 150, out: 150 },
+        },
+      }),
   });
   try {
     const data = harness.runtime.buildAnimationOverrideData();
@@ -629,18 +708,22 @@ test("animation override data builds tier cards with transition override metadat
 
 test("multi-file tier cards show and override the first file of the pool", () => {
   const harness = createRuntimeHarness({
-    activeThemeFactory: (root) => makeTheme(root, {
-      _bindingBase: {
-        states: { idle: "idle.svg", thinking: "scripted.svg", sleeping: "sleep.svg" },
-        workingTiers: [{ minSessions: 2, originalFile: "idle.svg" }, { minSessions: 1, originalFile: "scripted.svg" }],
-        jugglingTiers: [],
-        displayHintMap: {},
-      },
-      workingTiers: [
-        { minSessions: 2, files: ["idle.svg", "sleep.svg"] },
-        { minSessions: 1, file: "scripted.svg" },
-      ],
-    }),
+    activeThemeFactory: (root) =>
+      makeTheme(root, {
+        _bindingBase: {
+          states: { idle: "idle.svg", thinking: "scripted.svg", sleeping: "sleep.svg" },
+          workingTiers: [
+            { minSessions: 2, originalFile: "idle.svg" },
+            { minSessions: 1, originalFile: "scripted.svg" },
+          ],
+          jugglingTiers: [],
+          displayHintMap: {},
+        },
+        workingTiers: [
+          { minSessions: 2, files: ["idle.svg", "sleep.svg"] },
+          { minSessions: 1, file: "scripted.svg" },
+        ],
+      }),
   });
   try {
     const data = harness.runtime.buildAnimationOverrideData();
@@ -666,12 +749,13 @@ test("animation override data exposes idle visual options and the current select
       themeOverrides: {},
       idleVisual: { cloudling: "idle-drift.svg" },
     },
-    activeThemeFactory: (root) => makeTheme(root, {
-      idleAnimations: [
-        { file: "idle-drift.svg", duration: 4000 },
-        { file: "idle-nap.svg", duration: 6000 },
-      ],
-    }),
+    activeThemeFactory: (root) =>
+      makeTheme(root, {
+        idleAnimations: [
+          { file: "idle-drift.svg", duration: 4000 },
+          { file: "idle-nap.svg", duration: 6000 },
+        ],
+      }),
   });
   try {
     const data = harness.runtime.buildAnimationOverrideData();
@@ -693,14 +777,18 @@ test("animation override data exposes idle visual options and the current select
 test("selectable-only idle art appears in the picker without an animation card", () => {
   const harness = createRuntimeHarness({
     snapshot: { themeOverrides: {}, idleVisual: { cloudling: "pool.apng" } },
-    activeThemeFactory: (root) => makeTheme(root, {
-      idleAnimations: [],
-      idleVisualOptions: [{ file: "pool.apng" }],
-    }),
+    activeThemeFactory: (root) =>
+      makeTheme(root, {
+        idleAnimations: [],
+        idleVisualOptions: [{ file: "pool.apng" }],
+      }),
   });
   try {
     const data = harness.runtime.buildAnimationOverrideData();
-    assert.deepStrictEqual(data.idleDefaultVisual.options.map((option) => option.file), ["idle.svg", "pool.apng"]);
+    assert.deepStrictEqual(
+      data.idleDefaultVisual.options.map((option) => option.file),
+      ["idle.svg", "pool.apng"]
+    );
     assert.strictEqual(data.idleDefaultVisual.selectedFile, "pool.apng");
     assert.ok(!data.cards.some((card) => card.id === "idleAnimations:pool.apng"));
   } finally {
@@ -739,7 +827,11 @@ test("a finished preview hands the pet back to the live state instead of forcing
   const harness = createRuntimeHarness();
   try {
     withFakeTimers((timers) => {
-      harness.runtime.previewAnimationOverride({ stateKey: "thinking", file: "scripted.svg", durationMs: 5000 });
+      harness.runtime.previewAnimationOverride({
+        stateKey: "thinking",
+        file: "scripted.svg",
+        durationMs: 5000,
+      });
       // A real session starts working while the preview is still up: previews
       // now run for a whole playthrough, so this is an ordinary case.
       harness.setDisplayState("working");
@@ -759,8 +851,16 @@ test("a replaced or cancelled preview cannot restore state afterwards", () => {
   const harness = createRuntimeHarness();
   try {
     withFakeTimers((timers) => {
-      harness.runtime.previewAnimationOverride({ stateKey: "thinking", file: "scripted.svg", durationMs: 5000 });
-      harness.runtime.previewAnimationOverride({ stateKey: "sleeping", file: "sleep.svg", durationMs: 5000 });
+      harness.runtime.previewAnimationOverride({
+        stateKey: "thinking",
+        file: "scripted.svg",
+        durationMs: 5000,
+      });
+      harness.runtime.previewAnimationOverride({
+        stateKey: "sleeping",
+        file: "sleep.svg",
+        durationMs: 5000,
+      });
       timers[0].fn();
 
       assert.deepStrictEqual(harness.stateCalls, [
@@ -786,14 +886,20 @@ test("cancelling a reaction-only preview never re-applies state", () => {
   try {
     // Nothing is running: the renderer cancel is idempotent and still goes out,
     // but the pet's state must not be touched.
-    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), { status: "ok", restoredState: false });
+    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), {
+      status: "ok",
+      restoredState: false,
+    });
     assert.deepStrictEqual(harness.stateCalls, [["sendToRenderer", "cancel-click-reaction"]]);
 
     // A reaction preview lives in the renderer and never overwrote the state,
     // so cancelling it must not run applyState — that would restart autoReturn
     // timing, clear idlePaused and replay one-shot cues.
     harness.runtime.previewReaction({ file: "idle.svg", durationMs: 3000 });
-    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), { status: "ok", restoredState: false });
+    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), {
+      status: "ok",
+      restoredState: false,
+    });
 
     assert.deepStrictEqual(harness.stateCalls, [
       ["sendToRenderer", "cancel-click-reaction"],
@@ -812,11 +918,21 @@ test("cancelling a state preview hands the pet back once", () => {
   try {
     global.setTimeout = () => ({ fakeTimer: true });
     global.clearTimeout = () => {};
-    harness.runtime.previewAnimationOverride({ stateKey: "thinking", file: "scripted.svg", durationMs: 5000 });
+    harness.runtime.previewAnimationOverride({
+      stateKey: "thinking",
+      file: "scripted.svg",
+      durationMs: 5000,
+    });
 
-    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), { status: "ok", restoredState: true });
+    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), {
+      status: "ok",
+      restoredState: true,
+    });
     // A second cancel has nothing left to hand back.
-    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), { status: "ok", restoredState: false });
+    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), {
+      status: "ok",
+      restoredState: false,
+    });
 
     assert.deepStrictEqual(harness.stateCalls, [
       ["applyState", "thinking", "scripted.svg", { settingsPreview: true }],
@@ -835,12 +951,19 @@ test("an early-returning applyState leaves no preview owner to release", () => {
   const harness = createRuntimeHarness({ applyStateEarlyReturns: true });
   try {
     assert.deepStrictEqual(
-      harness.runtime.previewAnimationOverride({ stateKey: "thinking", file: "scripted.svg", durationMs: 5000 }),
+      harness.runtime.previewAnimationOverride({
+        stateKey: "thinking",
+        file: "scripted.svg",
+        durationMs: 5000,
+      }),
       { status: "ok", applied: false }
     );
     // The preview never took the visual, so a cancel must only cancel the
     // renderer reaction and must not re-apply state.
-    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), { status: "ok", restoredState: false });
+    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), {
+      status: "ok",
+      restoredState: false,
+    });
     assert.deepStrictEqual(harness.stateCalls, [
       ["applyState", "thinking", "scripted.svg", { settingsPreview: true }],
       ["sendToRenderer", "cancel-click-reaction"],
@@ -855,14 +978,22 @@ test("a preview that fails to land hands the previous preview back", () => {
   try {
     withFakeTimers(() => {
       assert.deepStrictEqual(
-        harness.runtime.previewAnimationOverride({ stateKey: "thinking", file: "scripted.svg", durationMs: 5000 }),
+        harness.runtime.previewAnimationOverride({
+          stateKey: "thinking",
+          file: "scripted.svg",
+          durationMs: 5000,
+        }),
         { status: "ok", applied: true }
       );
       // B clears A's timer, then early-returns: A is still on screen but would
       // have no recovery path unless the failure hands it back.
       harness.setApplyStateEarlyReturns(true);
       assert.deepStrictEqual(
-        harness.runtime.previewAnimationOverride({ stateKey: "sleeping", file: "sleep.svg", durationMs: 5000 }),
+        harness.runtime.previewAnimationOverride({
+          stateKey: "sleeping",
+          file: "sleep.svg",
+          durationMs: 5000,
+        }),
         { status: "ok", applied: false }
       );
       harness.setApplyStateEarlyReturns(false);
@@ -873,8 +1004,13 @@ test("a preview that fails to land hands the previous preview back", () => {
       ["applyState", "idle", "idle.svg", { muteStateSounds: true }],
     ]);
     // Ownership is gone, so a later cancel must not apply state again.
-    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), { status: "ok", restoredState: false });
-    assert.deepStrictEqual(harness.stateCalls.slice(3), [["sendToRenderer", "cancel-click-reaction"]]);
+    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), {
+      status: "ok",
+      restoredState: false,
+    });
+    assert.deepStrictEqual(harness.stateCalls.slice(3), [
+      ["sendToRenderer", "cancel-click-reaction"],
+    ]);
   } finally {
     harness.cleanup();
   }
@@ -884,9 +1020,17 @@ test("a preview that throws hands the previous preview back", () => {
   const harness = createRuntimeHarness();
   try {
     withFakeTimers(() => {
-      harness.runtime.previewAnimationOverride({ stateKey: "thinking", file: "scripted.svg", durationMs: 5000 });
+      harness.runtime.previewAnimationOverride({
+        stateKey: "thinking",
+        file: "scripted.svg",
+        durationMs: 5000,
+      });
       harness.setApplyStateThrows(true);
-      const result = harness.runtime.previewAnimationOverride({ stateKey: "sleeping", file: "sleep.svg", durationMs: 5000 });
+      const result = harness.runtime.previewAnimationOverride({
+        stateKey: "sleeping",
+        file: "sleep.svg",
+        durationMs: 5000,
+      });
       assert.strictEqual(result.status, "error");
       harness.setApplyStateThrows(false);
     });
@@ -895,7 +1039,10 @@ test("a preview that throws hands the previous preview back", () => {
       ["applyState", "sleeping", "sleep.svg", { settingsPreview: true }],
       ["applyState", "idle", "idle.svg", { muteStateSounds: true }],
     ]);
-    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), { status: "ok", restoredState: false });
+    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), {
+      status: "ok",
+      restoredState: false,
+    });
   } finally {
     harness.cleanup();
   }
@@ -908,7 +1055,11 @@ test("a preview that throws after taking the visual is handed back immediately",
       // The apply lands (revision advances + preview owner) and only then
       // throws — the pet would otherwise be stuck on the preview with no timer.
       harness.setApplyStateThrowsAfterLanding(true);
-      const result = harness.runtime.previewAnimationOverride({ stateKey: "thinking", file: "scripted.svg", durationMs: 5000 });
+      const result = harness.runtime.previewAnimationOverride({
+        stateKey: "thinking",
+        file: "scripted.svg",
+        durationMs: 5000,
+      });
       assert.strictEqual(result.status, "error");
     });
     assert.deepStrictEqual(harness.stateCalls, [
@@ -916,8 +1067,13 @@ test("a preview that throws after taking the visual is handed back immediately",
       ["applyState", "idle", "idle.svg", { muteStateSounds: true }],
     ]);
     // Ownership is gone, so a later cancel must not apply state again.
-    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), { status: "ok", restoredState: false });
-    assert.deepStrictEqual(harness.stateCalls.slice(2), [["sendToRenderer", "cancel-click-reaction"]]);
+    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), {
+      status: "ok",
+      restoredState: false,
+    });
+    assert.deepStrictEqual(harness.stateCalls.slice(2), [
+      ["sendToRenderer", "cancel-click-reaction"],
+    ]);
   } finally {
     harness.cleanup();
   }
@@ -927,11 +1083,19 @@ test("a partial landing after a previous preview hands back by its own revision"
   const harness = createRuntimeHarness();
   try {
     withFakeTimers(() => {
-      harness.runtime.previewAnimationOverride({ stateKey: "thinking", file: "scripted.svg", durationMs: 5000 });
+      harness.runtime.previewAnimationOverride({
+        stateKey: "thinking",
+        file: "scripted.svg",
+        durationMs: 5000,
+      });
       // B replaces A and then fails. The hand-back must be judged from B's
       // revision; A's recorded revision no longer matches the shown visual.
       harness.setApplyStateThrowsAfterLanding(true);
-      const result = harness.runtime.previewAnimationOverride({ stateKey: "sleeping", file: "sleep.svg", durationMs: 5000 });
+      const result = harness.runtime.previewAnimationOverride({
+        stateKey: "sleeping",
+        file: "sleep.svg",
+        durationMs: 5000,
+      });
       assert.strictEqual(result.status, "error");
     });
     assert.deepStrictEqual(harness.stateCalls, [
@@ -939,8 +1103,13 @@ test("a partial landing after a previous preview hands back by its own revision"
       ["applyState", "sleeping", "sleep.svg", { settingsPreview: true }],
       ["applyState", "idle", "idle.svg", { muteStateSounds: true }],
     ]);
-    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), { status: "ok", restoredState: false });
-    assert.deepStrictEqual(harness.stateCalls.slice(3), [["sendToRenderer", "cancel-click-reaction"]]);
+    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), {
+      status: "ok",
+      restoredState: false,
+    });
+    assert.deepStrictEqual(harness.stateCalls.slice(3), [
+      ["sendToRenderer", "cancel-click-reaction"],
+    ]);
   } finally {
     harness.cleanup();
   }
@@ -953,7 +1122,11 @@ test("a mini-working preview keeps ownership and is handed back by the settings 
   try {
     withFakeTimers((timers) => {
       assert.deepStrictEqual(
-        harness.runtime.previewAnimationOverride({ stateKey: "working", file: "working.svg", durationMs: 900 }),
+        harness.runtime.previewAnimationOverride({
+          stateKey: "working",
+          file: "working.svg",
+          durationMs: 900,
+        }),
         { status: "ok", applied: true }
       );
       // Cloudling maps working → mini-working; the ownership marker must
@@ -964,7 +1137,11 @@ test("a mini-working preview keeps ownership and is handed back by the settings 
       assert.strictEqual(timers[0].ms, 900);
       timers[0].fn();
     });
-    assert.strictEqual(api.isSettingsPreviewVisual(), false, "hand-back must release the preview owner");
+    assert.strictEqual(
+      api.isSettingsPreviewVisual(),
+      false,
+      "hand-back must release the preview owner"
+    );
     assert.strictEqual(api.getCurrentState(), "mini-idle");
   } finally {
     harness.cleanup();
@@ -981,8 +1158,16 @@ test("preview holds keep their documented floor and ceilings", () => {
   const harness = createRuntimeHarness();
   try {
     const delays = withFakeTimers((timers) => {
-      harness.runtime.previewAnimationOverride({ stateKey: "thinking", file: "sleep.svg", durationMs: 1 });
-      harness.runtime.previewAnimationOverride({ stateKey: "thinking", file: "scripted.svg", durationMs: 20000 });
+      harness.runtime.previewAnimationOverride({
+        stateKey: "thinking",
+        file: "sleep.svg",
+        durationMs: 1,
+      });
+      harness.runtime.previewAnimationOverride({
+        stateKey: "thinking",
+        file: "scripted.svg",
+        durationMs: 20000,
+      });
       return timers.map((timer) => timer.ms);
     });
 
@@ -1003,14 +1188,24 @@ test("only the newest deferred preview survives a theme reload, and a cancel voi
     global.setTimeout = () => ({ fakeTimer: true });
     global.clearTimeout = () => {};
 
-    harness.runtime.previewAnimationOverride({ stateKey: "thinking", file: "scripted.svg", durationMs: 5000 });
-    harness.runtime.previewAnimationOverride({ stateKey: "sleeping", file: "sleep.svg", durationMs: 5000 });
+    harness.runtime.previewAnimationOverride({
+      stateKey: "thinking",
+      file: "scripted.svg",
+      durationMs: 5000,
+    });
+    harness.runtime.previewAnimationOverride({
+      stateKey: "sleeping",
+      file: "sleep.svg",
+      durationMs: 5000,
+    });
     harness.setThemeReloadInProgress(false);
     harness.runtime.runPendingPostReloadTasks();
 
     // Replaying the superseded request would restart autoReturn timing and,
     // for a one-shot, replay its cue.
-    assert.deepStrictEqual(harness.stateCalls, [["applyState", "sleeping", "sleep.svg", { settingsPreview: true }]]);
+    assert.deepStrictEqual(harness.stateCalls, [
+      ["applyState", "sleeping", "sleep.svg", { settingsPreview: true }],
+    ]);
 
     // Settle the preview that just ran, so the next cancel has only the
     // deferred request left to void. The queued task stays in the queue; its
@@ -1018,7 +1213,11 @@ test("only the newest deferred preview survives a theme reload, and a cancel voi
     harness.runtime.cancelAnimationPreview();
     harness.stateCalls.length = 0;
     harness.setThemeReloadInProgress(true);
-    harness.runtime.previewAnimationOverride({ stateKey: "thinking", file: "scripted.svg", durationMs: 5000 });
+    harness.runtime.previewAnimationOverride({
+      stateKey: "thinking",
+      file: "scripted.svg",
+      durationMs: 5000,
+    });
     harness.runtime.cancelAnimationPreview();
     harness.setThemeReloadInProgress(false);
     harness.runtime.runPendingPostReloadTasks();
@@ -1035,7 +1234,11 @@ test("a preview the live state has taken over is not handed back", () => {
   const harness = createRuntimeHarness();
   try {
     withFakeTimers((timers) => {
-      harness.runtime.previewAnimationOverride({ stateKey: "thinking", file: "scripted.svg", durationMs: 5000 });
+      harness.runtime.previewAnimationOverride({
+        stateKey: "thinking",
+        file: "scripted.svg",
+        durationMs: 5000,
+      });
       // A finishing task takes the pet over mid-preview: attention is playing,
       // and the session that produced it is already stored as idle.
       harness.simulateRealStateChange("attention");
@@ -1044,10 +1247,15 @@ test("a preview the live state has taken over is not handed back", () => {
     });
 
     // Handing back here would apply idle and cut the attention clip short.
-    assert.deepStrictEqual(harness.stateCalls, [["applyState", "thinking", "scripted.svg", { settingsPreview: true }]]);
+    assert.deepStrictEqual(harness.stateCalls, [
+      ["applyState", "thinking", "scripted.svg", { settingsPreview: true }],
+    ]);
 
     // Closing Settings afterwards must not do it either.
-    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), { status: "ok", restoredState: false });
+    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), {
+      status: "ok",
+      restoredState: false,
+    });
     assert.deepStrictEqual(harness.stateCalls, [
       ["applyState", "thinking", "scripted.svg", { settingsPreview: true }],
       ["sendToRenderer", "cancel-click-reaction"],
@@ -1061,7 +1269,11 @@ test("a preview is not handed back when a real event re-applies the same state",
   const harness = createRuntimeHarness();
   try {
     withFakeTimers((timers) => {
-      harness.runtime.previewAnimationOverride({ stateKey: "attention", file: "scripted.svg", durationMs: 5000 });
+      harness.runtime.previewAnimationOverride({
+        stateKey: "attention",
+        file: "scripted.svg",
+        durationMs: 5000,
+      });
       // A task finishes into attention as well: the state name never changes,
       // so only the display revision can tell the two apart.
       harness.simulateRealStateChange("attention");
@@ -1071,8 +1283,13 @@ test("a preview is not handed back when a real event re-applies the same state",
 
     // Handing back would apply idle over the completion animation that just
     // started playing for real.
-    assert.deepStrictEqual(harness.stateCalls, [["applyState", "attention", "scripted.svg", { settingsPreview: true }]]);
-    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), { status: "ok", restoredState: false });
+    assert.deepStrictEqual(harness.stateCalls, [
+      ["applyState", "attention", "scripted.svg", { settingsPreview: true }],
+    ]);
+    assert.deepStrictEqual(harness.runtime.cancelAnimationPreview(), {
+      status: "ok",
+      restoredState: false,
+    });
   } finally {
     harness.cleanup();
   }

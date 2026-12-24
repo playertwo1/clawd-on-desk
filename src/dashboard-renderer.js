@@ -1914,12 +1914,33 @@ function createCard(session, now) {
       button.title = focusUnavailableText(session);
     }
     button.addEventListener("click", async () => {
-      window.dashboardAPI.focusSession(session.id);
-      // Best-effort ack alongside focus. Most remote-Codex sessions have
-      // canFocus=false (no terminal-jump target) and reach ack through the
-      // Mark-read button instead, but local Codex Stop sessions can land
-      // here so we ack on focus too.
-      if (window.dashboardAPI && typeof window.dashboardAPI.ackCompletion === "function") {
+      if (!beginSessionAction(session.id, "focus")) return;
+      button.disabled = true;
+      let focusOk = false;
+      try {
+        const result = await window.dashboardAPI.focusSession(session.id);
+        focusOk = !!(result && result.ok === true);
+        if (!focusOk) {
+          const message = t("sessionFocusFailed");
+          finishSessionAction(session.id, "focus", message);
+          announceDashboard(message, "assertive");
+        } else {
+          finishSessionAction(session.id, "focus");
+        }
+      } catch (err) {
+        const message = t("sessionFocusFailed");
+        finishSessionAction(session.id, "focus", message);
+        announceDashboard(message, "assertive");
+        console.warn("focus session threw:", err);
+      }
+      render();
+      // Only acknowledge completion when focus actually succeeded, so failed
+      // focus attempts never silently clear the unread/done state.
+      if (
+        focusOk &&
+        window.dashboardAPI &&
+        typeof window.dashboardAPI.ackCompletion === "function"
+      ) {
         try {
           await window.dashboardAPI.ackCompletion(session.id);
         } catch (err) {

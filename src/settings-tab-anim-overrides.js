@@ -900,77 +900,29 @@
   }
 
   function formatSessionRange(minSessions, maxSessions) {
-    const lang = readers.getLang();
-    if (lang === "zh") {
-      if (maxSessions == null) return `${minSessions}+ 会话`;
-      if (minSessions === maxSessions) return `${minSessions} 会话`;
-      return `${minSessions}-${maxSessions} 会话`;
+    if (maxSessions == null) {
+      return t("animSessionRangePlus").replace("{min}", String(minSessions));
     }
-    if (lang === "zh-TW") {
-      if (maxSessions == null) return `${minSessions}+ 工作階段`;
-      if (minSessions === maxSessions) return `${minSessions} 工作階段`;
-      return `${minSessions}-${maxSessions} 工作階段`;
+    if (minSessions === maxSessions) {
+      const key = minSessions === 1 ? "animSessionRangeSingle" : "animSessionRangeExact";
+      return t(key).replace("{min}", String(minSessions));
     }
-    if (lang === "ko") {
-      if (maxSessions == null) return `${minSessions}+ 세션`;
-      if (minSessions === maxSessions) return `${minSessions} 세션`;
-      return `${minSessions}-${maxSessions} 세션`;
-    }
-    if (lang === "pt-BR") {
-      if (maxSessions == null) return `${minSessions}+ sessões`;
-      if (minSessions === maxSessions)
-        return `${minSessions} ${minSessions === 1 ? "sessão" : "sessões"}`;
-      return `${minSessions}-${maxSessions} sessões`;
-    }
-    if (lang === "es") {
-      if (maxSessions == null) return `${minSessions}+ sesiones`;
-      if (minSessions === maxSessions)
-        return `${minSessions} ${minSessions === 1 ? "sesión" : "sesiones"}`;
-      return `${minSessions}-${maxSessions} sesiones`;
-    }
-    if (maxSessions == null) return `${minSessions}+ sessions`;
-    if (minSessions === maxSessions) return `${minSessions} session${minSessions === 1 ? "" : "s"}`;
-    return `${minSessions}-${maxSessions} sessions`;
+    return t("animSessionRangeSpan")
+      .replace("{min}", String(minSessions))
+      .replace("{max}", String(maxSessions));
   }
 
   function formatSubagentRange(minSessions, maxSessions) {
-    const lang = readers.getLang();
-    if (lang === "zh") {
-      if (maxSessions == null) return `${minSessions}+ 个子代理`;
-      if (minSessions === maxSessions) return `${minSessions} 个子代理`;
-      return `${minSessions}-${maxSessions} 个子代理`;
+    if (maxSessions == null) {
+      return t("animSubagentRangePlus").replace("{min}", String(minSessions));
     }
-    if (lang === "zh-TW") {
-      if (maxSessions == null) return `${minSessions}+ 個子代理`;
-      if (minSessions === maxSessions) return `${minSessions} 個子代理`;
-      return `${minSessions}-${maxSessions} 個子代理`;
+    if (minSessions === maxSessions) {
+      const key = minSessions === 1 ? "animSubagentRangeSingle" : "animSubagentRangeExact";
+      return t(key).replace("{min}", String(minSessions));
     }
-    if (lang === "ko") {
-      if (maxSessions == null) return `하위 에이전트 ${minSessions}개 이상`;
-      if (minSessions === maxSessions) return `하위 에이전트 ${minSessions}개`;
-      return `하위 에이전트 ${minSessions}-${maxSessions}개`;
-    }
-    if (lang === "ja") {
-      if (maxSessions == null) return `サブエージェント ${minSessions}+`;
-      if (minSessions === maxSessions) return `サブエージェント ${minSessions}`;
-      return `サブエージェント ${minSessions}-${maxSessions}`;
-    }
-    if (lang === "pt-BR") {
-      if (maxSessions == null) return `${minSessions}+ subagentes`;
-      if (minSessions === maxSessions)
-        return `${minSessions} ${minSessions === 1 ? "subagente" : "subagentes"}`;
-      return `${minSessions}-${maxSessions} subagentes`;
-    }
-    if (lang === "es") {
-      if (maxSessions == null) return `${minSessions}+ subagentes`;
-      if (minSessions === maxSessions)
-        return `${minSessions} ${minSessions === 1 ? "subagente" : "subagentes"}`;
-      return `${minSessions}-${maxSessions} subagentes`;
-    }
-    if (maxSessions == null) return `${minSessions}+ subagents`;
-    if (minSessions === maxSessions)
-      return `${minSessions} subagent${minSessions === 1 ? "" : "s"}`;
-    return `${minSessions}-${maxSessions} subagents`;
+    return t("animSubagentRangeSpan")
+      .replace("{min}", String(minSessions))
+      .replace("{max}", String(maxSessions));
   }
 
   function getAnimOverrideTriggerLabel(card) {
@@ -1638,17 +1590,35 @@
 
     const resetAllBtn = document.createElement("button");
     resetAllBtn.type = "button";
-    resetAllBtn.className = "soft-btn";
+    resetAllBtn.className = "soft-btn danger";
     resetAllBtn.textContent = t("animOverridesResetAll");
     resetAllBtn.disabled = !themeId || !readers.hasAnyThemeOverride(themeId);
-    helpers.attachActivation(resetAllBtn, () =>
-      window.settingsAPI.command("resetThemeOverrides", { themeId }).then((result) => {
+    helpers.attachActivation(resetAllBtn, async () => {
+      if (typeof helpers.showSettingsConfirmModal === "function") {
+        const confirmed = await helpers.showSettingsConfirmModal({
+          title: t("animOverridesResetAllConfirmTitle"),
+          detail: t("animOverridesResetAllConfirmDetail"),
+          confirmLabel: t("animOverridesResetAllConfirmAction"),
+          cancelLabel: t("permissionAutomationCancel"),
+          tone: "danger",
+        });
+        if (!confirmed || confirmed === "cancel") return { status: "ok", noop: true };
+      }
+      try {
+        const result = await window.settingsAPI.command("resetThemeOverrides", { themeId });
         if (result && result.status === "ok" && !result.noop) {
           ops.showToast(t("toastAnimMapResetOk"));
+        } else if (!result || result.status !== "ok") {
+          ops.showToast((result && result.message) || t("toastAnimMapResetFailed"), {
+            error: true,
+          });
         }
         return result;
-      })
-    );
+      } catch (err) {
+        ops.showToast((err && err.message) || t("toastAnimMapResetFailed"), { error: true });
+        return { status: "error", message: err && err.message };
+      }
+    });
     secondaryActions.appendChild(resetAllBtn);
     themeMeta.appendChild(secondaryActions);
 
@@ -2254,6 +2224,7 @@
       formatValueText: (v) => `${v} ms`,
     });
     const range = rangeControl.element;
+    range.classList.add("a11y-target");
     row.appendChild(range);
 
     const numberControl = helpers.buildFormField({

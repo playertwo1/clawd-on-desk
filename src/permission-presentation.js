@@ -354,8 +354,8 @@ function computeBubbleStackLayout({
   });
 }
 
-function trimOverflowRepresentativesToFit(deps, entries, visibleEntries, hiddenEntries, geometry) {
-  const { isProtectedOverflowEntry, computePresentationLayout } = deps;
+function trimOverflowRepresentativesToFit(state, entries, visibleEntries, hiddenEntries, geometry) {
+  const { isProtectedOverflowEntry, computePresentationLayout } = state.overflow;
   let overflowLayout = computePresentationLayout(visibleEntries, geometry, { includeQueue: true });
   // Recomputing an expanded budget may grow the selected card. Only move
   // in the reducing direction: remove newest non-protected reps until the
@@ -379,7 +379,7 @@ function trimOverflowRepresentativesToFit(deps, entries, visibleEntries, hiddenE
 }
 
 function rollbackUnsafeOverflowExpandedBudgets(
-  deps,
+  state,
   entries,
   updatedExpandedBudgets,
   expandedBudgetSnapshots,
@@ -388,7 +388,9 @@ function rollbackUnsafeOverflowExpandedBudgets(
   geometry,
   reason
 ) {
-  const { overflowPresentation, applyNormalPresentation, permLog, syncPermissionShortcuts } = deps;
+  const { overflowPresentation, permLog } = state;
+  const { applyNormalPresentation } = state.overflow;
+  const { syncPermissionShortcuts } = state.hotkeys;
   for (const entry of updatedExpandedBudgets) {
     const snapshot = expandedBudgetSnapshots.get(entry);
     if (!snapshot) continue;
@@ -411,17 +413,17 @@ function rollbackUnsafeOverflowExpandedBudgets(
   syncPermissionShortcuts();
 }
 
-function applyFallbackOverflowPresentation(deps, entries, geometry) {
+function applyFallbackOverflowPresentation(state, entries, geometry) {
+  const { overflowPresentation } = state;
   const {
-    overflowPresentation,
     collectSlackRemeasureCandidates,
     ensureExpandedBudgets,
     computePresentationLayout,
     applyRequestPresentation,
     requestSlackRemeasureForNewlyVisible,
     hideQueueWindow,
-    syncPermissionShortcuts,
-  } = deps;
+  } = state.overflow;
+  const { syncPermissionShortcuts } = state.hotkeys;
   const allIds = new Set(entries.map((entry) => entry.uiEntryId));
   const slackRemeasureCandidates = collectSlackRemeasureCandidates(entries);
   ensureExpandedBudgets(entries, geometry);
@@ -434,23 +436,22 @@ function applyFallbackOverflowPresentation(deps, entries, geometry) {
 }
 
 function reconcileOverflowPresentationPass(
-  deps,
+  state,
   entries,
   geometry,
   preliminaryNormalLayout,
   reason
 ) {
+  const { overflowPresentation, sendPermissionPresentation } = state;
   const {
-    overflowPresentation,
     computePresentationLayout,
     isProtectedOverflowEntry,
     ensureExpandedBudgets,
-    syncPermissionShortcuts,
-    sendPermissionPresentation,
     isLiveBrowserWindow,
     prepareQueueCommit,
     applyCommittedOverflowPresentation,
-  } = deps;
+  } = state.overflow;
+  const { syncPermissionShortcuts } = state.hotkeys;
 
   const previousPresentationMode = overflowPresentation.mode;
   overflowPresentation.mode = "overflow";
@@ -485,7 +486,7 @@ function reconcileOverflowPresentationPass(
     sendPresentation: false,
   });
   const { visibleEntries, hiddenEntries, overflowLayout } = trimOverflowRepresentativesToFit(
-    deps,
+    state,
     entries,
     selected.visibleEntries,
     selected.hiddenEntries,
@@ -495,7 +496,7 @@ function reconcileOverflowPresentationPass(
   const hasExpandedRepresentative = visibleEntries.some((entry) => entry.expanded === true);
   if (!overflowLayout.safe && hasExpandedRepresentative) {
     rollbackUnsafeOverflowExpandedBudgets(
-      deps,
+      state,
       entries,
       updatedExpandedBudgets,
       expandedBudgetSnapshots,
@@ -514,7 +515,7 @@ function reconcileOverflowPresentationPass(
     (overflowPresentation.queueAttemptedInOverflowEpisode &&
       !isLiveBrowserWindow(overflowPresentation.queueWindow))
   ) {
-    applyFallbackOverflowPresentation(deps, entries, geometry);
+    applyFallbackOverflowPresentation(state, entries, geometry);
     return;
   }
 
@@ -532,22 +533,20 @@ function reconcileOverflowPresentationPass(
   syncPermissionShortcuts();
 }
 
-function runReconcilePermissionPresentation(deps, reason = "geometry") {
+function runReconcilePermissionPresentation(state, reason = "geometry") {
+  const { ctx, overflowPresentation, permLog } = state;
+  const { OVERFLOW_EXIT_SLACK_BASE } = state.constants;
   const {
-    ctx,
-    overflowPresentation,
-    OVERFLOW_EXIT_SLACK_BASE,
     createPresentationGeometry,
     getLocalPresentationEntries,
     cleanupOverflowSelections,
     applyRequestPresentation,
     destroyQueueWindow,
-    syncPermissionShortcuts,
     computePresentationLayout,
     ensureExpandedBudgets,
     applyNormalPresentation,
-    permLog,
-  } = deps;
+  } = state.overflow;
+  const { syncPermissionShortcuts } = state.hotkeys;
 
   if (overflowPresentation.reconciling) {
     overflowPresentation.reconcileAgain = true;
@@ -595,7 +594,7 @@ function runReconcilePermissionPresentation(deps, reason = "geometry") {
         continue;
       }
 
-      reconcileOverflowPresentationPass(deps, entries, geometry, preliminaryNormalLayout, reason);
+      reconcileOverflowPresentationPass(state, entries, geometry, preliminaryNormalLayout, reason);
     } while (overflowPresentation.reconcileAgain);
   } catch (err) {
     permLog(
@@ -612,19 +611,11 @@ function runReconcilePermissionPresentation(deps, reason = "geometry") {
   }
 }
 
-function createPermissionBubbleWindow(deps, permEntry, needsTextInput) {
-  const {
-    ctx,
-    BrowserWindow,
-    isMac,
-    isLinux,
-    LINUX_WINDOW_TYPE,
-    createPresentationGeometry,
-    getTextScale,
-    clampBubbleHeight,
-    estimateBubbleHeight,
-    getBubbleWidth,
-  } = deps;
+function createPermissionBubbleWindow(state, permEntry, needsTextInput) {
+  const { ctx, BrowserWindow, isMac, isLinux, clampBubbleHeight } = state;
+  const { LINUX_WINDOW_TYPE } = state.constants;
+  const { createPresentationGeometry, getTextScale, estimateBubbleHeight, getBubbleWidth } =
+    state.overflow;
   const canOfferSessionTrust =
     typeof ctx.canOfferSessionTrust === "function" && ctx.canOfferSessionTrust(permEntry) === true;
   const sugCount = (permEntry.suggestions || []).length + (canOfferSessionTrust ? 1 : 0);
@@ -664,20 +655,18 @@ function createPermissionBubbleWindow(deps, permEntry, needsTextInput) {
   });
 }
 
-function attachPermissionBubbleLifecycle(deps, permEntry, bub, reconcilePermissionPresentation) {
+function attachPermissionBubbleLifecycle(state, permEntry, bub, reconcilePermissionPresentation) {
   const {
     pendingPermissions,
     permissionBubbleWindows,
-    createPresentationGeometry,
     syncPermissionBubbleContent,
-    mobilePermissionLog,
-    markMobilePermissionPresented,
-    resolvePermissionEntry,
     resolutionOptions,
-    repositionDependentBubbles,
     handleBubbleRendererGone,
     handlePermissionBubbleFailure,
-  } = deps;
+  } = state;
+  const { createPresentationGeometry, repositionDependentBubbles } = state.overflow;
+  const { mobilePermissionLog, markMobilePermissionPresented } = state.mobile;
+  const { resolvePermissionEntry } = state.decisionResolver;
 
   bub.webContents.once("did-finish-load", () => {
     if (pendingPermissions.indexOf(permEntry) === -1 || permEntry.bubble !== bub) return;
@@ -766,19 +755,17 @@ function attachPermissionBubbleLifecycle(deps, permEntry, bub, reconcilePermissi
   return failPermissionBubble;
 }
 
-function finalizeCreatedPermissionBubble(deps, permEntry, bub, reconcilePermissionPresentation) {
+function finalizeCreatedPermissionBubble(state, permEntry, bub, reconcilePermissionPresentation) {
   const {
     ctx,
     isMac,
     overflowPresentation,
-    isLiveBrowserWindow,
-    isEntryCutOffByPet,
     positionedPermissionWindows,
-    repositionDependentBubbles,
     deferMacFloatingVisibility,
-    syncPermissionShortcuts,
     armPermissionAutoCloseTimer,
-  } = deps;
+  } = state;
+  const { isLiveBrowserWindow, isEntryCutOffByPet, repositionDependentBubbles } = state.overflow;
+  const { syncPermissionShortcuts } = state.hotkeys;
   reconcilePermissionPresentation("bubble-created");
   // Keep creation transactional. Later reconciles tolerate an individual
   // request window refusing to show so they cannot interrupt another
@@ -807,8 +794,8 @@ function finalizeCreatedPermissionBubble(deps, permEntry, bub, reconcilePermissi
   armPermissionAutoCloseTimer(permEntry);
 }
 
-function rollbackCreatedPermissionBubble(deps, permEntry, bub, autoExpansionRollback) {
-  const { permissionBubbleWindows, clearExpandedPermissionEntryIf } = deps;
+function rollbackCreatedPermissionBubble(state, permEntry, bub, autoExpansionRollback) {
+  const { permissionBubbleWindows, clearExpandedPermissionEntryIf } = state;
   try {
     bub.removeAllListeners("closed");
   } catch {}
@@ -844,23 +831,22 @@ function loadPermissionBubbleDocument(bub, failPermissionBubble) {
   }
 }
 
-function runShowPermissionBubble(deps, permEntry, reconcilePermissionPresentation) {
+function runShowPermissionBubble(state, permEntry, reconcilePermissionPresentation) {
   const {
     isMac,
     isWin,
-    WIN_TOPMOST_LEVEL,
-    maybeAutoApprovePermission,
     permLog,
-    queueCodexRemoteFallbackForEntry,
-    resolvePermissionEntry,
     resolutionOptions,
-    ensureBubblePresentationState,
-    ensurePermissionUiIdentity,
     permissionBubbleWindows,
-    tryAutoExpandAskOnArrival,
     sendPermissionPresentation,
     markMacTextInputBubble,
-  } = deps;
+  } = state;
+  const { WIN_TOPMOST_LEVEL } = state.constants;
+  const { maybeAutoApprovePermission } = state.automation;
+  const { queueCodexRemoteFallbackForEntry } = state.passive;
+  const { resolvePermissionEntry } = state.decisionResolver;
+  const { ensureBubblePresentationState, ensurePermissionUiIdentity, tryAutoExpandAskOnArrival } =
+    state.overflow;
 
   // Auto-pilot: if enabled, approve immediately and never render a bubble.
   if (maybeAutoApprovePermission(permEntry)) return;
@@ -889,7 +875,7 @@ function runShowPermissionBubble(deps, permEntry, reconcilePermissionPresentatio
     interactionCapabilities.answerQuestions === true ||
     interactionCapabilities.planFeedback === true;
 
-  const bub = createPermissionBubbleWindow(deps, permEntry, needsTextInput);
+  const bub = createPermissionBubbleWindow(state, permEntry, needsTextInput);
 
   // Partial-create rollback: a synchronous throw after the BrowserWindow
   // exists must not orphan a live window with registered close handlers.
@@ -902,7 +888,7 @@ function runShowPermissionBubble(deps, permEntry, reconcilePermissionPresentatio
     if (isWin) bub.setAlwaysOnTop(true, WIN_TOPMOST_LEVEL);
 
     const failPermissionBubble = attachPermissionBubbleLifecycle(
-      deps,
+      state,
       permEntry,
       bub,
       reconcilePermissionPresentation
@@ -922,15 +908,15 @@ function runShowPermissionBubble(deps, permEntry, reconcilePermissionPresentatio
       autoExpansionRollback = preArrivalExpansion;
       sendPermissionPresentation(permEntry);
     }
-    finalizeCreatedPermissionBubble(deps, permEntry, bub, reconcilePermissionPresentation);
+    finalizeCreatedPermissionBubble(state, permEntry, bub, reconcilePermissionPresentation);
   } catch (createErr) {
-    rollbackCreatedPermissionBubble(deps, permEntry, bub, autoExpansionRollback);
+    rollbackCreatedPermissionBubble(state, permEntry, bub, autoExpansionRollback);
     throw createErr;
   }
 }
 
-function buildPermissionBubbleAgentFlags(deps, permEntry) {
-  const { canFocusNativeQuestion, buildPermissionBubbleCodexDisplayFields } = deps;
+function buildPermissionBubbleAgentFlags(state, permEntry) {
+  const { canFocusNativeQuestion, buildPermissionBubbleCodexDisplayFields } = state;
   return {
     // opencode-family provenance for the renderer, which has no registry
     // access: presence of familyAgentId selects the family render branch;
@@ -982,13 +968,10 @@ function buildPermissionBubbleAgentFlags(deps, permEntry) {
   };
 }
 
-function runBuildPermissionBubblePayload(deps, permEntry) {
-  const {
-    ctx,
-    ensureBubblePresentationState,
-    reviewIsWhyThisIsPending,
-    reminderIsWhyThisIsPending,
-  } = deps;
+function runBuildPermissionBubblePayload(state, permEntry) {
+  const { ctx } = state;
+  const { ensureBubblePresentationState } = state.overflow;
+  const { reviewIsWhyThisIsPending, reminderIsWhyThisIsPending } = state.automation;
   ensureBubblePresentationState(permEntry);
   const sess = ctx.sessions.get(permEntry.sessionId);
   const sessionFolder = sess && sess.cwd ? path.basename(sess.cwd) : null;
@@ -1042,22 +1025,22 @@ function runBuildPermissionBubblePayload(deps, permEntry) {
     isFamilyQuestion: permEntry.isFamilyQuestion === true,
     questionAwaitingDelivery: permEntry.questionAwaitingDelivery === true,
     questionDeliveryUnconfirmed: permEntry.questionDeliveryUnconfirmed === true,
-    ...buildPermissionBubbleAgentFlags(deps, permEntry),
+    ...buildPermissionBubbleAgentFlags(state, permEntry),
     sessionFolder,
     sessionProfileLabel: sessionProfileLabel || null,
     sessionShortId,
   };
 }
 
-function createPermissionPresentation(deps) {
+function createPermissionPresentation(state) {
   function reconcilePermissionPresentation(reason = "geometry") {
-    return runReconcilePermissionPresentation(deps, reason);
+    return runReconcilePermissionPresentation(state, reason);
   }
   function showPermissionBubble(permEntry) {
-    return runShowPermissionBubble(deps, permEntry, reconcilePermissionPresentation);
+    return runShowPermissionBubble(state, permEntry, reconcilePermissionPresentation);
   }
   function buildPermissionBubblePayload(permEntry) {
-    return runBuildPermissionBubblePayload(deps, permEntry);
+    return runBuildPermissionBubblePayload(state, permEntry);
   }
   return {
     reconcilePermissionPresentation,

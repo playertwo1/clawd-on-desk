@@ -4582,7 +4582,14 @@ describe("settings renderer browser environment", () => {
       "pt-BR": ["SubagentStart (1 subagente)", "SubagentStart (2+ subagentes)"],
     };
 
+    const i18nCtx = { globalThis: null };
+    i18nCtx.globalThis = i18nCtx;
+    vm.createContext(i18nCtx);
+    vm.runInContext(fs.readFileSync(SETTINGS_I18N, "utf8"), i18nCtx);
+    const stringsByLocale = i18nCtx.ClawdSettingsI18n.STRINGS;
+
     for (const [lang, expected] of Object.entries(expectedByLocale)) {
+      const dict = stringsByLocale[lang] || stringsByLocale.en;
       for (const [index, minSessions] of [1, 2].entries()) {
         const card = createAnimOverrideCard({
           id: `tier:juggling:${minSessions}`,
@@ -4596,6 +4603,7 @@ describe("settings renderer browser environment", () => {
           runtime,
           modalRoot: new FakeElement("div"),
           readersOverrides: { getLang: () => lang },
+          helpersOverrides: { t: (key) => dict[key] || stringsByLocale.en[key] || key },
         });
         const parent = new FakeElement("main");
         core.tabs.animOverrides.render(parent, core);
@@ -4608,6 +4616,11 @@ describe("settings renderer browser environment", () => {
   });
 
   it("keeps working tiers labeled as sessions", () => {
+    const i18nCtx = { globalThis: null };
+    i18nCtx.globalThis = i18nCtx;
+    vm.createContext(i18nCtx);
+    vm.runInContext(fs.readFileSync(SETTINGS_I18N, "utf8"), i18nCtx);
+    const dict = i18nCtx.ClawdSettingsI18n.STRINGS.en;
     const card = createAnimOverrideCard({
       id: "tier:working:2",
       stateKey: "working",
@@ -4620,6 +4633,7 @@ describe("settings renderer browser environment", () => {
       runtime,
       modalRoot: new FakeElement("div"),
       readersOverrides: { getLang: () => "en" },
+      helpersOverrides: { t: (key) => dict[key] || key },
     });
     const parent = new FakeElement("main");
     core.tabs.animOverrides.render(parent, core);
@@ -11776,7 +11790,6 @@ describe("settings renderer browser environment", () => {
     toggle.dispatchEvent({ type: "mouseenter" });
     assert.equal(tooltip.classList.contains("visible"), false);
     assert.equal(document.body.children.includes(tooltip), true, "a single tooltip node is reused");
-
     toggle.dispatchEvent({ type: "click" });
     assert.equal(row.descriptionElement.classList.contains("row-desc-collapsed"), true);
     assert.equal(toggle.getAttribute("aria-expanded"), "false");
@@ -12843,7 +12856,7 @@ describe("settings renderer browser environment", () => {
     // divide by --clawd-text-zoom or use the zoom-aware 100% chain instead.
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     const dashboardHtml = fs.readFileSync(path.join(SRC_DIR, "dashboard.html"), "utf8");
-    const mainSource = fs.readFileSync(MAIN_PROCESS, "utf8");
+    const resumeCss = fs.readFileSync(path.join(SRC_DIR, "resume-session-dialog.css"), "utf8");
     const bare = css.match(/\d+(?:\.\d+)?v[hw]\b(?!\s*\/\s*var\(--clawd-text-zoom)/g) || [];
     assert.deepStrictEqual(bare, [], "settings.css has uncompensated viewport units");
     assert.doesNotMatch(
@@ -12851,7 +12864,11 @@ describe("settings renderer browser environment", () => {
       /\d+(?:\.\d+)?v[hw]\b/,
       "dashboard.html must not use viewport units"
     );
-    assert.match(mainSource, /height:calc\(100vh \/ \$\{resumeScale\}\)/);
+    assert.doesNotMatch(
+      resumeCss,
+      /\d+(?:\.\d+)?v[hw]\b/,
+      "resume-session-dialog.css must not use bare viewport units"
+    );
   });
 
   it("keeps the text-scale slider in sync across display moves without fighting a live drag", () => {

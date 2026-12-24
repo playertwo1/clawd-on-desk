@@ -18,6 +18,8 @@
   --pill-pink: #9e476e;
   --pill-indigo: #1d4ed8;
   --pill-danger: #b91c1c;
+  --surface-stale: #f4f4f6;
+  --border-stale: #76767e;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -26,6 +28,8 @@
     --text-tertiary: #94949e;
     --accent-text: #d97757;
     --danger-text: #f87171;
+    --surface-stale: #202024;
+    --border-stale: #7e7e88;
   }
 }
 
@@ -47,5 +51,7 @@
     --pill-pink: ButtonFace;
     --pill-indigo: ButtonFace;
     --pill-danger: ButtonFace;
+    --surface-stale: Canvas;
+    --border-stale: GrayText;
   }
 }

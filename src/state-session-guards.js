@@ -18,20 +18,13 @@ const KIMI_HOLD_CLEAR_EVENTS = new Set([
   "Interrupt",
 ]);
 
-function handlePreservedClaudePhase(deps, sessionId, event, opts, phase) {
-  const {
-    sessions,
-    recordAcceptedRecapEvent,
-    getLastSessionSnapshot,
-    isClaudeElicitationCompletionTool,
-    scheduleClaudeTranscriptCompletionProbe,
-    updateSessionMetadata,
-  } = deps;
+function handlePreservedClaudePhase(kernel, sessionId, event, opts, phase) {
+  const { sessions, recapBridge, completionGate } = kernel;
   const existing = sessions.get(sessionId);
   const syntheticToolStart =
     event === "SubagentStart" && opts.subagentLifecycleSource === "synthetic-tool";
   if (phase.countToolCall && existing && (event === "PreToolUse" || syntheticToolStart)) {
-    recordAcceptedRecapEvent(
+    recapBridge.recordAcceptedRecapEvent(
       {
         occurredAt:
           Number.isSafeInteger(opts.recapOccurredAt) && opts.recapOccurredAt >= 0
@@ -50,7 +43,7 @@ function handlePreservedClaudePhase(deps, sessionId, event, opts, phase) {
         subagentId: opts.subagentId,
         subagentType: opts.subagentType,
       },
-      getLastSessionSnapshot()
+      kernel.getLastSessionSnapshot()
     );
   }
   if (
@@ -58,15 +51,17 @@ function handlePreservedClaudePhase(deps, sessionId, event, opts, phase) {
     event === "PostToolUse" &&
     existing &&
     existing.state === "thinking" &&
-    isClaudeElicitationCompletionTool(opts.toolName || (existing && existing.lastToolName))
+    completionGate.isClaudeElicitationCompletionTool(
+      opts.toolName || (existing && existing.lastToolName)
+    )
   ) {
-    scheduleClaudeTranscriptCompletionProbe(
+    completionGate.scheduleClaudeTranscriptCompletionProbe(
       sessionId,
       opts.transcriptPath || (existing && existing.transcriptPath),
       existing && existing.state === "thinking"
     );
   }
-  return updateSessionMetadata(sessionId, {
+  return kernel.updateSessionMetadata(sessionId, {
     expectedAgentId: "claude-code",
     contextUsage: opts.contextUsage,
     contextUsageOrigin: opts.contextUsageOrigin,
@@ -75,8 +70,8 @@ function handlePreservedClaudePhase(deps, sessionId, event, opts, phase) {
   });
 }
 
-function resolveClaudeStopGate(deps, sessionId, state, event, context) {
-  const { cancelCompletionDebounce, debugSession, scheduleCompletionDebounce } = deps;
+function resolveClaudeStopGate(kernel, sessionId, state, event, context) {
+  const { completionGate } = kernel;
   const {
     opts,
     existing,
@@ -121,7 +116,7 @@ function resolveClaudeStopGate(deps, sessionId, state, event, context) {
   let nextState = state;
   let nextEvent = event;
   if (!duplicateCompletionVisualAtEntry && isClaudeMainStop) {
-    cancelCompletionDebounce(sessionId, "stop-superseded");
+    completionGate.cancelCompletionDebounce(sessionId, "stop-superseded");
     const disposition = getClaudeStopDisposition({
       backgroundTasksCount,
       backgroundSubagentsCount: typedSubagentSnapshotKnown ? incomingTypedSubagentCount : undefined,
@@ -136,16 +131,16 @@ function resolveClaudeStopGate(deps, sessionId, state, event, context) {
       nextState = "working";
       nextEvent = null;
       if (hardLiveWork) {
-        debugSession(
+        kernel.debugSession(
           `stop-gate sid=${sessionId} bg=${backgroundTasksCount} subagents=${typedSubagentSnapshotKnown ? incomingTypedSubagentCount : "unknown"} crons=${sessionCronsCount} active=${stopHookActive} action=hold-working`
         );
       } else {
         if (backgroundTasksCount > 0) {
-          debugSession(
+          kernel.debugSession(
             `stop-gate sid=${sessionId} bg=${backgroundTasksCount} crons=${sessionCronsCount} active=${stopHookActive} action=debounce-working`
           );
         }
-        scheduleCompletionDebounce(sessionId, debounceMs, {
+        completionGate.scheduleCompletionDebounce(sessionId, debounceMs, {
           occurredAt: recapOccurredAt,
           text: incomingAssistantLastOutput,
           truncated: assistantLastOutputTruncated === true,
@@ -162,18 +157,17 @@ function resolveClaudeStopGate(deps, sessionId, state, event, context) {
   };
 }
 
-function shouldDropQwenSelfSubmit(deps, sessionId, existing, event, srcAgentId) {
-  const { getQwenSelfSubmitWindowMs, isQwenSelfSubmitFilterEnabled, debugSession } = deps;
+function shouldDropQwenSelfSubmit(kernel, sessionId, existing, event, srcAgentId) {
   if (
     event === "UserPromptSubmit" &&
     srcAgentId === "qwen-code" &&
     existing &&
     Number.isFinite(existing.lastToolBoundaryAt) &&
-    Date.now() - existing.lastToolBoundaryAt < getQwenSelfSubmitWindowMs() &&
+    Date.now() - existing.lastToolBoundaryAt < kernel.getQwenSelfSubmitWindowMs() &&
     !(Number.isFinite(existing.lastStopAt) && existing.lastStopAt >= existing.lastToolBoundaryAt) &&
-    isQwenSelfSubmitFilterEnabled()
+    kernel.isQwenSelfSubmitFilterEnabled()
   ) {
-    debugSession(
+    kernel.debugSession(
       `qwen self-submit drop sid=${sessionId} elapsed=${Date.now() - existing.lastToolBoundaryAt}ms`
     );
     return true;
@@ -181,8 +175,8 @@ function shouldDropQwenSelfSubmit(deps, sessionId, existing, event, srcAgentId) 
   return false;
 }
 
-function updateSubagentTrackerForEvent(deps, subagentTracker, context) {
-  const { SESSION_END_EVENTS } = deps;
+function updateSubagentTrackerForEvent(kernel, subagentTracker, context) {
+  const { SESSION_END_EVENTS } = kernel.constants;
   const {
     event,
     preserveState,
@@ -245,7 +239,7 @@ function updateSubagentTrackerForEvent(deps, subagentTracker, context) {
   return claudeBackgroundSubagentHoldAt;
 }
 
-function reconcileKimiPermissionHolds(deps, sessionId, event, srcAgentId, opts) {
+function reconcileKimiPermissionHolds(kernel, sessionId, event, srcAgentId, opts) {
   if (srcAgentId !== "kimi-cli") return;
   const {
     kimiPermissionGateLedgers,
@@ -257,7 +251,7 @@ function reconcileKimiPermissionHolds(deps, sessionId, event, srcAgentId, opts) 
     cancelPermissionSuspect,
     openKimiPermissionGate,
     buildKimiGateDetail,
-  } = deps;
+  } = kernel.kimiPermissions;
   const {
     permissionGated = false,
     permissionGateId = null,
