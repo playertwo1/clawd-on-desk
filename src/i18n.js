@@ -217,6 +217,15 @@ const i18n = {
     sessionMarkReadFailedGeneric: "Could not mark session as read.",
     sessionActionDismiss: "Dismiss",
     sessionOpenFolderUnavailable: "This folder is no longer available.",
+    sessionFocusWindowNotFound: "Could not focus terminal window. The window may have closed.",
+    sessionFocusWindowNotFoundShort: "Window not found",
+    sessionFocusSessionNotFound: "This session is no longer active.",
+    sessionFocusSessionNotFoundShort: "Session ended",
+    sessionFocusExternalAppFailed:
+      "Could not open the external app window. Check that the app is installed and running.",
+    sessionFocusExternalAppFailedShort: "App could not open",
+    sessionFocusFailed: "Could not focus session window.",
+    sessionFocusFailedShort: "Focus failed",
     sessionFocusUnavailableRemote:
       "This session is remote, so its terminal cannot be focused on this computer.",
     sessionFocusUnavailableWebui:
@@ -858,6 +867,14 @@ const i18n = {
     sessionMarkReadFailedGeneric: "无法将会话标记为已读。",
     sessionActionDismiss: "关闭",
     sessionOpenFolderUnavailable: "此文件夹已不可用。",
+    sessionFocusWindowNotFound: "无法聚焦终端窗口，窗口可能已关闭。",
+    sessionFocusWindowNotFoundShort: "未找到窗口",
+    sessionFocusSessionNotFound: "此会话已不再活跃。",
+    sessionFocusSessionNotFoundShort: "会话已结束",
+    sessionFocusExternalAppFailed: "无法打开外部应用窗口，请确认应用已安装并正在运行。",
+    sessionFocusExternalAppFailedShort: "无法打开应用",
+    sessionFocusFailed: "无法聚焦会话窗口。",
+    sessionFocusFailedShort: "聚焦失败",
     sessionFocusUnavailableRemote: "此会话运行在远程环境中，无法在这台电脑上聚焦其终端。",
     sessionFocusUnavailableWebui: "此 WebUI 会话没有可聚焦的本地终端窗口。",
     sessionFocusUnavailableMissingTerminalInfo: "此会话未提供终端窗口信息。",
@@ -1459,6 +1476,14 @@ const i18n = {
     sessionMarkReadFailedGeneric: "無法將工作階段標記為已讀。",
     sessionActionDismiss: "關閉",
     sessionOpenFolderUnavailable: "此資料夾已無法使用。",
+    sessionFocusWindowNotFound: "無法聚焦終端機視窗，視窗可能已關閉。",
+    sessionFocusWindowNotFoundShort: "找不到視窗",
+    sessionFocusSessionNotFound: "此工作階段已不再處於作用中狀態。",
+    sessionFocusSessionNotFoundShort: "工作階段已結束",
+    sessionFocusExternalAppFailed: "無法開啟外部應用程式視窗，請確認應用程式已安裝並正在執行。",
+    sessionFocusExternalAppFailedShort: "無法開啟應用程式",
+    sessionFocusFailed: "無法聚焦工作階段視窗。",
+    sessionFocusFailedShort: "聚焦失敗",
     sessionFocusUnavailableRemote: "此工作階段在遠端環境中執行，無法在這台電腦上聚焦其終端機。",
     sessionFocusUnavailableWebui: "此 WebUI 工作階段沒有可聚焦的本機終端機視窗。",
     sessionFocusUnavailableMissingTerminalInfo: "此工作階段未提供終端機視窗資訊。",
@@ -2075,6 +2100,15 @@ const i18n = {
     sessionMarkReadFailedGeneric: "세션을 읽음으로 표시할 수 없습니다.",
     sessionActionDismiss: "닫기",
     sessionOpenFolderUnavailable: "이 폴더는 더 이상 사용할 수 없습니다.",
+    sessionFocusWindowNotFound: "터미널 창에 포커스할 수 없습니다. 창이 닫혔을 수 있습니다.",
+    sessionFocusWindowNotFoundShort: "창을 찾을 수 없음",
+    sessionFocusSessionNotFound: "이 세션은 더 이상 활성 상태가 아닙니다.",
+    sessionFocusSessionNotFoundShort: "세션 종료됨",
+    sessionFocusExternalAppFailed:
+      "외부 앱 창을 열 수 없습니다. 앱이 설치되어 실행 중인지 확인하세요.",
+    sessionFocusExternalAppFailedShort: "앱을 열 수 없음",
+    sessionFocusFailed: "세션 창에 포커스할 수 없습니다.",
+    sessionFocusFailedShort: "포커스 실패",
     sessionFocusUnavailableRemote:
       "이 세션은 원격에서 실행 중이므로 이 컴퓨터에서 터미널에 포커스할 수 없습니다.",
     sessionFocusUnavailableWebui: "이 WebUI 세션에는 포커스할 로컬 터미널 창이 없습니다.",
@@ -2719,6 +2753,16 @@ const i18n = {
     sessionMarkReadFailedGeneric: "セッションを既読にできませんでした。",
     sessionActionDismiss: "閉じる",
     sessionOpenFolderUnavailable: "このフォルダーは利用できなくなりました。",
+    sessionFocusWindowNotFound:
+      "ターミナルウィンドウにフォーカスできませんでした。ウィンドウが閉じられた可能性があります。",
+    sessionFocusWindowNotFoundShort: "ウィンドウが見つかりません",
+    sessionFocusSessionNotFound: "このセッションはすでに終了しています。",
+    sessionFocusSessionNotFoundShort: "セッション終了",
+    sessionFocusExternalAppFailed:
+      "外部アプリのウィンドウを開けませんでした。アプリがインストールされ起動しているか確認してください。",
+    sessionFocusExternalAppFailedShort: "アプリを開けません",
+    sessionFocusFailed: "セッションウィンドウにフォーカスできませんでした。",
+    sessionFocusFailedShort: "フォーカス失敗",
     sessionFocusUnavailableRemote:
       "このセッションはリモートで実行されているため、このコンピューターではターミナルにフォーカスできません。",
     sessionFocusUnavailableWebui:
@@ -3377,6 +3421,16 @@ const i18n = {
     sessionMarkReadFailedGeneric: "Não foi possível marcar a sessão como lida.",
     sessionActionDismiss: "Dispensar",
     sessionOpenFolderUnavailable: "Esta pasta não está mais disponível.",
+    sessionFocusWindowNotFound:
+      "Não foi possível focar a janela do terminal. A janela pode ter sido fechada.",
+    sessionFocusWindowNotFoundShort: "Janela não encontrada",
+    sessionFocusSessionNotFound: "Esta sessão não está mais ativa.",
+    sessionFocusSessionNotFoundShort: "Sessão encerrada",
+    sessionFocusExternalAppFailed:
+      "Não foi possível abrir a janela do aplicativo externo. Verifique se ele está instalado e em execução.",
+    sessionFocusExternalAppFailedShort: "Falha ao abrir app",
+    sessionFocusFailed: "Não foi possível focar a janela da sessão.",
+    sessionFocusFailedShort: "Falha ao focar",
     sessionFocusUnavailableRemote:
       "Esta sessão é remota, então o terminal dela não pode receber foco neste computador.",
     sessionFocusUnavailableWebui:
@@ -4049,6 +4103,16 @@ const i18n = {
     sessionMarkReadFailedGeneric: "No se pudo marcar la sesión como leída.",
     sessionActionDismiss: "Descartar",
     sessionOpenFolderUnavailable: "Esta carpeta ya no está disponible.",
+    sessionFocusWindowNotFound:
+      "No se pudo enfocar la ventana de la terminal. Es posible que la ventana se haya cerrado.",
+    sessionFocusWindowNotFoundShort: "Ventana no encontrada",
+    sessionFocusSessionNotFound: "Esta sesión ya no está activa.",
+    sessionFocusSessionNotFoundShort: "Sesión finalizada",
+    sessionFocusExternalAppFailed:
+      "No se pudo abrir la ventana de la aplicación externa. Verifica que esté instalada y en ejecución.",
+    sessionFocusExternalAppFailedShort: "No se pudo abrir la app",
+    sessionFocusFailed: "No se pudo enfocar la ventana de la sesión.",
+    sessionFocusFailedShort: "Error al enfocar",
     sessionFocusUnavailableRemote:
       "Esta sesión es remota, por lo que su terminal no puede recibir el foco en esta computadora.",
     sessionFocusUnavailableWebui:

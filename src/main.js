@@ -3106,7 +3106,48 @@ function focusTerminalSession(session, sessionId, requestSource) {
 }
 
 function focusDashboardSession(sessionId, options = {}) {
-  if (!sessionId) return false;
+  const structured = options && options.structured === true;
+  const okResult = (reason) => (reason ? { status: "ok", reason } : { status: "ok" });
+  const errorResult = (reason, message) => ({
+    status: "error",
+    reason: reason || "focus-failed",
+    ...(message ? { message } : {}),
+  });
+  const normalizeStructuredOutcome = (raw, fallbackReason) => {
+    if (raw === true) return okResult();
+    if (raw === false || raw == null) return errorResult(fallbackReason || "window-not-found");
+    if (typeof raw === "object") {
+      if (raw.status === "ok" || raw.status === "error") return raw;
+      const reason = typeof raw.reason === "string" && raw.reason ? raw.reason : "";
+      if (
+        raw.confirmed === true
+        || raw.submitted === true
+        || raw.status === "confirmed"
+        || [
+          "submitted",
+          "queued",
+          "linux-command-submitted",
+          "opened",
+          "launched",
+          "app-activation-submitted",
+          "codex-process-window",
+          "legacy-conhost-window",
+          "orca-window",
+          "parent-direct",
+          "parent-direct-no-title",
+          "editor-parent-title-match",
+          "wt-parent-title-match",
+          "wt-title-match",
+        ].includes(reason)
+      ) {
+        return okResult(reason || undefined);
+      }
+      return errorResult(reason || fallbackReason || "window-not-found", raw.message);
+    }
+    return errorResult(fallbackReason || "window-not-found");
+  };
+
+  if (!sessionId) return structured ? Promise.resolve(errorResult("invalid-session-id")) : false;
   const requestSource = options.requestSource || "dashboard";
   const id = String(sessionId);
   const session = sessions.get(id);
@@ -3115,20 +3156,32 @@ function focusDashboardSession(sessionId, options = {}) {
     : null;
   if (!session && !fallbackEntry) {
     focusLog(`focus result branch=none reason=session-not-found source=${requestSource} sid=${id}`);
-    return false;
+    return structured ? Promise.resolve(errorResult("session-not-found")) : false;
   }
 
   const focusEntry = mergeSessionFocusEntry(session, fallbackEntry, id);
   const focusTarget = getSessionFocusTarget(focusEntry, { osPlatform: process.platform });
   if (focusTarget.type === "codex-app") {
     // Existing local process activation only: no protocol, resume or launcher.
-    Promise.resolve(focusProcessAppWindow({ sourcePid: focusEntry.sourcePid, agentPid: focusEntry.agentPid }))
-      .then(result => focusLog(`focus result branch=codex-app reason=${result.reason || "unknown"} source=${requestSource} sid=${id}`))
-      .catch(() => focusLog(`focus result branch=codex-app reason=process-focus-failed source=${requestSource} sid=${id}`));
-    return true;
+    const pending = Promise.resolve(
+      focusProcessAppWindow({ sourcePid: focusEntry.sourcePid, agentPid: focusEntry.agentPid })
+    )
+      .then((result) => {
+        const reason = (result && result.reason) || "unknown";
+        focusLog(`focus result branch=codex-app reason=${reason} source=${requestSource} sid=${id}`);
+        return normalizeStructuredOutcome(
+          result,
+          reason === "unknown" ? "process-focus-failed" : reason
+        );
+      })
+      .catch((err) => {
+        focusLog(`focus result branch=codex-app reason=process-focus-failed source=${requestSource} sid=${id}`);
+        return errorResult("process-focus-failed", err && err.message ? err.message : undefined);
+      });
+    return structured ? pending : true;
   }
   if (focusTarget.type === "codex-thread" && focusTarget.url) {
-    focusCodexThreadTarget({
+    const pending = focusCodexThreadTarget({
       shell,
       focusEntry,
       sessionId: id,
@@ -3137,12 +3190,15 @@ function focusDashboardSession(sessionId, options = {}) {
       focusLog,
       focusTerminalSession,
     });
-    return true;
+    if (!structured) return true;
+    return Promise.resolve(pending)
+      .then((result) => normalizeStructuredOutcome(result, "codex-thread-fallback-failed"))
+      .catch((err) => errorResult("codex-thread-fallback-failed", err && err.message));
   }
 
   if (focusTarget.type === "codebuddy-ide") {
     const isWindowsHost = process.platform === "win32";
-    focusCodeBuddyIdeTarget({
+    const pending = focusCodeBuddyIdeTarget({
       shell,
       focusEntry,
       sessionId: id,
@@ -3155,11 +3211,14 @@ function focusDashboardSession(sessionId, options = {}) {
       // without the route (or a failed deep link) use the window focus below.
       ...(isWindowsHost ? {} : { openApp: openCodeBuddyMacApp }),
     });
-    return true;
+    if (!structured) return true;
+    return Promise.resolve(pending)
+      .then((result) => normalizeStructuredOutcome(result, "codebuddy-terminal-fallback-failed"))
+      .catch((err) => errorResult("codebuddy-terminal-fallback-failed", err && err.message));
   }
 
   if (focusTarget.type === "dsh-desktop" && focusTarget.url) {
-    focusDshDesktopTarget({
+    const pending = focusDshDesktopTarget({
       shell,
       focusEntry,
       sessionId: id,
@@ -3168,19 +3227,27 @@ function focusDashboardSession(sessionId, options = {}) {
       focusLog,
       publishDshFocus,
     });
-    return true;
+    if (!structured) return true;
+    return Promise.resolve(pending)
+      .then((result) => normalizeStructuredOutcome(result, "launch-failed"))
+      .catch((err) => errorResult("launch-failed", err && err.message));
   }
 
   if (focusTarget.type === "terminal") {
-    return focusTerminalSession(focusEntry, id, requestSource);
+    const terminalResult = focusTerminalSession(focusEntry, id, requestSource);
+    if (!structured) return terminalResult;
+    return Promise.resolve(terminalResult)
+      .then((result) => normalizeStructuredOutcome(result, "window-not-found"))
+      .catch((err) => errorResult("focus-failed", err && err.message));
   }
 
   if (focusEntry.platform === "webui") {
     focusLog(`focus result branch=none reason=webui-unfocusable source=${requestSource} sid=${id}`);
-  } else {
-    focusLog(`focus result branch=none reason=${focusTarget.reason || "no-source-pid"} source=${requestSource} sid=${id}`);
+    return structured ? Promise.resolve(errorResult("webui-unfocusable")) : false;
   }
-  return false;
+  const missingReason = focusTarget.reason || "no-source-pid";
+  focusLog(`focus result branch=none reason=${missingReason} source=${requestSource} sid=${id}`);
+  return structured ? Promise.resolve(errorResult(missingReason)) : false;
 }
 
 function hideDashboardSession(sessionId) {
@@ -4469,7 +4536,7 @@ registerSessionIpc({
   quickMode: _dashboard.quick,
   getKimiQuotaStatus: () => _kimiQuotaRuntime.getStatus(),
   refreshKimiQuota: () => _kimiQuotaRuntime.refresh(),
-  focusSession: (sessionId, options) => focusDashboardSession(sessionId, options),
+  focusSession: (sessionId, options) => focusDashboardSession(sessionId, { ...options, structured: true }),
   hideSession: (sessionId) => hideDashboardSession(sessionId),
   openSessionFolder: (sessionId) => openDashboardSessionFolder(sessionId),
   ...(process.platform === "win32" ? { openSessionInTerminal: openOpencodeSessionInTerminal } : {}),

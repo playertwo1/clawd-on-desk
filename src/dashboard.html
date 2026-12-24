@@ -964,6 +964,22 @@ h1 {
   justify-content: flex-start;
 }
 
+.card:has(.session-action-feedback:not(:empty)) {
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: start;
+}
+
+.card:has(.session-action-feedback:not(:empty)) .actions {
+  grid-column: 2;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+.card:has(.session-action-feedback:not(:empty)) .session-action-feedback {
+  text-align: left;
+  justify-content: flex-start;
+}
+
 .session-action-feedback:empty { display: none; }
 
 .open-folder-button {

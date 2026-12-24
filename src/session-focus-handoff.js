@@ -159,6 +159,46 @@ function launchDshDesktopApp({
   });
 }
 
+const POSITIVE_TERMINAL_FOCUS_REASONS = new Set([
+  "submitted",
+  "queued",
+  "linux-command-submitted",
+  "opened",
+  "launched",
+  "legacy-conhost-window",
+  "orca-window",
+  "parent-direct",
+  "parent-direct-no-title",
+  "editor-parent-title-match",
+  "wt-parent-title-match",
+  "wt-title-match",
+]);
+
+function normalizeTerminalFocusResult(focused, fallbackReason) {
+  if (focused === true) return { status: "ok" };
+  if (focused === false || focused == null) {
+    return { status: "error", reason: fallbackReason || "window-not-found" };
+  }
+  if (typeof focused === "object") {
+    if (focused.status === "ok" || focused.status === "error") return focused;
+    const reason = typeof focused.reason === "string" && focused.reason ? focused.reason : "";
+    if (
+      focused.confirmed === true ||
+      focused.submitted === true ||
+      focused.status === "confirmed" ||
+      POSITIVE_TERMINAL_FOCUS_REASONS.has(reason)
+    ) {
+      return reason ? { status: "ok", reason } : { status: "ok" };
+    }
+    return {
+      status: "error",
+      reason: reason || fallbackReason || "window-not-found",
+      ...(focused.message ? { message: focused.message } : {}),
+    };
+  }
+  return { status: "error", reason: fallbackReason || "window-not-found" };
+}
+
 function focusDshDesktopTarget({
   shell,
   focusEntry,
@@ -176,50 +216,75 @@ function focusDshDesktopTarget({
   setTimeoutImpl,
   clearTimeoutImpl,
 } = {}) {
-  if (!url || !shell || typeof shell.openExternal !== "function") return null;
+  if (!url || !shell || typeof shell.openExternal !== "function") {
+    return Promise.resolve({ status: "error", reason: "external-open-unavailable" });
+  }
   const id = String(sessionId || (focusEntry && focusEntry.id) || "");
-  focusLog(`focus request source=${requestSource} sid=${id} agent=${(focusEntry && focusEntry.agentId) || "-"} target=dsh-desktop`);
-  return Promise.resolve()
-    // The window focus below is only half the job: an already-open DSH window
-    // keeps showing whatever conversation it was on, so the page-side plugin
-    // must be told which session this click meant. Publish first (no await
-    // needed — the page subscribes continuously) so it is already switching by
-    // the time the window comes forward. A failure here never blocks the focus.
-    .then(() => {
-      const dshSessionId = resolveDshSessionId(focusEntry);
-      if (!dshSessionId) return;
-      try {
-        publishDshFocus(dshSessionId);
-      } catch {
-        // A dead stream is not a failed click; `dsh://open` still raises the app.
-      }
-    })
-    .then(() => shell.openExternal(url))
-    .then(() => {
-      focusLog(`focus result branch=dsh-desktop reason=opened source=${requestSource} sid=${id}`);
-    })
-    .catch((err) => {
-      focusLog(`focus result branch=dsh-desktop reason=open-failed source=${requestSource} sid=${id} error=${sanitizeFocusError(err)}`);
-      // The final branch is recorded only once the launch has a result; a
-      // rejected open plus a background process failure must never escape.
-      return Promise.resolve()
-        .then(() => launchDshDesktopApp({
-          discoverDesktop,
-          osPlatform,
-          spawnImpl,
-          env,
-          pathImpl,
-          launchTimeoutMs,
-          setTimeoutImpl,
-          clearTimeoutImpl,
-        }))
-        .then((result) => {
-          focusLog(`focus result branch=dsh-desktop reason=${result.reason} source=${requestSource} sid=${id}${launchResultDetail(result)}`);
-        })
-        .catch((launchErr) => {
-          focusLog(`focus result branch=dsh-desktop reason=launch-failed source=${requestSource} sid=${id} error=${sanitizeFocusError(launchErr)}`);
-        });
-    });
+  focusLog(
+    `focus request source=${requestSource} sid=${id} agent=${(focusEntry && focusEntry.agentId) || "-"} target=dsh-desktop`
+  );
+  return (
+    Promise.resolve()
+      // The window focus below is only half the job: an already-open DSH window
+      // keeps showing whatever conversation it was on, so the page-side plugin
+      // must be told which session this click meant. Publish first (no await
+      // needed — the page subscribes continuously) so it is already switching by
+      // the time the window comes forward. A failure here never blocks the focus.
+      .then(() => {
+        const dshSessionId = resolveDshSessionId(focusEntry);
+        if (!dshSessionId) return;
+        try {
+          publishDshFocus(dshSessionId);
+        } catch {
+          // A dead stream is not a failed click; `dsh://open` still raises the app.
+        }
+      })
+      .then(() => shell.openExternal(url))
+      .then(() => {
+        focusLog(`focus result branch=dsh-desktop reason=opened source=${requestSource} sid=${id}`);
+        return { status: "ok", reason: "opened" };
+      })
+      .catch((err) => {
+        focusLog(
+          `focus result branch=dsh-desktop reason=open-failed source=${requestSource} sid=${id} error=${sanitizeFocusError(err)}`
+        );
+        // The final branch is recorded only once the launch has a result; a
+        // rejected open plus a background process failure must never escape.
+        return Promise.resolve()
+          .then(() =>
+            launchDshDesktopApp({
+              discoverDesktop,
+              osPlatform,
+              spawnImpl,
+              env,
+              pathImpl,
+              launchTimeoutMs,
+              setTimeoutImpl,
+              clearTimeoutImpl,
+            })
+          )
+          .then((result) => {
+            focusLog(
+              `focus result branch=dsh-desktop reason=${result.reason} source=${requestSource} sid=${id}${launchResultDetail(result)}`
+            );
+            if (result && result.launched === true) {
+              return { status: "ok", reason: result.reason || "launched" };
+            }
+            return {
+              status: "error",
+              reason: (result && result.reason) || "launch-failed",
+              ...(result && result.error ? { message: result.error } : {}),
+            };
+          })
+          .catch((launchErr) => {
+            const message = sanitizeFocusError(launchErr);
+            focusLog(
+              `focus result branch=dsh-desktop reason=launch-failed source=${requestSource} sid=${id} error=${message}`
+            );
+            return { status: "error", reason: "launch-failed", message };
+          });
+      })
+  );
 }
 
 function focusCodexThreadTarget({
@@ -231,25 +296,50 @@ function focusCodexThreadTarget({
   focusLog = () => {},
   focusTerminalSession = () => false,
 }) {
-  if (!url || !shell || typeof shell.openExternal !== "function") return null;
+  if (!url || !shell || typeof shell.openExternal !== "function") {
+    return Promise.resolve({ status: "error", reason: "external-open-unavailable" });
+  }
   const id = String(sessionId || (focusEntry && focusEntry.id) || "");
-  focusLog(`focus request source=${requestSource} sid=${id} agent=${(focusEntry && focusEntry.agentId) || "-"} target=codex-thread`);
+  focusLog(
+    `focus request source=${requestSource} sid=${id} agent=${(focusEntry && focusEntry.agentId) || "-"} target=codex-thread`
+  );
   return Promise.resolve()
     .then(() => shell.openExternal(url))
     .then(() => {
       focusLog(`focus result branch=codex-thread reason=opened source=${requestSource} sid=${id}`);
+      return { status: "ok", reason: "opened" };
     })
     .catch((err) => {
-      focusLog(`focus result branch=codex-thread reason=open-failed source=${requestSource} sid=${id} error=${sanitizeFocusError(err)}`);
+      focusLog(
+        `focus result branch=codex-thread reason=open-failed source=${requestSource} sid=${id} error=${sanitizeFocusError(err)}`
+      );
       return Promise.resolve()
         .then(() => focusTerminalSession(focusEntry, id, requestSource))
         .then((focused) => {
-          if (!focused) {
-            focusLog(`focus result branch=none reason=codex-thread-fallback-no-source-pid source=${requestSource} sid=${id}`);
+          const outcome = normalizeTerminalFocusResult(
+            focused,
+            "codex-thread-fallback-no-source-pid"
+          );
+          if (outcome.status !== "ok") {
+            if (
+              !focused ||
+              outcome.reason === "no-source-pid" ||
+              outcome.reason === "codex-thread-fallback-no-source-pid"
+            ) {
+              focusLog(
+                `focus result branch=none reason=codex-thread-fallback-no-source-pid source=${requestSource} sid=${id}`
+              );
+            }
+            return outcome;
           }
+          return outcome;
         })
         .catch((fallbackErr) => {
-          focusLog(`focus result branch=none reason=codex-thread-fallback-failed source=${requestSource} sid=${id} error=${sanitizeFocusError(fallbackErr)}`);
+          const message = sanitizeFocusError(fallbackErr);
+          focusLog(
+            `focus result branch=none reason=codex-thread-fallback-failed source=${requestSource} sid=${id} error=${message}`
+          );
+          return { status: "error", reason: "codex-thread-fallback-failed", message };
         });
     });
 }
@@ -272,11 +362,7 @@ function collectCodeBuddyPids(focusEntry, platform) {
   const pidChain = focusEntry && Array.isArray(focusEntry.pidChain) ? focusEntry.pidChain : [];
   const agentPid = focusEntry && focusEntry.agentPid;
   const chain = platform === "win32" ? chainAboveAgent(pidChain, agentPid) : pidChain;
-  const values = [
-    ...chain,
-    focusEntry && focusEntry.sourcePid,
-    agentPid,
-  ];
+  const values = [...chain, focusEntry && focusEntry.sourcePid, agentPid];
   const seen = new Set();
   const pids = [];
   for (const value of values) {
@@ -318,18 +404,39 @@ function focusCodeBuddyIdeTarget({
       // Diagnostics only.
     }
   };
-  log(`focus request ${context} agent=${(focusEntry && focusEntry.agentId) || "-"} target=codebuddy-ide`);
+  log(
+    `focus request ${context} agent=${(focusEntry && focusEntry.agentId) || "-"} target=codebuddy-ide`
+  );
 
-  const runTerminalFallback = () => Promise.resolve()
-    .then(() => focusTerminalSession(focusEntry, id, requestSource))
-    .then((focused) => {
-      if (!focused) {
-        log(`focus result branch=none reason=codebuddy-terminal-fallback-no-source-pid ${context}`);
-      }
-    })
-    .catch((err) => {
-      log(`focus result branch=none reason=codebuddy-terminal-fallback-failed ${context} error=${sanitizeFocusError(err)}`);
-    });
+  const runTerminalFallback = () =>
+    Promise.resolve()
+      .then(() => focusTerminalSession(focusEntry, id, requestSource))
+      .then((focused) => {
+        const outcome = normalizeTerminalFocusResult(
+          focused,
+          "codebuddy-terminal-fallback-no-source-pid"
+        );
+        if (outcome.status !== "ok") {
+          if (
+            !focused ||
+            outcome.reason === "no-source-pid" ||
+            outcome.reason === "codebuddy-terminal-fallback-no-source-pid"
+          ) {
+            log(
+              `focus result branch=none reason=codebuddy-terminal-fallback-no-source-pid ${context}`
+            );
+          }
+          return outcome;
+        }
+        return outcome;
+      })
+      .catch((err) => {
+        const message = sanitizeFocusError(err);
+        log(
+          `focus result branch=none reason=codebuddy-terminal-fallback-failed ${context} error=${message}`
+        );
+        return { status: "error", reason: "codebuddy-terminal-fallback-failed", message };
+      });
 
   const fallBackToTerminal = (reason, err) => {
     const detail = err ? ` error=${sanitizeFocusError(err)}` : "";
@@ -337,18 +444,20 @@ function focusCodeBuddyIdeTarget({
     return runTerminalFallback();
   };
 
-  const activateApp = (bundlePath) => (typeof openApp !== "function"
-    ? fallBackToTerminal("codebuddy-app-activation-unavailable")
-    : Promise.resolve()
-    .then(() => openApp(bundlePath))
-    .then((result) => {
-      if (result && result.submitted === true) {
-        log(`focus result branch=codebuddy-app reason=${result.reason || "unknown"} ${context}`);
-        return undefined;
-      }
-      return fallBackToTerminal("codebuddy-app-activation-failed");
-    })
-    .catch((err) => fallBackToTerminal("codebuddy-app-activation-failed", err)));
+  const activateApp = (bundlePath) =>
+    typeof openApp !== "function"
+      ? fallBackToTerminal("codebuddy-app-activation-unavailable")
+      : Promise.resolve()
+          .then(() => openApp(bundlePath))
+          .then((result) => {
+            if (result && result.submitted === true) {
+              const reason = result.reason || "unknown";
+              log(`focus result branch=codebuddy-app reason=${reason} ${context}`);
+              return { status: "ok", reason };
+            }
+            return fallBackToTerminal("codebuddy-app-activation-failed");
+          })
+          .catch((err) => fallBackToTerminal("codebuddy-app-activation-failed", err));
 
   return Promise.resolve()
     .then(() => findApp(collectCodeBuddyPids(focusEntry, platform)))
@@ -357,16 +466,18 @@ function focusCodeBuddyIdeTarget({
       if (!bundlePath) return fallBackToTerminal("codebuddy-app-not-found");
 
       const scheme = app && typeof app.urlScheme === "string" ? app.urlScheme.trim() : "";
-      const rawSessionId = focusEntry && typeof focusEntry.rawSessionId === "string"
-        ? focusEntry.rawSessionId.trim()
-        : "";
-      const canOpenConversation = scheme
-        && CODEBUDDY_URL_SCHEME_RE.test(scheme)
-        && rawSessionId
-        && rawSessionId !== "default"
-        && CODEBUDDY_CONVERSATION_ID_RE.test(rawSessionId)
-        && shell
-        && typeof shell.openExternal === "function";
+      const rawSessionId =
+        focusEntry && typeof focusEntry.rawSessionId === "string"
+          ? focusEntry.rawSessionId.trim()
+          : "";
+      const canOpenConversation =
+        scheme &&
+        CODEBUDDY_URL_SCHEME_RE.test(scheme) &&
+        rawSessionId &&
+        rawSessionId !== "default" &&
+        CODEBUDDY_CONVERSATION_ID_RE.test(rawSessionId) &&
+        shell &&
+        typeof shell.openExternal === "function";
       if (!canOpenConversation) return activateApp(bundlePath);
 
       const url = `${scheme}://codebuddy-ide/conversation/open?id=${rawSessionId}`;
@@ -374,9 +485,12 @@ function focusCodeBuddyIdeTarget({
         .then(() => shell.openExternal(url))
         .then(() => {
           log(`focus result branch=codebuddy-conversation reason=opened ${context}`);
+          return { status: "ok", reason: "opened" };
         })
         .catch((err) => {
-          log(`focus result branch=codebuddy-conversation reason=open-failed ${context} error=${sanitizeFocusError(err)}`);
+          log(
+            `focus result branch=codebuddy-conversation reason=open-failed ${context} error=${sanitizeFocusError(err)}`
+          );
           return activateApp(bundlePath);
         });
     })
@@ -388,6 +502,7 @@ module.exports = {
   focusCodexThreadTarget,
   focusDshDesktopTarget,
   launchDshDesktopApp,
+  normalizeTerminalFocusResult,
   resolveDshSessionId,
   sanitizeFocusError,
   stripElectronLaunchEnv,

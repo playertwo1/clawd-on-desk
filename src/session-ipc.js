@@ -18,8 +18,14 @@ function registerSessionIpc(options = {}) {
   const hideSession = requiredDependency(options.hideSession, "hideSession");
   const setSessionAlias = requiredDependency(options.setSessionAlias, "setSessionAlias");
   const showDashboard = requiredDependency(options.showDashboard, "showDashboard");
-  const setSessionHudPinned = requiredDependency(options.setSessionHudPinned, "setSessionHudPinned");
-  const ackSessionCompletion = requiredDependency(options.ackSessionCompletion, "ackSessionCompletion");
+  const setSessionHudPinned = requiredDependency(
+    options.setSessionHudPinned,
+    "setSessionHudPinned"
+  );
+  const ackSessionCompletion = requiredDependency(
+    options.ackSessionCompletion,
+    "ackSessionCompletion"
+  );
   const openSessionFolder = requiredDependency(options.openSessionFolder, "openSessionFolder");
   const setSessionAutomationOverride = requiredDependency(
     options.setSessionAutomationOverride,
@@ -62,10 +68,12 @@ function registerSessionIpc(options = {}) {
     if (!contents) return false;
     if (typeof contents.isDestroyed === "function" && contents.isDestroyed()) return false;
     const frame = event && event.senderFrame;
-    return event.sender === contents
-      && !!frame
-      && frame === contents.mainFrame
-      && frame.url === DASHBOARD_PAGE_URL;
+    return (
+      event.sender === contents &&
+      !!frame &&
+      frame === contents.mainFrame &&
+      frame.url === DASHBOARD_PAGE_URL
+    );
   }
 
   function rejectUntrustedDashboardEvent(event) {
@@ -87,8 +95,69 @@ function registerSessionIpc(options = {}) {
     const rejected = rejectUntrustedDashboardEvent(event);
     return rejected || refreshKimiQuota();
   });
-  on("dashboard:focus-session", (_event, sessionId) =>
-    focusSession(sessionId, { requestSource: "dashboard" })
+  const POSITIVE_FOCUS_REASONS = new Set([
+    "submitted",
+    "queued",
+    "linux-command-submitted",
+    "opened",
+    "launched",
+    "app-activation-submitted",
+    "codex-process-window",
+    "codebuddy-app-activated",
+    "legacy-conhost-window",
+    "orca-window",
+    "parent-direct",
+    "parent-direct-no-title",
+    "editor-parent-title-match",
+    "wt-parent-title-match",
+    "wt-title-match",
+  ]);
+
+  async function invokeFocusSession(channel, sessionId, requestSource) {
+    if (typeof sessionId !== "string" || !sessionId) {
+      return {
+        status: "error",
+        reason: "invalid-session-id",
+        message: `${channel} requires a sessionId string`,
+      };
+    }
+    try {
+      const result = await focusSession(sessionId, { requestSource });
+      if (
+        result &&
+        typeof result === "object" &&
+        (result.status === "ok" || result.status === "error")
+      ) {
+        return result;
+      }
+      if (result === true) return { status: "ok" };
+      if (result === false || result == null) {
+        return { status: "error", reason: "window-not-found" };
+      }
+      if (
+        result.confirmed === true ||
+        result.submitted === true ||
+        result.status === "confirmed" ||
+        POSITIVE_FOCUS_REASONS.has(String(result.reason || ""))
+      ) {
+        return result.reason ? { status: "ok", reason: result.reason } : { status: "ok" };
+      }
+      return {
+        status: "error",
+        reason: result.reason || "focus-failed",
+        ...(result.message ? { message: result.message } : {}),
+      };
+    } catch (err) {
+      return {
+        status: "error",
+        reason: "focus-threw",
+        message: err && err.message ? err.message : String(err),
+      };
+    }
+  }
+
+  handle("dashboard:focus-session", (_event, sessionId) =>
+    invokeFocusSession("dashboard:focus-session", sessionId, "dashboard")
   );
   handle("dashboard:hide-session", (_event, sessionId) => hideSession(sessionId));
   if (typeof options.openSessionInTerminal === "function") {
@@ -103,7 +172,10 @@ function registerSessionIpc(options = {}) {
   }
   handle("dashboard:open-session-folder", (_event, sessionId) => {
     if (typeof sessionId !== "string" || !sessionId) {
-      return { status: "error", message: "dashboard:open-session-folder requires a sessionId string" };
+      return {
+        status: "error",
+        message: "dashboard:open-session-folder requires a sessionId string",
+      };
     }
     return openSessionFolder(sessionId);
   });
@@ -118,17 +190,18 @@ function registerSessionIpc(options = {}) {
   handle("dashboard:resume-session", (event, payload) => {
     const rejected = rejectUntrustedDashboardEvent(event);
     if (rejected) return rejected;
-    const keys = payload && typeof payload === "object" && !Array.isArray(payload)
-      ? Object.keys(payload).sort()
-      : [];
+    const keys =
+      payload && typeof payload === "object" && !Array.isArray(payload)
+        ? Object.keys(payload).sort()
+        : [];
     if (
-      keys.length !== 2
-      || keys[0] !== "agentId"
-      || keys[1] !== "historyKey"
-      || typeof payload.agentId !== "string"
-      || !payload.agentId
-      || typeof payload.historyKey !== "string"
-      || !/^[a-f0-9]{32}$/.test(payload.historyKey)
+      keys.length !== 2 ||
+      keys[0] !== "agentId" ||
+      keys[1] !== "historyKey" ||
+      typeof payload.agentId !== "string" ||
+      !payload.agentId ||
+      typeof payload.historyKey !== "string" ||
+      !/^[a-f0-9]{32}$/.test(payload.historyKey)
     ) {
       return { status: "invalid" };
     }
@@ -143,16 +216,17 @@ function registerSessionIpc(options = {}) {
 
   handle("dashboard:set-session-alias", (_event, payload) => setSessionAlias(payload));
   handle("dashboard:set-session-automation", (event, payload) => {
-    const keys = payload && typeof payload === "object" && !Array.isArray(payload)
-      ? Object.keys(payload).sort()
-      : [];
+    const keys =
+      payload && typeof payload === "object" && !Array.isArray(payload)
+        ? Object.keys(payload).sort()
+        : [];
     if (
-      keys.length !== 2
-      || keys[0] !== "mode"
-      || keys[1] !== "sessionId"
-      || typeof payload.sessionId !== "string"
-      || !payload.sessionId
-      || (payload.mode !== "off" && payload.mode !== "auto-tools")
+      keys.length !== 2 ||
+      keys[0] !== "mode" ||
+      keys[1] !== "sessionId" ||
+      typeof payload.sessionId !== "string" ||
+      !payload.sessionId ||
+      (payload.mode !== "off" && payload.mode !== "auto-tools")
     ) {
       return { status: "invalid" };
     }
@@ -165,14 +239,13 @@ function registerSessionIpc(options = {}) {
     );
   });
   handle("dashboard:clear-session-automation-grant", (_event, payload) => {
-    const keys = payload && typeof payload === "object" && !Array.isArray(payload)
-      ? Object.keys(payload)
-      : [];
+    const keys =
+      payload && typeof payload === "object" && !Array.isArray(payload) ? Object.keys(payload) : [];
     if (
-      keys.length !== 1
-      || keys[0] !== "grantId"
-      || typeof payload.grantId !== "string"
-      || !payload.grantId
+      keys.length !== 1 ||
+      keys[0] !== "grantId" ||
+      typeof payload.grantId !== "string" ||
+      !payload.grantId
     ) {
       return { status: "invalid" };
     }
@@ -186,9 +259,11 @@ function registerSessionIpc(options = {}) {
   // On a platform where the mode is not offered the channels are never
   // registered at all — there is no capability to reach, not merely a handler
   // that answers "unsupported".
-  const quickSupported = !!(quickMode
-    && typeof quickMode.isSupported === "function"
-    && quickMode.isSupported());
+  const quickSupported = !!(
+    quickMode &&
+    typeof quickMode.isSupported === "function" &&
+    quickMode.isSupported()
+  );
 
   if (quickSupported) {
     const quickResult = (handlerName, event, payload) => {
@@ -205,21 +280,24 @@ function registerSessionIpc(options = {}) {
     });
     handle("dashboard:quick-enter", (event, payload) => quickResult("enter", event, payload));
     handle("dashboard:quick-ready", (event, payload) => quickResult("ready", event, payload));
-    handle("dashboard:quick-activate", (event, payload) =>
-      quickResult("activate", event, payload));
+    handle("dashboard:quick-activate", (event, payload) => quickResult("activate", event, payload));
     handle("dashboard:quick-dismiss", (event, payload) =>
-      quickResult("dismissFromRenderer", event, payload));
+      quickResult("dismissFromRenderer", event, payload)
+    );
   }
 
   handle("session-hud:get-i18n", () => getI18n());
   handle("session-hud:open-session-folder", (_event, sessionId) => {
     if (typeof sessionId !== "string" || !sessionId) {
-      return { status: "error", message: "session-hud:open-session-folder requires a sessionId string" };
+      return {
+        status: "error",
+        message: "session-hud:open-session-folder requires a sessionId string",
+      };
     }
     return openSessionFolder(sessionId);
   });
-  on("session-hud:focus-session", (_event, sessionId) =>
-    focusSession(sessionId, { requestSource: "hud" })
+  handle("session-hud:focus-session", (_event, sessionId) =>
+    invokeFocusSession("session-hud:focus-session", sessionId, "hud")
   );
   on("session-hud:open-dashboard", () => showDashboard({ source: "hud" }));
   on("session-hud:set-pinned", (_event, value) => setSessionHudPinned(!!value));

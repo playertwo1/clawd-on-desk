@@ -15,7 +15,11 @@ const QUICK_MODE_SUPPORTED = process.platform === "darwin" || process.platform =
 
 function notify(listeners, payload, label) {
   for (const cb of listeners) {
-    try { cb(payload); } catch (err) { console.warn(`dashboard ${label} listener threw:`, err); }
+    try {
+      cb(payload);
+    } catch (err) {
+      console.warn(`dashboard ${label} listener threw:`, err);
+    }
   }
 }
 
@@ -29,13 +33,21 @@ function subscribe(listeners) {
 
 ipcRenderer.on("dashboard:session-snapshot", (_event, snapshot) => {
   for (const cb of snapshotListeners) {
-    try { cb(snapshot); } catch (err) { console.warn("dashboard snapshot listener threw:", err); }
+    try {
+      cb(snapshot);
+    } catch (err) {
+      console.warn("dashboard snapshot listener threw:", err);
+    }
   }
 });
 
 ipcRenderer.on("dashboard:lang-change", (_event, payload) => {
   for (const cb of langListeners) {
-    try { cb(payload); } catch (err) { console.warn("dashboard lang listener threw:", err); }
+    try {
+      cb(payload);
+    } catch (err) {
+      console.warn("dashboard lang listener threw:", err);
+    }
   }
 });
 
@@ -44,34 +56,42 @@ ipcRenderer.on("dashboard:lang-change", (_event, payload) => {
 // window/IPC access is exposed.
 if (QUICK_MODE_SUPPORTED) {
   ipcRenderer.on("dashboard:quick-intent", (_event, payload) =>
-    notify(quickIntentListeners, payload, "quick intent"));
+    notify(quickIntentListeners, payload, "quick intent")
+  );
   ipcRenderer.on("dashboard:quick-entries", (_event, payload) =>
-    notify(quickEntriesListeners, payload, "quick entries"));
+    notify(quickEntriesListeners, payload, "quick entries")
+  );
   ipcRenderer.on("dashboard:quick-dismissed", (_event, payload) =>
-    notify(quickDismissedListeners, payload, "quick dismissed"));
+    notify(quickDismissedListeners, payload, "quick dismissed")
+  );
 }
 
-const quickModeApi = QUICK_MODE_SUPPORTED ? {
-  quickPending: () => ipcRenderer.invoke("dashboard:quick-pending"),
-  quickEnter: (payload) => ipcRenderer.invoke("dashboard:quick-enter", payload),
-  quickReady: (payload) => ipcRenderer.invoke("dashboard:quick-ready", payload),
-  quickActivate: (payload) => ipcRenderer.invoke("dashboard:quick-activate", payload),
-  quickDismiss: (payload) => ipcRenderer.invoke("dashboard:quick-dismiss", payload),
-  onQuickIntent: subscribe(quickIntentListeners),
-  onQuickEntries: subscribe(quickEntriesListeners),
-  onQuickDismissed: subscribe(quickDismissedListeners),
-} : {};
+const quickModeApi = QUICK_MODE_SUPPORTED
+  ? {
+      quickPending: () => ipcRenderer.invoke("dashboard:quick-pending"),
+      quickEnter: (payload) => ipcRenderer.invoke("dashboard:quick-enter", payload),
+      quickReady: (payload) => ipcRenderer.invoke("dashboard:quick-ready", payload),
+      quickActivate: (payload) => ipcRenderer.invoke("dashboard:quick-activate", payload),
+      quickDismiss: (payload) => ipcRenderer.invoke("dashboard:quick-dismiss", payload),
+      onQuickIntent: subscribe(quickIntentListeners),
+      onQuickEntries: subscribe(quickEntriesListeners),
+      onQuickDismissed: subscribe(quickDismissedListeners),
+    }
+  : {};
 
 contextBridge.exposeInMainWorld("dashboardAPI", {
   getSnapshot: () => ipcRenderer.invoke("dashboard:get-snapshot"),
   getI18n: () => ipcRenderer.invoke("dashboard:get-i18n"),
   getKimiQuotaStatus: () => ipcRenderer.invoke("dashboard:get-kimi-quota-status"),
   refreshKimiQuota: () => ipcRenderer.invoke("dashboard:refresh-kimi-quota"),
-  focusSession: (sessionId) => ipcRenderer.send("dashboard:focus-session", sessionId),
+  focusSession: (sessionId) => ipcRenderer.invoke("dashboard:focus-session", sessionId),
   hideSession: (sessionId) => ipcRenderer.invoke("dashboard:hide-session", sessionId),
-  ...(process.platform === "win32" ? {
-    openSessionInTerminal: (sessionId) => ipcRenderer.invoke("dashboard:open-session-terminal", sessionId),
-  } : {}),
+  ...(process.platform === "win32"
+    ? {
+        openSessionInTerminal: (sessionId) =>
+          ipcRenderer.invoke("dashboard:open-session-terminal", sessionId),
+      }
+    : {}),
   openSessionFolder: (sessionId) => ipcRenderer.invoke("dashboard:open-session-folder", sessionId),
   setSessionAlias: (payload) => ipcRenderer.invoke("dashboard:set-session-alias", payload),
   setSessionAutomationOverride: (payload) =>

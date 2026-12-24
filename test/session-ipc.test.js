@@ -92,6 +92,7 @@ function createHarness(overrides = {}) {
       overrides.focusSession ||
       ((sessionId, options) => {
         calls.push(["focusSession", sessionId, options]);
+        return { status: "ok" };
       }),
     hideSession:
       overrides.hideSession ||
@@ -188,6 +189,7 @@ test("session IPC registers owned channels and disposes them", () => {
 
   assert.deepStrictEqual([...ipcMain.handlers.keys()].sort(), [
     "dashboard:clear-session-automation-grant",
+    "dashboard:focus-session",
     "dashboard:get-i18n",
     "dashboard:get-kimi-quota-status",
     "dashboard:get-session-history",
@@ -203,13 +205,12 @@ test("session IPC registers owned channels and disposes them", () => {
     "dashboard:resume-session",
     "dashboard:set-session-alias",
     "dashboard:set-session-automation",
+    "session-hud:focus-session",
     "session-hud:get-i18n",
     "session-hud:open-session-folder",
     "session:ack-completion",
   ]);
   assert.deepStrictEqual([...ipcMain.listeners.keys()].sort(), [
-    "dashboard:focus-session",
-    "session-hud:focus-session",
     "session-hud:open-dashboard",
     "session-hud:set-pinned",
     "settings:open-dashboard",
@@ -234,7 +235,7 @@ test("an unsupported platform never registers the keyboard-mode channels", () =>
   // The rest of the Dashboard is untouched.
   assert.ok(ipcMain.handlers.has("dashboard:get-snapshot"));
   assert.ok(ipcMain.handlers.has("dashboard:get-kimi-quota-status"));
-  assert.ok(ipcMain.listeners.has("dashboard:focus-session"));
+  assert.ok(ipcMain.handlers.has("dashboard:focus-session"));
 });
 
 test("attach IPC is restricted to the owned Dashboard main frame and a session ID", async () => {
@@ -323,8 +324,12 @@ test("session IPC delegates dashboard and HUD behavior", async () => {
     lang: "en",
     translations: { title: "Sessions" },
   });
-  ipcMain.send("dashboard:focus-session", "dash-session");
-  ipcMain.send("session-hud:focus-session", "hud-session");
+  assert.deepStrictEqual(await ipcMain.invoke("dashboard:focus-session", "dash-session"), {
+    status: "ok",
+  });
+  assert.deepStrictEqual(await ipcMain.invoke("session-hud:focus-session", "hud-session"), {
+    status: "ok",
+  });
   ipcMain.send("session-hud:set-pinned", true);
   ipcMain.send("session-hud:set-pinned", 0);
   assert.deepStrictEqual(await ipcMain.invoke("dashboard:hide-session", "hidden-session"), {
@@ -353,6 +358,52 @@ test("session IPC delegates dashboard and HUD behavior", async () => {
     ["openSessionFolder", "folder-session"],
     ["openSessionFolder", "hud-folder-session"],
   ]);
+});
+
+test("dashboard and HUD focus-session IPC validate sessionId and propagate async errors", async () => {
+  const { ipcMain, calls } = createHarness();
+  for (const channel of ["dashboard:focus-session", "session-hud:focus-session"]) {
+    for (const bad of [null, undefined, "", 42, { sessionId: "s1" }]) {
+      const result = await ipcMain.invoke(channel, bad);
+      assert.strictEqual(result.status, "error");
+      assert.strictEqual(result.reason, "invalid-session-id");
+    }
+  }
+  assert.deepStrictEqual(calls, []);
+
+  const failing = createHarness({
+    focusSession: async () => ({ status: "error", reason: "window-not-found" }),
+  });
+  assert.deepStrictEqual(await failing.ipcMain.invoke("dashboard:focus-session", "s1"), {
+    status: "error",
+    reason: "window-not-found",
+  });
+  assert.deepStrictEqual(await failing.ipcMain.invoke("session-hud:focus-session", "s1"), {
+    status: "error",
+    reason: "window-not-found",
+  });
+
+  const throwing = createHarness({
+    focusSession: async () => {
+      throw new Error("helper crashed");
+    },
+  });
+  assert.deepStrictEqual(await throwing.ipcMain.invoke("dashboard:focus-session", "s1"), {
+    status: "error",
+    reason: "focus-threw",
+    message: "helper crashed",
+  });
+
+  const dashPreload = fs.readFileSync(
+    path.join(__dirname, "..", "src", "preload-dashboard.js"),
+    "utf8"
+  );
+  const hudPreload = fs.readFileSync(
+    path.join(__dirname, "..", "src", "preload-session-hud.js"),
+    "utf8"
+  );
+  assert.match(dashPreload, /ipcRenderer\.invoke\("dashboard:focus-session"/);
+  assert.match(hudPreload, /ipcRenderer\.invoke\("session-hud:focus-session"/);
 });
 
 test("dashboard and HUD open-folder IPC accept only a sessionId string", async () => {

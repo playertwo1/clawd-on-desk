@@ -27,6 +27,7 @@ let i18nPayload = { lang: "en", translations: {} };
 const unreadSessions = new Set();
 const prevBadges = new Map();
 const pendingFolderSessions = new Set();
+const pendingFocusSessions = new Set();
 let sessionActionFeedback = null;
 let sessionActionFeedbackTimer = null;
 
@@ -305,14 +306,14 @@ function announceHud(message, priority) {
   }
 }
 
-function showSessionFeedback(sessionId, message) {
+function showSessionFeedback(sessionId, message, priority = "polite") {
   if (sessionActionFeedbackTimer) clearTimeout(sessionActionFeedbackTimer);
   sessionActionFeedback = {
     sessionId,
     message,
     expiresAt: Date.now() + SESSION_ACTION_FEEDBACK_MS,
   };
-  announceHud(message, "polite");
+  announceHud(message, priority);
   render();
   sessionActionFeedbackTimer = setTimeout(() => {
     sessionActionFeedbackTimer = null;
@@ -324,6 +325,47 @@ function showSessionFeedback(sessionId, message) {
 function sessionFeedbackText(sessionId, now) {
   if (!sessionActionFeedback || sessionActionFeedback.sessionId !== sessionId) return "";
   return sessionActionFeedback.expiresAt > now ? sessionActionFeedback.message : "";
+}
+
+function focusFailureText(result) {
+  const reason = result && typeof result.reason === "string" ? result.reason : "";
+  if (reason === "session-not-found" || reason === "invalid-session-id") {
+    return t("sessionFocusSessionNotFoundShort");
+  }
+  if (
+    reason === "window-not-found" ||
+    reason === "no-window" ||
+    reason === "no-source-pid" ||
+    reason === "no-process-window" ||
+    reason === "no-gui-process" ||
+    reason === "process-changed" ||
+    reason === "unverified-codex-process" ||
+    reason === "codex-thread-fallback-no-source-pid" ||
+    reason === "codebuddy-terminal-fallback-no-source-pid"
+  ) {
+    return t("sessionFocusWindowNotFoundShort");
+  }
+  if (
+    reason === "open-failed" ||
+    reason === "external-open-unavailable" ||
+    reason === "desktop-not-found" ||
+    reason === "desktop-ambiguous" ||
+    reason === "desktop-unconfirmed" ||
+    reason === "launch-failed" ||
+    reason === "launch-unconfirmed" ||
+    reason === "process-focus-failed" ||
+    reason === "process-focus-unconfirmed" ||
+    reason === "process-query-failed" ||
+    reason === "unsupported-platform" ||
+    reason === "codex-thread-fallback-failed" ||
+    reason === "codebuddy-terminal-fallback-failed" ||
+    reason === "codebuddy-app-not-found" ||
+    reason === "codebuddy-app-activation-failed" ||
+    reason === "codebuddy-app-activation-unavailable"
+  ) {
+    return t("sessionFocusExternalAppFailedShort");
+  }
+  return t("sessionFocusFailedShort");
 }
 
 function openFolderFailureText(result) {
@@ -347,6 +389,8 @@ function createRowForSession(session, now) {
   rowMain.type = "button";
   rowMain.className = "row-main";
   rowMain.setAttribute("data-focus-key", `session:${session.id}`);
+  rowMain.disabled =
+    typeof pendingFocusSessions !== "undefined" && pendingFocusSessions.has(session.id);
 
   const left = document.createElement("div");
   left.className = "left";
@@ -428,7 +472,7 @@ function createRowForSession(session, now) {
   right.className = "right";
   let hasRightContent = false;
 
-  if (!feedbackText && showUnreadCompletion(session)) {
+  if (showUnreadCompletion(session)) {
     const bell = document.createElement("span");
     bell.className = "completion-bell unread-bell";
     bell.innerHTML = BELL_SVG;
@@ -570,21 +614,46 @@ function createRowForSession(session, now) {
     row.title = row.title ? row.title + " · " + progressText : progressText;
   }
 
-  rowMain.addEventListener("click", () => {
-    unreadSessions.delete(session.id);
-    if (canFocus) {
-      render();
-      window.sessionHudAPI.focusSession(session.id);
-    } else {
+  rowMain.addEventListener("click", async () => {
+    if (!canFocus) {
+      unreadSessions.delete(session.id);
       showSessionFeedback(session.id, focusUnavailableTooltip(session));
+      if (window.sessionHudAPI && typeof window.sessionHudAPI.ackCompletion === "function") {
+        Promise.resolve(window.sessionHudAPI.ackCompletion(session.id)).catch((err) => {
+          console.warn("ack completion threw:", err);
+        });
+      }
+      return;
     }
-    // Fire-and-forget: the row click's primary intent is focus / unread
-    // dismissal. ack failure shouldn't block the UI — the next snapshot
-    // will reconcile the lifecycle flag.
-    if (window.sessionHudAPI && typeof window.sessionHudAPI.ackCompletion === "function") {
-      Promise.resolve(window.sessionHudAPI.ackCompletion(session.id)).catch((err) => {
-        console.warn("ack completion threw:", err);
-      });
+
+    if (pendingFocusSessions.has(session.id)) return;
+    pendingFocusSessions.add(session.id);
+    rowMain.disabled = true;
+    render();
+    let succeeded = false;
+    let feedbackMessage = "";
+    try {
+      const result = await window.sessionHudAPI.focusSession(session.id);
+      if (result && result.status === "ok") {
+        succeeded = true;
+      } else {
+        feedbackMessage = focusFailureText(result);
+      }
+    } catch (err) {
+      feedbackMessage = focusFailureText(null);
+      console.warn("focus session threw:", err);
+    }
+    pendingFocusSessions.delete(session.id);
+    if (succeeded) {
+      unreadSessions.delete(session.id);
+      render();
+      if (window.sessionHudAPI && typeof window.sessionHudAPI.ackCompletion === "function") {
+        Promise.resolve(window.sessionHudAPI.ackCompletion(session.id)).catch((err) => {
+          console.warn("ack completion threw:", err);
+        });
+      }
+    } else {
+      showSessionFeedback(session.id, feedbackMessage, "assertive");
     }
   });
 
@@ -689,6 +758,9 @@ function render() {
   const currentIds = new Set(sessions.map((session) => session.id));
   for (const sessionId of pendingFolderSessions) {
     if (!currentIds.has(sessionId)) pendingFolderSessions.delete(sessionId);
+  }
+  for (const sessionId of pendingFocusSessions) {
+    if (!currentIds.has(sessionId)) pendingFocusSessions.delete(sessionId);
   }
   if (sessionActionFeedback && !currentIds.has(sessionActionFeedback.sessionId)) {
     if (sessionActionFeedbackTimer) clearTimeout(sessionActionFeedbackTimer);
