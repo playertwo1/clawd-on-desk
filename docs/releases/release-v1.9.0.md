@@ -18,5 +18,7 @@ Versão do fork [playertwo1/clawd-on-desk](https://github.com/playertwo1/clawd-o
 
 ## Validação
 
-- Suíte automatizada no CI (Windows, Ubuntu e macOS) e build dos instaladores pelo CI.
-- Instalação limpa e atualização sobre a 1.8.0 em um Windows limpo do CI. Uso com agentes reais, ARM64 em hardware e atualização automática ao vivo: não testados em hardware.
+- Suíte automatizada local no Windows x64 (17.142 testes). Na execução completa, 13 falharam com a máquina sobrecarregada e com o `tar` do Git Bash; os arquivos afetados passaram quando rodados de novo.
+- CI verde no Windows e no Ubuntu (PR #71). macOS não executado.
+- Instaladores gerados em build local, sem assinatura digital.
+- App x64 desempacotado aberto em perfil isolado; as preferências gravadas pela 1.8.0 continuaram na 1.9.0. Instalação e atualização pelo instalador, execução em ARM64, uso com agentes reais e atualização automática ao vivo: não testados.
