@@ -329,9 +329,11 @@
     const hero = document.createElement("div");
     hero.className = "about-hero";
 
-    const crabWrap = document.createElement("div");
+    const crabWrap = document.createElement("button");
+    crabWrap.type = "button";
     crabWrap.className = "about-crab-wrap";
     crabWrap.title = "Clawd";
+    crabWrap.setAttribute("aria-label", "Clawd");
 
     const title = document.createElement("h2");
     title.className = "about-title";
@@ -416,6 +418,11 @@
 
       if (safe.heroSvgContent) {
         crabWrap.innerHTML = safe.heroSvgContent;
+        const heroSvg =
+          typeof crabWrap.querySelector === "function" ? crabWrap.querySelector("svg") : null;
+        if (heroSvg) {
+          heroSvg.setAttribute("aria-hidden", "true");
+        }
       }
       crabWrap.addEventListener("click", () => handleAboutCrabClick(crabWrap));
 
@@ -434,8 +441,10 @@
       vv.className = "about-info-value";
       vv.textContent = "v" + (safe.version || "?");
       vvWrap.appendChild(vv);
+      let updateHintBtn = null;
       if (safe.pendingUpdateVersion) {
-        const hint = document.createElement("span");
+        const hint = document.createElement("button");
+        hint.type = "button";
         hint.className = "about-update-hint";
         hint.textContent =
           "· " +
@@ -443,10 +452,11 @@
             "{version}",
             formatVersionForMessage(safe.pendingUpdateVersion)
           );
-        hint.style.cursor = "pointer";
         hint.addEventListener("click", () => {
+          if (hint.disabled) return;
           void runUpdateCheck();
         });
+        updateHintBtn = hint;
         vvWrap.appendChild(hint);
       }
       const updateBtn = document.createElement("button");
@@ -459,6 +469,7 @@
         runtime.about.updateCheckSnapshot = normalized;
         const busy = normalized.state === "checking" || normalized.state === "downloading";
         updateBtn.disabled = busy;
+        if (updateHintBtn) updateHintBtn.disabled = busy;
         updateBtn.classList.toggle("checking", normalized.state === "checking");
         updateBtn.textContent =
           normalized.state === "checking"
