@@ -18,6 +18,9 @@ const { getSessionFocusTarget, isFocusableLocalHudSession } = require("../src/se
 const { countLiveSubagents } = require("../src/state-visual-resolver");
 const { resolveIdleVisualChoice } = require("../src/idle-visual");
 
+// Built-in pools draw at random; always take the first entry so asserts stay exact.
+Math.random = () => 0;
+
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 function makeCtx(overrides = {}) {
@@ -631,7 +634,7 @@ describe("restoreSessionFromLease()", () => {
     assert.strictEqual(api.restoreSessionFromLease(lease({ state: "juggling" })), true);
     const sessionId = makeSessionKey({ profileId: "local", rawSessionId: "claude-real-session" });
     assert.strictEqual(api.sessions.get(sessionId).subagentTracker.recoveredFloor, true);
-    assert.strictEqual(api.getSvgOverride("juggling"), "clawd-headphones-groove.svg");
+    assert.strictEqual(api.getSvgOverride("juggling"), "clawd-dev-subagents.svg");
 
     update(api, {
       id: sessionId,
@@ -647,7 +650,7 @@ describe("restoreSessionFromLease()", () => {
     const tracker = api.sessions.get(sessionId).subagentTracker;
     assert.strictEqual(tracker.recoveredFloor, false);
     assert.deepStrictEqual([...tracker.confirmedIds], ["child-a"]);
-    assert.strictEqual(api.getSvgOverride("juggling"), "clawd-headphones-groove.svg");
+    assert.strictEqual(api.getSvgOverride("juggling"), "clawd-dev-subagents.svg");
   });
 
   it("never overwrites a session that arrived from a real hook first", () => {
@@ -1000,9 +1003,9 @@ describe("working sub-animations", () => {
     assert.strictEqual(api.getSvgOverride("working"), "clawd-working-building.svg");
   });
 
-  it("1 juggling session → headphones groove SVG", () => {
+  it("1 juggling session → subagents SVG", () => {
     api.sessions.set("s1", rawSession("juggling"));
-    assert.strictEqual(api.getSvgOverride("juggling"), "clawd-headphones-groove.svg");
+    assert.strictEqual(api.getSvgOverride("juggling"), "clawd-dev-subagents.svg");
   });
 
   it("2+ juggling sessions → three-ball juggling SVG", () => {
@@ -1029,7 +1032,7 @@ describe("#862 juggling tier counts subagents, not sessions", () => {
     api.cleanup();
   });
 
-  const GROOVE = "clawd-headphones-groove.svg";
+  const SUBAGENTS = "clawd-dev-subagents.svg";
   const JUGGLE = "clawd-working-juggling.svg";
   const TYPING = "clawd-working-typing.svg";
 
@@ -1064,10 +1067,10 @@ describe("#862 juggling tier counts subagents, not sessions", () => {
     return api.getSvgOverride(api.resolveDisplayState());
   }
 
-  it("one session with 1 subagent → headphones groove", () => {
+  it("one session with 1 subagent → subagents scene", () => {
     work();
     start();
-    assert.strictEqual(shown(), GROOVE);
+    assert.strictEqual(shown(), SUBAGENTS);
   });
 
   it("one session with 2 subagents → three-ball juggling", () => {
@@ -1084,7 +1087,7 @@ describe("#862 juggling tier counts subagents, not sessions", () => {
     start("s1", "child-b");
     stop("s1", "child-a");
     assert.strictEqual(api.resolveDisplayState(), "juggling");
-    assert.strictEqual(shown(), GROOVE);
+    assert.strictEqual(shown(), SUBAGENTS);
   });
 
   it("restores working only after the last subagent stops", () => {
@@ -1110,7 +1113,7 @@ describe("#862 juggling tier counts subagents, not sessions", () => {
     });
     work();
     start("s1", "child-c");
-    assert.strictEqual(shown(), GROOVE, "stale count must not carry into the new run");
+    assert.strictEqual(shown(), SUBAGENTS, "stale count must not carry into the new run");
   });
 
   it("still escalates across two sessions with one subagent each", () => {
@@ -1132,21 +1135,21 @@ describe("#862 juggling tier counts subagents, not sessions", () => {
       subagentLifecycleSource: "native",
       headless: true,
     });
-    assert.strictEqual(shown(), GROOVE);
+    assert.strictEqual(shown(), SUBAGENTS);
   });
 
   it("deduplicates same-id starts and ignores duplicate/unknown stops", () => {
     work();
     start("s1", "child-a");
     start("s1", "child-a");
-    assert.strictEqual(shown(), GROOVE);
+    assert.strictEqual(shown(), SUBAGENTS);
     start("s1", "child-b");
     stop("s1", "unknown-child");
     assert.strictEqual(shown(), JUGGLE);
     stop("s1", "child-a");
     stop("s1", "child-a");
     assert.strictEqual(api.resolveDisplayState(), "juggling");
-    assert.strictEqual(shown(), GROOVE);
+    assert.strictEqual(shown(), SUBAGENTS);
   });
 
   it("classifies nested Agent ids as originators, not the launched child", () => {
@@ -1160,7 +1163,7 @@ describe("#862 juggling tier counts subagents, not sessions", () => {
       subagentLifecycleSource: "synthetic-tool",
       toolName: "Agent",
     });
-    assert.strictEqual(shown(), GROOVE, "synthetic delivery must not invent a second child");
+    assert.strictEqual(shown(), SUBAGENTS, "synthetic delivery must not invent a second child");
     start("s1", "nested-child");
     assert.strictEqual(shown(), JUGGLE);
   });
@@ -1195,14 +1198,14 @@ describe("#862 juggling tier counts subagents, not sessions", () => {
       subagentLifecycleSource: "synthetic-tool",
       toolName: "Agent",
     });
-    assert.strictEqual(shown(), GROOVE, "anonymous observations remain a floor of one");
+    assert.strictEqual(shown(), SUBAGENTS, "anonymous observations remain a floor of one");
 
     start("s1", "desktop-child-a");
     start("s1", "desktop-child-b");
     assert.strictEqual(shown(), JUGGLE);
 
     stop("s1", "desktop-child-a");
-    assert.strictEqual(shown(), GROOVE);
+    assert.strictEqual(shown(), SUBAGENTS);
     stop("s1", "desktop-child-b");
     assert.strictEqual(api.resolveDisplayState(), "working");
 
@@ -1444,7 +1447,7 @@ describe("#862 renderer tier timing", () => {
     mock.timers.tick(1000);
     assert.deepStrictEqual(
       changes,
-      [["juggling", "clawd-headphones-groove.svg"]],
+      [["juggling", "clawd-dev-subagents.svg"]],
       "the delayed paint must use the live 1-child tier, not a stale queued 2+ asset"
     );
   });
@@ -1456,7 +1459,7 @@ describe("#862 renderer tier timing", () => {
     assert.deepStrictEqual(changes.at(-1), ["juggling", "clawd-working-juggling.svg"]);
 
     native("SubagentStop", "child-a", "working");
-    assert.deepStrictEqual(changes.at(-1), ["juggling", "clawd-headphones-groove.svg"]);
+    assert.deepStrictEqual(changes.at(-1), ["juggling", "clawd-dev-subagents.svg"]);
 
     native("SubagentStop", "child-b", "working");
     assert.deepStrictEqual(changes.at(-1), ["working", "clawd-working-typing.svg"]);
@@ -1472,7 +1475,7 @@ describe("#862 renderer tier timing", () => {
     assert.strictEqual(api.sessions.get("s1").state, "juggling");
 
     mock.timers.tick(5000);
-    assert.deepStrictEqual(changes.at(-1), ["juggling", "clawd-headphones-groove.svg"]);
+    assert.deepStrictEqual(changes.at(-1), ["juggling", "clawd-dev-subagents.svg"]);
   });
 });
 
