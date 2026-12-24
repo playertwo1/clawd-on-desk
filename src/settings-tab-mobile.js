@@ -23,6 +23,45 @@
     return helpers.t(key);
   }
 
+  function setButtonState(button, patch) {
+    if (!button || button.isConnected === false) return;
+    if (helpers && typeof helpers.setButtonState === "function") {
+      helpers.setButtonState(button, patch);
+      return;
+    }
+    if (Object.hasOwn(patch, "pending") || Object.hasOwn(patch, "disabled")) {
+      const pending = patch.pending === true;
+      const disabled = patch.disabled === true;
+      button.disabled = disabled || pending;
+      if (button.classList && typeof button.classList.toggle === "function") {
+        button.classList.toggle("pending", pending);
+      }
+      if (typeof button.setAttribute === "function") {
+        button.setAttribute("aria-busy", pending ? "true" : "false");
+      }
+    }
+    if (Object.hasOwn(patch, "labelKey")) {
+      button.textContent = t(patch.labelKey);
+    } else if (Object.hasOwn(patch, "label")) {
+      button.textContent = patch.label == null ? "" : String(patch.label);
+    }
+  }
+
+  function buildErrorState(message, onRetry) {
+    const error = document.createElement("div");
+    error.className = "mobile-info-error-row mobile-info-error";
+    error.setAttribute("role", "alert");
+    error.textContent = message;
+    const retry = helpers.buildButton({
+      labelKey: "mobileRetry",
+      size: "compact",
+      className: "mobile-retry",
+    });
+    retry.addEventListener("click", onRetry);
+    error.appendChild(retry);
+    return error;
+  }
+
   function fetchMobileInfo() {
     if (!window.settingsAPI || typeof window.settingsAPI.getMobileConnectionInfo !== "function") {
       return Promise.resolve(null);
@@ -107,15 +146,38 @@
       size: "compact",
       className: "mobile-copy",
     });
+    let copyResetTimer = null;
+    const showCopyFeedback = (feedbackKey) => {
+      clearTimeout(copyResetTimer);
+      if (copy.isConnected === false) return;
+      setButtonState(copy, { labelKey: feedbackKey });
+      copyResetTimer = setTimeout(() => {
+        copyResetTimer = null;
+        if (copy.isConnected === false) return;
+        setButtonState(copy, { labelKey: "mobileCopy" });
+      }, 1500);
+    };
     copy.addEventListener("click", () => {
-      if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") return;
-      navigator.clipboard.writeText(String(value == null ? "" : value)).then(() => {
-        helpers.setButtonState(copy, { labelKey: "mobileCopied" });
-        setTimeout(() => {
-          if (copy.isConnected === false) return;
-          helpers.setButtonState(copy, { labelKey: "mobileCopy" });
-        }, 1500);
-      });
+      const textValue = String(value == null ? "" : value);
+      if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+        showCopyFeedback("mobileCopyFailed");
+        return;
+      }
+      let writeResult;
+      try {
+        writeResult = navigator.clipboard.writeText(textValue);
+      } catch (_) {
+        showCopyFeedback("mobileCopyFailed");
+        return;
+      }
+      if (writeResult && typeof writeResult.then === "function") {
+        writeResult.then(
+          () => showCopyFeedback("mobileCopied"),
+          () => showCopyFeedback("mobileCopyFailed")
+        );
+      } else {
+        showCopyFeedback("mobileCopied");
+      }
     });
     control.appendChild(copy);
     row.appendChild(control);
@@ -296,10 +358,13 @@
     lastDevices = signature;
     container.innerHTML = "";
     if (!result || result.status !== "ok") {
-      const error = document.createElement("p");
-      error.className = "mobile-info-error";
-      error.textContent = (result && result.message) || t("mobileDevicesError");
-      container.appendChild(error);
+      const message = (result && result.message) || t("mobileDevicesError");
+      container.appendChild(
+        buildErrorState(message, () => {
+          lastDevices = null;
+          renderDevices(container);
+        })
+      );
       return result;
     }
     for (const device of result.devices) container.appendChild(buildDeviceRow(device));
@@ -327,13 +392,23 @@
       size: "compact",
       className: "channel-foot-link mobile-refresh-pair-code",
     });
-    refresh.addEventListener("click", () => {
+    let refreshPending = false;
+    refresh.addEventListener("click", async () => {
+      if (refreshPending || refresh.disabled) return;
       if (!window.settingsAPI || typeof window.settingsAPI.refreshMobilePairCode !== "function")
         return;
-      window.settingsAPI.refreshMobilePairCode().then((result) => {
-        if (result && result.status === "ok") refreshMobileData();
-        else showPairingError(result, "mobileRefreshPairCode");
-      });
+      refreshPending = true;
+      setButtonState(refresh, { pending: true });
+      try {
+        const result = await window.settingsAPI.refreshMobilePairCode();
+        if (result && result.status === "ok") await refreshMobileData();
+        else await showPairingError(result, "mobileRefreshPairCode");
+      } catch (err) {
+        await showPairingError(err, "mobileRefreshPairCode");
+      } finally {
+        refreshPending = false;
+        if (refresh.isConnected !== false) setButtonState(refresh, { pending: false });
+      }
     });
     const reset = helpers.buildButton({
       labelKey: "mobileReset",
@@ -341,7 +416,9 @@
       size: "compact",
       className: "channel-foot-link danger mobile-reset",
     });
+    let resetPending = false;
     reset.addEventListener("click", async () => {
+      if (resetPending || reset.disabled) return;
       const actionId = await helpers.showSettingsConfirmModal({
         title: t("mobileResetConfirmTitle"),
         detail: t("mobileResetConfirm"),
@@ -352,10 +429,18 @@
       });
       if (actionId !== "reset") return;
       if (!window.settingsAPI || typeof window.settingsAPI.resetMobileAccess !== "function") return;
-      window.settingsAPI.resetMobileAccess().then((result) => {
-        if (result && result.status === "ok") refreshMobileData();
-        else showPairingError(result, "mobileReset");
-      });
+      resetPending = true;
+      setButtonState(reset, { pending: true });
+      try {
+        const result = await window.settingsAPI.resetMobileAccess();
+        if (result && result.status === "ok") await refreshMobileData();
+        else await showPairingError(result, "mobileReset");
+      } catch (err) {
+        await showPairingError(err, "mobileReset");
+      } finally {
+        resetPending = false;
+        if (reset.isConnected !== false) setButtonState(reset, { pending: false });
+      }
     });
     foot.appendChild(refresh);
     foot.appendChild(reset);
@@ -428,10 +513,11 @@
         }
         lastInfo = null;
         container.innerHTML = "";
-        const error = document.createElement("p");
-        error.className = "mobile-info-error";
-        error.textContent = t("mobileError") || "Unable to load connection info.";
-        container.appendChild(error);
+        container.appendChild(
+          buildErrorState(t("mobileError") || "Unable to load connection info.", () =>
+            renderConnectionInfo(container, 0, false)
+          )
+        );
         return;
       }
 

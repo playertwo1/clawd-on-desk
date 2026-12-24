@@ -5736,6 +5736,33 @@ body {
   font-size: 13px;
   padding: 10px 0;
 }
+.mobile-info-error-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 14px 10px 0;
+}
+.mobile-info-error-row .mobile-retry {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.channel-foot-link.pending::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  flex-shrink: 0;
+  animation: about-update-spin 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .channel-foot-link.pending::before {
+    animation: none;
+  }
+}
 .mobile-conn-row {
   display: flex;
   align-items: center;
