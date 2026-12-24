@@ -54,7 +54,12 @@ describe("display_svg session hints (updateSession path)", () => {
   }
 
   it("uses allowlisted display_svg for working state", () => {
-    api.updateSession("c1", "working", "PreToolUse", baseOpts({ displayHint: "clawd-working-building.svg" }));
+    api.updateSession(
+      "c1",
+      "working",
+      "PreToolUse",
+      baseOpts({ displayHint: "clawd-working-building.svg" })
+    );
     assert.strictEqual(api.getSvgOverride("working"), "clawd-working-building.svg");
   });
 
@@ -69,21 +74,41 @@ describe("display_svg session hints (updateSession path)", () => {
   });
 
   it("picks the most recently updated session among working sessions", async () => {
-    api.updateSession("a", "working", "PreToolUse", baseOpts({ cwd: "/a", displayHint: "clawd-working-building.svg" }));
+    api.updateSession(
+      "a",
+      "working",
+      "PreToolUse",
+      baseOpts({ cwd: "/a", displayHint: "clawd-working-building.svg" })
+    );
     await new Promise((r) => setTimeout(r, 5));
-    api.updateSession("b", "working", "PostToolUse", baseOpts({ cwd: "/b", displayHint: "clawd-idle-reading.svg" }));
+    api.updateSession(
+      "b",
+      "working",
+      "PostToolUse",
+      baseOpts({ cwd: "/b", displayHint: "clawd-idle-reading.svg" })
+    );
     assert.strictEqual(api.getSvgOverride("working"), "clawd-idle-reading.svg");
   });
 
   it("clears hint when display_svg is null", () => {
-    api.updateSession("c1", "working", "PreToolUse", baseOpts({ displayHint: "clawd-working-building.svg" }));
+    api.updateSession(
+      "c1",
+      "working",
+      "PreToolUse",
+      baseOpts({ displayHint: "clawd-working-building.svg" })
+    );
     assert.strictEqual(api.getSvgOverride("working"), "clawd-working-building.svg");
     api.updateSession("c1", "working", "PostToolUse", baseOpts({ displayHint: null }));
     assert.strictEqual(api.getSvgOverride("working"), "clawd-working-typing.svg");
   });
 
   it("applies thinking hint for thinking state", () => {
-    api.updateSession("c1", "thinking", "AfterAgentThought", baseOpts({ displayHint: "clawd-working-thinking.svg" }));
+    api.updateSession(
+      "c1",
+      "thinking",
+      "AfterAgentThought",
+      baseOpts({ displayHint: "clawd-working-thinking.svg" })
+    );
     assert.strictEqual(api.getSvgOverride("thinking"), "clawd-working-thinking.svg");
   });
 
@@ -92,7 +117,10 @@ describe("display_svg session hints (updateSession path)", () => {
     process.env.CLAWD_COMPLETION_DEBOUNCE_MS = "0";
     try {
       const claude = baseOpts({ agentId: "claude-code" });
-      api.updateSession("design", "thinking", "UserPromptExpansion", { ...claude, displayHint: "claude-design" });
+      api.updateSession("design", "thinking", "UserPromptExpansion", {
+        ...claude,
+        displayHint: "claude-design",
+      });
       assert.strictEqual(api.getSvgOverride("thinking"), "clawd-designing.svg");
       api.updateSession("design", "working", "PreToolUse", claude);
       assert.strictEqual(api.getSvgOverride("working"), "clawd-designing.svg");
@@ -111,7 +139,8 @@ describe("display_svg session hints (updateSession path)", () => {
     try {
       const claude = baseOpts({ agentId: "claude-code" });
       api.updateSession("design-held", "thinking", "UserPromptExpansion", {
-        ...claude, displayHint: "claude-design",
+        ...claude,
+        displayHint: "claude-design",
       });
       api.updateSession("design-held", "attention", "Stop", claude);
       assert.strictEqual(api.getCurrentSvg(), "clawd-designing.svg");
@@ -166,7 +195,6 @@ describe("default idle visual (getIdleVisualChoice ctx hook)", () => {
   });
 });
 
-
 describe("Claude design turn continuity", () => {
   let api;
   let savedDebounce;
@@ -180,7 +208,7 @@ describe("Claude design turn continuity", () => {
     ctx.theme = structuredClone(_defaultTheme);
     // Skip visual minimum holds so assertions inspect the event's own cue.
     ctx.theme.timings.minDisplay = Object.fromEntries(
-      Object.keys(ctx.theme.timings.minDisplay).map((state) => [state, 0]),
+      Object.keys(ctx.theme.timings.minDisplay).map((state) => [state, 0])
     );
     api = require("../src/state")(ctx);
   });
@@ -194,7 +222,8 @@ describe("Claude design turn continuity", () => {
 
   function startDesign(opts = claude) {
     api.updateSession("design", "thinking", "UserPromptExpansion", {
-      ...opts, displayHint: "claude-design",
+      ...opts,
+      displayHint: "claude-design",
     });
     api.updateSession("design", "working", "PreToolUse", opts);
   }
@@ -228,7 +257,10 @@ describe("Claude design turn continuity", () => {
   it("preserves the hint across a complete automatic compaction lifecycle", () => {
     startDesign();
     api.updateSession("design", "sweeping", "PreCompact", claude);
-    api.updateSession("design", "idle", "SessionStart", { ...claude, sessionStartSource: "compact" });
+    api.updateSession("design", "idle", "SessionStart", {
+      ...claude,
+      sessionStartSource: "compact",
+    });
     assert.strictEqual(api.sessions.get("design").displayHint, "claude-design");
     api.updateSession("design", "thinking", "PostCompact", claude);
     assert.strictEqual(api.getCurrentSvg(), "clawd-designing.svg");
@@ -294,7 +326,8 @@ describe("Claude design turn continuity", () => {
 
   it("does not retain an ordinary per-tool visual hint across a notification", () => {
     api.updateSession("tool", "working", "PreToolUse", {
-      ...claude, displayHint: "clawd-working-building.svg",
+      ...claude,
+      displayHint: "clawd-working-building.svg",
     });
     api.updateSession("tool", "notification", "Notification", claude);
     assert.strictEqual(api.sessions.get("tool").displayHint, null);
@@ -305,7 +338,11 @@ describe("multi-file thinking / working pools", () => {
   let api;
   let random;
   const opts = { cwd: "/tmp", editor: "cursor", agentPid: process.pid, agentId: "cursor-agent" };
-  const THINKING = ["clawd-working-thinking.svg", "clawd-idle-reading.svg", "clawd-working-debugger.svg"];
+  const THINKING = [
+    "clawd-working-thinking.svg",
+    "clawd-idle-reading.svg",
+    "clawd-working-debugger.svg",
+  ];
   const ONE_SESSION = ["clawd-working-typing.svg", "clawd-working-building.svg"];
   const TWO_SESSIONS = ["clawd-headphones-groove.svg", "clawd-working-juggling.svg"];
 
@@ -313,7 +350,7 @@ describe("multi-file thinking / working pools", () => {
     const theme = structuredClone(_defaultTheme);
     delete theme._stateBindings;
     theme.timings.minDisplay = Object.fromEntries(
-      Object.keys(theme.timings.minDisplay).map((state) => [state, 0]),
+      Object.keys(theme.timings.minDisplay).map((state) => [state, 0])
     );
     theme.states.thinking = [...THINKING];
     theme.workingTiers = [
@@ -389,7 +426,7 @@ describe("multi-file thinking / working pools", () => {
     ctx.theme.states.thinking = ["clawd-working-thinking.svg"];
     for (const tier of ctx.theme.workingTiers) delete tier.files;
     ctx.theme.timings.minDisplay = Object.fromEntries(
-      Object.keys(ctx.theme.timings.minDisplay).map((state) => [state, 0]),
+      Object.keys(ctx.theme.timings.minDisplay).map((state) => [state, 0])
     );
     api = require("../src/state")(ctx);
     api.updateSession("s1", "thinking", "UserPromptSubmit", opts);

@@ -34,7 +34,12 @@ const BUILTIN_ACCESSORY_MOTION_PADDING = Object.freeze({
     "clawd-mini-enter.svg": Object.freeze({ left: 6.2, top: 2.4, right: 25, bottom: 2.1 }),
     "clawd-working-thinking.svg": Object.freeze({ left: 1.6, top: 0.2, right: 1.6, bottom: 0.8 }),
     "clawd-working-typing.svg": Object.freeze({ bottom: 1.5 }),
-    "clawd-working-typing-boss.svg": Object.freeze({ left: 0.5, top: 0.3, right: 0.5, bottom: 0.8 }),
+    "clawd-working-typing-boss.svg": Object.freeze({
+      left: 0.5,
+      top: 0.3,
+      right: 0.5,
+      bottom: 0.8,
+    }),
     "clawd-working-ultrathink.svg": Object.freeze({ left: 0.5, top: 0.1, right: 0.6, bottom: 0.1 }),
     "clawd-notification.svg": Object.freeze({ left: 1.7, top: 0.6, bottom: 0.6 }),
     "clawd-working-building.svg": Object.freeze({ bottom: 5 }),
@@ -159,10 +164,10 @@ function resolveAccessoryDescriptor(theme, state, file, slot = "head", itemId = 
 
 function isFiniteHitBox(value) {
   return !!(
-    value
-    && [value.x, value.y, value.w, value.h].every(Number.isFinite)
-    && value.w > 0
-    && value.h > 0
+    value &&
+    [value.x, value.y, value.w, value.h].every(Number.isFinite) &&
+    value.w > 0 &&
+    value.h > 0
   );
 }
 
@@ -178,14 +183,12 @@ function normalizedPadding(value) {
 
 function getPadding(theme, file, descriptor, slot) {
   const authored = normalizedPadding(descriptor && descriptor.hitBoxPadding);
-  const themeId = theme && theme._builtin === true && typeof theme._id === "string" ? theme._id : null;
-  const measuredByTheme = slot === "mouth"
-    ? BUILTIN_MOUTH_ACCESSORY_MOTION_PADDING
-    : BUILTIN_ACCESSORY_MOTION_PADDING;
+  const themeId =
+    theme && theme._builtin === true && typeof theme._id === "string" ? theme._id : null;
+  const measuredByTheme =
+    slot === "mouth" ? BUILTIN_MOUTH_ACCESSORY_MOTION_PADDING : BUILTIN_ACCESSORY_MOTION_PADDING;
   const measured = normalizedPadding(
-    themeId
-    && measuredByTheme[themeId]
-    && measuredByTheme[themeId][basenameOnly(file)]
+    themeId && measuredByTheme[themeId] && measuredByTheme[themeId][basenameOnly(file)]
   );
   return {
     left: Math.max(authored.left, measured.left),
@@ -214,29 +217,32 @@ function mirrorHorizontal(left, right, viewBox) {
 function resolveSlotAccessoryHitBox(theme, state, file, baseHitBox, accessory, slot, options = {}) {
   if (!isFiniteHitBox(baseHitBox)) return baseHitBox;
   if (
-    !accessory
-    || accessory.id === "none"
-    || !accessory.assetFile
-    || !Number.isFinite(accessory.aspect)
-    || accessory.aspect <= 0
-    || !Number.isFinite(accessory.widthScale)
-    || accessory.widthScale <= 0
-    || !Number.isFinite(accessory.offsetY)
-  ) return baseHitBox;
+    !accessory ||
+    accessory.id === "none" ||
+    !accessory.assetFile ||
+    !Number.isFinite(accessory.aspect) ||
+    accessory.aspect <= 0 ||
+    !Number.isFinite(accessory.widthScale) ||
+    accessory.widthScale <= 0 ||
+    !Number.isFinite(accessory.offsetY)
+  )
+    return baseHitBox;
 
   const descriptor = resolveAccessoryDescriptor(theme, state, file, slot, accessory.id);
   const frame = descriptor && descriptor.staticFrame;
   if (
-    !descriptor
-    || descriptor.visibility === "hidden"
-    || !frame
-    || ![frame.cx, frame.baseY, frame.width].every(Number.isFinite)
-    || frame.width <= 0
-  ) return baseHitBox;
+    !descriptor ||
+    descriptor.visibility === "hidden" ||
+    !frame ||
+    ![frame.cx, frame.baseY, frame.width].every(Number.isFinite) ||
+    frame.width <= 0
+  )
+    return baseHitBox;
 
   const width = frame.width * accessory.widthScale;
   const height = width / accessory.aspect;
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return baseHitBox;
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
+    return baseHitBox;
 
   const padding = getPadding(theme, file, descriptor, slot);
   let accessoryLeft = frame.cx - width / 2 - padding.left;
@@ -246,13 +252,17 @@ function resolveSlotAccessoryHitBox(theme, state, file, baseHitBox, accessory, s
 
   const viewBox = options.viewBox || resolveViewBox(theme, state, file);
   if (
-    viewBox
-    && [viewBox.x, viewBox.y, viewBox.width, viewBox.height].every(Number.isFinite)
-    && viewBox.width > 0
-    && viewBox.height > 0
+    viewBox &&
+    [viewBox.x, viewBox.y, viewBox.width, viewBox.height].every(Number.isFinite) &&
+    viewBox.width > 0 &&
+    viewBox.height > 0
   ) {
     if (options.mirrorX === true) {
-      ({ left: accessoryLeft, right: accessoryRight } = mirrorHorizontal(accessoryLeft, accessoryRight, viewBox));
+      ({ left: accessoryLeft, right: accessoryRight } = mirrorHorizontal(
+        accessoryLeft,
+        accessoryRight,
+        viewBox
+      ));
     }
     const maxX = viewBox.x + viewBox.width;
     const maxY = viewBox.y + viewBox.height;
@@ -273,20 +283,10 @@ function resolveSlotAccessoryHitBox(theme, state, file, baseHitBox, accessory, s
 
 function resolveAccessoryAwareHitBox(theme, state, file, baseHitBox, payloads, options = {}) {
   if (!isFiniteHitBox(baseHitBox)) return baseHitBox;
-  const slots = payloads && payloads.id
-    ? { head: payloads, mouth: null }
-    : (payloads || {});
+  const slots = payloads && payloads.id ? { head: payloads, mouth: null } : payloads || {};
   let hitBox = baseHitBox;
   for (const slot of ["head", "mouth"]) {
-    hitBox = resolveSlotAccessoryHitBox(
-      theme,
-      state,
-      file,
-      hitBox,
-      slots[slot],
-      slot,
-      options
-    );
+    hitBox = resolveSlotAccessoryHitBox(theme, state, file, hitBox, slots[slot], slot, options);
   }
   return hitBox;
 }
