@@ -215,6 +215,66 @@ describe("createPidResolver()", () => {
       cleanup();
     }
   });
+
+  for (const [platform, errCode, termComm] of [
+    ["linux", "ENOBUFS", "alacritty"],
+    ["darwin", "ETIMEDOUT", "/Applications/iTerm.app/Contents/MacOS/iTerm2"],
+  ]) {
+    it(`falls back to per-PID ps on ${platform} when ps -A fails with ${errCode}`, () => {
+      const { loadSharedProcessWithMock } = require("./helpers/load-shared-process-with-mock");
+      let snapshotOpts = null;
+      const perPid = new Map([
+        [100, { ppid: "200", comm: "bash" }],
+        [200, { ppid: "300", comm: "claude" }],
+        [300, { ppid: "1", comm: termComm }],
+      ]);
+      const { mod, cleanup } = loadSharedProcessWithMock({
+        platform,
+        execFileSyncMock: (command, args, opts) => {
+          const invocation = `${command} ${args.join(" ")}`;
+          if (invocation === "ps -A -o pid=,ppid=,comm=") {
+            snapshotOpts = opts;
+            const err = new Error(`ps failed: ${errCode}`);
+            err.code = errCode;
+            throw err;
+          }
+          if (command === "ps" && args[0] === "-o" && args[1] === "ppid=" && args[2] === "-p") {
+            const info = perPid.get(Number(args[3]));
+            if (!info) throw new Error("no such pid");
+            return `${info.ppid}\n`;
+          }
+          if (command === "ps" && args[0] === "-o" && args[1] === "comm=" && args[2] === "-p") {
+            const info = perPid.get(Number(args[3]));
+            if (!info) throw new Error("no such pid");
+            return `${info.comm}\n`;
+          }
+          if (command === "ps" && args[0] === "-o" && args[1] === "command=" && args[2] === "-p") {
+            return "claude\n";
+          }
+          const err = new Error(`unexpected command: ${invocation}`);
+          err.code = "ENOENT";
+          throw err;
+        },
+      });
+      try {
+        const cfg = mod.getPlatformConfig();
+        const resolve = mod.createPidResolver({
+          ...LIVE_GATE,
+          platformConfig: cfg,
+          agentNames: { mac: new Set(["claude"]), linux: new Set(["claude"]) },
+          startPid: 100,
+        });
+        const result = resolve();
+        assert.ok(snapshotOpts && snapshotOpts.maxBuffer >= 8 * 1024 * 1024);
+        assert.strictEqual(result.agentPid, 200);
+        assert.strictEqual(result.terminalPid, 300);
+        assert.strictEqual(result.stablePid, 300);
+        assert.deepStrictEqual(result.pidChain, [100, 200, 300]);
+      } finally {
+        cleanup();
+      }
+    });
+  }
 });
 
 describe("createPidResolver() — POSIX Desktop preference boundary", () => {
@@ -591,6 +651,62 @@ describe("createPidResolver() — tmux bridge (mocked)", () => {
       cleanup();
     }
   });
+
+  for (const [platform, errCode, termComm] of [
+    ["linux", "ENOBUFS", "alacritty"],
+    ["darwin", "ETIMEDOUT", "/Applications/iTerm.app/Contents/MacOS/iTerm2"],
+  ]) {
+    it(`resolves detached tmux client via per-PID ps fallback on ${platform} when ps -A fails with ${errCode}`, () => {
+      const perPid = new Map([
+        [100, { ppid: "200", comm: "zsh" }],
+        [200, { ppid: "1", comm: "tmux" }],
+        [300, { ppid: "301", comm: "tmux" }],
+        [301, { ppid: "1", comm: termComm }],
+      ]);
+      const { mod, cleanup } = loadSharedProcessWithMock({
+        execFileSyncMock: (command, args) => {
+          const invocation = `${command} ${args.join(" ")}`;
+          if (invocation === "ps -A -o pid=,ppid=,comm=") {
+            const err = new Error(`ps failed: ${errCode}`);
+            err.code = errCode;
+            throw err;
+          }
+          if (invocation === "tmux list-clients -t %1 -F #{client_pid}\t#{client_tty}") {
+            return "300\t/dev/pts/7\n";
+          }
+          if (command === "ps" && args[0] === "-o" && args[1] === "ppid=" && args[2] === "-p") {
+            const info = perPid.get(Number(args[3]));
+            if (!info) throw new Error("no such pid");
+            return `${info.ppid}\n`;
+          }
+          if (command === "ps" && args[0] === "-o" && args[1] === "comm=" && args[2] === "-p") {
+            const info = perPid.get(Number(args[3]));
+            if (!info) throw new Error("no such pid");
+            return `${info.comm}\n`;
+          }
+          const err = new Error(`unexpected command: ${invocation}`);
+          err.code = "ENOENT";
+          throw err;
+        },
+        env: { TMUX: "/tmp/tmux-1000/default,200,5", TMUX_PANE: "%1" },
+        platform,
+      });
+      try {
+        const cfg = mod.getPlatformConfig();
+        const resolve = mod.createPidResolver({ ...LIVE_GATE, platformConfig: cfg, startPid: 100 });
+        const { terminalPid, stablePid, pidChain, tmuxSocket, tmuxClient } = resolve();
+        assert.strictEqual(terminalPid, 301);
+        assert.strictEqual(stablePid, 301);
+        assert.ok(pidChain.includes(200));
+        assert.ok(pidChain.includes(300));
+        assert.ok(pidChain.includes(301));
+        assert.strictEqual(tmuxSocket, "/tmp/tmux-1000/default");
+        assert.strictEqual(tmuxClient, "/dev/pts/7");
+      } finally {
+        cleanup();
+      }
+    });
+  }
 
   it("(b) walk does not reach tmux server → bridge skipped", () => {
     const routes = [["ps -A -o pid=,ppid=,comm=", "100 1 zsh\n"]];

@@ -199,6 +199,7 @@ async function renderAboutTabForTest({
   const checkCalls = [];
 
   const strings = {
+    aboutCrabLabel: "Clawd mascot",
     aboutTagline: "A desktop pet for coding agents",
     aboutVersionLabel: "Version",
     aboutUpdateAvailableHint: "v{version} available",
@@ -301,7 +302,7 @@ describe("About tab native button accessibility", () => {
     assert.ok(crabWrap, "about-crab-wrap must be rendered");
     assert.equal(crabWrap.tagName, "BUTTON");
     assert.equal(crabWrap.type, "button");
-    assert.equal(crabWrap.getAttribute("aria-label"), "Clawd");
+    assert.equal(crabWrap.getAttribute("aria-label"), "Clawd mascot");
     assert.equal(crabWrap.title, "Clawd");
 
     const heroSvg = crabWrap.querySelector("svg");
@@ -339,13 +340,17 @@ describe("About tab native button accessibility", () => {
     assert.equal(hintBtn.tagName, "BUTTON");
     assert.equal(hintBtn.type, "button");
     assert.equal(hintBtn.textContent, "· v2.0.0 available");
+    assert.equal(hintBtn.getAttribute("aria-label"), "v2.0.0 available — Check for Updates");
     assert.equal(hintBtn.style.cursor, undefined);
     assert.equal(hintBtn.disabled, false);
+    assert.equal(hintBtn.getAttribute("aria-busy"), "false");
 
     hintBtn.dispatchEvent({ type: "click" });
     assert.equal(checkCalls.length, 1);
     assert.equal(hintBtn.disabled, true);
+    assert.equal(hintBtn.getAttribute("aria-busy"), "true");
     assert.equal(updateBtn.disabled, true);
+    assert.equal(updateBtn.getAttribute("aria-busy"), "true");
 
     // Repeated activation while disabled must not trigger another check
     hintBtn.dispatchEvent({ type: "click" });
@@ -354,12 +359,16 @@ describe("About tab native button accessibility", () => {
     // Downloading state keeps both buttons disabled
     core.tabs.about.applyUpdateCheckStatus({ state: "downloading" });
     assert.equal(hintBtn.disabled, true);
+    assert.equal(hintBtn.getAttribute("aria-busy"), "true");
     assert.equal(updateBtn.disabled, true);
+    assert.equal(updateBtn.getAttribute("aria-busy"), "true");
 
     pendingCheck.resolve({ state: "up-to-date" });
     await flushPromises();
     assert.equal(hintBtn.disabled, false);
+    assert.equal(hintBtn.getAttribute("aria-busy"), "false");
     assert.equal(updateBtn.disabled, false);
+    assert.equal(updateBtn.getAttribute("aria-busy"), "false");
   });
 
   it("defines button reset and :focus-visible token rules in src/settings.css", () => {
@@ -367,7 +376,7 @@ describe("About tab native button accessibility", () => {
 
     assert.match(
       css,
-      /\.about-crab-wrap\s*\{[^}]*background:\s*transparent;[^}]*border:\s*none;[^}]*padding:\s*0;[^}]*border-radius:\s*12px;/s
+      /\.about-crab-wrap\s*\{[^}]*background:\s*transparent;[^}]*border:\s*none;[^}]*padding:\s*0;[^}]*border-radius:\s*10px;/s
     );
     assert.match(
       css,
@@ -376,12 +385,12 @@ describe("About tab native button accessibility", () => {
 
     assert.match(
       css,
-      /\.about-update-hint\s*\{[^}]*background:\s*transparent;[^}]*border:\s*none;[^}]*padding:\s*0;[^}]*font:\s*inherit;[^}]*color:\s*inherit;[^}]*cursor:\s*pointer;/s
+      /\.about-update-hint\s*\{[^}]*background:\s*transparent;[^}]*border:\s*none;[^}]*padding:\s*2px\s+4px;[^}]*font:\s*inherit;[^}]*color:\s*var\(--accent-text\);[^}]*cursor:\s*pointer;/s
     );
     assert.match(
       css,
       /\.about-update-hint:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);[^}]*outline-offset:\s*var\(--focus-ring-offset\);[^}]*box-shadow:\s*0\s+0\s+0\s+var\(--focus-ring-offset\)\s+var\(--focus-ring-inner\);/s
     );
-    assert.match(css, /\.about-update-hint:disabled\s*\{[^}]*opacity:\s*0\.6;/s);
+    assert.match(css, /\.about-update-hint:disabled\s*\{[^}]*opacity:\s*0\.55;/s);
   });
 });

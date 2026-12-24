@@ -952,3 +952,306 @@ describe("quota ring selection eligibility", () => {
     );
   });
 });
+
+describe("HUD snapshot gating and keyed DOM reconciliation", () => {
+  it("hudSnapshotSignature ignores quota ticks, hidden sessions, and non-HUD fields", () => {
+    const base = {
+      sessions: [
+        mkSession("s1", {
+          displayTitle: "Alpha",
+          badge: "running",
+          updatedAt: 1000,
+          assistantLastOutput: "first",
+        }),
+        mkSession("hidden-1", {
+          displayTitle: "Hidden",
+          hiddenFromHud: true,
+          updatedAt: 1000,
+        }),
+      ],
+      orderedIds: ["s1", "hidden-1"],
+      accountQuota: [{ claudeQuota: { usedPercent: 10 } }],
+      hudShowStateLabels: true,
+      hudShowElapsed: true,
+      hudShowStateElapsed: false,
+      hudShowContextUsage: true,
+      hudShowQuota: true,
+      hudPinned: false,
+    };
+
+    const quotaTickAndHiddenChange = {
+      ...base,
+      sessions: [
+        { ...base.sessions[0], assistantLastOutput: "second output chunk" },
+        { ...base.sessions[1], displayTitle: "Hidden changed", updatedAt: 2000 },
+      ],
+      accountQuota: [{ claudeQuota: { usedPercent: 45 } }],
+    };
+
+    assert.strictEqual(
+      sessionHud.__test.hudSnapshotSignature(base),
+      sessionHud.__test.hudSnapshotSignature(quotaTickAndHiddenChange),
+      "quota ticks, hidden session changes, and non-HUD fields must not change HUD signature"
+    );
+
+    const visibleTitleChange = {
+      ...base,
+      sessions: [{ ...base.sessions[0], displayTitle: "Alpha updated" }, base.sessions[1]],
+    };
+    assert.notStrictEqual(
+      sessionHud.__test.hudSnapshotSignature(base),
+      sessionHud.__test.hudSnapshotSignature(visibleTitleChange),
+      "visible session title changes must invalidate HUD signature"
+    );
+
+    const pinFlagChange = { ...base, hudPinned: true };
+    assert.notStrictEqual(
+      sessionHud.__test.hudSnapshotSignature(base),
+      sessionHud.__test.hudSnapshotSignature(pinFlagChange),
+      "HUD flag changes must invalidate HUD signature"
+    );
+  });
+
+  it("reconciles expanded rows in place and keeps DOM node identity across snapshots", async () => {
+    const vm = require("node:vm");
+    const focusUnavailableSrc = fs.readFileSync(
+      path.join(__dirname, "..", "src", "session-focus-unavailable.js"),
+      "utf8"
+    );
+    const taggedFallbackSrc = fs.readFileSync(
+      path.join(__dirname, "..", "src", "session-hud-tagged-fallback.js"),
+      "utf8"
+    );
+    const rendererSrc = fs.readFileSync(
+      path.join(__dirname, "..", "src", "session-hud-renderer.js"),
+      "utf8"
+    );
+
+    let createdElements = 0;
+    class FakeElement {
+      constructor(tagName) {
+        this.tagName = tagName;
+        this.children = [];
+        this.parentNode = null;
+        this.attrs = new Map();
+        this.listeners = new Map();
+        this.dataset = {};
+        this.style = {};
+        this.className = "";
+        this.textContent = "";
+        this.innerHTML = "";
+        this.title = "";
+        this.disabled = false;
+        this.classList = {
+          add: (...names) => {
+            const set = new Set(this.className ? this.className.split(/\s+/) : []);
+            for (const n of names) set.add(n);
+            this.className = Array.from(set).join(" ");
+          },
+          remove: (...names) => {
+            const set = new Set(this.className ? this.className.split(/\s+/) : []);
+            for (const n of names) set.delete(n);
+            this.className = Array.from(set).join(" ");
+          },
+          contains: (n) => (this.className ? this.className.split(/\s+/).includes(n) : false),
+        };
+      }
+      get firstChild() {
+        return this.children[0] || null;
+      }
+      get nextSibling() {
+        if (!this.parentNode) return null;
+        const idx = this.parentNode.children.indexOf(this);
+        return idx >= 0 ? this.parentNode.children[idx + 1] || null : null;
+      }
+      appendChild(child) {
+        if (child.parentNode) child.parentNode.removeChild(child);
+        child.parentNode = this;
+        this.children.push(child);
+        return child;
+      }
+      removeChild(child) {
+        const idx = this.children.indexOf(child);
+        if (idx >= 0) {
+          this.children.splice(idx, 1);
+          child.parentNode = null;
+        }
+        return child;
+      }
+      replaceChild(next, prev) {
+        const idx = this.children.indexOf(prev);
+        if (idx >= 0) {
+          if (next.parentNode) next.parentNode.removeChild(next);
+          prev.parentNode = null;
+          next.parentNode = this;
+          this.children[idx] = next;
+        }
+        return prev;
+      }
+      insertBefore(node, ref) {
+        if (node.parentNode) node.parentNode.removeChild(node);
+        node.parentNode = this;
+        if (!ref) {
+          this.children.push(node);
+          return node;
+        }
+        const idx = this.children.indexOf(ref);
+        if (idx < 0) this.children.push(node);
+        else this.children.splice(idx, 0, node);
+        return node;
+      }
+      replaceChildren(...nodes) {
+        for (const c of this.children) c.parentNode = null;
+        this.children = [];
+        for (const n of nodes) this.appendChild(n);
+      }
+      setAttribute(k, v) {
+        this.attrs.set(k, String(v));
+      }
+      getAttribute(k) {
+        return this.attrs.has(k) ? this.attrs.get(k) : null;
+      }
+      addEventListener(type, fn) {
+        if (!this.listeners.has(type)) this.listeners.set(type, []);
+        this.listeners.get(type).push(fn);
+      }
+      click() {
+        for (const fn of this.listeners.get("click") || []) {
+          fn({ stopPropagation() {} });
+        }
+      }
+      contains(target) {
+        if (target === this) return true;
+        return this.children.some((c) => c.contains(target));
+      }
+      querySelectorAll(selector) {
+        const out = [];
+        const walk = (node) => {
+          for (const c of node.children) {
+            if (selector === "[data-focus-key]" && c.attrs.has("data-focus-key")) out.push(c);
+            walk(c);
+          }
+        };
+        walk(this);
+        return out;
+      }
+    }
+
+    const hudEl = new FakeElement("div");
+    let onSnapshotCb = null;
+    const pinnedCalls = [];
+    const sandbox = {
+      console,
+      Date,
+      Math,
+      Number,
+      String,
+      Array,
+      Set,
+      Map,
+      JSON,
+      Promise,
+      setTimeout: () => 1,
+      clearTimeout: () => {},
+      setInterval: () => 1,
+      clearInterval: () => {},
+      document: {
+        activeElement: null,
+        documentElement: { lang: "en" },
+        getElementById: (id) => (id === "hud" ? hudEl : null),
+        createElement: (tag) => {
+          createdElements += 1;
+          return new FakeElement(tag);
+        },
+        querySelectorAll: () => [],
+      },
+      window: {
+        sessionHudAPI: {
+          onLangChange: () => {},
+          onSessionSnapshot: (cb) => {
+            onSnapshotCb = cb;
+          },
+          getI18n: async () => ({ lang: "en", translations: {} }),
+          setPinned: (next) => pinnedCalls.push(next),
+          focusSession: () => {},
+          openDashboard: () => {},
+          ackCompletion: async () => {},
+          openSessionFolder: async () => ({ status: "ok" }),
+        },
+      },
+    };
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(focusUnavailableSrc, sandbox);
+    vm.runInContext(taggedFallbackSrc, sandbox);
+    vm.runInContext(rendererSrc, sandbox);
+    // Wait for init() promise microtasks
+    await new Promise((r) => setImmediate(r));
+
+    const snap1 = {
+      sessions: [
+        mkSession("a", {
+          displayTitle: "Alpha",
+          badge: "running",
+          updatedAt: 1000,
+          canFocus: true,
+        }),
+        mkSession("b", { displayTitle: "Beta", badge: "running", updatedAt: 1000, canFocus: true }),
+      ],
+      orderedIds: ["a", "b"],
+      hudPinned: false,
+    };
+    onSnapshotCb(snap1);
+
+    const rowA1 = hudEl.children[0];
+    const rowB1 = hudEl.children[1];
+    const pinBtn1 = hudEl.children[2];
+    const afterFirstRenderCount = createdElements;
+
+    // Burst of 20 snapshots where only session "b" changes — session "a" and pin
+    // button must retain identical DOM node references and allocate far fewer nodes.
+    for (let i = 1; i <= 20; i += 1) {
+      onSnapshotCb({
+        ...snap1,
+        sessions: [snap1.sessions[0], { ...snap1.sessions[1], displayTitle: `Beta ${i}` }],
+      });
+    }
+
+    assert.strictEqual(hudEl.children[0], rowA1, "unchanged row A must keep its DOM node");
+    assert.notStrictEqual(hudEl.children[1], rowB1, "changed row B must update");
+    assert.strictEqual(hudEl.children[2], pinBtn1, "unchanged pin button must keep its DOM node");
+
+    // Reorder [b, a] without changing either row's content: zero new elements!
+    const beforeReorder = createdElements;
+    const rowB20 = hudEl.children[1];
+    onSnapshotCb({
+      ...snap1,
+      sessions: [snap1.sessions[0], { ...snap1.sessions[1], displayTitle: "Beta 20" }],
+      orderedIds: ["b", "a"],
+    });
+    assert.strictEqual(
+      createdElements,
+      beforeReorder,
+      "reordering unchanged rows allocates 0 DOM nodes"
+    );
+    assert.strictEqual(hudEl.children[0], rowB20);
+    assert.strictEqual(hudEl.children[1], rowA1);
+
+    // Pin toggle updates button in place and reads live snapshot.hudPinned on click
+    onSnapshotCb({
+      ...snap1,
+      sessions: [snap1.sessions[0], { ...snap1.sessions[1], displayTitle: "Beta 20" }],
+      orderedIds: ["b", "a"],
+      hudPinned: true,
+    });
+    assert.strictEqual(hudEl.children[2], pinBtn1, "pin button updates in place");
+    pinBtn1.click();
+    assert.deepStrictEqual(pinnedCalls, [false], "reused pin button reads live snapshot.hudPinned");
+
+    // Burst allocation check: 20 updates of 1 row should allocate far less than rebuilding both rows + pin
+    assert.ok(
+      createdElements - afterFirstRenderCount < afterFirstRenderCount * 12,
+      "reconciling 1 changed row per burst must allocate fewer DOM nodes than full rebuilds"
+    );
+  });
+});

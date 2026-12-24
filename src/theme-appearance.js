@@ -6,23 +6,26 @@
 
 const fs = require("fs");
 const path = require("path");
+const { isPathInsideDir } = require("./path-containment");
 
 // Single path segment. The name is also used as a cache subdirectory, so keep
 // it to characters that are safe on every platform.
 const DARK_ASSETS_DIR_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 function lstatOrNull(absPath) {
-  try { return fs.lstatSync(absPath); } catch { return null; }
+  try {
+    return fs.lstatSync(absPath);
+  } catch {
+    return null;
+  }
 }
 
 function realpathOrNull(absPath) {
-  try { return fs.realpathSync(absPath); } catch { return null; }
-}
-
-function isInsideDir(rootDir, candidatePath) {
-  const relative = path.relative(rootDir, candidatePath);
-  return relative === ""
-    || (!!relative && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+  try {
+    return fs.realpathSync(absPath);
+  } catch {
+    return null;
+  }
 }
 
 // Symlinks are deliberately ignored: the completeness contract is about real
@@ -31,7 +34,11 @@ function collectRelativeFiles(rootDir) {
   const files = [];
   const walk = (dir, prefix) => {
     let entries;
-    try { entries = fs.readdirSync(dir); } catch { return; }
+    try {
+      entries = fs.readdirSync(dir);
+    } catch {
+      return;
+    }
     for (const name of entries) {
       const absPath = path.join(dir, name);
       const relative = prefix ? `${prefix}/${name}` : name;
@@ -69,7 +76,11 @@ function inspectDarkAppearance(themeDir, appearance) {
   }
   const assetsDir = dark.assetsDir;
   if (typeof assetsDir !== "string" || !DARK_ASSETS_DIR_RE.test(assetsDir)) {
-    return { ok: false, reason: "appearance.dark.assetsDir must be a single directory name", dir: null };
+    return {
+      ok: false,
+      reason: "appearance.dark.assetsDir must be a single directory name",
+      dir: null,
+    };
   }
   if (assetsDir.toLowerCase() === "assets") {
     return { ok: false, reason: "appearance.dark.assetsDir must not reuse assets/", dir: null };
@@ -102,7 +113,7 @@ function inspectDarkAppearance(themeDir, appearance) {
       return { ok: false, reason: `${assetsDir}/ is missing ${relative}`, dir: null };
     }
     const mirroredRealPath = realpathOrNull(mirroredPath);
-    if (!mirroredRealPath || !isInsideDir(darkRealDir, mirroredRealPath)) {
+    if (!mirroredRealPath || !isPathInsideDir(darkRealDir, mirroredRealPath)) {
       return { ok: false, reason: `${assetsDir}/${relative} escapes the theme package`, dir: null };
     }
   }

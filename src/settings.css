@@ -1744,7 +1744,7 @@ body {
 .agent-rescan-button {
   min-height: 30px;
   padding: 5px 12px;
-  border-color: var(--border);
+  border-color: var(--control-border);
   font-size: 12px;
   font-weight: 600;
 }
@@ -1845,7 +1845,7 @@ body {
 .custom-tool-wsl-scan .agent-instance-scan-btn {
   min-height: 30px;
   padding: 5px 12px;
-  border-color: var(--border);
+  border-color: var(--control-border);
   font-size: 12px;
   font-weight: 600;
 }
@@ -2930,7 +2930,7 @@ body {
   white-space: nowrap;
 }
 .theme-customize-btn {
-  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
+  border: 1px solid var(--control-border-accent);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   color: var(--accent-text);
   border-radius: 7px;
@@ -2943,7 +2943,7 @@ body {
 }
 .theme-customize-btn:hover {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
-  border-color: var(--accent);
+  border-color: var(--control-border-accent);
 }
 .theme-customize-btn:disabled {
   cursor: default;
@@ -2951,7 +2951,7 @@ body {
 }
 .theme-customize-btn:disabled:hover {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+  border-color: var(--control-border-accent);
 }
 .theme-customize-btn:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
@@ -3048,7 +3048,7 @@ body {
   outline-offset: 2px;
 }
 .theme-uninstall-btn {
-  border: 1px solid rgba(185, 28, 28, 0.18);
+  border: 1px solid var(--control-border-danger);
   background: transparent;
   color: var(--toast-error);
   border-radius: 6px;
@@ -3062,7 +3062,7 @@ body {
 }
 .theme-uninstall-btn:hover:not(:disabled) {
   background: rgba(185, 28, 28, 0.1);
-  border-color: rgba(185, 28, 28, 0.3);
+  border-color: var(--control-border-danger);
 }
 .theme-uninstall-btn:disabled {
   opacity: 0.5;
@@ -3086,11 +3086,11 @@ body {
   font-family: inherit;
   transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
-.soft-btn:hover:not(:disabled) { border-color: var(--accent); }
+.soft-btn:hover:not(:disabled) { border-color: var(--control-border-accent); }
 .soft-btn.accent {
   color: var(--accent-text);
   background: rgba(217, 119, 87, 0.1);
-  border-color: rgba(217, 119, 87, 0.24);
+  border-color: var(--control-border-accent);
 }
 .soft-btn.pending,
 .soft-btn:disabled {
@@ -3160,7 +3160,7 @@ body {
   color: var(--text-tertiary);
 }
 .settings-text-input:hover:not(:disabled):not(.invalid) {
-  border-color: color-mix(in srgb, var(--text-secondary) 38%, var(--border));
+  border-color: var(--control-border-hover);
 }
 .settings-text-input:focus {
   border-color: var(--accent);
@@ -3199,11 +3199,11 @@ body {
 }
 .soft-btn.danger {
   color: var(--toast-error);
-  border-color: color-mix(in srgb, var(--toast-error) 35%, var(--border));
+  border-color: var(--control-border-danger);
   background: color-mix(in srgb, var(--panel-bg) 92%, var(--toast-error) 8%);
 }
 .soft-btn.danger:hover:not(:disabled) {
-  border-color: var(--toast-error);
+  border-color: var(--control-border-danger);
 }
 .soft-btn.quiet {
   border-color: transparent;
@@ -3656,7 +3656,7 @@ body {
   font-size: 11px;
   color: var(--text-secondary);
   background: transparent;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 999px;
   padding: 2px 8px;
   cursor: pointer;
@@ -3666,7 +3666,7 @@ body {
 }
 .anim-override-reset-chip:hover {
   color: var(--text-primary);
-  border-color: var(--accent);
+  border-color: var(--control-border-accent);
 }
 .anim-override-sliders {
   display: flex;
@@ -3685,7 +3685,8 @@ body {
 }
 .anim-override-slider-row input[type="range"] {
   width: 100%;
-  height: 22px;
+  min-height: var(--a11y-target-min, 24px);
+  height: var(--a11y-target-min, 24px);
   margin: 0;
   background: transparent;
   cursor: pointer;
@@ -4001,7 +4002,7 @@ body {
   justify-content: center;
   width: 34px;
   height: 34px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 999px;
   background: var(--bg);
   color: var(--text-secondary);
@@ -4019,7 +4020,7 @@ body {
   stroke-linecap: round;
 }
 .doctor-close:hover {
-  border-color: rgba(217, 119, 87, 0.35);
+  border-color: var(--control-border-accent);
   background: rgba(217, 119, 87, 0.1);
   color: var(--accent-text);
   transform: scale(1.04);
@@ -4812,15 +4813,18 @@ body {
   margin-bottom: 8px;
 }
 .about-crab-wrap {
+  appearance: none;
+  background: transparent;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  border-radius: 10px;
   width: 140px;
   height: 112px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: transparent;
-  border: none;
-  padding: 0;
-  border-radius: 12px;
   cursor: pointer;
   user-select: none;
   -webkit-user-drag: none;
@@ -4837,6 +4841,29 @@ body {
   height: 100%;
   display: block;
   pointer-events: none;
+}
+.about-update-hint {
+  appearance: none;
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--accent-text);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.about-update-hint:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.about-update-hint:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.about-update-hint:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner);
 }
 .about-title {
   font-size: 26px;
@@ -4880,21 +4907,6 @@ body {
   cursor: pointer;
 }
 .about-info-value a:hover { text-decoration: underline; }
-.about-update-hint {
-  background: transparent;
-  border: none;
-  border-radius: 4px;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-.about-update-hint:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset);
-  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner);
-}
-.about-update-hint:disabled { opacity: 0.6; cursor: default; }
 .about-check-update-btn {
   background: var(--accent-solid);
   color: #ffffff;
@@ -5900,12 +5912,12 @@ body {
   white-space: nowrap;
 }
 .theme-official-showcase-btn {
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   background: transparent;
   color: inherit;
 }
 .theme-official-showcase-btn:hover:not(:disabled) {
-  border-color: var(--text-secondary);
+  border-color: var(--control-border-hover);
 }
 .theme-card-footer-official .theme-uninstall-btn {
   white-space: nowrap;
