@@ -24,7 +24,7 @@ const {
   isCustomApplicationNamespace,
   normalizeCustomApplications,
 } = require("./custom-applications");
-const { isPlainObject } = require("./theme-loader");
+const { isPlainObject } = require("./theme-schema");
 const { normalizeShortcuts, getDefaultShortcuts } = require("./shortcut-actions");
 const {
   DEFAULT_TIMEOUT_MS: PERMISSION_REVIEW_DEFAULT_TIMEOUT_MS,

@@ -3,32 +3,19 @@
 const { getStatePriority, resolveDominantSessionState } = require("./state-priority");
 const { getVisualState } = require("./state-visual-resolver");
 
-function handleSameStateUpdate(deps, newState, svgOverride, options) {
-  const {
-    ctx,
-    getThemeConfig,
-    getDisplayRefs,
-    logicalReminderState,
-    hasPendingReminderAttention,
-    normalizeApplyStateOptions,
-    isOneshotDisabled,
-    clearPendingStateTimer,
-    hasPermissionAnimationLock,
-    scheduleAutoReturn,
-    applyState,
-  } = deps;
-  const { STATE_PRIORITY, AUTO_RETURN_MS } = getThemeConfig();
-  const refs = getDisplayRefs();
+function handleSameStateUpdate(kernel, newState, svgOverride, options) {
+  const { ctx, themeConfig, displayState } = kernel;
+  const { STATE_PRIORITY, AUTO_RETURN_MS } = themeConfig;
 
   // A fresh request still needs a bell while an earlier wait owns the pose.
   if (
-    logicalReminderState(newState) === "notification" &&
+    kernel.logicalReminderState(newState) === "notification" &&
     options.notificationCue === true &&
-    hasPendingReminderAttention()
+    kernel.hasPendingReminderAttention()
   ) {
-    const soundOptions = normalizeApplyStateOptions(newState, options);
+    const soundOptions = kernel.normalizeApplyStateOptions(newState, options);
     if (
-      !isOneshotDisabled("notification") &&
+      !kernel.isOneshotDisabled("notification") &&
       !soundOptions.muteStateSounds &&
       !soundOptions.muteNotificationSound
     ) {
@@ -39,102 +26,98 @@ function handleSameStateUpdate(deps, newState, svgOverride, options) {
   // Restart the SVG and its minimum hold at completion, while preserving a
   // queued higher-priority alert and ordinary repeated-event deduplication.
   if (options.restartAnimation === true) {
-    const pendingState = refs.getPendingState();
+    const pendingState = displayState.pendingState;
     if (
       pendingState &&
       getStatePriority(newState, STATE_PRIORITY) < getStatePriority(pendingState, STATE_PRIORITY)
     ) {
       return;
     }
-    clearPendingStateTimer();
-    applyState(newState, svgOverride, options);
+    kernel.clearPendingStateTimer();
+    kernel.applyState(newState, svgOverride, options);
     return;
   }
   // Kimi CLI permission hold: re-arm the auto-return timer so the
   // notification animation keeps cycling while the user is reviewing
   // the permission prompt.
-  if (hasPermissionAnimationLock() && newState === "notification" && AUTO_RETURN_MS[newState]) {
-    clearPendingStateTimer();
-    const autoReturnTimer = refs.getAutoReturnTimer();
-    if (autoReturnTimer) {
-      clearTimeout(autoReturnTimer);
-      refs.setAutoReturnTimer(null);
+  if (
+    kernel.kimiPermissions.hasPermissionAnimationLock() &&
+    newState === "notification" &&
+    AUTO_RETURN_MS[newState]
+  ) {
+    kernel.clearPendingStateTimer();
+    if (displayState.autoReturnTimer) {
+      clearTimeout(displayState.autoReturnTimer);
+      displayState.autoReturnTimer = null;
     }
-    scheduleAutoReturn(newState);
-  } else if (AUTO_RETURN_MS[newState] && !refs.getAutoReturnTimer() && !refs.getPendingTimer()) {
-    scheduleAutoReturn(newState);
+    kernel.scheduleAutoReturn(newState);
+  } else if (
+    AUTO_RETURN_MS[newState] &&
+    !displayState.autoReturnTimer &&
+    !displayState.pendingTimer
+  ) {
+    kernel.scheduleAutoReturn(newState);
   }
 }
 
-function schedulePendingDisplayState(deps, newState, svgOverride, options, remaining) {
-  const { getThemeConfig, getDisplayRefs, resolveDisplayState, getSvgOverride, applyState } = deps;
-  const { ONESHOT_STATES } = getThemeConfig();
-  const refs = getDisplayRefs();
+function schedulePendingDisplayState(kernel, newState, svgOverride, options, remaining) {
+  const { themeConfig, displayState } = kernel;
+  const { ONESHOT_STATES } = themeConfig;
 
-  const autoReturnTimer = refs.getAutoReturnTimer();
-  if (autoReturnTimer) {
-    clearTimeout(autoReturnTimer);
-    refs.setAutoReturnTimer(null);
+  if (displayState.autoReturnTimer) {
+    clearTimeout(displayState.autoReturnTimer);
+    displayState.autoReturnTimer = null;
   }
-  refs.setPendingState(newState);
+  displayState.pendingState = newState;
   const pendingSvgOverride = svgOverride;
   const pendingOptions = options;
-  refs.setPendingTimer(
-    setTimeout(() => {
-      refs.setPendingTimer(null);
-      const queued = refs.getPendingState();
-      const queuedSvg = pendingSvgOverride;
-      const queuedOptions = pendingOptions || {};
-      refs.setPendingState(null);
-      if (ONESHOT_STATES.has(queued)) {
-        applyState(queued, queuedSvg, queuedOptions);
-      } else {
-        const resolved = resolveDisplayState();
-        applyState(resolved, getSvgOverride(resolved), queuedOptions);
-      }
-    }, remaining)
-  );
+  displayState.pendingTimer = setTimeout(() => {
+    displayState.pendingTimer = null;
+    const queued = displayState.pendingState;
+    const queuedSvg = pendingSvgOverride;
+    const queuedOptions = pendingOptions || {};
+    displayState.pendingState = null;
+    if (ONESHOT_STATES.has(queued)) {
+      kernel.applyState(queued, queuedSvg, queuedOptions);
+    } else {
+      const resolved = kernel.resolveDisplayState();
+      kernel.applyState(resolved, kernel.getSvgOverride(resolved), queuedOptions);
+    }
+  }, remaining);
 }
 
-function applyMiniModeRemap(deps, state, applyOptions) {
-  const { ctx, getThemeConfig, getDisplayRefs, hasOwnVisualFiles, applyState } = deps;
-  const { AUTO_RETURN_MS } = getThemeConfig();
-  const refs = getDisplayRefs();
+function applyMiniModeRemap(kernel, state, applyOptions) {
+  const { ctx, themeConfig, displayState } = kernel;
+  const { AUTO_RETURN_MS } = themeConfig;
 
   // Every mini remap that actually lands must forward applyOptions so a
   // Settings preview keeps ownership of the visual it just put up — in
   // particular mini-working, where the preview asset is replaced by the
   // theme's mini binding but the Settings runtime still needs to schedule
   // and later perform the hand-back.
-  if (state === "notification") return applyState("mini-alert", undefined, applyOptions);
-  if (state === "attention") return applyState("mini-happy", undefined, applyOptions);
+  if (state === "notification") return kernel.applyState("mini-alert", undefined, applyOptions);
+  if (state === "attention") return kernel.applyState("mini-happy", undefined, applyOptions);
   if (
     state === "working" ||
     state === "executing" ||
     state === "thinking" ||
     state === "juggling"
   ) {
-    if (hasOwnVisualFiles("mini-working"))
-      return applyState("mini-working", undefined, applyOptions);
+    if (kernel.hasOwnVisualFiles("mini-working")) {
+      return kernel.applyState("mini-working", undefined, applyOptions);
+    }
     return;
   }
   if (
-    (AUTO_RETURN_MS[refs.getCurrentState()] || refs.getCurrentState() === "mini-working") &&
-    !refs.getAutoReturnTimer()
+    (AUTO_RETURN_MS[displayState.currentState] || displayState.currentState === "mini-working") &&
+    !displayState.autoReturnTimer
   ) {
-    return applyState(ctx.mouseOverPet ? "mini-peek" : "mini-idle", undefined, applyOptions);
+    return kernel.applyState(ctx.mouseOverPet ? "mini-peek" : "mini-idle", undefined, applyOptions);
   }
 }
 
-function scheduleStateAutoReturn(deps, state, svg) {
-  const {
-    ctx,
-    getThemeConfig,
-    getDisplayRefs,
-    applyState,
-    applyResolvedDisplayState,
-    scheduleAutoReturn,
-  } = deps;
+function scheduleStateAutoReturn(kernel, state, svg) {
+  const { ctx, themeConfig, displayState } = kernel;
   const {
     AUTO_RETURN_MS,
     YAWN_DURATION,
@@ -142,18 +125,14 @@ function scheduleStateAutoReturn(deps, state, svg) {
     WAKE_DURATION,
     DND_SLEEP_TRANSITION_SVG,
     DND_SLEEP_TRANSITION_DURATION,
-  } = getThemeConfig();
-  const refs = getDisplayRefs();
+  } = themeConfig;
 
-  const autoReturnTimer = refs.getAutoReturnTimer();
-  if (autoReturnTimer) clearTimeout(autoReturnTimer);
+  if (displayState.autoReturnTimer) clearTimeout(displayState.autoReturnTimer);
   if (state === "yawning") {
-    refs.setAutoReturnTimer(
-      setTimeout(() => {
-        refs.setAutoReturnTimer(null);
-        applyState(ctx.doNotDisturb ? "collapsing" : "dozing");
-      }, YAWN_DURATION)
-    );
+    displayState.autoReturnTimer = setTimeout(() => {
+      displayState.autoReturnTimer = null;
+      kernel.applyState(ctx.doNotDisturb ? "collapsing" : "dozing");
+    }, YAWN_DURATION);
   } else if (state === "collapsing") {
     const dndCollapseDuration =
       ctx.doNotDisturb &&
@@ -164,44 +143,26 @@ function scheduleStateAutoReturn(deps, state, svg) {
         : 0;
     const collapseDuration = dndCollapseDuration || COLLAPSE_DURATION;
     if (collapseDuration > 0) {
-      refs.setAutoReturnTimer(
-        setTimeout(() => {
-          refs.setAutoReturnTimer(null);
-          applyState("sleeping");
-        }, collapseDuration)
-      );
+      displayState.autoReturnTimer = setTimeout(() => {
+        displayState.autoReturnTimer = null;
+        kernel.applyState("sleeping");
+      }, collapseDuration);
     }
   } else if (state === "waking") {
-    refs.setAutoReturnTimer(
-      setTimeout(() => {
-        refs.setAutoReturnTimer(null);
-        applyResolvedDisplayState();
-      }, WAKE_DURATION)
-    );
+    displayState.autoReturnTimer = setTimeout(() => {
+      displayState.autoReturnTimer = null;
+      kernel.applyResolvedDisplayState();
+    }, WAKE_DURATION);
   } else if (state !== "mini-peek-hold" && state !== "mini-sleep-peek" && AUTO_RETURN_MS[state]) {
-    scheduleAutoReturn(state);
+    kernel.scheduleAutoReturn(state);
   }
 }
 
-function runSetState(deps, newState, svgOverride, options = {}) {
-  const {
-    ctx,
-    sessions,
-    VISUAL_SOURCE_SETTINGS_PREVIEW,
-    getThemeConfig,
-    getDisplayRefs,
-    shouldDropForDnd,
-    hasCodexCompactionVisual,
-    resolveDisplayState,
-    getSvgOverride,
-    logicalReminderState,
-    clearPendingStateTimer,
-    setState,
-    applyState,
-  } = deps;
-  if (shouldDropForDnd()) return;
-  const { STATE_PRIORITY, ONESHOT_STATES, SLEEP_SEQUENCE, MIN_DISPLAY_MS } = getThemeConfig();
-  const refs = getDisplayRefs();
+function runSetState(kernel, newState, svgOverride, options = {}) {
+  if (kernel.dnd.shouldDropForDnd()) return;
+  const { ctx, sessions, themeConfig, displayState, constants } = kernel;
+  const { VISUAL_SOURCE_SETTINGS_PREVIEW } = constants;
+  const { STATE_PRIORITY, ONESHOT_STATES, SLEEP_SEQUENCE, MIN_DISPLAY_MS } = themeConfig;
 
   // Every non-preview sweep request while a Codex hold is live, including
   // Claude PreCompact and /clear, is a low-priority busy cue. Preserve queued
@@ -209,36 +170,36 @@ function runSetState(deps, newState, svgOverride, options = {}) {
   if (
     newState === "sweeping" &&
     options.settingsPreview !== true &&
-    (options.codexCompactionCue === true || hasCodexCompactionVisual())
+    (options.codexCompactionCue === true || kernel.codexLifecycle.hasCodexCompactionVisual())
   ) {
-    const pendingState = refs.getPendingState();
+    const pendingState = displayState.pendingState;
     if (pendingState && ONESHOT_STATES.has(pendingState) && pendingState !== "sweeping") return;
     const active = resolveDominantSessionState(sessions, { statePriority: STATE_PRIORITY });
     if (
       active !== "sweeping" &&
       getStatePriority(active, STATE_PRIORITY) >= getStatePriority("thinking", STATE_PRIORITY)
     ) {
-      const resolved = resolveDisplayState();
+      const resolved = kernel.resolveDisplayState();
       if (resolved !== newState) {
-        setState(resolved, getSvgOverride(resolved));
+        kernel.setState(resolved, kernel.getSvgOverride(resolved));
         return;
       }
     }
   }
 
-  if (newState === "yawning" && SLEEP_SEQUENCE.has(refs.getCurrentState())) return;
+  if (newState === "yawning" && SLEEP_SEQUENCE.has(displayState.currentState)) return;
 
   const sameMiniAlert =
     ctx.miniMode &&
-    logicalReminderState(newState) === "notification" &&
-    logicalReminderState(refs.getCurrentState()) === "notification";
-  const sameState = newState === refs.getCurrentState() || sameMiniAlert;
-  const sameSvg = sameMiniAlert || !svgOverride || svgOverride === refs.getCurrentSvg();
+    kernel.logicalReminderState(newState) === "notification" &&
+    kernel.logicalReminderState(displayState.currentState) === "notification";
+  const sameState = newState === displayState.currentState || sameMiniAlert;
+  const sameSvg = sameMiniAlert || !svgOverride || svgOverride === displayState.currentSvg;
   const realEventTakingOverPreview =
-    refs.getCurrentVisualSource() === VISUAL_SOURCE_SETTINGS_PREVIEW &&
+    displayState.currentVisualSource === VISUAL_SOURCE_SETTINGS_PREVIEW &&
     options.settingsPreview !== true;
   if (sameState && sameSvg && !realEventTakingOverPreview) {
-    handleSameStateUpdate(deps, newState, svgOverride, options);
+    handleSameStateUpdate(kernel, newState, svgOverride, options);
     return;
   }
 
@@ -246,78 +207,62 @@ function runSetState(deps, newState, svgOverride, options = {}) {
     options = { ...options, bypassMinDisplay: true };
   }
 
-  if (refs.getPendingTimer()) {
-    const pendingState = refs.getPendingState();
+  if (displayState.pendingTimer) {
+    const pendingState = displayState.pendingState;
     if (
-      logicalReminderState(newState) === "notification" &&
-      logicalReminderState(pendingState) === "notification" &&
+      kernel.logicalReminderState(newState) === "notification" &&
+      kernel.logicalReminderState(pendingState) === "notification" &&
       options.notificationCue !== true &&
       options.settingsPreview !== true
-    )
+    ) {
       return;
+    }
     if (
       pendingState &&
       getStatePriority(newState, STATE_PRIORITY) < getStatePriority(pendingState, STATE_PRIORITY)
     ) {
       return;
     }
-    clearPendingStateTimer();
+    kernel.clearPendingStateTimer();
   }
 
   const minTime =
-    options.bypassMinDisplay === true ? 0 : MIN_DISPLAY_MS[refs.getCurrentState()] || 0;
-  const remaining = minTime - (Date.now() - refs.getStateChangedAt());
+    options.bypassMinDisplay === true ? 0 : MIN_DISPLAY_MS[displayState.currentState] || 0;
+  const remaining = minTime - (Date.now() - displayState.stateChangedAt);
 
   if (remaining > 0) {
-    schedulePendingDisplayState(deps, newState, svgOverride, options, remaining);
+    schedulePendingDisplayState(kernel, newState, svgOverride, options, remaining);
   } else {
-    applyState(newState, svgOverride, options);
+    kernel.applyState(newState, svgOverride, options);
   }
 }
 
-function runApplyState(deps, state, svgOverride, options = {}) {
-  const {
-    ctx,
-    stableVisualPicker,
-    VISUAL_SOURCE_SETTINGS_PREVIEW,
-    getThemeConfig,
-    getDisplayRefs,
-    resolveDisplayState,
-    getSvgOverride,
-    normalizeApplyStateOptions,
-    isOneshotDisabled,
-    resolveVisualBinding,
-    resolveHitBoxForSvg,
-    isWakePollState,
-    scheduleWakePollStart,
-    stopWakePoll,
-    setState,
-  } = deps;
-  const applyOptions = normalizeApplyStateOptions(state, options);
-  const { STATE_SVGS } = getThemeConfig();
-  const refs = getDisplayRefs();
+function runApplyState(kernel, state, svgOverride, options = {}) {
+  const { ctx, stableVisualPicker, themeConfig, displayState, constants } = kernel;
+  const { VISUAL_SOURCE_SETTINGS_PREVIEW } = constants;
+  const applyOptions = kernel.normalizeApplyStateOptions(state, options);
+  const { STATE_SVGS } = themeConfig;
 
-  if (isOneshotDisabled(state)) {
-    const resolved = resolveDisplayState();
+  if (kernel.isOneshotDisabled(state)) {
+    const resolved = kernel.resolveDisplayState();
     if (resolved !== state) {
-      setState(resolved, getSvgOverride(resolved));
+      kernel.setState(resolved, kernel.getSvgOverride(resolved));
     }
     return;
   }
 
   if (ctx.miniTransitioning && !state.startsWith("mini-")) return;
   if (ctx.miniMode && !state.startsWith("mini-")) {
-    return applyMiniModeRemap(deps, state, applyOptions);
+    return applyMiniModeRemap(kernel, state, applyOptions);
   }
 
-  const prev = refs.getCurrentState();
-  refs.setCurrentState(state);
+  const prev = displayState.currentState;
+  displayState.currentState = state;
   stableVisualPicker.retainOnly(getVisualState(state, STATE_SVGS));
-  refs.incrementDisplayRevision();
-  refs.setCurrentVisualSource(
-    applyOptions.settingsPreview === true ? VISUAL_SOURCE_SETTINGS_PREVIEW : null
-  );
-  refs.setStateChangedAt(Date.now());
+  displayState.displayRevision += 1;
+  displayState.currentVisualSource =
+    applyOptions.settingsPreview === true ? VISUAL_SOURCE_SETTINGS_PREVIEW : null;
+  displayState.stateChangedAt = Date.now();
   ctx.idlePaused = false;
 
   if (!applyOptions.muteStateSounds) {
@@ -333,27 +278,24 @@ function runApplyState(deps, state, svgOverride, options = {}) {
     state === "idle" && !svgOverride && typeof ctx.getIdleVisualChoice === "function"
       ? ctx.getIdleVisualChoice()
       : null;
-  const svg = svgOverride || userIdle || resolveVisualBinding(state);
-  refs.setCurrentSvg(svg);
+  const svg = svgOverride || userIdle || kernel.resolveVisualBinding(state);
+  displayState.currentSvg = svg;
 
-  const eyeResendTimer = refs.getEyeResendTimer();
-  if (eyeResendTimer) {
-    clearTimeout(eyeResendTimer);
-    refs.setEyeResendTimer(null);
+  if (displayState.eyeResendTimer) {
+    clearTimeout(displayState.eyeResendTimer);
+    displayState.eyeResendTimer = null;
   }
   if (state === "idle" || state === "mini-idle") {
     const afterSweep = prev === "sweeping";
     const delay = afterSweep ? 800 : 300;
     if (afterSweep) ctx.eyePauseUntil = Date.now() + delay;
-    refs.setEyeResendTimer(
-      setTimeout(() => {
-        refs.setEyeResendTimer(null);
-        ctx.forceEyeResend = true;
-      }, delay)
-    );
+    displayState.eyeResendTimer = setTimeout(() => {
+      displayState.eyeResendTimer = null;
+      ctx.forceEyeResend = true;
+    }, delay);
   }
 
-  refs.setCurrentHitBox(resolveHitBoxForSvg(svg));
+  displayState.currentHitBox = kernel.resolveHitBoxForSvg(svg);
 
   if (applyOptions.restartAnimation === true) {
     ctx.sendToRenderer("state-change", state, svg, { restartAnimation: true });
@@ -368,24 +310,21 @@ function runApplyState(deps, state, svgOverride, options = {}) {
     ctx.sendToRenderer("eye-move", 0, 0);
   }
 
-  if (isWakePollState(state) && !ctx.doNotDisturb) {
-    scheduleWakePollStart(state);
+  if (kernel.wakePoll.isWakePollState(state) && !ctx.doNotDisturb) {
+    kernel.wakePoll.scheduleWakePollStart(state);
   } else {
-    stopWakePoll();
+    kernel.wakePoll.stopWakePoll();
   }
 
-  scheduleStateAutoReturn(deps, state, svg);
+  scheduleStateAutoReturn(kernel, state, svg);
 }
 
-function createDisplayController(deps) {
-  const controllerDeps = {
-    ...deps,
+function createDisplayController(kernel) {
+  return {
     setState: (newState, svgOverride, options) =>
-      runSetState(controllerDeps, newState, svgOverride, options),
-    applyState: (state, svgOverride, options) =>
-      runApplyState(controllerDeps, state, svgOverride, options),
+      runSetState(kernel, newState, svgOverride, options),
+    applyState: (state, svgOverride, options) => runApplyState(kernel, state, svgOverride, options),
   };
-  return { setState: controllerDeps.setState, applyState: controllerDeps.applyState };
 }
 
 module.exports = { createDisplayController };

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.0
+
+- Configurações e acessibilidade revistas, texto em até 200% e canais push em Notificações.
+- PWA com estados de conexão, telas de carregamento com recuperação de erro e Doctor traduzido.
+- Hooks e monitores mais leves; ntfy com endereço inválido não envia mais para o servidor público.
+
+[Notas completas da v1.9.0](docs/releases/release-v1.9.0.md)
+
 ## v1.8.0
 
 - Aviso opcional por ntfy no fim de turno do agente.
