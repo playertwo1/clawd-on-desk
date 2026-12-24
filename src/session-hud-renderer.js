@@ -639,17 +639,26 @@ function createRowForSession(session, now) {
     row.title = row.title ? row.title + " · " + progressText : progressText;
   }
 
-  rowMain.addEventListener("click", () => {
-    unreadSessions.delete(session.id);
+  rowMain.addEventListener("click", async () => {
     if (canFocus) {
+      let focusOk = false;
+      try {
+        const result = await window.sessionHudAPI.focusSession(session.id);
+        focusOk = !!(result && result.ok === true);
+      } catch (err) {
+        console.warn("focus session threw:", err);
+      }
+      if (!focusOk) {
+        showSessionFeedback(session.id, t("sessionFocusFailed"));
+        return;
+      }
+      unreadSessions.delete(session.id);
       render();
-      window.sessionHudAPI.focusSession(session.id);
     } else {
+      unreadSessions.delete(session.id);
       showSessionFeedback(session.id, focusUnavailableTooltip(session));
     }
-    // Fire-and-forget: the row click's primary intent is focus / unread
-    // dismissal. ack failure shouldn't block the UI — the next snapshot
-    // will reconcile the lifecycle flag.
+    // Best-effort ack after focus succeeds (or after viewing unavailable tooltip).
     if (window.sessionHudAPI && typeof window.sessionHudAPI.ackCompletion === "function") {
       Promise.resolve(window.sessionHudAPI.ackCompletion(session.id)).catch((err) => {
         console.warn("ack completion threw:", err);

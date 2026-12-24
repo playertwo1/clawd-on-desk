@@ -547,7 +547,9 @@ function initMobilePreviewServer(ctx) {
       .replaceAll("__CLAWD_T_PAIR_LABEL__", strings.pairLabel)
       .replaceAll("__CLAWD_T_PAIR_SUBMIT__", strings.pairSubmit)
       .replaceAll("__CLAWD_T_NAV_SESSIONS__", strings.navSessions)
-      .replaceAll("__CLAWD_T_NAV_SETTINGS__", strings.navSettings);
+      .replaceAll("__CLAWD_T_NAV_SETTINGS__", strings.navSettings)
+      .replaceAll("__CLAWD_T_NAV_PRIMARY__", strings.navPrimaryLabel)
+      .replaceAll("__CLAWD_T_APP_TITLE__", strings.navAppTitle);
   }
 
   function serveStatic(req, res) {

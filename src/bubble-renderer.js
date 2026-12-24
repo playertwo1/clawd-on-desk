@@ -859,6 +859,7 @@ function resetBubbleContent() {
   detailTruncation.classList.remove("visible");
   btnExpand.classList.remove("visible");
   btnExpand.disabled = false;
+  btnExpand.setAttribute("aria-expanded", "false");
   planFeedbackMode = false;
   compactContentOverflow = false;
 }
@@ -987,6 +988,7 @@ function applyPresentationView() {
     }
   }
   btnExpand.classList.toggle("visible", !currentExpanded && needsExpansion);
+  btnExpand.setAttribute("aria-expanded", currentExpanded ? "true" : "false");
 
   if (!currentExpanded) {
     // Compact cards keep every pre-detail quick action. Ordinary permissions
@@ -1224,12 +1226,17 @@ function createElicitationQuestionCard(question, questionIndex) {
   header.textContent = getQuestionLabel(question, questionIndex);
   questionCard.appendChild(header);
 
+  const textId = `elicitation-q-${questionIndex}-text`;
+  const hintId = `elicitation-q-${questionIndex}-hint`;
+
   const text = document.createElement("div");
+  text.id = textId;
   text.className = "question-text";
   text.textContent = question.question || "";
   questionCard.appendChild(text);
 
   const hint = document.createElement("div");
+  hint.id = hintId;
   hint.className = "question-hint";
   hint.textContent = question.multiSelect
     ? bubbleText(currentLang, "chooseAtLeastOneOption")
@@ -1238,6 +1245,9 @@ function createElicitationQuestionCard(question, questionIndex) {
 
   const optionList = document.createElement("div");
   optionList.className = "option-list";
+  optionList.setAttribute("role", question.multiSelect ? "group" : "radiogroup");
+  optionList.setAttribute("aria-labelledby", textId);
+  optionList.setAttribute("aria-describedby", hintId);
 
   const answer = ensureElicitationAnswer(questionIndex);
   const options = Array.isArray(question.options) ? question.options : [];

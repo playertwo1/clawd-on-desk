@@ -11730,8 +11730,14 @@ describe("settings renderer browser environment", () => {
     core.helpers.attachDescriptionDisclosure(row.element);
     const toggle = row.element.querySelector(".row-desc-toggle");
     assert.ok(toggle);
+    assert.equal(toggle.classList.contains("a11y-target-hit"), true);
     assert.equal(toggle.getAttribute("title"), undefined, "native OS tooltip must not be used");
-    assert.equal(toggle.getAttribute("aria-describedby"), row.descriptionElement.id);
+    assert.equal(toggle.getAttribute("aria-label"), "Label — Details");
+    assert.equal(
+      toggle.getAttribute("aria-describedby"),
+      undefined,
+      "aria-describedby must only be attached when expanded"
+    );
     const svg = toggle.querySelector("svg");
     assert.ok(svg, "the disclosure renders a vector SVG icon");
     assert.equal(svg.getAttribute("viewBox"), "0 0 14 14");
@@ -11748,10 +11754,15 @@ describe("settings renderer browser environment", () => {
     toggle.dispatchEvent({ type: "click" });
     assert.equal(tooltip.classList.contains("visible"), false);
     assert.equal(row.descriptionElement.classList.contains("row-desc-collapsed"), false);
+    assert.equal(toggle.getAttribute("aria-describedby"), row.descriptionElement.id);
     // Once the text is inline there is nothing left to hint.
     toggle.dispatchEvent({ type: "mouseenter" });
     assert.equal(tooltip.classList.contains("visible"), false);
     assert.equal(document.body.children.includes(tooltip), true, "a single tooltip node is reused");
+    // Collapsing again detaches aria-describedby.
+    toggle.dispatchEvent({ type: "click" });
+    assert.equal(row.descriptionElement.classList.contains("row-desc-collapsed"), true);
+    assert.equal(toggle.getAttribute("aria-describedby"), undefined);
   });
 
   it("keeps three-action confirmation button labels unsplit on a single line", () => {
