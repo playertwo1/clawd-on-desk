@@ -863,6 +863,179 @@ describe("i18n locales", () => {
     assert.strictEqual(strings.en.permissionsSubtabLan, "LAN preview");
     assert.strictEqual(strings.en.mobileChannelName, "LAN Preview");
   });
+
+  it("localizes Update Bubble status pills and default theme variant name in every runtime locale", () => {
+    const modeKeys = [
+      "updateBubbleModeChecking",
+      "updateBubbleModeAvailable",
+      "updateBubbleModeDownloading",
+      "updateBubbleModeReady",
+      "updateBubbleModeUpToDate",
+      "updateBubbleModeError",
+    ];
+    for (const lang of SUPPORTED_LANGS) {
+      for (const key of [...modeKeys, "themeVariantStandard"]) {
+        assert.strictEqual(typeof i18n[lang][key], "string", `${lang}.${key}`);
+        assert.ok(i18n[lang][key].trim(), `${lang}.${key} must not be empty`);
+      }
+    }
+    for (const lang of ["zh", "zh-TW", "ko", "ja", "pt-BR", "es"]) {
+      assert.notStrictEqual(
+        i18n[lang].themeVariantStandard,
+        i18n.en.themeVariantStandard,
+        `${lang}.themeVariantStandard should not fall back to English`
+      );
+      assert.notStrictEqual(
+        i18n[lang].updateBubbleModeAvailable,
+        i18n.en.updateBubbleModeAvailable,
+        `${lang}.updateBubbleModeAvailable should not fall back to English`
+      );
+    }
+    assert.strictEqual(i18n.ja.updateBubbleModeAvailable, "利用可能");
+    assert.strictEqual(i18n.ja.updateBubbleModeDownloading, "ダウンロード中");
+    assert.strictEqual(i18n.ja.themeVariantStandard, "標準");
+  });
+
+  it("localizes Animation Overrides session and subagent ranges in every Settings locale", () => {
+    const strings = loadSettingsI18nStrings();
+    const sessionKeys = [
+      "animSessionRangePlus",
+      "animSessionRangeSingle",
+      "animSessionRangeExact",
+      "animSessionRangeSpan",
+    ];
+    const subagentKeys = [
+      "animSubagentRangePlus",
+      "animSubagentRangeSingle",
+      "animSubagentRangeExact",
+      "animSubagentRangeSpan",
+    ];
+    for (const lang of SUPPORTED_LANGS) {
+      for (const key of [...sessionKeys, ...subagentKeys]) {
+        assert.strictEqual(typeof strings[lang][key], "string", `${lang}.${key}`);
+        assert.ok(strings[lang][key].trim(), `${lang}.${key} non-empty`);
+      }
+    }
+    for (const lang of ["zh", "zh-TW", "ko", "ja", "pt-BR", "es"]) {
+      assert.doesNotMatch(
+        strings[lang].animSessionRangeSpan,
+        /\bsessions?\b/i,
+        `${lang} session range must not fall back to English`
+      );
+      assert.doesNotMatch(
+        strings[lang].animSubagentRangeSpan,
+        /\bsubagents?\b/i,
+        `${lang} subagent range must not fall back to English`
+      );
+    }
+    assert.strictEqual(strings.ja.animSessionRangeSingle, "{min} セッション");
+    assert.strictEqual(strings.ja.animSessionRangeSpan, "{min}-{max} セッション");
+    assert.strictEqual(strings.ja.animSessionRangePlus, "{min}+ セッション");
+    assert.strictEqual(strings.ja.animSubagentRangePlus, "サブエージェント {min}+");
+    assert.strictEqual(strings["pt-BR"].animSessionRangeSingle, "{min} sessão");
+    assert.strictEqual(strings["pt-BR"].animSessionRangeExact, "{min} sessões");
+    assert.strictEqual(strings.es.animSessionRangeSingle, "{min} sesión");
+    assert.strictEqual(strings.es.animSessionRangeExact, "{min} sesiones");
+  });
+
+  it("blocks new unguarded inline locale maps in src/", () => {
+    const NON_EN_LANGS = SUPPORTED_LANGS.filter((lang) => lang !== "en");
+    const LOCALE_KEY_RE =
+      /(?:^|[{,\n])\s*(?:(?:"(en|zh|zh-TW|ko|ja|pt-BR|es)"|'(en|zh|zh-TW|ko|ja|pt-BR|es)')\s*:|\b(en|zh|ko|ja|es)\b\s*(?::|,|\}))/g;
+    const LANG_BRANCH_RE = /\blang\s*===\s*["'](en|zh|zh-TW|ko|ja|pt-BR|es)["']/g;
+
+    function findUnguardedInlineLocaleMaps(source) {
+      const findings = [];
+      // Detect object literals containing >=2 distinct locale keys (with at least one non-en locale).
+      const braceStack = [];
+      for (let i = 0; i < source.length; i += 1) {
+        const ch = source[i];
+        if (ch === "{") {
+          braceStack.push(i);
+        } else if (ch === "}" && braceStack.length > 0) {
+          const start = braceStack.pop();
+          const block = source.slice(start, i + 1);
+          if (block.length > 4000) continue;
+          const matchedLangs = new Set();
+          for (const match of block.matchAll(LOCALE_KEY_RE)) {
+            const lang = match[1] || match[2] || match[3];
+            if (lang) matchedLangs.add(lang);
+          }
+          const hasNonEn = NON_EN_LANGS.some((lang) => matchedLangs.has(lang));
+          if (matchedLangs.size >= 2 && hasNonEn) {
+            findings.push(`inline locale map (${Array.from(matchedLangs).sort().join(", ")})`);
+          }
+        }
+      }
+      // Detect inline `if (lang === "zh") ...` multi-locale branching.
+      const branchLangs = new Set(Array.from(source.matchAll(LANG_BRANCH_RE), (m) => m[1]));
+      if (branchLangs.size >= 2) {
+        findings.push(`inline lang === branches (${Array.from(branchLangs).sort().join(", ")})`);
+      }
+      return findings;
+    }
+
+    // Self-test: incomplete inline locale maps and lang === chains must be flagged.
+    assert.ok(
+      findUnguardedInlineLocaleMaps('const x = { en: "Standard", zh: "标准", "zh-TW": "標準" };')
+        .length > 0,
+      "guardrail must flag incomplete inline locale object literals"
+    );
+    assert.ok(
+      findUnguardedInlineLocaleMaps('if (lang === "zh") return "a"; if (lang === "ko") return "b";')
+        .length > 0,
+      "guardrail must flag inline lang === branch chains"
+    );
+
+    // Explicit allowlist: centralized bundles, audited dialog maps, and existing
+    // surface-specific formatter/language-picker files. New locale strings must
+    // go into src/i18n.js, src/settings-i18n.js, or src/network/mobile-pwa-i18n.js.
+    const ALLOWED_LOCALE_FILES = new Set([
+      "src/document-lang.js",
+      "src/i18n.js",
+      "src/settings-i18n.js",
+      "src/network/mobile-pwa-i18n.js",
+      "src/bubble-renderer.js",
+      "src/bubble-format.js",
+      "src/codex-pet-main.js",
+      "src/ntfy-message-format.js",
+      "src/permission-queue-renderer.js",
+      "src/roam-fence-picker-renderer.js",
+      "src/settings-animation-overrides-main.js",
+      "src/settings-ipc.js",
+      "src/settings-tab-general.js",
+      "src/settings-tab-recap.js",
+      "src/slack-message-format.js",
+      "src/telegram-approval-runtime-status.js",
+      "src/telegram-companion.js",
+      "src/tutorial-renderer.js",
+    ]);
+
+    function walkSrc(dir, out = []) {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walkSrc(full, out);
+        else if (entry.name.endsWith(".js") || entry.name.endsWith(".html")) out.push(full);
+      }
+      return out;
+    }
+
+    const violations = [];
+    for (const file of walkSrc(path.join(ROOT, "src"))) {
+      const rel = path.relative(ROOT, file).split(path.sep).join("/");
+      if (ALLOWED_LOCALE_FILES.has(rel)) continue;
+      const source = fs.readFileSync(file, "utf8");
+      const findings = findUnguardedInlineLocaleMaps(source);
+      if (findings.length > 0) {
+        violations.push(`${rel}: ${findings[0]}`);
+      }
+    }
+    assert.deepStrictEqual(
+      violations,
+      [],
+      `Found unguarded inline locale maps outside approved bundles:\n${violations.join("\n")}`
+    );
+  });
 });
 
 describe("document-lang helper and language picker lang support", () => {
