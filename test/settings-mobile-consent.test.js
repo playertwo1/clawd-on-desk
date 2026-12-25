@@ -29,6 +29,8 @@ class FakeElement {
     this.className = "";
     this._innerHTML = "";
     this.textContent = "";
+    this._attributes = new Map();
+    this._connected = true;
   }
   appendChild(child) {
     child.parentNode = this;
@@ -60,10 +62,17 @@ class FakeElement {
   addEventListener(name, listener) {
     if (name === "click") this.click = listener;
   }
-  setAttribute() {}
-  removeAttribute() {}
+  setAttribute(name, value) {
+    this._attributes.set(name, String(value));
+  }
+  getAttribute(name) {
+    return this._attributes.has(name) ? this._attributes.get(name) : null;
+  }
+  removeAttribute(name) {
+    this._attributes.delete(name);
+  }
   get isConnected() {
-    return true;
+    return this._connected;
   }
   classList = {
     add() {},
@@ -257,8 +266,7 @@ for (const enabling of [false, true]) {
     }
     assert.equal(snapshot.mobilePermissionPreviewEnabled, !enabling);
     buttons.get("mobileRefreshPairCode").click();
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
     assert.equal(refreshes, 1);
     assert.equal(dialogs.at(-1).title, strings.mobileRefreshPairCode);
     assert.equal(dialogs.at(-1).detail, "refresh failed");
@@ -777,7 +785,7 @@ for (const failure of ["reject", "error"]) {
       await new Promise((resolve) => setImmediate(resolve));
     }
     await poll();
-    assert.equal(container.children.length, 2);
+    assert.equal(container.children.length, 1);
     assert.equal(container.children[0].textContent, "mobileError");
     await poll();
     assert.equal(reads, 3);
@@ -794,3 +802,382 @@ for (const failure of ["reject", "error"]) {
     );
   });
 }
+
+test("all language packs define mobileCopyFailed and mobileRetry", () => {
+  for (const [locale, strings] of Object.entries(i18nContext.ClawdSettingsI18n.STRINGS)) {
+    for (const key of ["mobileCopyFailed", "mobileRetry"]) {
+      assert.equal(typeof strings[key], "string", `${locale}.${key}`);
+      assert.ok(strings[key].trim().length > 0, `${locale}.${key} must be non-empty`);
+    }
+  }
+});
+
+test("copy button shows mobileCopyFailed on missing or rejected clipboard, clears prior timer, and guards disconnect", async () => {
+  const timers = new Map();
+  const cleared = [];
+  let timerId = 0;
+  const stateCalls = [];
+  let clipboardImpl = null;
+
+  const context = vm.createContext({
+    console,
+    Promise,
+    Date,
+    navigator: {
+      get clipboard() {
+        return clipboardImpl;
+      },
+    },
+    document: { createElement: () => new FakeElement(), visibilityState: "visible" },
+    setTimeout(fn, delay) {
+      const id = ++timerId;
+      timers.set(id, { fn, delay });
+      return id;
+    },
+    clearTimeout(id) {
+      if (id != null) cleared.push(id);
+      timers.delete(id);
+    },
+    window: {
+      settingsAPI: {
+        getMobileConnectionInfo: async () => ({
+          status: "ok",
+          port: 23334,
+          lanIp: "192.0.2.10",
+          pairCode: "ABCD1234",
+          pairUrl: "http://192.0.2.10:23334/mobile/?pair=ABCD1234",
+        }),
+        getMobileDevices: async () => ({ status: "ok", devices: [], legacyActive: false }),
+      },
+    },
+  });
+  context.globalThis = context;
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "../src/settings-tab-mobile.js"), "utf8"),
+    context
+  );
+
+  const strings = i18nContext.ClawdSettingsI18n.STRINGS.en;
+  context.ClawdSettingsTabMobile.init({
+    state: { snapshot: { mobilePreviewEnabled: true, lang: "en" } },
+    helpers: {
+      t: (key) => strings[key] || key,
+      buildSwitchRow: () => new FakeElement(),
+      attachDescriptionDisclosure() {},
+      buildDetailGroup(_label, rows) {
+        const group = new FakeElement();
+        for (const r of rows) group.appendChild(r);
+        return group;
+      },
+      buildButton(config) {
+        const button = new FakeElement();
+        button.className = config.className || "";
+        button.labelKey = config.labelKey;
+        button.textContent = strings[config.labelKey] || config.labelKey;
+        return button;
+      },
+      setButtonState(button, patch) {
+        stateCalls.push({ button, patch });
+        if (Object.hasOwn(patch, "labelKey")) {
+          button.labelKey = patch.labelKey;
+          button.textContent = strings[patch.labelKey] || patch.labelKey;
+        }
+      },
+    },
+  });
+
+  const body = new FakeElement();
+  context.ClawdSettingsTabMobile.renderChannelBody(body);
+  await flushMobileUi();
+
+  const copyBtn = body.querySelector(".mobile-copy");
+  assert.ok(copyBtn, "copy button should be rendered");
+
+  // 1. Missing navigator.clipboard -> mobileCopyFailed, schedules 1500ms reset.
+  copyBtn.click();
+  assert.equal(copyBtn.labelKey, "mobileCopyFailed");
+  const firstTimerEntry = [...timers].find(([, t]) => t.delay === 1500);
+  assert.ok(firstTimerEntry, "should schedule 1500ms reset timer");
+  const firstTimerId = firstTimerEntry[0];
+
+  // 2. Rejected writeText on repeated click clears prior timer and shows mobileCopyFailed.
+  clipboardImpl = {
+    writeText: () => Promise.reject(new Error("clipboard denied")),
+  };
+  copyBtn.click();
+  await flushMobileUi();
+  assert.ok(cleared.includes(firstTimerId), "repeated click must clear active reset timer");
+  assert.equal(copyBtn.labelKey, "mobileCopyFailed");
+
+  const secondTimerEntry = [...timers].find(([, t]) => t.delay === 1500);
+  assert.ok(secondTimerEntry, "should schedule replacement 1500ms reset timer");
+  secondTimerEntry[1].fn();
+  assert.equal(copyBtn.labelKey, "mobileCopy");
+
+  // 3. Disconnected button skips delayed reset safely.
+  clipboardImpl = {
+    writeText: () => Promise.resolve(),
+  };
+  copyBtn.click();
+  await flushMobileUi();
+  assert.equal(copyBtn.labelKey, "mobileCopied");
+  const thirdTimerEntry = [...timers].find(([, t]) => t.delay === 1500);
+  assert.ok(thirdTimerEntry);
+  const callsBeforeDisconnect = stateCalls.length;
+  copyBtn._connected = false;
+  thirdTimerEntry[1].fn();
+  assert.equal(
+    stateCalls.length,
+    callsBeforeDisconnect,
+    "disconnected copy button must not update state"
+  );
+});
+
+test("footer refresh and reset buttons lock pending during IPC, catch rejections, and restore state", async () => {
+  let resolveRefresh;
+  let rejectReset;
+  let refreshCalls = 0;
+  let resetCalls = 0;
+  let confirmChoice = "reset";
+  const dialogs = [];
+  const stateHistory = [];
+
+  const context = vm.createContext({
+    console,
+    Promise,
+    Date,
+    navigator: {},
+    document: { createElement: () => new FakeElement(), visibilityState: "visible" },
+    setTimeout: () => 1,
+    clearTimeout() {},
+    window: {
+      settingsAPI: {
+        getMobileConnectionInfo: async () => ({
+          status: "ok",
+          port: 23334,
+          lanIp: "192.0.2.10",
+          pairCode: "ABCD1234",
+        }),
+        getMobileDevices: async () => ({ status: "ok", devices: [], legacyActive: false }),
+        refreshMobilePairCode: () => {
+          refreshCalls++;
+          return new Promise((resolve, reject) => {
+            resolveRefresh = { resolve, reject };
+          });
+        },
+        resetMobileAccess: () => {
+          resetCalls++;
+          return new Promise((_resolve, reject) => {
+            rejectReset = reject;
+          });
+        },
+      },
+    },
+  });
+  context.globalThis = context;
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "../src/settings-tab-mobile.js"), "utf8"),
+    context
+  );
+
+  const strings = i18nContext.ClawdSettingsI18n.STRINGS.en;
+  context.ClawdSettingsTabMobile.init({
+    state: { snapshot: { mobilePreviewEnabled: true, lang: "en" } },
+    helpers: {
+      t: (key) => strings[key] || key,
+      buildSwitchRow: () => new FakeElement(),
+      attachDescriptionDisclosure() {},
+      buildDetailGroup(_label, rows) {
+        const group = new FakeElement();
+        for (const r of rows) group.appendChild(r);
+        return group;
+      },
+      buildButton(config) {
+        const button = new FakeElement();
+        button.className = config.className || "";
+        button.labelKey = config.labelKey;
+        button.disabled = false;
+        return button;
+      },
+      setButtonState(button, patch) {
+        stateHistory.push({ labelKey: button.labelKey, patch });
+        if (Object.hasOwn(patch, "pending")) {
+          button.disabled = patch.pending === true;
+          button.setAttribute("aria-busy", patch.pending ? "true" : "false");
+        }
+      },
+      showSettingsConfirmModal: async () => confirmChoice,
+      showSettingsDialog: async (config) => {
+        dialogs.push(config);
+        return "ok";
+      },
+    },
+  });
+
+  const body = new FakeElement();
+  context.ClawdSettingsTabMobile.renderChannelBody(body);
+  await flushMobileUi();
+
+  const refreshBtn = body.querySelector(".mobile-refresh-pair-code");
+  const resetBtn = body.querySelector(".mobile-reset");
+  assert.ok(refreshBtn && resetBtn);
+
+  // Refresh: locks pending, suppresses duplicate click, catches rejection, restores pending: false.
+  const refreshPromise = refreshBtn.click();
+  assert.equal(refreshBtn.disabled, true);
+  assert.equal(refreshBtn.getAttribute("aria-busy"), "true");
+  refreshBtn.click();
+  assert.equal(refreshCalls, 1, "duplicate click while pending must be ignored");
+
+  resolveRefresh.reject(new Error("refresh IPC crashed"));
+  await refreshPromise;
+  assert.equal(dialogs.at(-1).title, strings.mobileRefreshPairCode);
+  assert.equal(dialogs.at(-1).detail, "refresh IPC crashed");
+  assert.equal(refreshBtn.disabled, false);
+  assert.equal(refreshBtn.getAttribute("aria-busy"), "false");
+
+  // Reset: cancel does not lock or call IPC.
+  confirmChoice = "cancel";
+  await resetBtn.click();
+  assert.equal(resetCalls, 0);
+  assert.equal(resetBtn.disabled, false);
+
+  // Reset: confirmed locks pending, suppresses duplicate click, catches rejection, guards disconnect.
+  confirmChoice = "reset";
+  const resetPromise = resetBtn.click();
+  await flushMobileUi();
+  assert.equal(resetCalls, 1);
+  assert.equal(resetBtn.disabled, true);
+  assert.equal(resetBtn.getAttribute("aria-busy"), "true");
+  resetBtn.click();
+  assert.equal(resetCalls, 1, "duplicate reset click while pending must be ignored");
+
+  rejectReset(new Error("reset IPC crashed"));
+  await resetPromise;
+  assert.equal(dialogs.at(-1).title, strings.mobileReset);
+  assert.equal(dialogs.at(-1).detail, "reset IPC crashed");
+  assert.equal(resetBtn.disabled, false);
+  assert.equal(resetBtn.getAttribute("aria-busy"), "false");
+
+  // Disconnected button does not call setButtonState in finally.
+  const historyBeforeDisconnect = stateHistory.length;
+  const secondRefresh = refreshBtn.click();
+  assert.equal(stateHistory.length, historyBeforeDisconnect + 1);
+  refreshBtn._connected = false;
+  resolveRefresh.resolve({ status: "ok" });
+  await secondRefresh;
+  assert.equal(
+    stateHistory.length,
+    historyBeforeDisconnect + 1,
+    "disconnected footer button must skip finally setButtonState"
+  );
+});
+
+test("connection info and paired devices errors render role=alert with inline Retry buttons that recover", async () => {
+  let infoReads = 0;
+  let deviceReads = 0;
+  let failInfo = true;
+  let failDevices = true;
+
+  const context = vm.createContext({
+    console,
+    Promise,
+    Date,
+    Intl,
+    navigator: {},
+    document: { createElement: () => new FakeElement(), visibilityState: "visible" },
+    setTimeout: () => 1,
+    clearTimeout() {},
+    window: {
+      settingsAPI: {
+        getMobileConnectionInfo: async () => {
+          infoReads++;
+          if (failInfo) return { status: "error" };
+          return {
+            status: "ok",
+            port: 23334,
+            lanIp: "192.0.2.20",
+            pairCode: "WXYZ5678",
+            pairUrl: "http://192.0.2.20:23334/mobile/?pair=WXYZ5678",
+          };
+        },
+        getMobileDevices: async () => {
+          deviceReads++;
+          if (failDevices) return { status: "error", message: "devices unavailable" };
+          return { status: "ok", devices: [DEVICE], legacyActive: false };
+        },
+      },
+    },
+  });
+  context.globalThis = context;
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "../src/settings-tab-mobile.js"), "utf8"),
+    context
+  );
+
+  const strings = i18nContext.ClawdSettingsI18n.STRINGS.en;
+  context.ClawdSettingsTabMobile.init({
+    state: { snapshot: { mobilePreviewEnabled: true, lang: "en" } },
+    helpers: {
+      t: (key) => strings[key] || key,
+      buildSwitchRow: () => new FakeElement(),
+      attachDescriptionDisclosure() {},
+      buildDetailGroup(_label, rows) {
+        const group = new FakeElement();
+        for (const r of rows) group.appendChild(r);
+        return group;
+      },
+      buildButton(config) {
+        const button = new FakeElement();
+        button.className = config.className || "";
+        button.labelKey = config.labelKey;
+        button.textContent = strings[config.labelKey] || config.labelKey;
+        return button;
+      },
+    },
+  });
+
+  const body = new FakeElement();
+  context.ClawdSettingsTabMobile.renderChannelBody(body);
+  await flushMobileUi();
+
+  const infoContainer = body.querySelector("#mobile-connection-info");
+  const devicesContainer = body.querySelector("#mobile-devices");
+
+  const infoAlert = infoContainer.querySelector(".mobile-info-error-row");
+  assert.ok(infoAlert, "connection info error row should be rendered");
+  assert.equal(infoAlert.getAttribute("role"), "alert");
+  assert.equal(infoAlert.textContent, strings.mobileError);
+  const infoRetry = infoAlert.querySelector(".mobile-retry");
+  assert.ok(infoRetry, "connection info error should have a Retry button");
+  assert.equal(infoRetry.textContent, strings.mobileRetry);
+
+  const devicesAlert = devicesContainer.querySelector(".mobile-info-error-row");
+  assert.ok(devicesAlert, "paired devices error row should be rendered");
+  assert.equal(devicesAlert.getAttribute("role"), "alert");
+  assert.equal(devicesAlert.textContent, "devices unavailable");
+  const devicesRetry = devicesAlert.querySelector(".mobile-retry");
+  assert.ok(devicesRetry, "paired devices error should have a Retry button");
+  assert.equal(devicesRetry.textContent, strings.mobileRetry);
+
+  // Clicking Retry on devices even when the error repeats re-renders cleanly (lastDevices reset).
+  devicesRetry.click();
+  await flushMobileUi();
+  assert.equal(deviceReads, 2);
+  const devicesRetryAfterRepeat = devicesContainer.querySelector(".mobile-retry");
+  assert.ok(devicesRetryAfterRepeat);
+
+  // Clicking Retry when backend recovers restores both sections.
+  failInfo = false;
+  failDevices = false;
+  infoRetry.click();
+  devicesRetryAfterRepeat.click();
+  await flushMobileUi();
+
+  assert.equal(infoReads, 2);
+  assert.equal(deviceReads, 3);
+  assert.equal(infoContainer.querySelector(".mobile-info-error-row"), null);
+  assert.ok(infoContainer.querySelectorAll(".mobile-conn-row").length >= 3);
+  assert.equal(devicesContainer.querySelector(".mobile-info-error-row"), null);
+  assert.equal(devicesContainer.querySelectorAll(".mobile-device-row").length, 1);
+});
