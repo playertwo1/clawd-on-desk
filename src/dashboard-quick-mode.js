@@ -22,6 +22,7 @@
 // revision, and `dismissed` carries the revision of the round it ended.
 
 const createOriginFocus = require("./quick-select-origin-focus");
+const { isLiveWindow } = require("./window-utils");
 
 const QUICK_PLATFORMS = new Set(["darwin", "win32"]);
 
@@ -34,15 +35,6 @@ const FOREGROUND_RETURNING_REASONS = new Set(["navigation", "load-failed", "page
 
 function isSupportedQuickPlatform(platform) {
   return QUICK_PLATFORMS.has(platform);
-}
-
-function isLiveWindow(win) {
-  if (!win) return false;
-  try {
-    return typeof win.isDestroyed !== "function" || !win.isDestroyed();
-  } catch {
-    return false;
-  }
 }
 
 function callSafe(target, method, ...args) {
@@ -60,8 +52,9 @@ function orderedCandidates(snapshot) {
   const sessions = Array.isArray(snapshot && snapshot.sessions) ? snapshot.sessions : [];
   const byId = new Map(sessions.map((entry) => [entry.id, entry]));
   const ids = [
-    ...(Array.isArray(snapshot && snapshot.groups) ? snapshot.groups : [])
-      .flatMap((group) => (group && group.ids) || []),
+    ...(Array.isArray(snapshot && snapshot.groups) ? snapshot.groups : []).flatMap(
+      (group) => (group && group.ids) || []
+    ),
     ...((snapshot && snapshot.orderedIds) || []),
     ...sessions.map((entry) => entry.id),
   ];
@@ -124,19 +117,26 @@ function createDashboardQuickMode(ctx = {}) {
   // Electron asking for the window back, not a user cancelling a round.
   const appQuitting = () => {
     if (typeof ctx.isAppQuitting !== "function") return false;
-    try { return ctx.isAppQuitting() === true; } catch { return false; }
+    try {
+      return ctx.isAppQuitting() === true;
+    } catch {
+      return false;
+    }
   };
 
   function send(channel, payload) {
     const contents = webContents();
     if (!contents) return;
     if (typeof contents.isDestroyed === "function" && contents.isDestroyed()) return;
-    try { contents.send(channel, payload); } catch {}
+    try {
+      contents.send(channel, payload);
+    } catch {}
   }
 
   function currentEntries(nextSnapshot = snapshot()) {
-    const byId = new Map(((nextSnapshot && nextSnapshot.sessions) || [])
-      .map((entry) => [entry.id, entry]));
+    const byId = new Map(
+      ((nextSnapshot && nextSnapshot.sessions) || []).map((entry) => [entry.id, entry])
+    );
     // Tombstones: a numbered session that vanished keeps its digit as an
     // inactive placeholder. Digits are never handed to a different session.
     return mappedEntries.map((previous) => {
@@ -209,7 +209,11 @@ function createDashboardQuickMode(ctx = {}) {
 
   function quickBounds() {
     if (!ctx.getQuickHostBounds) return null;
-    try { return ctx.getQuickHostBounds(); } catch { return null; }
+    try {
+      return ctx.getQuickHostBounds();
+    } catch {
+      return null;
+    }
   }
 
   function parkNormalHost() {
@@ -295,7 +299,9 @@ function createDashboardQuickMode(ctx = {}) {
     selfFocus(() => {
       callSafe(win, "focus");
       if (ctx.focusPage) {
-        try { ctx.focusPage(); } catch {}
+        try {
+          ctx.focusPage();
+        } catch {}
       }
     });
     return true;
@@ -314,14 +320,18 @@ function createDashboardQuickMode(ctx = {}) {
     if (callSafe(win, "isVisible") !== false) return false;
     try {
       if (win.contentView.children.length !== 0) return false;
-    } catch { return false; }
+    } catch {
+      return false;
+    }
     if (!stillHoldsForeground(win)) return false;
     return selfFocus(() => {
       try {
         win.destroy();
         if (quickWindow === win) quickWindow = null;
         return true;
-      } catch { return false; } // keep the handle tracked if destruction failed
+      } catch {
+        return false;
+      } // keep the handle tracked if destruction failed
     });
   }
 
@@ -338,7 +348,9 @@ function createDashboardQuickMode(ctx = {}) {
     if (callSafe(win, "isFocused") === true) return; // the ordinary focus handler covers this
     if (!stillHoldsForeground(win) || typeof ctx.focusReturnedPage !== "function") return;
     selfFocus(() => {
-      try { ctx.focusReturnedPage(win); } catch {}
+      try {
+        ctx.focusReturnedPage(win);
+      } catch {}
     });
   }
 
@@ -383,7 +395,11 @@ function createDashboardQuickMode(ctx = {}) {
       }
       // Back on the ordinary host: restore that display's page scale.
       if (wasShown) ctx.applyPageScale && ctx.applyPageScale();
-      if (wasShown && pageReturned && (retiredQuickHost || options.reason === "blur" || options.reason === "normal-host-focus")) {
+      if (
+        wasShown &&
+        pageReturned &&
+        (retiredQuickHost || options.reason === "blur" || options.reason === "normal-host-focus")
+      ) {
         focusReturnedPageIfNativeHostOwnsKeyboard();
       }
     } else {
@@ -435,7 +451,11 @@ function createDashboardQuickMode(ctx = {}) {
     if (!supported) return { status: "unsupported" };
     if (!ctx.ensurePage) return { status: "error" };
     let page = null;
-    try { page = ctx.ensurePage(); } catch { page = null; }
+    try {
+      page = ctx.ensurePage();
+    } catch {
+      page = null;
+    }
     if (!page) return { status: "error" };
 
     // Supersede the *numeric round*, not the physical borrow. Moving the view
@@ -472,7 +492,8 @@ function createDashboardQuickMode(ctx = {}) {
   // and commit a half-typed draft.
   function enter(payload) {
     if (!supported) return { status: "unsupported" };
-    if (!payload || typeof payload !== "object") return { status: "rejected", reason: "invalid-payload" };
+    if (!payload || typeof payload !== "object")
+      return { status: "rejected", reason: "invalid-payload" };
     if (payload.revision !== pendingRevision || pendingRevision === 0) {
       return { status: "stale" };
     }
@@ -529,7 +550,9 @@ function createDashboardQuickMode(ctx = {}) {
           dismiss({ reason: "transfer-failed" });
           return { status: "error" };
         }
-        selfFocus(() => { ctx.focusPage && ctx.focusPage(); });
+        selfFocus(() => {
+          ctx.focusPage && ctx.focusPage();
+        });
       }
       // The user is already looking at the Dashboard: arm the digits in place.
       // No borrow, no host flags, no geometry change.
@@ -557,12 +580,18 @@ function createDashboardQuickMode(ctx = {}) {
       // Reuse the very same view/host; do not detach, unpark/repark, resize or
       // reset native input just to replace a set of digits. An explicit new
       // shortcut from another foreground may still need to raise this host.
-      const ownsKeyboard = callSafe(win, "isFocused") === true
-        && (platform !== "win32" || stillHoldsForeground(win));
+      const ownsKeyboard =
+        callSafe(win, "isFocused") === true && (platform !== "win32" || stillHoldsForeground(win));
       if (!ownsKeyboard) {
         const raised = selfFocus(() => {
-          try { win.show(); win.focus(); ctx.focusPage && ctx.focusPage(); return true; }
-          catch { return false; }
+          try {
+            win.show();
+            win.focus();
+            ctx.focusPage && ctx.focusPage();
+            return true;
+          } catch {
+            return false;
+          }
         });
         if (!raised || !isLiveWindow(win)) {
           rollbackBorrow();
@@ -620,16 +649,17 @@ function createDashboardQuickMode(ctx = {}) {
 
   function activate(payload) {
     if (!supported) return { status: "rejected", reason: "unsupported" };
-    const keys = payload && typeof payload === "object" && !Array.isArray(payload)
-      ? Object.keys(payload).sort()
-      : [];
+    const keys =
+      payload && typeof payload === "object" && !Array.isArray(payload)
+        ? Object.keys(payload).sort()
+        : [];
     if (
-      keys.length !== 2
-      || keys[0] !== "revision"
-      || keys[1] !== "sessionId"
-      || typeof payload.sessionId !== "string"
-      || !payload.sessionId
-      || !Number.isInteger(payload.revision)
+      keys.length !== 2 ||
+      keys[0] !== "revision" ||
+      keys[1] !== "sessionId" ||
+      typeof payload.sessionId !== "string" ||
+      !payload.sessionId ||
+      !Number.isInteger(payload.revision)
     ) {
       return { status: "rejected", reason: "invalid-payload" };
     }
@@ -662,8 +692,12 @@ function createDashboardQuickMode(ctx = {}) {
     const reason = result && result.reason;
     if (result && typeof result.then === "function") {
       Promise.resolve(result).catch((err) =>
-        console.warn("Dashboard quick select focus request failed:", err));
-    } else if (result !== true && !["submitted", "queued", "linux-command-submitted"].includes(reason)) {
+        console.warn("Dashboard quick select focus request failed:", err)
+      );
+    } else if (
+      result !== true &&
+      !["submitted", "queued", "linux-command-submitted"].includes(reason)
+    ) {
       return { status: "rejected", reason: reason || "focus-unavailable" };
     }
     // Submitted only means handed off. The quick host stays until native blur.
@@ -673,9 +707,12 @@ function createDashboardQuickMode(ctx = {}) {
 
   function dismissFromRenderer(payload) {
     const target = payload && payload.revision;
-    if (!Number.isInteger(target) || target <= 0) return { status: "rejected", reason: "invalid-payload" };
-    const retainedBorrow = shown && activeRevision === 0 && pendingRevision === 0 && target === revision;
-    if (target !== activeRevision && target !== pendingRevision && !retainedBorrow) return { status: "stale" };
+    if (!Number.isInteger(target) || target <= 0)
+      return { status: "rejected", reason: "invalid-payload" };
+    const retainedBorrow =
+      shown && activeRevision === 0 && pendingRevision === 0 && target === revision;
+    if (target !== activeRevision && target !== pendingRevision && !retainedBorrow)
+      return { status: "stale" };
     // Esc / Tab is the explicit cancel path.
     return dismiss({ reason: "renderer", restoreOrigin: true });
   }
