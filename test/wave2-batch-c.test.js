@@ -43,37 +43,38 @@ describe("Wave 2 Batch C: Focus IPC structured results", () => {
     };
   }
 
-  it("returns structured { ok: true/false, reason, error } from dashboard and HUD focus handlers", async () => {
-    const okIpc = makeIpc(async () => ({ ok: true, reason: "opened" }));
+  it("returns structured { status: 'ok' | 'error', reason, message } from dashboard and HUD focus handlers", async () => {
+    const okIpc = makeIpc(async () => ({ status: "ok", reason: "opened" }));
     assert.deepStrictEqual(await okIpc.invoke("dashboard:focus-session", "s1"), {
-      ok: true,
+      status: "ok",
       reason: "opened",
     });
 
-    const failIpc = makeIpc(async () => ({ ok: false, reason: "session-not-found" }));
+    const failIpc = makeIpc(async () => ({ status: "error", reason: "session-not-found" }));
     assert.deepStrictEqual(await failIpc.invoke("session-hud:focus-session", "s2"), {
-      ok: false,
+      status: "error",
       reason: "session-not-found",
     });
 
     const boolFalseIpc = makeIpc(() => false);
     assert.deepStrictEqual(await boolFalseIpc.invoke("dashboard:focus-session", "s3"), {
-      ok: false,
-      reason: "focus-failed",
+      status: "error",
+      reason: "window-not-found",
     });
 
     const throwIpc = makeIpc(async () => {
       throw new Error("window closed");
     });
     assert.deepStrictEqual(await throwIpc.invoke("session-hud:focus-session", "s4"), {
-      ok: false,
-      reason: "focus-error",
-      error: "window closed",
+      status: "error",
+      reason: "focus-threw",
+      message: "window closed",
     });
 
     assert.deepStrictEqual(await okIpc.invoke("dashboard:focus-session", ""), {
-      ok: false,
+      status: "error",
       reason: "invalid-session-id",
+      message: "dashboard:focus-session requires a sessionId string",
     });
   });
 });
