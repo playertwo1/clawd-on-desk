@@ -3651,6 +3651,8 @@ body {
   line-height: 1.4;
 }
 .anim-override-reset-chip {
+  display: inline-flex;
+  align-items: center;
   align-self: flex-start;
   margin-top: 2px;
   font-size: 11px;
