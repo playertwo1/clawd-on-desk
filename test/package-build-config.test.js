@@ -887,50 +887,76 @@ describe("package build config", () => {
       assert.ok(prereleaseIndex > actionIndex, "hyphenated tags should be marked prerelease");
     });
 
-    it("generates SHA256SUMS.txt and attests build provenance in the release job", () => {
+    it("grants provenance permissions only on the release job", () => {
       const workflow = loadWorkflow("build.yml");
       assert.deepStrictEqual(workflow.permissions, { contents: "read" });
-      const releaseJob = workflow.jobs.release;
-      assert.ok(releaseJob, "build.yml should define a release job");
-      assert.deepStrictEqual(releaseJob.permissions, {
+      assert.deepStrictEqual(workflow.jobs.release.permissions, {
         contents: "write",
         "id-token": "write",
         attestations: "write",
       });
-      for (const buildJobName of ["build-windows", "build-mac", "build-linux"]) {
+
+      for (const [jobName, job] of Object.entries(workflow.jobs)) {
+        if (jobName === "release") continue;
         assert.strictEqual(
-          workflow.jobs[buildJobName].permissions,
+          job.permissions,
           undefined,
-          `${buildJobName} should not elevate workflow permissions`
+          `${jobName} should inherit read-only workflow permissions instead of granting id-token or attestations`
         );
       }
+    });
 
-      const macCheckIdx = releaseJob.steps.findIndex(
+    it("generates and verifies SHA256SUMS.txt and attests build provenance before draft release upload", () => {
+      const workflow = loadWorkflow("build.yml");
+      const steps = workflow.jobs.release.steps;
+      const downloadIndex = steps.findIndex(
+        (step) => step.uses === "actions/download-artifact@v4" && step.with?.path === "artifacts"
+      );
+      const macAssertIndex = steps.findIndex(
         (step) => step.name === "Assert macOS release files before draft creation"
       );
-      const shaIdx = releaseJob.steps.findIndex(
-        (step) => step.name === "Generate and verify SHA256SUMS.txt"
+      const checksumIndex = steps.findIndex(
+        (step) => step.name === "Generate and verify SHA-256 checksum manifest"
       );
-      const attestIdx = releaseJob.steps.findIndex(
+      const attestIndex = steps.findIndex(
         (step) =>
           typeof step.uses === "string" && step.uses.startsWith("actions/attest-build-provenance@")
       );
-      const releaseIdx = releaseJob.steps.findIndex(
+      const releaseIndex = steps.findIndex(
         (step) => step.uses === "softprops/action-gh-release@v2"
       );
 
-      assert.ok(macCheckIdx >= 0, "macOS 7-file check should exist");
-      assert.ok(shaIdx > macCheckIdx, "SHA256SUMS.txt generation should run after macOS check");
-      assert.ok(attestIdx > shaIdx, "build provenance attestation should run after SHA256SUMS.txt");
-      assert.ok(releaseIdx > attestIdx, "release upload should run after provenance attestation");
+      assert.ok(downloadIndex >= 0, "release job should download installer artifacts");
+      assert.ok(
+        macAssertIndex > downloadIndex,
+        "macOS file assertion should run after artifact download"
+      );
+      assert.ok(
+        checksumIndex > macAssertIndex,
+        "SHA256SUMS.txt generation should run after the 7-file macOS check"
+      );
+      assert.ok(
+        attestIndex > checksumIndex,
+        "provenance attestation should run after SHA256SUMS.txt verification"
+      );
+      assert.ok(
+        releaseIndex > attestIndex,
+        "draft release upload should run after provenance attestation"
+      );
 
-      const shaStep = releaseJob.steps[shaIdx];
-      assert.match(shaStep.run, /sha256sum/);
-      assert.match(shaStep.run, /SHA256SUMS\.txt/);
-      assert.match(shaStep.run, /sha256sum -c SHA256SUMS\.txt/);
+      const checksumStep = steps[checksumIndex];
+      assert.match(checksumStep.run, /\bcd artifacts\b/);
+      assert.match(checksumStep.run, /! -name 'SHA256SUMS\.txt'/);
+      assert.match(checksumStep.run, /LC_ALL=C sort -z/);
+      assert.match(checksumStep.run, /sha256sum -- "\$\{files\[@\]\}" > SHA256SUMS\.txt/);
+      assert.match(checksumStep.run, /sha256sum -c SHA256SUMS\.txt/);
 
-      const attestStep = releaseJob.steps[attestIdx];
-      assert.strictEqual(attestStep.with["subject-path"], "artifacts/*");
+      const attestStep = steps[attestIndex];
+      assert.strictEqual(attestStep.with?.["subject-path"], "artifacts/*");
+
+      const releaseStep = steps[releaseIndex];
+      assert.strictEqual(releaseStep.with?.files, "artifacts/*");
+      assert.strictEqual(releaseStep.with?.draft, true);
     });
 
     it("enforces PR-scoped concurrency and explicit timeouts across PR workflows", () => {

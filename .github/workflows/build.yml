@@ -552,21 +552,20 @@ jobs:
               exit 1
             fi
           done
-      - name: Generate and verify SHA256SUMS.txt
+      - name: Generate and verify SHA-256 checksum manifest
         shell: bash
         run: |
           set -euo pipefail
           cd artifacts
           rm -f SHA256SUMS.txt
-          LC_ALL=C find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '%f\n' \
-            | LC_ALL=C sort \
-            | xargs -r sha256sum -- > SHA256SUMS.txt
-          if [[ ! -s SHA256SUMS.txt ]]; then
-            echo "SHA256SUMS.txt is empty" >&2
+          mapfile -d '' files < <(find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '%f\0' | LC_ALL=C sort -z)
+          if (( ${#files[@]} == 0 )); then
+            echo "Expected release artifacts in artifacts/, found none" >&2
             exit 1
           fi
+          sha256sum -- "${files[@]}" > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
-      - name: Attest build provenance
+      - name: Generate build provenance attestations
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: artifacts/*
