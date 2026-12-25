@@ -298,6 +298,11 @@ a:focus-visible,
   border-color: var(--border-stale);
   animation: none;
 }
+.permission-state-stale .permission-readonly-badge {
+  color: var(--muted);
+  background: var(--badge-bg);
+  border-color: var(--badge-border);
+}
 .permission-stale-note { color: var(--amber); }
 
 @media (prefers-reduced-motion: reduce) {
