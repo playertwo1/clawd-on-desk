@@ -3792,6 +3792,7 @@ describe("server-route-permission local Codex profile routing", () => {
       [profiles[1], "auto_review"],
     ]) {
       const native = await callPermissionPost(request(profile, reviewer), { ctx });
+      await waitForRoute(() => native.statusCode === 204, "Codex native fallback did not settle");
       assert.strictEqual(native.statusCode, 204);
       assert.strictEqual(native.ctx.pendingPermissions.length, 0);
     }
