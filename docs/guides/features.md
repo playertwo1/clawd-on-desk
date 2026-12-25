@@ -102,3 +102,4 @@ Some things we'd like to explore in the future:
 - Codex terminal focus via process tree lookup from `codex.exe` PID
 - Hook uninstall script for clean app removal
 - LAN PWA mobile companion: in-browser permission approval (in progress, led by [@Bynlk](https://github.com/Bynlk)); Telegram and Feishu/Lark approval are separate supported channels
+- More Clawd animations ("dev moments"): 15 original scenes in 4 slices, wired into the Clawd theme — see the [slice plan](../plans/2026-12-24-clawd-dev-moments.md)

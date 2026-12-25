@@ -8,6 +8,9 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const themeLoader = require("../src/theme-loader");
 const { resolveSessionIdentity } = require("../src/session-key");
+
+// Built-in pools draw at random; always take the first entry so asserts stay exact.
+Math.random = () => 0;
 const { isHudSession } = require("../src/session-hud").__test;
 
 const rawParent = "codex:aaaaaaaa-2222-4222-8222-222222222222";
@@ -18,11 +21,24 @@ const rawSecondChild = "codex:cccccccc-2222-4222-8222-222222222222";
 function makeState(overrides = {}) {
   themeLoader.init(path.join(__dirname, "..", "src"));
   const theme = structuredClone(themeLoader.loadTheme("clawd"));
-  theme.timings.minDisplay = {}; theme.timings.autoReturn = {};
-  return require("../src/state")({ theme, lang: "en", doNotDisturb: false,
-    miniMode: false, pendingPermissions: [], t: k => k,
-    playSound() {}, sendToRenderer() {}, syncHitWin() {}, sendToHitWin() {},
-    buildContextMenu() {}, buildTrayMenu() {}, processKill() { return true; },
+  theme.timings.minDisplay = {};
+  theme.timings.autoReturn = {};
+  return require("../src/state")({
+    theme,
+    lang: "en",
+    doNotDisturb: false,
+    miniMode: false,
+    pendingPermissions: [],
+    t: (k) => k,
+    playSound() {},
+    sendToRenderer() {},
+    syncHitWin() {},
+    sendToHitWin() {},
+    buildContextMenu() {},
+    buildTrayMenu() {},
+    processKill() {
+      return true;
+    },
     ...overrides,
   });
 }
@@ -30,21 +46,34 @@ function makeState(overrides = {}) {
 describe("Codex delegated children x temporary-chat collapse", () => {
   let state;
   afterEach(() => state && state.cleanup());
-  const parentEvent = (phase, event) => state.updateSession(parentId, phase, event, {
-    agentId: "codex", profileId: "local", rawSessionId: rawParent, hookSource: "codex-official",
-    codexClientEphemeral: true, codexOriginator: "Codex Desktop",
-  });
-  const child = (phase, childId = rawChild) => state.updateCodexSubagentActivity(parentId, {
-    childId, turnId: "child-turn", phase, occurredAt: Date.now(),
-  });
-  const row = () => state.buildSessionSnapshot().sessions.find(entry => entry.id === parentId);
+  const parentEvent = (phase, event) =>
+    state.updateSession(parentId, phase, event, {
+      agentId: "codex",
+      profileId: "local",
+      rawSessionId: rawParent,
+      hookSource: "codex-official",
+      codexClientEphemeral: true,
+      codexOriginator: "Codex Desktop",
+    });
+  const child = (phase, childId = rawChild) =>
+    state.updateCodexSubagentActivity(parentId, {
+      childId,
+      turnId: "child-turn",
+      phase,
+      occurredAt: Date.now(),
+    });
+  const row = () => state.buildSessionSnapshot().sessions.find((entry) => entry.id === parentId);
 
   it("keeps a working temporary parent visible through 2->1->0 children, then collapses it", () => {
     state = makeState({ sessionHudHideActiveCodexEphemeral: true });
     parentEvent("thinking", "UserPromptSubmit");
     parentEvent("working", "PreToolUse");
     assert.equal(state.sessions.get(parentId).codexClientEphemeral, true);
-    assert.equal(isHudSession(row()), false, "precondition: the active option hides the working row");
+    assert.equal(
+      isHudSession(row()),
+      false,
+      "precondition: the active option hides the working row"
+    );
     assert.equal(state.resolveDisplayState(), "idle");
 
     assert.equal(child("start"), true);
@@ -60,18 +89,25 @@ describe("Codex delegated children x temporary-chat collapse", () => {
     assert.equal(row().activeSubagentCount, 1);
     assert.equal(isHudSession(row()), true);
     assert.equal(state.resolveDisplayState(), "juggling");
-    assert.equal(state.getSvgOverride("juggling"), "clawd-headphones-groove.svg");
+    assert.equal(state.getSvgOverride("juggling"), "clawd-dev-subagents.svg");
 
     assert.equal(child("stop"), true);
     assert.equal(row().activeSubagentCount, 0);
     assert.equal(isHudSession(row()), false);
     assert.equal(state.resolveDisplayState(), "idle");
     assert.equal(state.getCurrentState(), "idle");
-    assert.equal(state.sessions.get(parentId).state, "working", "canonical parent phase is untouched");
+    assert.equal(
+      state.sessions.get(parentId).state,
+      "working",
+      "canonical parent phase is untouched"
+    );
   });
 
   it("keeps a completed temporary parent visible until its last child ends, then applies the completed option", () => {
-    state = makeState({ sessionHudHideActiveCodexEphemeral: true, sessionHudHideCompletedCodexEphemeral: true });
+    state = makeState({
+      sessionHudHideActiveCodexEphemeral: true,
+      sessionHudHideCompletedCodexEphemeral: true,
+    });
     parentEvent("thinking", "UserPromptSubmit");
     parentEvent("working", "PreToolUse");
     child("start");
@@ -91,10 +127,18 @@ describe("Codex delegated children x temporary-chat collapse", () => {
     state = makeState({ sessionHudHideActiveCodexEphemeral: true, pendingPermissions });
     parentEvent("thinking", "UserPromptSubmit");
     parentEvent("working", "PreToolUse");
-    assert.equal(isHudSession(row()), false, "precondition: the active option hides the working row");
+    assert.equal(
+      isHudSession(row()),
+      false,
+      "precondition: the active option hides the working row"
+    );
 
-    pendingPermissions.push({ agentId: "codex", sessionId: parentId, res: null,
-      isCodexUserInputNotify: true });
+    pendingPermissions.push({
+      agentId: "codex",
+      sessionId: parentId,
+      res: null,
+      isCodexUserInputNotify: true,
+    });
     state.refreshCodexPendingAttention();
     assert.equal(row().pendingAttention, true);
     assert.equal(row().effectiveState, "notification");
