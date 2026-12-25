@@ -282,7 +282,10 @@ async function runBlockingPermissionPipeline(routeCtx, config) {
   const { addPendingPermission, removePendingPermission } = deps;
 
   if (typeof config.runPreReviewGates === "function") {
-    const preResult = config.runPreReviewGates();
+    let preResult = config.runPreReviewGates();
+    if (preResult && typeof preResult.then === "function") {
+      preResult = await preResult;
+    }
     if (preResult === false) return;
   }
 
@@ -304,7 +307,10 @@ async function runBlockingPermissionPipeline(routeCtx, config) {
   }
 
   if (typeof config.afterReview === "function") {
-    const postResult = config.afterReview(permissionReview);
+    let postResult = config.afterReview(permissionReview);
+    if (postResult && typeof postResult.then === "function") {
+      postResult = await postResult;
+    }
     if (postResult === false) return;
   }
 

@@ -5,7 +5,12 @@ const { getAgent } = require("../agents/registry");
 const { isCodexCliOriginator, isCodexDesktopOriginator } = require("../hooks/codex-originator");
 const { CLAWD_SERVER_HEADER, CLAWD_SERVER_ID } = require("../hooks/server-config");
 const { shouldScanIrreversibleCommand } = require("./bubble-format");
-const { isNonlocalCodexRequest, resolveCodexApprovalRoute } = require("./codex-approval-routing");
+const {
+  canInspectCodexTranscript,
+  isNonlocalCodexRequest,
+  resolveCodexApprovalRoute,
+  resolveCodexApprovalRouteAsync,
+} = require("./codex-approval-routing");
 const { codexProfileIdentity, resolveExtraCodexHookProfile } = require("./codex-profiles");
 const {
   isCodexClaimableMcpTool,
@@ -140,6 +145,24 @@ function shouldInterceptCodexPermission(ctx, data, codexProfile) {
     const options =
       codexProfile && !codexProfile.isDefault ? { codexHome: codexProfile.home } : undefined;
     return resolveCodexApprovalRoute(data, options).owner === "clawd";
+  }
+  // Old callers can still supply the explicit interception gate. With no
+  // authoritative settings reader, preserve Codex ownership.
+  return (
+    typeof ctx.isCodexPermissionInterceptEnabled === "function" &&
+    ctx.isCodexPermissionInterceptEnabled()
+  );
+}
+
+function shouldInterceptCodexPermissionAsync(ctx, data, codexProfile) {
+  if (typeof ctx.getCodexPermissionMode === "function") {
+    const mode = ctx.getCodexPermissionMode();
+    if (mode === "intercept") return true;
+    if (mode !== "auto") return false;
+    const options =
+      codexProfile && !codexProfile.isDefault ? { codexHome: codexProfile.home } : undefined;
+    if (!canInspectCodexTranscript(data, options)) return false;
+    return resolveCodexApprovalRouteAsync(data, options).then((route) => route.owner === "clawd");
   }
   // Old callers can still supply the explicit interception gate. With no
   // authoritative settings reader, preserve Codex ownership.
@@ -341,6 +364,7 @@ const ROUTE_DEPS = Object.freeze({
   shouldBypassQwenCodeBubble,
   shouldClaimCodexPermissionForAutomation,
   shouldInterceptCodexPermission,
+  shouldInterceptCodexPermissionAsync,
   shouldMuteCodexNativeNotificationSound,
 });
 
@@ -599,6 +623,7 @@ module.exports = {
   shouldBypassFamilyBubble,
   arePermissionBubblesEnabled,
   shouldInterceptCodexPermission,
+  shouldInterceptCodexPermissionAsync,
   shouldMuteCodexNativeNotificationSound,
   shouldBypassDshBubble,
   shouldBypassHermesBubble,
