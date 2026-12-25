@@ -1393,18 +1393,6 @@
     );
   }
 
-  function syncDocumentLang(lang) {
-    const helper = globalThis.ClawdDocumentLang;
-    if (helper && typeof helper.syncDocumentLang === "function") {
-      return helper.syncDocumentLang(lang, document);
-    }
-    const next = typeof lang === "string" && lang.trim() ? lang.trim() : "en";
-    if (typeof document !== "undefined" && document && document.documentElement) {
-      if (document.documentElement.lang !== next) document.documentElement.lang = next;
-    }
-    return next;
-  }
-
   function render(options = {}) {
     const active = document.activeElement;
     const capturedFocusKey =
@@ -1420,7 +1408,7 @@
       languagePickerControl.dispose();
       languagePickerControl = null;
     }
-    syncDocumentLang(STATE.lang);
+    globalThis.ClawdDocumentLang.syncDocumentLang(STATE.lang, document);
     document.title = i18n("tutorialWindowTitle", "Welcome to Clawd on Desk");
     renderSteps();
     const body = document.getElementById("body");

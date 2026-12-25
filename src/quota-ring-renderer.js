@@ -793,22 +793,10 @@ function tick() {
   if (fingerprint(now) !== lastFingerprint) render();
 }
 
-function syncDocumentLang(lang) {
-  const helper = globalThis.ClawdDocumentLang;
-  if (helper && typeof helper.syncDocumentLang === "function") {
-    return helper.syncDocumentLang(lang, document);
-  }
-  const next = typeof lang === "string" && lang.trim() ? lang.trim() : "en";
-  if (typeof document !== "undefined" && document && document.documentElement) {
-    if (document.documentElement.lang !== next) document.documentElement.lang = next;
-  }
-  return next;
-}
-
 async function init() {
   window.quotaRingAPI.onLangChange((next) => {
     if (next) payload = { ...payload, translations: next.translations || {}, lang: next.lang };
-    syncDocumentLang(payload && payload.lang);
+    globalThis.ClawdDocumentLang.syncDocumentLang(payload && payload.lang, document);
     render();
   });
   window.quotaRingAPI.onSnapshot((next) => {
@@ -850,7 +838,7 @@ async function init() {
 
   const i18n = await window.quotaRingAPI.getI18n();
   if (i18n) payload = { ...payload, translations: i18n.translations || {}, lang: i18n.lang };
-  syncDocumentLang(payload && payload.lang);
+  globalThis.ClawdDocumentLang.syncDocumentLang(payload && payload.lang, document);
   // Establish the baseline before the first paint so a cold start never opens
   // on a flashback.
   noteRestingWindows(collectCoins(Date.now()), Date.now());
