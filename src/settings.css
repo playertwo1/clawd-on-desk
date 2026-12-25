@@ -3871,7 +3871,7 @@ body {
   width: 17px;
   height: 17px;
   margin: 0;
-  border: 1.5px solid color-mix(in srgb, var(--text-secondary) 44%, transparent);
+  border: 1.5px solid var(--control-border);
   border-radius: 5px;
   background: var(--panel-bg);
   cursor: pointer;
