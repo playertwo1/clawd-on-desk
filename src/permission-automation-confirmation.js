@@ -1,6 +1,7 @@
 "use strict";
 
 const defaultPath = require("path");
+const { isLiveWindow } = require("./window-utils");
 
 const RESULT_CHANNEL = "permission-automation-confirmation:result";
 const STATE_CHANNEL = "permission-automation-confirmation:state";
@@ -14,13 +15,15 @@ const ERROR_HEIGHT = 280;
 const SUPPORTED_LANGS = new Set(["en", "zh", "zh-TW", "ko", "ja", "pt-BR", "es"]);
 
 function isUsableWorkArea(value) {
-  return !!value
-    && Number.isFinite(value.x)
-    && Number.isFinite(value.y)
-    && Number.isFinite(value.width)
-    && Number.isFinite(value.height)
-    && value.width > 0
-    && value.height > 0;
+  return (
+    !!value &&
+    Number.isFinite(value.x) &&
+    Number.isFinite(value.y) &&
+    Number.isFinite(value.width) &&
+    Number.isFinite(value.height) &&
+    value.width > 0 &&
+    value.height > 0
+  );
 }
 
 function computeCenteredBounds(screen, height) {
@@ -60,13 +63,18 @@ function createPermissionAutomationConfirmationRuntime(options = {}) {
   const screen = options.screen;
   const path = options.path || defaultPath;
   const scheduleLater = typeof options.setTimeout === "function" ? options.setTimeout : setTimeout;
-  const clearScheduled = typeof options.clearTimeout === "function" ? options.clearTimeout : clearTimeout;
+  const clearScheduled =
+    typeof options.clearTimeout === "function" ? options.clearTimeout : clearTimeout;
   if (!BrowserWindow || !ipcMain || !screen) {
-    throw new Error("permission automation confirmation requires BrowserWindow, ipcMain, and screen");
+    throw new Error(
+      "permission automation confirmation requires BrowserWindow, ipcMain, and screen"
+    );
   }
 
-  const htmlPath = options.htmlPath || path.join(__dirname, "permission-automation-confirmation.html");
-  const preloadPath = options.preloadPath || path.join(__dirname, "preload-permission-automation-confirmation.js");
+  const htmlPath =
+    options.htmlPath || path.join(__dirname, "permission-automation-confirmation.html");
+  const preloadPath =
+    options.preloadPath || path.join(__dirname, "preload-permission-automation-confirmation.js");
   let activeWindow = null;
   let activeResolve = null;
   let activeKind = null;
@@ -78,10 +86,6 @@ function createPermissionAutomationConfirmationRuntime(options = {}) {
   let windowReadyToShow = false;
   let windowShown = false;
   let startupTimer = null;
-
-  function isLiveWindow(win) {
-    return !!win && (typeof win.isDestroyed !== "function" || !win.isDestroyed());
-  }
 
   function focusActiveWindow() {
     if (!isLiveWindow(activeWindow)) return false;
@@ -101,9 +105,7 @@ function createPermissionAutomationConfirmationRuntime(options = {}) {
   }
 
   function defaultResult(kind) {
-    return kind === "confirm"
-      ? { confirmed: false, suppressFutureConfirmation: false }
-      : undefined;
+    return kind === "confirm" ? { confirmed: false, suppressFutureConfirmation: false } : undefined;
   }
 
   function clearStartupTimer() {
@@ -129,8 +131,12 @@ function createPermissionAutomationConfirmationRuntime(options = {}) {
     clearStartupTimer();
     if (typeof resolve === "function") resolve(result === undefined ? defaultResult(kind) : result);
     if (closeWindow && isLiveWindow(win)) {
-      try { win.close(); } catch {
-        try { win.destroy(); } catch {}
+      try {
+        win.close();
+      } catch {
+        try {
+          win.destroy();
+        } catch {}
       }
     }
   }
@@ -161,12 +167,13 @@ function createPermissionAutomationConfirmationRuntime(options = {}) {
       stateSent = true;
     }
     if (
-      !stateSent
-      || !stateApplied
-      || !windowReadyToShow
-      || windowShown
-      || !isLiveWindow(activeWindow)
-    ) return;
+      !stateSent ||
+      !stateApplied ||
+      !windowReadyToShow ||
+      windowShown ||
+      !isLiveWindow(activeWindow)
+    )
+      return;
     try {
       activeWindow.show();
       activeWindow.focus();
@@ -184,11 +191,8 @@ function createPermissionAutomationConfirmationRuntime(options = {}) {
   }
 
   function handleStateApplied(event) {
-    if (
-      !isLiveWindow(activeWindow)
-      || event.sender !== activeWindow.webContents
-      || !stateSent
-    ) return;
+    if (!isLiveWindow(activeWindow) || event.sender !== activeWindow.webContents || !stateSent)
+      return;
     stateApplied = true;
     finishStartupWhenReady();
   }
@@ -316,8 +320,10 @@ function createPermissionAutomationConfirmationRuntime(options = {}) {
   }
 
   function dispose() {
-    if (typeof ipcMain.removeListener === "function") ipcMain.removeListener(RESULT_CHANNEL, handleResult);
-    if (typeof ipcMain.removeListener === "function") ipcMain.removeListener(READY_CHANNEL, handleReady);
+    if (typeof ipcMain.removeListener === "function")
+      ipcMain.removeListener(RESULT_CHANNEL, handleResult);
+    if (typeof ipcMain.removeListener === "function")
+      ipcMain.removeListener(READY_CHANNEL, handleReady);
     if (typeof ipcMain.removeListener === "function") {
       ipcMain.removeListener(STATE_APPLIED_CHANNEL, handleStateApplied);
     }
