@@ -19,6 +19,7 @@ const {
   getNormalWindowBounds,
   createWindowBoundsPersistence,
 } = require("./window-bounds");
+const { isLiveWindow } = require("./window-utils");
 
 const DEFAULT_WIDTH = 800;
 const DEFAULT_HEIGHT = 660;
@@ -105,10 +106,6 @@ function createSettingsWindowRuntime(options = {}) {
 
   function getWindow() {
     return settingsWindow;
-  }
-
-  function isLiveWindow(win) {
-    return !!win && (typeof win.isDestroyed !== "function" || !win.isDestroyed());
   }
 
   function scheduleTimer(callback, delayMs) {

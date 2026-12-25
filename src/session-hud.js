@@ -3,6 +3,7 @@
 const { BrowserWindow, screen } = require("electron");
 const path = require("path");
 const { keepOutOfTaskbar } = require("./taskbar");
+const { deferMacFloatingVisibility } = require("./floating-window-runtime");
 const { hasTaggedFallbackRow } = require("./session-hud-tagged-fallback");
 const { clampTextScale, scaleHeight, applyZoomToWindow } = require("./text-scale");
 const ringGeom = require("./quota-ring-geometry");
@@ -36,7 +37,6 @@ const BUBBLE_GAP = 6;
 const EDGE_MARGIN = 8;
 const WIN_TOPMOST_LEVEL = "pop-up-menu";
 const LINUX_WINDOW_TYPE = "toolbar";
-const MAC_FLOATING_TOPMOST_DELAY_MS = 120;
 const HOT_ZONE_PAD = 24;
 const AUTO_HIDE_POLL_MS = 200;
 const HIDE_GRACE_MS = 500;
@@ -359,19 +359,6 @@ function getHudWidth(
   // label + pin side by side. Widen the window for those rows instead of
   // letting the row overflow under the pin.
   return hasTaggedFallback ? width + HUD_TAGGED_FALLBACK_WIDTH_BUMP : width;
-}
-
-function deferMacFloatingVisibility(ctx, win) {
-  if (!isMac || !win || win.isDestroyed()) return;
-  const deferUntil = Date.now() + MAC_FLOATING_TOPMOST_DELAY_MS;
-  win.__clawdMacDeferredVisibilityUntil = deferUntil;
-  setTimeout(() => {
-    if (!win || win.isDestroyed()) return;
-    if (win.__clawdMacDeferredVisibilityUntil === deferUntil) {
-      delete win.__clawdMacDeferredVisibilityUntil;
-    }
-    if (typeof ctx.reapplyMacVisibility === "function") ctx.reapplyMacVisibility();
-  }, MAC_FLOATING_TOPMOST_DELAY_MS);
 }
 
 function hudSnapshotSignature(payload) {

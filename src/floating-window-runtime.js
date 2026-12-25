@@ -1,9 +1,21 @@
 "use strict";
 
-const noop = () => {};
+const { isLiveWindow } = require("./window-utils");
 
-function isLiveWindow(win) {
-  return !!(win && (typeof win.isDestroyed !== "function" || !win.isDestroyed()));
+const noop = () => {};
+const MAC_FLOATING_TOPMOST_DELAY_MS = 120;
+
+function deferMacFloatingVisibility(ctx, win) {
+  if (process.platform !== "darwin" || !isLiveWindow(win)) return;
+  const deferUntil = Date.now() + MAC_FLOATING_TOPMOST_DELAY_MS;
+  win.__clawdMacDeferredVisibilityUntil = deferUntil;
+  setTimeout(() => {
+    if (!isLiveWindow(win)) return;
+    if (win.__clawdMacDeferredVisibilityUntil === deferUntil) {
+      delete win.__clawdMacDeferredVisibilityUntil;
+    }
+    if (ctx && typeof ctx.reapplyMacVisibility === "function") ctx.reapplyMacVisibility();
+  }, MAC_FLOATING_TOPMOST_DELAY_MS);
 }
 
 function getPendingList(getPendingPermissions) {
@@ -20,12 +32,14 @@ function createFloatingWindowRuntime(options = {}) {
   const repositionQuotaRing = options.repositionQuotaRing || noop;
   const syncSessionHudVisibility = options.syncSessionHudVisibility || noop;
   const syncUpdateBubbleVisibility = options.syncUpdateBubbleVisibility || noop;
-  const suspendUpdateBubbleForPet = options.suspendUpdateBubbleForPet || options.hideUpdateBubble || noop;
+  const suspendUpdateBubbleForPet =
+    options.suspendUpdateBubbleForPet || options.hideUpdateBubble || noop;
   const suspendUpdateBubbleForFullscreen = options.suspendUpdateBubbleForFullscreen || noop;
   const resumeUpdateBubbleFromFullscreen = options.resumeUpdateBubbleFromFullscreen || noop;
   const showPermissionSurfacesForPet = options.showPermissionSurfacesForPet || null;
   const hidePermissionSurfacesForPet = options.hidePermissionSurfacesForPet || null;
-  const setPermissionSurfacesFullscreenSuppressed = options.setPermissionSurfacesFullscreenSuppressed || noop;
+  const setPermissionSurfacesFullscreenSuppressed =
+    options.setPermissionSurfacesFullscreenSuppressed || noop;
 
   function repositionFloatingBubbles() {
     if (getPendingList(getPendingPermissions).length) repositionPermissionBubbles();
@@ -95,5 +109,8 @@ function createFloatingWindowRuntime(options = {}) {
     setFullscreenSuppressedForPet,
   };
 }
+
+createFloatingWindowRuntime.MAC_FLOATING_TOPMOST_DELAY_MS = MAC_FLOATING_TOPMOST_DELAY_MS;
+createFloatingWindowRuntime.deferMacFloatingVisibility = deferMacFloatingVisibility;
 
 module.exports = createFloatingWindowRuntime;

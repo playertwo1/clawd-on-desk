@@ -11,6 +11,10 @@ const {
   opencodeFamilyBridgeTokensEqual,
 } = require("../opencode-family-permission-identity");
 const { isValidInteraction, isDecisionInteraction } = require("../permission-automation-policy");
+const {
+  MAC_FLOATING_TOPMOST_DELAY_MS,
+  deferMacFloatingVisibility,
+} = require("../floating-window-runtime");
 const { getPolicy, computePermissionAutoCloseRemainingMs } = require("./passive-notifications");
 
 const isMac = process.platform === "darwin";
@@ -18,7 +22,6 @@ const isLinux = process.platform === "linux";
 const isWin = process.platform === "win32";
 
 const RESTORE_FOCUS_DELAY_MS = 300;
-const MAC_FLOATING_TOPMOST_DELAY_MS = 120;
 const WIN_TOPMOST_LEVEL = "pop-up-menu";
 const LINUX_WINDOW_TYPE = "toolbar";
 const BUBBLE_HEIGHT_RESERVE = 24;
@@ -99,19 +102,6 @@ function clampBubbleHeight(naturalHeight, workAreaHeight, reserve = BUBBLE_HEIGH
   const edgeReserve = Math.max(0, Math.floor(Number(reserve) || 0));
   const maxHeight = Math.max(1, areaHeight - edgeReserve);
   return Math.min(roundedHeight, maxHeight);
-}
-
-function deferMacFloatingVisibility(ctx, win) {
-  if (!isMac || !win || win.isDestroyed()) return;
-  const deferUntil = Date.now() + MAC_FLOATING_TOPMOST_DELAY_MS;
-  win.__clawdMacDeferredVisibilityUntil = deferUntil;
-  setTimeout(() => {
-    if (!win || win.isDestroyed()) return;
-    if (win.__clawdMacDeferredVisibilityUntil === deferUntil) {
-      delete win.__clawdMacDeferredVisibilityUntil;
-    }
-    if (typeof ctx.reapplyMacVisibility === "function") ctx.reapplyMacVisibility();
-  }, MAC_FLOATING_TOPMOST_DELAY_MS);
 }
 
 function canFocusNativeQuestion(perm) {
