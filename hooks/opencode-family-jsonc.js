@@ -57,7 +57,9 @@ function normalizePluginEntry(value) {
 }
 
 function entryIsExactManagedPlugin(entry, pluginDir) {
-  return typeof entry === "string" && normalizePluginEntry(entry) === normalizePluginEntry(pluginDir);
+  return (
+    typeof entry === "string" && normalizePluginEntry(entry) === normalizePluginEntry(pluginDir)
+  );
 }
 
 // Ownership rule shared by register AND unregister: Clawd owns the exact
@@ -91,7 +93,9 @@ function parseJsoncStrict(text, configPath) {
   if (errors.length) {
     // Do not clobber a config we cannot fully understand — same stance as the
     // JSON branch on a JSON.parse failure.
-    throw new Error(`Failed to read ${configPath}: invalid JSONC (${errors.length} parse error${errors.length === 1 ? "" : "s"})`);
+    throw new Error(
+      `Failed to read ${configPath}: invalid JSONC (${errors.length} parse error${errors.length === 1 ? "" : "s"})`
+    );
   }
   return tree;
 }
@@ -112,9 +116,10 @@ function freshConfigText(cfg, pluginDir) {
 // prepended so single-file fixtures keep working.
 function candidatePaths(cfg, configPath) {
   const dir = path.dirname(configPath);
-  const names = Array.isArray(cfg.configCandidates) && cfg.configCandidates.length
-    ? cfg.configCandidates
-    : [cfg.configFileName];
+  const names =
+    Array.isArray(cfg.configCandidates) && cfg.configCandidates.length
+      ? cfg.configCandidates
+      : [cfg.configFileName];
   const paths = names.map((name) => path.join(dir, name));
   if (!paths.includes(configPath)) paths.unshift(configPath);
   return paths;
@@ -135,7 +140,9 @@ function assertSinglePluginProperty(text, configPath) {
     if (keyNode && keyNode.value === "plugin") count++;
   }
   if (count > 1) {
-    throw new Error(`Failed to read ${configPath}: duplicate top-level "plugin" keys (${count}) — refusing to edit an ambiguous config`);
+    throw new Error(
+      `Failed to read ${configPath}: duplicate top-level "plugin" keys (${count}) — refusing to edit an ambiguous config`
+    );
   }
 }
 
@@ -163,7 +170,11 @@ function isObjectRoot(tree) {
 }
 
 function declaresPlugin(state) {
-  return state.exists && isObjectRoot(state.tree) && Object.prototype.hasOwnProperty.call(state.tree, "plugin");
+  return (
+    state.exists &&
+    isObjectRoot(state.tree) &&
+    Object.prototype.hasOwnProperty.call(state.tree, "plugin")
+  );
 }
 
 // Same idempotency rule as the JSON branch: match by exact path OR by
@@ -208,43 +219,49 @@ function skipTriviaForward(text, pos) {
 // parse tree and remove only the element token plus ONE adjacent comma, so
 // comments before, after, and on neighboring lines always survive. A line
 // left fully blank by the removal is consumed for tidiness.
-function removeEntriesFromText(text, matches) {
+function removeEntriesFromText(text, matches, key = "plugin") {
   const root = parseTree(text, [], PARSE_OPTIONS);
-  const arr = root ? findNodeAtLocation(root, ["plugin"]) : null;
+  const arr = root ? findNodeAtLocation(root, [key]) : null;
   if (!arr || !Array.isArray(arr.children)) return text;
 
-  const spans = matches.map((index) => {
-    const node = arr.children[index];
-    let start = node.offset;
-    let end = node.offset + node.length;
+  const spans = matches
+    .map((index) => {
+      const node = arr.children[index];
+      if (!node) return null;
+      let start = node.offset;
+      let end = node.offset + node.length;
 
-    // Prefer eating the FOLLOWING comma — the next non-trivia token after
-    // the element. Trivia between the element and its comma (e.g. an inline
-    // /* note */) annotates the REMOVED element and goes with it; leaving it
-    // would strand a dangling comma and corrupt the file. For a last
-    // element, eat the PRECEDING comma instead.
-    const cursor = skipTriviaForward(text, end);
-    if (text[cursor] === ",") {
-      end = cursor + 1;
-    } else {
-      let back = start - 1;
-      while (back >= 0 && /[ \t\r\n]/.test(text[back])) back--;
-      if (text[back] === ",") start = back;
-    }
+      // Prefer eating the FOLLOWING comma — the next non-trivia token after
+      // the element. Trivia between the element and its comma (e.g. an inline
+      // /* note */) annotates the REMOVED element and goes with it; leaving it
+      // would strand a dangling comma and corrupt the file. For a last
+      // element, eat the PRECEDING comma instead.
+      const cursor = skipTriviaForward(text, end);
+      if (text[cursor] === ",") {
+        end = cursor + 1;
+      } else {
+        let back = start - 1;
+        while (back >= 0 && /[ \t\r\n]/.test(text[back])) back--;
+        if (text[back] === ",") start = back;
+      }
 
-    // Consume the whole line when nothing but whitespace remains on it.
-    let lineStart = start;
-    while (lineStart > 0 && text[lineStart - 1] !== "\n") lineStart--;
-    let lineEnd = end;
-    while (lineEnd < text.length && text[lineEnd] !== "\n") lineEnd++;
-    // \r counts as blank so CRLF files don't keep a whitespace-only line
-    // after a mid-array removal (dual-review F2).
-    if (/^[ \t]*$/.test(text.slice(lineStart, start)) && /^[ \t\r]*$/.test(text.slice(end, lineEnd))) {
-      start = lineStart;
-      end = Math.min(lineEnd + 1, text.length);
-    }
-    return { start, end };
-  });
+      // Consume the whole line when nothing but whitespace remains on it.
+      let lineStart = start;
+      while (lineStart > 0 && text[lineStart - 1] !== "\n") lineStart--;
+      let lineEnd = end;
+      while (lineEnd < text.length && text[lineEnd] !== "\n") lineEnd++;
+      // \r counts as blank so CRLF files don't keep a whitespace-only line
+      // after a mid-array removal (dual-review F2).
+      if (
+        /^[ \t]*$/.test(text.slice(lineStart, start)) &&
+        /^[ \t\r]*$/.test(text.slice(end, lineEnd))
+      ) {
+        start = lineStart;
+        end = Math.min(lineEnd + 1, text.length);
+      }
+      return { start, end };
+    })
+    .filter(Boolean);
 
   // Adjacent removed elements can claim the SAME comma (one eats forward,
   // the next eats backward) — merge overlapping spans into their union
@@ -300,12 +317,21 @@ function registerJsonc({ cfg, agentId, configPath, pluginDir, options = {} }) {
     } else {
       const matchIndex = findManagedIndex(target.tree.plugin, pluginDir, cfg.pluginDirName);
       if (matchIndex === -1) {
-        text = applyEdits(text, modify(text, ["plugin", -1], pluginDir, { ...formattingFor(text), isArrayInsertion: true }));
+        text = applyEdits(
+          text,
+          modify(text, ["plugin", -1], pluginDir, {
+            ...formattingFor(text),
+            isArrayInsertion: true,
+          })
+        );
         writeTextAtomic(target.path, text, { mode });
         added = true;
       } else if (target.tree.plugin[matchIndex] !== pluginDir) {
         // Stale path (e.g. old install location) — update the element in place
-        text = applyEdits(text, modify(text, ["plugin", matchIndex], pluginDir, formattingFor(text)));
+        text = applyEdits(
+          text,
+          modify(text, ["plugin", matchIndex], pluginDir, formattingFor(text))
+        );
         writeTextAtomic(target.path, text, { mode });
         added = true;
       } else {
@@ -342,7 +368,10 @@ function unregisterJsonc({ cfg, agentId, configPath, pluginDir, options = {} }) 
     if (!matches.length) continue;
 
     const text = removeEntriesFromText(state.text, matches);
-    const backupPath = writeTextAtomicWithBackup(state.path, text, { ...options, mode: fileMode(state.path) });
+    const backupPath = writeTextAtomicWithBackup(state.path, text, {
+      ...options,
+      mode: fileMode(state.path),
+    });
     if (backupPath) backupPaths.push(backupPath);
     removed += matches.length;
   }
@@ -371,7 +400,11 @@ const managedGeneration = require("./opencode-family-managed-generation");
 const entryOwnership = require("./opencode-family-entry-ownership");
 
 function canonicalOf(value, platform, fsImpl) {
-  return managedGeneration.canonicalizeTargetPath(value, platform || process.platform, fsImpl || fs);
+  return managedGeneration.canonicalizeTargetPath(
+    value,
+    platform || process.platform,
+    fsImpl || fs
+  );
 }
 
 function isClawdLikeDir(dir, fsImpl) {
@@ -410,7 +443,8 @@ function nearestExistingAncestor(target, fsImpl) {
       }
       if (!code) return { ancestor: null, indeterminate: true, reason: "ancestor-stat-unknown" };
       const parent = path.dirname(cursor);
-      if (parent === cursor) return { ancestor: null, indeterminate: true, reason: "no-existing-ancestor" };
+      if (parent === cursor)
+        return { ancestor: null, indeterminate: true, reason: "no-existing-ancestor" };
       cursor = parent;
     }
   }
@@ -423,10 +457,12 @@ function missingPathStillAbsent(specifier, options = {}) {
     fsImpl.statSync(specifier);
     return { absent: false, reason: "path-reappeared" };
   } catch (err) {
-    if (err && err.code !== "ENOENT") return { absent: false, reason: `indeterminate:${err.code || err.message}` };
+    if (err && err.code !== "ENOENT")
+      return { absent: false, reason: `indeterminate:${err.code || err.message}` };
   }
   const lookup = nearestExistingAncestor(specifier, fsImpl);
-  if (lookup.indeterminate) return { absent: false, reason: lookup.reason || "ancestor-indeterminate" };
+  if (lookup.indeterminate)
+    return { absent: false, reason: lookup.reason || "ancestor-indeterminate" };
   const ancestor = lookup.ancestor;
   try {
     fsImpl.readdirSync(ancestor);
@@ -447,7 +483,17 @@ function missingPathStillAbsent(specifier, options = {}) {
   return { absent: true };
 }
 
-function buildManagedContext({ cfg, target, expectedCanonicalDir, expectedGeneration, sourceFiles, ownerRecord, fsImpl, platform, managedBoundary }) {
+function buildManagedContext({
+  cfg,
+  target,
+  expectedCanonicalDir,
+  expectedGeneration,
+  sourceFiles,
+  ownerRecord,
+  fsImpl,
+  platform,
+  managedBoundary,
+}) {
   const fsy = fsImpl || fs;
   const plat = platform || process.platform;
   const known = new Set();
@@ -468,7 +514,12 @@ function buildManagedContext({ cfg, target, expectedCanonicalDir, expectedGenera
     canonicalize: (value) => canonicalOf(value, plat, fsy),
     canonicalizeStrict: (value) => managedGeneration.canonicalizeTargetPathStrict(value, plat, fsy),
     exists: (value) => {
-      try { fsy.statSync(value); return true; } catch { return false; }
+      try {
+        fsy.statSync(value);
+        return true;
+      } catch {
+        return false;
+      }
     },
     probeIndeterminate: (value) => {
       try {
@@ -479,17 +530,23 @@ function buildManagedContext({ cfg, target, expectedCanonicalDir, expectedGenera
         return true;
       }
     },
-    inspectExpectedGeneration: () => (typeof expectedGeneration === "function" ? expectedGeneration() : { ok: true }),
+    inspectExpectedGeneration: () =>
+      typeof expectedGeneration === "function" ? expectedGeneration() : { ok: true },
     inspectManagedBoundary: (value) => {
       const abs = path.resolve(value);
       const base = path.posix.basename(abs.replace(/\\/g, "/"));
       if (base !== cfg.pluginDirName) return { state: "corrupt", reason: "boundary-plugin-name" };
       const genDir = path.dirname(abs);
       const gensDir = path.dirname(genDir);
-      if (managedBoundary && canonicalOf(gensDir, plat, fsy) !== canonicalOf(target.generationsDir, plat, fsy)) {
+      if (
+        managedBoundary &&
+        canonicalOf(gensDir, plat, fsy) !== canonicalOf(target.generationsDir, plat, fsy)
+      ) {
         return { state: "corrupt", reason: "boundary-outside-generations" };
       }
-      const inspected = managedGeneration.inspectGeneration(genDir, cfg, target.agentId, { fs: fsy });
+      const inspected = managedGeneration.inspectGeneration(genDir, cfg, target.agentId, {
+        fs: fsy,
+      });
       if (!inspected.ok) return { state: "corrupt", reason: inspected.reason };
       if (!managedBoundary) {
         // configPath-only / override: still require the layout's own target
@@ -500,7 +557,7 @@ function buildManagedContext({ cfg, target, expectedCanonicalDir, expectedGenera
         let owner = null;
         try {
           const text = fsy.readFileSync(ownerPath, "utf8");
-          owner = JSON.parse(text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text);
+          owner = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
         } catch {
           return { state: "corrupt", reason: "boundary-owner-record-missing" };
         }
@@ -514,17 +571,19 @@ function buildManagedContext({ cfg, target, expectedCanonicalDir, expectedGenera
         });
         if (!shape.ok) return { state: "corrupt", reason: `boundary-owner-${shape.reason}` };
         const expectedHash = path.basename(agentHome).toLowerCase();
-        if (typeof owner.configDirHash !== "string" || owner.configDirHash.toLowerCase() !== expectedHash) {
+        if (
+          typeof owner.configDirHash !== "string" ||
+          owner.configDirHash.toLowerCase() !== expectedHash
+        ) {
           return { state: "corrupt", reason: "boundary-owner-hash-mismatch" };
         }
       }
       return { state: "owned" };
     },
-    bundleBytesMatch: (value) => (
+    bundleBytesMatch: (value) =>
       Array.isArray(sourceFiles) && sourceFiles.length
         ? managedGeneration.bundleBytesMatch(value, cfg, sourceFiles, fsy)
-        : false
-    ),
+        : false,
     isClawdLike: (value) => isClawdLikeDir(value, fsy),
   };
 }
@@ -546,11 +605,22 @@ function applyReplace(text, index, specifier, isTuple) {
 }
 
 function applyAppend(text, value) {
-  return applyEdits(text, modify(text, ["plugin", -1], value, { ...formattingFor(text), isArrayInsertion: true }));
+  return applyEdits(
+    text,
+    modify(text, ["plugin", -1], value, { ...formattingFor(text), isArrayInsertion: true })
+  );
 }
 
 // Read-only pre-scan used by the installer before it takes the target lock.
-function inspectManagedRegister({ cfg, configPath, candidates, makeContext, canonicalEntry, legacyMissingRecheck, sweepOnly = false }) {
+function inspectManagedRegister({
+  cfg,
+  configPath,
+  candidates,
+  makeContext,
+  canonicalEntry,
+  legacyMissingRecheck,
+  sweepOnly = false,
+}) {
   const states = candidates;
   const effective = selectEffective(states);
   const perFile = [];
@@ -578,22 +648,31 @@ function inspectManagedRegister({ cfg, configPath, candidates, makeContext, cano
       const plan = entryOwnership.planUnregisterArray(state.tree.plugin, ctx, {});
       if (plan.remove.length) needsMutation = true;
       for (const entry of plan.failClosed) {
-        warnings.push(`active ${entry.category} entry at ${state.path}[${entry.index}] retained (${JSON.stringify(entry.rawEntry)})`);
+        warnings.push(
+          `active ${entry.category} entry at ${state.path}[${entry.index}] retained (${JSON.stringify(entry.rawEntry)})`
+        );
       }
     } else if (isEffective) {
-      const plan = entryOwnership.planEffectiveArray(state.tree.plugin, ctx, { canonicalEntry, configPath: state.path });
+      const plan = entryOwnership.planEffectiveArray(state.tree.plugin, ctx, {
+        canonicalEntry,
+        configPath: state.path,
+      });
       if (plan.action === "needs-review" || plan.action === "ownership-conflict") {
         needsReview = plan;
       } else if (plan.action !== "noop") {
         needsMutation = true;
       }
-      const pending = classification.entries.some((entry) => entry.category === "canonical-current" && entry.generationPending);
+      const pending = classification.entries.some(
+        (entry) => entry.category === "canonical-current" && entry.generationPending
+      );
       if (pending) needsMutation = true;
     } else {
       const plan = entryOwnership.planUnregisterArray(state.tree.plugin, ctx, {});
       if (plan.remove.length) needsMutation = true;
       for (const entry of plan.failClosed) {
-        warnings.push(`masked ${entry.category} entry at ${state.path}[${entry.index}] retained (${JSON.stringify(entry.rawEntry)})`);
+        warnings.push(
+          `masked ${entry.category} entry at ${state.path}[${entry.index}] retained (${JSON.stringify(entry.rawEntry)})`
+        );
       }
     }
   }
@@ -608,7 +687,16 @@ function inspectManagedRegister({ cfg, configPath, candidates, makeContext, cano
 // The COMPLETE plan (masked-lower cleanups + effective edit) is validated
 // BEFORE any file is written, so an ownership/conflict failure can never be
 // reported after a destructive partial write.
-function applyManagedRegister({ cfg, configPath, candidates, makeContext, canonicalEntry, options = {}, tupleContractVerified = false, sweepOnly = false }) {
+function applyManagedRegister({
+  cfg,
+  configPath,
+  candidates,
+  makeContext,
+  canonicalEntry,
+  options = {},
+  tupleContractVerified = false,
+  sweepOnly = false,
+}) {
   const fsImpl = options.fs || fs;
   const states = candidates;
   const effective = selectEffective(states);
@@ -622,7 +710,9 @@ function applyManagedRegister({ cfg, configPath, candidates, makeContext, canoni
     const plan = entryOwnership.planUnregisterArray(state.tree.plugin, ctx, {});
     if (plan.remove.length) lowerEdits.push({ state, remove: plan.remove });
     for (const entry of plan.failClosed) {
-      warnings.push(`masked ${entry.category} entry at ${state.path}[${entry.index}] retained (${JSON.stringify(entry.rawEntry)})`);
+      warnings.push(
+        `masked ${entry.category} entry at ${state.path}[${entry.index}] retained (${JSON.stringify(entry.rawEntry)})`
+      );
     }
   }
 
@@ -681,7 +771,10 @@ function applyManagedRegister({ cfg, configPath, candidates, makeContext, canoni
     const classification = entryOwnership.classifyPluginEntries(state.tree.plugin, ctx);
     for (const entry of classification.entries) {
       if (entry.category !== "legacy-missing-candidate") continue;
-      const check = missingPathStillAbsent(entry.specifier, { fs: fsImpl, platform: options.platform });
+      const check = missingPathStillAbsent(entry.specifier, {
+        fs: fsImpl,
+        platform: options.platform,
+      });
       if (!check.absent) {
         return {
           status: "error",
@@ -711,11 +804,16 @@ function applyManagedRegister({ cfg, configPath, candidates, makeContext, canoni
       added = !sweepOnly;
       created = true;
     } else if (effectiveEdit.kind === "rewrite-object") {
-      writeTextAtomic(effective.path, freshConfigText(cfg, sweepOnly ? null : canonicalEntry), { mode: fileMode(effective.path) });
+      writeTextAtomic(effective.path, freshConfigText(cfg, sweepOnly ? null : canonicalEntry), {
+        mode: fileMode(effective.path),
+      });
       mutatedPaths.push(effective.path);
       added = !sweepOnly;
     } else if (effectiveEdit.kind === "rewrite-plugin") {
-      const text = applyEdits(effective.text, modify(effective.text, ["plugin"], [canonicalEntry], formattingFor(effective.text)));
+      const text = applyEdits(
+        effective.text,
+        modify(effective.text, ["plugin"], [canonicalEntry], formattingFor(effective.text))
+      );
       writeTextAtomic(effective.path, text, { mode: fileMode(effective.path) });
       mutatedPaths.push(effective.path);
       added = true;
@@ -729,7 +827,8 @@ function applyManagedRegister({ cfg, configPath, candidates, makeContext, canoni
       for (const replace of effectiveEdit.plan.replace) {
         text = applyReplace(text, replace.index, replace.specifier, replace.tuple);
       }
-      if (effectiveEdit.plan.remove.length) text = removeEntriesFromText(text, effectiveEdit.plan.remove);
+      if (effectiveEdit.plan.remove.length)
+        text = removeEntriesFromText(text, effectiveEdit.plan.remove);
       writeTextAtomic(effective.path, text, { mode: fileMode(effective.path) });
       mutatedPaths.push(effective.path);
       added = !sweepOnly;
@@ -770,7 +869,9 @@ function inspectManagedUnregister({ candidates, makeContext }) {
       for (const entry of plan.failClosed) failClosedActive.push({ path: state.path, entry });
     } else {
       for (const entry of plan.failClosed) {
-        warnings.push(`masked ${entry.category} entry at ${state.path}[${entry.index}] retained (${JSON.stringify(entry.rawEntry)})`);
+        warnings.push(
+          `masked ${entry.category} entry at ${state.path}[${entry.index}] retained (${JSON.stringify(entry.rawEntry)})`
+        );
       }
     }
   }
@@ -784,10 +885,19 @@ function verifyManagedRegisterPostcondition({ cfg, configPath, makeContext, lega
   if (!effective || !candidateHasPluginArray(effective)) {
     return { ok: false, reason: "no-effective-plugin-array" };
   }
-  const classification = entryOwnership.classifyPluginEntries(effective.tree.plugin, makeContext(effective.path));
-  const canonicalCount = classification.entries.filter((entry) => entry.category === "canonical-current").length;
+  const classification = entryOwnership.classifyPluginEntries(
+    effective.tree.plugin,
+    makeContext(effective.path)
+  );
+  const canonicalCount = classification.entries.filter(
+    (entry) => entry.category === "canonical-current"
+  ).length;
   if (canonicalCount !== 1) return { ok: false, reason: `canonical-entry-count-${canonicalCount}` };
-  if (classification.entries.some((entry) => entryOwnership.FAIL_CLOSED_CATEGORIES.has(entry.category))) {
+  if (
+    classification.entries.some((entry) =>
+      entryOwnership.FAIL_CLOSED_CATEGORIES.has(entry.category)
+    )
+  ) {
     return { ok: false, reason: "fail-closed-entry-remains" };
   }
   for (const literal of legacyLiterals) {
@@ -813,17 +923,27 @@ function applyManagedUnregister({ cfg, configPath, candidates, makeContext, opti
     const classification = entryOwnership.classifyPluginEntries(state.tree.plugin, ctx);
     for (const entry of classification.entries) {
       if (entry.category !== "legacy-missing-candidate") continue;
-      const check = missingPathStillAbsent(entry.specifier, { fs: fsImpl, platform: options.platform });
+      const check = missingPathStillAbsent(entry.specifier, {
+        fs: fsImpl,
+        platform: options.platform,
+      });
       if (!check.absent) {
         return {
           removed: 0,
           changed: false,
           mutatedPaths: [],
           backupPaths: [],
-          warnings: [...warnings, `refusing to sweep ${state.path}: ${entry.specifier} is no longer provably absent (${check.reason})`],
+          warnings: [
+            ...warnings,
+            `refusing to sweep ${state.path}: ${entry.specifier} is no longer provably absent (${check.reason})`,
+          ],
           activeEntryRemaining: true,
           effectivePath: configPath,
-          error: { reason: "legacy-missing-candidate-unconfirmable", configPath: state.path, specifier: entry.specifier },
+          error: {
+            reason: "legacy-missing-candidate-unconfirmable",
+            configPath: state.path,
+            specifier: entry.specifier,
+          },
         };
       }
     }
@@ -838,7 +958,10 @@ function applyManagedUnregister({ cfg, configPath, candidates, makeContext, opti
     const plan = entryOwnership.planUnregisterArray(state.tree.plugin, ctx, {});
     if (!plan.remove.length) continue;
     const text = removeEntriesFromText(state.text, plan.remove);
-    const backupPath = writeTextAtomicWithBackup(state.path, text, { ...options, mode: fileMode(state.path) });
+    const backupPath = writeTextAtomicWithBackup(state.path, text, {
+      ...options,
+      mode: fileMode(state.path),
+    });
     if (backupPath) backupPaths.push(backupPath);
     mutatedPaths.push(state.path);
     removed += plan.remove.length;
@@ -849,12 +972,17 @@ function applyManagedUnregister({ cfg, configPath, candidates, makeContext, opti
   let activeEntryRemaining = null;
   const failClosedActive = [];
   if (effective && candidateHasPluginArray(effective)) {
-    const classification = entryOwnership.classifyPluginEntries(effective.tree.plugin, makeContext(effective.path));
+    const classification = entryOwnership.classifyPluginEntries(
+      effective.tree.plugin,
+      makeContext(effective.path)
+    );
     activeEntryRemaining = classification.entries.some((entry) => entry.category !== "foreign");
     for (const entry of classification.entries) {
       if (entryOwnership.FAIL_CLOSED_CATEGORIES.has(entry.category)) {
         failClosedActive.push({ path: effective.path, entry });
-        warnings.push(`active ${entry.category} entry retained at ${effective.path}[${entry.index}] (${JSON.stringify(entry.rawEntry)})`);
+        warnings.push(
+          `active ${entry.category} entry retained at ${effective.path}[${entry.index}] (${JSON.stringify(entry.rawEntry)})`
+        );
       }
     }
   } else {
@@ -885,8 +1013,16 @@ module.exports = {
   buildManagedContext,
   missingPathStillAbsent,
   isClawdLikeDir,
+  skipTriviaForward,
+  removeEntriesFromText,
   __test: {
-    parseJsoncStrict, findManagedIndex, entryIsExactManagedPlugin, isManagedEntry,
-    freshConfigText, candidatePaths, removeEntriesFromText, nearestExistingAncestor,
+    parseJsoncStrict,
+    findManagedIndex,
+    entryIsExactManagedPlugin,
+    isManagedEntry,
+    freshConfigText,
+    candidatePaths,
+    removeEntriesFromText,
+    nearestExistingAncestor,
   },
 };
