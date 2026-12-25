@@ -1126,13 +1126,17 @@
     const refreshThemesBtn = helpers.buildButton({
       labelKey: "themeRefreshThemes",
       size: "compact",
-      disabled: !window.settingsAPI || typeof window.settingsAPI.listThemes !== "function",
+      disabled:
+        !window.settingsAPI ||
+        typeof window.settingsAPI.listThemes !== "function" ||
+        !!runtime.themesRefreshPending,
+      pending: !!runtime.themesRefreshPending,
     });
     refreshThemesBtn.addEventListener("click", handleRefreshThemes);
     userThemeGroup.buttons.appendChild(refreshThemesBtn);
     row.appendChild(userThemeGroup.group);
     if (mountedThemeList) {
-      mountedThemeList.actions = { importBtn, refreshBtn, importThemeBtn };
+      mountedThemeList.actions = { importBtn, refreshBtn, importThemeBtn, refreshThemesBtn };
     }
 
     return row;
@@ -1310,11 +1314,16 @@
         pushText(formatOfficialMessage("themeOfficialUpdateAvailable", theme.officialThemeVersion));
       }
       if (theme.officialThemeCanUninstall) {
+        const uninstallDisabled =
+          runtime.officialThemeUninstallPendingThemeId === theme.id || officialOperationBusy();
         pushButton(
           t("themeOfficialUninstall"),
           "theme-uninstall-btn",
           () => handleUninstallOfficialTheme(theme),
-          { focusKey: `official-uninstall:${theme.id}` }
+          {
+            disabled: uninstallDisabled,
+            focusKey: `official-uninstall:${theme.id}`,
+          }
         );
       }
       return nodes;
@@ -1323,11 +1332,16 @@
     if (officialState === "repair-required") {
       pushText(t("themeOfficialRepairRequired"));
       if (theme.officialThemeCanUninstall) {
+        const uninstallDisabled =
+          runtime.officialThemeUninstallPendingThemeId === theme.id || officialOperationBusy();
         pushButton(
           t("themeOfficialUninstall"),
           "theme-uninstall-btn",
           () => handleUninstallOfficialTheme(theme),
-          { focusKey: `official-uninstall:${theme.id}` }
+          {
+            disabled: uninstallDisabled,
+            focusKey: `official-uninstall:${theme.id}`,
+          }
         );
       }
       return nodes;
@@ -1375,7 +1389,11 @@
   // status — is covered by officialListDataKey() below, so data changes force a
   // full render instead of a row patch.
   function officialControlsSignature(theme, progress) {
-    return JSON.stringify([progress ? progress.phase : null, officialOperationBusy() ? 1 : 0]);
+    return JSON.stringify([
+      progress ? progress.phase : null,
+      officialOperationBusy() ? 1 : 0,
+      runtime.officialThemeUninstallPendingThemeId === theme.id ? 1 : 0,
+    ]);
   }
 
   // Fingerprint of everything the theme list render depends on EXCEPT the
@@ -1463,7 +1481,7 @@
   function syncThemePendingStates() {
     if (!mountedThemeList || !mountedThemeList.actions) return false;
     const api = window.settingsAPI || {};
-    const { importBtn, refreshBtn, importThemeBtn } = mountedThemeList.actions;
+    const { importBtn, refreshBtn, importThemeBtn, refreshThemesBtn } = mountedThemeList.actions;
     const apply = (btn, available, pending) => {
       if (!btn) return;
       // Keep disabled/pending/aria-busy in one place so the button's ARIA state
@@ -1485,6 +1503,7 @@
       typeof api.importUserThemeZip === "function",
       !!runtime.userThemeZipImportPending
     );
+    apply(refreshThemesBtn, typeof api.listThemes === "function", !!runtime.themesRefreshPending);
     return true;
   }
 
@@ -1577,6 +1596,11 @@
   function handleUninstallOfficialTheme(theme) {
     if (!window.settingsAPI || typeof window.settingsAPI.uninstallOfficialTheme !== "function")
       return;
+    if (runtime.officialThemeUninstallPendingThemeId || officialOperationBusy()) return;
+    runtime.officialThemeUninstallPendingThemeId = theme.id;
+    if (state.activeTab === "theme" && !patchOfficialThemeProgress()) {
+      ops.requestRender({ content: true, preserveScroll: true });
+    }
     const name = localizeField(theme.name) || theme.id;
     Promise.resolve(
       typeof window.settingsAPI.confirmUninstallOfficialTheme === "function"
@@ -1588,7 +1612,7 @@
         return window.settingsAPI.uninstallOfficialTheme(theme.id);
       })
       .then((result) => {
-        if (result == null) return;
+        if (result == null) return null;
         if (result.status !== "ok") {
           ops.showToast(
             formatOfficialMessage(
@@ -1597,7 +1621,7 @@
             ),
             { error: true }
           );
-          return;
+          return null;
         }
         if (result.uninstallStatus === "retry-required") {
           ops.showToast(formatOfficialMessage("toastOfficialThemeUninstallRetry", name), {
@@ -1606,7 +1630,7 @@
         } else {
           ops.showToast(formatOfficialMessage("toastOfficialThemeUninstallOk", name));
         }
-        ops.fetchThemes().then(() => {
+        return ops.fetchThemes().then(() => {
           if (state.activeTab === "theme") ops.requestRender({ content: true });
         });
       })
@@ -1618,6 +1642,12 @@
           ),
           { error: true }
         );
+      })
+      .finally(() => {
+        runtime.officialThemeUninstallPendingThemeId = null;
+        if (state.activeTab === "theme" && !patchOfficialThemeProgress()) {
+          ops.requestRender({ content: true, preserveScroll: true });
+        }
       });
   }
 
@@ -1755,6 +1785,9 @@
         btn.textContent = "\u{1F5D1}";
         btn.title = t("themeDeleteLabel");
         btn.setAttribute("aria-label", t("themeDeleteLabel"));
+        const deletePending = runtime.userThemeDeletePendingThemeId === theme.id;
+        btn.disabled = deletePending;
+        if (deletePending) btn.setAttribute("aria-busy", "true");
         btn.addEventListener("click", (ev) => {
           ev.stopPropagation();
           handleDeleteTheme(theme);
@@ -1865,9 +1898,30 @@
   }
 
   function handleRefreshThemes() {
-    ops.fetchThemes().then(() => {
-      if (state.activeTab === "theme") ops.requestRender({ content: true });
-    });
+    if (!window.settingsAPI || typeof window.settingsAPI.listThemes !== "function") return;
+    if (runtime.themesRefreshPending) return;
+    runtime.themesRefreshPending = true;
+    if (state.activeTab === "theme" && !syncThemePendingStates()) {
+      ops.requestRender({ content: true });
+    }
+    Promise.resolve(ops.fetchThemes())
+      .then(() => {
+        if (runtime.themeListRefreshError || runtime.themeListError) {
+          ops.showToast(t("toastThemesRefreshFailed"), { error: true });
+        } else {
+          ops.showToast(t("toastThemesRefreshOk"));
+        }
+        if (state.activeTab === "theme") ops.requestRender({ content: true });
+      })
+      .catch(() => {
+        ops.showToast(t("toastThemesRefreshFailed"), { error: true });
+      })
+      .finally(() => {
+        runtime.themesRefreshPending = false;
+        if (state.activeTab === "theme" && !syncThemePendingStates()) {
+          ops.requestRender({ content: true });
+        }
+      });
   }
 
   function formatUserThemeZipImportOk(result) {
@@ -2000,6 +2054,9 @@
 
   function handleDeleteTheme(theme) {
     if (!window.settingsAPI) return;
+    if (runtime.userThemeDeletePendingThemeId) return;
+    runtime.userThemeDeletePendingThemeId = theme.id;
+    if (state.activeTab === "theme") ops.requestRender({ content: true });
     window.settingsAPI
       .confirmRemoveTheme(theme.id)
       .then((res) => {
@@ -2007,19 +2064,23 @@
         return window.settingsAPI.command("removeTheme", theme.id);
       })
       .then((result) => {
-        if (result == null) return;
+        if (result == null) return null;
         if (result.status !== "ok") {
           const msg = (result && result.message) || "unknown error";
           ops.showToast(t("toastThemeDeleteFailed") + msg, { error: true });
-          return;
+          return null;
         }
         ops.showToast(t("toastThemeDeleted"));
-        ops.fetchThemes().then(() => {
+        return ops.fetchThemes().then(() => {
           if (state.activeTab === "theme") ops.requestRender({ content: true });
         });
       })
       .catch((err) => {
         ops.showToast(t("toastThemeDeleteFailed") + (err && err.message), { error: true });
+      })
+      .finally(() => {
+        runtime.userThemeDeletePendingThemeId = null;
+        if (state.activeTab === "theme") ops.requestRender({ content: true });
       });
   }
 

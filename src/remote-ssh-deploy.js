@@ -415,7 +415,7 @@ function buildHermesPreflightLines(layout) {
     "const hstat=p=>{try{return {st:fs.lstatSync(p)}}catch(e){return {err:(e&&e.code)||'EUNKNOWN'}}};",
     "const hread=p=>{try{return fs.readFileSync(p,'utf8')}catch{return null}};",
     "function hclassify(dir){",
-    "const allowed=['plugin.yaml','__init__.py','clawd-ssh-secure-v1','__pycache__'];",
+    "const allowed=['plugin.yaml','__init__.py','logging_config.py','transport.py','process_ancestry.py','session_store.py','clawd-ssh-secure-v1','__pycache__'];",
     "const top=hstat(dir);",
     "if(top.err)return top.err==='ENOENT'?'absent':'foreign';",
     "if(top.st.isSymbolicLink())return 'symlink';",

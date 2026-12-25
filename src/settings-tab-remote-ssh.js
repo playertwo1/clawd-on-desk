@@ -35,6 +35,9 @@
     listenerInstalled: false,
     deployingProfileIds: new Set(),
     deletingProfileIds: new Set(),
+    authenticatingProfileIds: new Set(),
+    openingTerminalProfileIds: new Set(),
+    savingProfile: false,
     bindingSecurity: null,
     bindingSecurityRequestGeneration: 0,
     bindingSecurityAppliedGeneration: 0,
@@ -712,6 +715,8 @@
         // reusing the id doesn't inherit stale logs / in-flight flags.
         view.progressLog.delete(profile.id);
         view.deployingProfileIds.delete(profile.id);
+        view.authenticatingProfileIds.delete(profile.id);
+        view.openingTerminalProfileIds.delete(profile.id);
       } finally {
         // The original button may have been detached by a runtime status
         // update while cleanup awaited SSH. Keep the source of truth in view
@@ -987,35 +992,71 @@
     // Action buttons
     const actions = document.createElement("div");
     actions.className = "remote-ssh-actions";
+    const isAuthenticating = view.authenticatingProfileIds.has(profile.id);
     const authBtn = helpers.buildButton({
       labelKey: "remoteSshAuthenticate",
       disabled: transportOwnedByAnother,
+      pending: isAuthenticating,
       title: transportConflictTitle || t("remoteSshAuthenticateHint"),
     });
     markFocusTarget(authBtn, `remote-ssh-auth-${profile.id}`);
     authBtn.addEventListener("click", () => {
-      if (transportOwnedByAnother) return;
+      if (transportOwnedByAnother || view.authenticatingProfileIds.has(profile.id)) return;
       if (!window.remoteSsh) return;
-      window.remoteSsh.authenticate(profile.id).then((r) => {
-        if (r && r.status !== "ok")
-          ops.showToast(formatRemoteSshError(r, "remoteSshErrAuthenticateFailed"), { error: true });
-      });
+      view.authenticatingProfileIds.add(profile.id);
+      helpers.setButtonState(authBtn, { pending: true });
+      Promise.resolve(window.remoteSsh.authenticate(profile.id))
+        .then((r) => {
+          if (r && r.status !== "ok")
+            ops.showToast(formatRemoteSshError(r, "remoteSshErrAuthenticateFailed"), {
+              error: true,
+            });
+        })
+        .catch((err) => {
+          ops.showToast(formatRemoteSshError(err, "remoteSshErrAuthenticateFailed"), {
+            error: true,
+          });
+        })
+        .finally(() => {
+          view.authenticatingProfileIds.delete(profile.id);
+          helpers.setButtonState(authBtn, { pending: false });
+          if (state.activeTab === "remote-ssh")
+            ops.requestRender({ content: true, preserveScroll: true });
+        });
     });
     actions.appendChild(authBtn);
 
+    const isOpeningTerminal = view.openingTerminalProfileIds.has(profile.id);
     const termBtn = helpers.buildButton({
       labelKey: "remoteSshOpenTerminal",
       disabled: transportOwnedByAnother,
+      pending: isOpeningTerminal,
       title: transportConflictTitle,
     });
     markFocusTarget(termBtn, `remote-ssh-terminal-${profile.id}`);
     termBtn.addEventListener("click", () => {
-      if (transportOwnedByAnother) return;
+      if (transportOwnedByAnother || view.openingTerminalProfileIds.has(profile.id)) return;
       if (!window.remoteSsh) return;
-      window.remoteSsh.openTerminal(profile.id).then((r) => {
-        if (r && r.status !== "ok")
-          ops.showToast(formatRemoteSshError(r, "remoteSshErrOpenTerminalFailed"), { error: true });
-      });
+      view.openingTerminalProfileIds.add(profile.id);
+      helpers.setButtonState(termBtn, { pending: true });
+      Promise.resolve(window.remoteSsh.openTerminal(profile.id))
+        .then((r) => {
+          if (r && r.status !== "ok")
+            ops.showToast(formatRemoteSshError(r, "remoteSshErrOpenTerminalFailed"), {
+              error: true,
+            });
+        })
+        .catch((err) => {
+          ops.showToast(formatRemoteSshError(err, "remoteSshErrOpenTerminalFailed"), {
+            error: true,
+          });
+        })
+        .finally(() => {
+          view.openingTerminalProfileIds.delete(profile.id);
+          helpers.setButtonState(termBtn, { pending: false });
+          if (state.activeTab === "remote-ssh")
+            ops.requestRender({ content: true, preserveScroll: true });
+        });
     });
     actions.appendChild(termBtn);
 
@@ -1399,6 +1440,7 @@
     cancelBtn.addEventListener("click", () => {
       view.editing = null;
       view.editDom = null;
+      view.savingProfile = false;
       ops.requestRender({ content: true });
     });
     formActions.appendChild(cancelBtn);
@@ -1406,9 +1448,11 @@
     const saveBtn = helpers.buildButton({
       labelKey: "remoteSshSave",
       tone: "accent",
+      pending: !!view.savingProfile,
     });
     markFocusTarget(saveBtn, "remote-ssh-edit-save");
     saveBtn.addEventListener("click", () => {
+      if (view.savingProfile) return;
       // Strip empty optional strings before submitting.
       const payload = {
         id: formData.id,
@@ -1429,17 +1473,30 @@
         payload.hostPrefix = formData.hostPrefix.trim();
       const action = isNew ? "remoteSsh.add" : "remoteSsh.update";
       const modeChanged = !isNew && (formData.tunnelMode || "reverse") !== payload.tunnelMode;
-      callCommand(action, payload).then((r) => {
-        if (r && r.status === "ok") {
-          const message = t(isNew ? "remoteSshAddSuccess" : "remoteSshUpdateSuccess");
-          ops.showToast(
-            modeChanged ? `${message} ${t("remoteSshTransportModeRedeploy")}` : message
-          );
-          view.editing = null;
-          if (isNew) view.selectedProfileId = payload.id;
-          ops.requestRender({ content: true });
-        }
-      });
+      view.savingProfile = true;
+      helpers.setButtonState(saveBtn, { pending: true });
+      Promise.resolve(callCommand(action, payload))
+        .then((r) => {
+          if (r && r.status === "ok") {
+            const message = t(isNew ? "remoteSshAddSuccess" : "remoteSshUpdateSuccess");
+            ops.showToast(
+              modeChanged ? `${message} ${t("remoteSshTransportModeRedeploy")}` : message
+            );
+            view.editing = null;
+            view.editDom = null;
+            if (isNew) view.selectedProfileId = payload.id;
+            ops.requestRender({ content: true });
+          }
+        })
+        .catch((err) => {
+          ops.showToast(t("toastSaveFailed") + ((err && err.message) || "unknown error"), {
+            error: true,
+          });
+        })
+        .finally(() => {
+          view.savingProfile = false;
+          helpers.setButtonState(saveBtn, { pending: false });
+        });
     });
     formActions.appendChild(saveBtn);
 

@@ -998,6 +998,14 @@ describe("non-text contrast tokens, mirror parity, and WCAG 2.2 luminance ratios
       settingsCss,
       /\.theme-official-showcase-btn\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
     );
+    assert.match(
+      settingsCss,
+      /\.settings-confirm-checkbox\s+input\s*\{[^}]*border:\s*1\.5px solid var\(--control-border\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.settings-confirm-checkbox:hover\s+input:not\(:checked\):not\(:disabled\)\s*\{[^}]*border-color:\s*var\(--control-border-hover\);/
+    );
 
     // Dashboard (4 selectors)
     assert.match(

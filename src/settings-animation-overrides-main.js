@@ -814,6 +814,116 @@ function createSettingsAnimationOverridesMain(options = {}) {
     return false;
   }
 
+  function buildPoolFileEntries(rawBaseFiles, rawActiveFiles, overrideEntry) {
+    const activeFiles = Array.isArray(rawActiveFiles)
+      ? rawActiveFiles.filter((f) => typeof f === "string" && f)
+      : [];
+    const baseFiles =
+      Array.isArray(rawBaseFiles) && rawBaseFiles.length > 0
+        ? rawBaseFiles.filter((f) => typeof f === "string" && f)
+        : [...activeFiles];
+    const pinSingle = !!(overrideEntry && overrideEntry.pinSingle === true);
+    const entries = [];
+
+    if (pinSingle) {
+      const pinnedFile =
+        activeFiles[0] ||
+        (overrideEntry && typeof overrideEntry.file === "string" && overrideEntry.file) ||
+        baseFiles[0] ||
+        null;
+      for (let i = 0; i < baseFiles.length; i++) {
+        const baseFile = baseFiles[i];
+        const file = i === 0 && pinnedFile ? pinnedFile : baseFile;
+        const enabled = i === 0;
+        const overridden = i === 0 ? file !== baseFile : false;
+        const memberPreview = buildAnimationAssetPreview(file);
+        entries.push({
+          index: i,
+          file,
+          baseFile,
+          enabled,
+          overridden,
+          fileUrl: memberPreview.fileUrl,
+          previewUrl: memberPreview.previewImageUrl,
+          needsScriptedPreviewPoster: memberPreview.needsScriptedPreviewPoster,
+          previewPosterCacheKey: memberPreview.previewPosterCacheKey,
+          previewPosterPending: memberPreview.previewPosterPending,
+        });
+      }
+      return {
+        poolFiles: entries,
+        basePoolFiles: baseFiles,
+        activePoolFiles: pinnedFile ? [pinnedFile] : [],
+        poolMode: "pin",
+        isMultiFilePool: baseFiles.length > 1,
+      };
+    }
+
+    if (activeFiles.length === baseFiles.length) {
+      for (let i = 0; i < baseFiles.length; i++) {
+        const baseFile = baseFiles[i];
+        const file = activeFiles[i] || baseFile;
+        const memberPreview = buildAnimationAssetPreview(file);
+        entries.push({
+          index: i,
+          file,
+          baseFile,
+          enabled: true,
+          overridden: file !== baseFile,
+          fileUrl: memberPreview.fileUrl,
+          previewUrl: memberPreview.previewImageUrl,
+          needsScriptedPreviewPoster: memberPreview.needsScriptedPreviewPoster,
+          previewPosterCacheKey: memberPreview.previewPosterCacheKey,
+          previewPosterPending: memberPreview.previewPosterPending,
+        });
+      }
+    } else {
+      const remainingActive = [...activeFiles];
+      const matched = new Array(baseFiles.length).fill(null);
+      for (let i = 0; i < baseFiles.length; i++) {
+        const idx = remainingActive.indexOf(baseFiles[i]);
+        if (idx !== -1) {
+          matched[i] = { file: baseFiles[i], enabled: true, overridden: false };
+          remainingActive.splice(idx, 1);
+        }
+      }
+      for (let i = 0; i < baseFiles.length; i++) {
+        if (matched[i]) continue;
+        if (remainingActive.length > 0) {
+          const file = remainingActive.shift();
+          matched[i] = { file, enabled: true, overridden: file !== baseFiles[i] };
+        } else {
+          matched[i] = { file: baseFiles[i], enabled: false, overridden: true };
+        }
+      }
+      for (let i = 0; i < baseFiles.length; i++) {
+        const baseFile = baseFiles[i];
+        const slot = matched[i];
+        const memberPreview = buildAnimationAssetPreview(slot.file);
+        entries.push({
+          index: i,
+          file: slot.file,
+          baseFile,
+          enabled: slot.enabled,
+          overridden: slot.overridden,
+          fileUrl: memberPreview.fileUrl,
+          previewUrl: memberPreview.previewImageUrl,
+          needsScriptedPreviewPoster: memberPreview.needsScriptedPreviewPoster,
+          previewPosterCacheKey: memberPreview.previewPosterCacheKey,
+          previewPosterPending: memberPreview.previewPosterPending,
+        });
+      }
+    }
+
+    return {
+      poolFiles: entries,
+      basePoolFiles: baseFiles,
+      activePoolFiles: activeFiles,
+      poolMode: "rotate",
+      isMultiFilePool: baseFiles.length > 1,
+    };
+  }
+
   function buildTierCardGroup(
     tierGroup,
     triggerKind,
@@ -826,11 +936,23 @@ function createSettingsAnimationOverridesMain(options = {}) {
     if (!Array.isArray(resolvedTiers)) return [];
     return resolvedTiers.map((tier, index) => {
       const baseTier = Array.isArray(baseTiers) ? baseTiers[index] : null;
-      // A multi-file tier shows (and overrides) the first file of its pool,
-      // the same slot a multi-file state card uses.
       const tierFiles = getTierFiles(tier);
       const currentFile = tierFiles[0];
       const originalFile = (baseTier && baseTier.originalFile) || currentFile;
+      const activeTheme = getActiveTheme();
+      const tierPoolKey = tierGroup === "jugglingTiers" ? "jugglingTierPools" : "workingTierPools";
+      const baseTierPools =
+        (activeTheme && activeTheme._bindingBase && activeTheme._bindingBase[tierPoolKey]) || {};
+      const basePool =
+        (Array.isArray(baseTierPools[originalFile]) && baseTierPools[originalFile].length > 0
+          ? baseTierPools[originalFile]
+          : null) || tierFiles;
+      const overrideEntry =
+        themeOverrideMap &&
+        themeOverrideMap.tiers &&
+        themeOverrideMap.tiers[tierGroup] &&
+        themeOverrideMap.tiers[tierGroup][originalFile];
+      const poolMeta = buildPoolFileEntries(basePool, tierFiles, overrideEntry);
       const higherTier = index === 0 ? null : resolvedTiers[index - 1];
       const maxSessions = higherTier
         ? Math.max(tier.minSessions, higherTier.minSessions - 1)
@@ -854,18 +976,14 @@ function createSettingsAnimationOverridesMain(options = {}) {
         needsScriptedPreviewPoster: preview.needsScriptedPreviewPoster,
         currentFilePreviewPosterCacheKey: preview.previewPosterCacheKey,
         previewPosterPending: preview.previewPosterPending,
+        ...poolMeta,
         bindingLabel:
           tierFiles.length > 1
             ? `${tierGroup}[${originalFile}].files[0]`
             : `${tierGroup}[${originalFile}]`,
         transition: readResolvedTransition(currentFile),
         transitionThemeDefault: readThemeDefaultTransition(currentFile),
-        hasTransitionOverride: hasTransitionOverride(
-          themeOverrideMap &&
-            themeOverrideMap.tiers &&
-            themeOverrideMap.tiers[tierGroup] &&
-            themeOverrideMap.tiers[tierGroup][originalFile]
-        ),
+        hasTransitionOverride: hasTransitionOverride(overrideEntry),
         supportsAutoReturn: false,
         supportsDuration: false,
         autoReturnMs: null,
@@ -900,6 +1018,7 @@ function createSettingsAnimationOverridesMain(options = {}) {
       if (files[0]) {
         return {
           currentFile: files[0],
+          files,
           resolvedState: cursor,
           fallbackTargetState: cursor !== stateKey ? cursor : null,
         };
@@ -933,6 +1052,17 @@ function createSettingsAnimationOverridesMain(options = {}) {
       (options.bindingPathPrefix === "miniMode.states"
         ? (activeTheme._bindingBase && activeTheme._bindingBase.miniStates) || {}
         : (activeTheme._bindingBase && activeTheme._bindingBase.states) || {});
+    const basePoolMap =
+      options.bindingPathPrefix === "miniMode.states"
+        ? (activeTheme._bindingBase && activeTheme._bindingBase.miniStatePools) || {}
+        : (activeTheme._bindingBase && activeTheme._bindingBase.statePools) || {};
+    const overrideEntry =
+      themeOverrideMap && themeOverrideMap.states && themeOverrideMap.states[stateKey];
+    const basePool =
+      (Array.isArray(basePoolMap[stateKey]) && basePoolMap[stateKey].length > 0
+        ? basePoolMap[stateKey]
+        : null) || resolved.files;
+    const poolMeta = buildPoolFileEntries(basePool, resolved.files, overrideEntry);
     const bindingPathPrefix = options.bindingPathPrefix || "states";
     return {
       id: `state:${stateKey}`,
@@ -949,14 +1079,13 @@ function createSettingsAnimationOverridesMain(options = {}) {
       needsScriptedPreviewPoster: preview.needsScriptedPreviewPoster,
       currentFilePreviewPosterCacheKey: preview.previewPosterCacheKey,
       previewPosterPending: preview.previewPosterPending,
+      ...poolMeta,
       bindingLabel: fallbackTargetState
         ? `${bindingPathPrefix}.${stateKey}.fallbackTo -> ${fallbackTargetState}`
         : `${bindingPathPrefix}.${stateKey}[0]`,
       transition: readResolvedTransition(currentFile),
       transitionThemeDefault: readThemeDefaultTransition(currentFile),
-      hasTransitionOverride: hasTransitionOverride(
-        themeOverrideMap && themeOverrideMap.states && themeOverrideMap.states[stateKey]
-      ),
+      hasTransitionOverride: hasTransitionOverride(overrideEntry),
       supportsAutoReturn,
       supportsDuration: false,
       autoReturnMs: resolvedAutoReturnMs,
@@ -1027,14 +1156,18 @@ function createSettingsAnimationOverridesMain(options = {}) {
     if (!activeTheme || !isPlainObject(activeTheme.reactions)) return [];
     const reactionsMap = activeTheme.reactions;
     const overrideMap = themeOverrideMap && themeOverrideMap.reactions;
+    const baseReactionPools =
+      (activeTheme._bindingBase && activeTheme._bindingBase.reactionPools) || {};
     const cards = [];
     for (const spec of REACTION_ORDER) {
       const reactionEntry = reactionsMap[spec.key];
       if (!isPlainObject(reactionEntry)) continue;
-      const currentFile =
-        (Array.isArray(reactionEntry.files) && reactionEntry.files[0]) ||
-        reactionEntry.file ||
-        null;
+      const activeFiles = Array.isArray(reactionEntry.files)
+        ? reactionEntry.files.filter((f) => typeof f === "string" && f)
+        : reactionEntry.file
+          ? [reactionEntry.file]
+          : [];
+      const currentFile = activeFiles[0] || null;
       if (!currentFile) continue;
       const durationMs =
         spec.supportsDuration && Number.isFinite(reactionEntry.duration)
@@ -1043,6 +1176,11 @@ function createSettingsAnimationOverridesMain(options = {}) {
       const timingHint = buildTimingHint(currentFile, durationMs);
       const preview = buildAnimationAssetPreview(currentFile);
       const overrideEntry = overrideMap && overrideMap[spec.key];
+      const basePool =
+        (Array.isArray(baseReactionPools[spec.key]) && baseReactionPools[spec.key].length > 0
+          ? baseReactionPools[spec.key]
+          : null) || activeFiles;
+      const poolMeta = buildPoolFileEntries(basePool, activeFiles, overrideEntry);
       const hasDurationOverride = !!(overrideEntry && Object.hasOwn(overrideEntry, "durationMs"));
       cards.push({
         id: `reaction:${spec.key}`,
@@ -1051,12 +1189,13 @@ function createSettingsAnimationOverridesMain(options = {}) {
         reactionKey: spec.key,
         triggerKind: spec.triggerKind,
         currentFile,
-        baseFile: currentFile,
+        baseFile: basePool[0] || currentFile,
         currentFileUrl: preview.fileUrl,
         currentFilePreviewUrl: preview.previewImageUrl,
         needsScriptedPreviewPoster: preview.needsScriptedPreviewPoster,
         currentFilePreviewPosterCacheKey: preview.previewPosterCacheKey,
         previewPosterPending: preview.previewPosterPending,
+        ...poolMeta,
         bindingLabel: `reactions.${spec.key}`,
         transition: readResolvedTransition(currentFile),
         transitionThemeDefault: readThemeDefaultTransition(currentFile),

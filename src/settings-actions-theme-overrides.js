@@ -26,17 +26,23 @@ const ONESHOT_OVERRIDE_STATES = new Set([
   "carrying",
 ]);
 
+function cloneSlotEntry(entry) {
+  const cloned = { ...entry };
+  if (Array.isArray(entry.files)) cloned.files = [...entry.files];
+  return cloned;
+}
+
 function cloneStateOverrides(themeMap) {
   const out = {};
   if (!isPlainObject(themeMap)) return out;
   if (isPlainObject(themeMap.states)) {
     for (const [stateKey, entry] of Object.entries(themeMap.states)) {
-      if (isPlainObject(entry)) out[stateKey] = { ...entry };
+      if (isPlainObject(entry)) out[stateKey] = cloneSlotEntry(entry);
     }
   }
   for (const [key, entry] of Object.entries(themeMap)) {
     if (THEME_OVERRIDE_RESERVED_KEYS.has(key)) continue;
-    if (!out[key] && isPlainObject(entry)) out[key] = { ...entry };
+    if (!out[key] && isPlainObject(entry)) out[key] = cloneSlotEntry(entry);
   }
   return out;
 }
@@ -45,7 +51,7 @@ function cloneFileKeyedMap(map) {
   const out = {};
   if (!isPlainObject(map)) return out;
   for (const [originalFile, entry] of Object.entries(map)) {
-    if (isPlainObject(entry)) out[originalFile] = { ...entry };
+    if (isPlainObject(entry)) out[originalFile] = cloneSlotEntry(entry);
   }
   return out;
 }
@@ -75,7 +81,7 @@ function cloneReactionOverrides(themeMap) {
   const out = {};
   if (!isPlainObject(themeMap) || !isPlainObject(themeMap.reactions)) return out;
   for (const [reactionKey, entry] of Object.entries(themeMap.reactions)) {
-    if (isPlainObject(entry)) out[reactionKey] = { ...entry };
+    if (isPlainObject(entry)) out[reactionKey] = cloneSlotEntry(entry);
   }
   return out;
 }
@@ -216,13 +222,23 @@ function setAnimationOverride(payload, deps) {
   }
 
   const touchesFile = Object.hasOwn(payload, "file");
+  const touchesFiles = Object.hasOwn(payload, "files");
+  const touchesPinSingle = Object.hasOwn(payload, "pinSingle");
   const touchesTransition = Object.hasOwn(payload, "transition");
   const touchesAutoReturn = Object.hasOwn(payload, "autoReturnMs");
   const touchesDuration = Object.hasOwn(payload, "durationMs");
-  if (!touchesFile && !touchesTransition && !touchesAutoReturn && !touchesDuration) {
+  if (
+    !touchesFile &&
+    !touchesFiles &&
+    !touchesPinSingle &&
+    !touchesTransition &&
+    !touchesAutoReturn &&
+    !touchesDuration
+  ) {
     return {
       status: "error",
-      message: "setAnimationOverride must change file, transition, autoReturnMs, or durationMs",
+      message:
+        "setAnimationOverride must change file, files, pinSingle, transition, autoReturnMs, or durationMs",
     };
   }
 
@@ -230,6 +246,25 @@ function setAnimationOverride(payload, deps) {
     return {
       status: "error",
       message: "setAnimationOverride.file must be null or a non-empty string",
+    };
+  }
+  if (touchesFiles && payload.files !== null) {
+    if (
+      !Array.isArray(payload.files) ||
+      payload.files.length === 0 ||
+      !payload.files.every((item) => typeof item === "string" && item.length > 0)
+    ) {
+      return {
+        status: "error",
+        message:
+          "setAnimationOverride.files must be null or a non-empty array of non-empty strings",
+      };
+    }
+  }
+  if (touchesPinSingle && payload.pinSingle !== null && typeof payload.pinSingle !== "boolean") {
+    return {
+      status: "error",
+      message: "setAnimationOverride.pinSingle must be null or a boolean",
     };
   }
   if (
@@ -316,6 +351,14 @@ function setAnimationOverride(payload, deps) {
         nextEntry.file = payload.file;
       }
     }
+    if (touchesFiles) {
+      if (payload.files === null) delete nextEntry.files;
+      else nextEntry.files = [...payload.files];
+    }
+    if (touchesPinSingle) {
+      if (payload.pinSingle === true) nextEntry.pinSingle = true;
+      else delete nextEntry.pinSingle;
+    }
     if (touchesTransition) {
       if (payload.transition === null || transitionMatchesDefault) delete nextEntry.transition;
       else nextEntry.transition = normalizedTransition;
@@ -363,6 +406,14 @@ function setAnimationOverride(payload, deps) {
         nextEntry.file = payload.file;
       }
     }
+    if (touchesFiles) {
+      if (payload.files === null) delete nextEntry.files;
+      else nextEntry.files = [...payload.files];
+    }
+    if (touchesPinSingle) {
+      if (payload.pinSingle === true) nextEntry.pinSingle = true;
+      else delete nextEntry.pinSingle;
+    }
     if (touchesTransition) {
       if (payload.transition === null || transitionMatchesDefault) delete nextEntry.transition;
       else nextEntry.transition = normalizedTransition;
@@ -382,6 +433,12 @@ function setAnimationOverride(payload, deps) {
       return {
         status: "error",
         message: "setAnimationOverride.autoReturnMs is not supported for idleAnimation slots",
+      };
+    }
+    if (touchesFiles || touchesPinSingle) {
+      return {
+        status: "error",
+        message: "setAnimationOverride.files/pinSingle is not supported for idleAnimation slots",
       };
     }
     const nextEntry = { ...(nextIdleAnimations[originalFile] || {}) };
@@ -433,6 +490,14 @@ function setAnimationOverride(payload, deps) {
       } else {
         nextEntry.file = payload.file;
       }
+    }
+    if (touchesFiles) {
+      if (payload.files === null) delete nextEntry.files;
+      else nextEntry.files = [...payload.files];
+    }
+    if (touchesPinSingle) {
+      if (payload.pinSingle === true) nextEntry.pinSingle = true;
+      else delete nextEntry.pinSingle;
     }
     if (touchesTransition) {
       if (payload.transition === null || transitionMatchesDefault) delete nextEntry.transition;

@@ -3039,9 +3039,13 @@ body {
   transition: background 0.12s ease, color 0.12s ease;
   font-family: inherit;
 }
-.theme-delete-btn:hover {
+.theme-delete-btn:hover:not(:disabled) {
   color: var(--toast-error);
   background: rgba(185, 28, 28, 0.1);
+}
+.theme-delete-btn:disabled {
+  opacity: 0.5;
+  cursor: wait;
 }
 .theme-delete-btn:focus-visible {
   outline: 2px solid var(--toast-error);
@@ -3609,6 +3613,114 @@ body {
   gap: 6px;
   min-width: 0;
 }
+.anim-override-file-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.anim-override-pool-badge {
+  flex-shrink: 0;
+  font-size: 11px;
+  line-height: 1.2;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--pill-bg, rgba(255, 255, 255, 0.08));
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+.anim-override-pool-badge.pinned {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.anim-override-pool-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card-bg, rgba(255, 255, 255, 0.02));
+}
+.anim-override-pool-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.anim-override-pool-mode {
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.anim-override-pool-mode-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.anim-override-pool-mode-btn.active {
+  background: var(--accent);
+  color: var(--on-accent, #ffffff);
+  font-weight: 600;
+}
+.anim-override-pool-members {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.anim-override-pool-member {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.anim-override-pool-member.disabled {
+  opacity: 0.58;
+}
+.anim-override-pool-member-thumb {
+  width: 32px;
+  height: 32px;
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.anim-override-pool-member-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.anim-override-pool-member-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.anim-override-pool-member-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
 .anim-override-binding {
   font-size: 11px;
   color: var(--text-tertiary);
@@ -3871,7 +3983,7 @@ body {
   width: 17px;
   height: 17px;
   margin: 0;
-  border: 1.5px solid color-mix(in srgb, var(--text-secondary) 44%, transparent);
+  border: 1.5px solid var(--control-border);
   border-radius: 5px;
   background: var(--panel-bg);
   cursor: pointer;
@@ -3897,6 +4009,9 @@ body {
 .settings-confirm-checkbox:hover {
   border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
   background: color-mix(in srgb, var(--panel-bg) 92%, var(--accent) 8%);
+}
+.settings-confirm-checkbox:hover input:not(:checked):not(:disabled) {
+  border-color: var(--control-border-hover);
 }
 .settings-confirm-checkbox:has(input:checked) {
   border-color: color-mix(in srgb, var(--accent) 42%, var(--border));

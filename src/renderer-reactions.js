@@ -103,12 +103,16 @@
     // intensity (0..1) and back to normal in 200-360 ms, and the spin while
     // thrown. Only #pet-motion-stage's `scale` and `rotate`: roam's bob animates
     // its `translate`, and the mini-left mirror lives on #pet-facing-stage.
+    function isReducedMotionActive() {
+      if (typeof rt.isReducedMotionActive === "function") return !!rt.isReducedMotionActive();
+      return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    }
+
     let gravityLandAnimation = null;
     function playGravityLandSquash(intensity) {
       if (!(intensity > 0)) return;
       if (rt.dndEnabled || !motionStage || typeof motionStage.animate !== "function") return;
-      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-        return;
+      if (isReducedMotionActive()) return;
       if (gravityLandAnimation) gravityLandAnimation.cancel();
       // Pivot on the feet line so the pet squashes onto the floor, not toward its middle.
       const feetFromBottom =
@@ -176,8 +180,7 @@
     }
     function applyGravityRotation(degrees) {
       if (!motionStage) return;
-      const reduced =
-        window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const reduced = isReducedMotionActive();
       if (!degrees || reduced || rt.dndEnabled) {
         motionStage.style.rotate = "";
         if (!gravityLandAnimation) motionStage.style.transformOrigin = "";

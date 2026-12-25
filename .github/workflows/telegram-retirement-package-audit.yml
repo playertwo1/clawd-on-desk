@@ -33,6 +33,7 @@ on:
       - "src/settings-tab-theme.js"
       - "src/settings-tab-recap.js"
       - "src/telegram-*"
+      - "src/settings-channel-*.js"
       - "src/settings-tab-telegram-approval.js"
       - "src/settings.css"
       - "agents/traecode.js"
@@ -99,7 +100,7 @@ concurrency:
 
 jobs:
   unit:
-    timeout-minutes: 30
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -1359,3 +1359,112 @@ describe("official terminal refresh freshness", () => {
     assert.strictEqual(h.cards().length, 4, "the new local card appears");
   });
 });
+
+describe("Theme tab refresh feedback and removal locks", () => {
+  test("refreshThemesBtn shows pending state, blocks duplicate clicks, and toasts on success or failure", async () => {
+    const h = createHarness({
+      localThemes: [builtin()],
+      officialThemes: [official("hash-sage")],
+    });
+    const toasts = [];
+    h.core.ops.showToast = (msg) => toasts.push(msg);
+
+    const pendingRead = deferred();
+    h.setListThemes(() => pendingRead.promise);
+    h.mount();
+
+    const findRefreshBtn = () =>
+      collect(
+        h.content,
+        (el) => el.tagName === "button" && el.textContent === h.t("themeRefreshThemes")
+      )[0];
+    const refreshBtn = findRefreshBtn();
+    assert.ok(refreshBtn, "refreshThemesBtn should render");
+    assert.strictEqual(refreshBtn.disabled, false);
+
+    // Click twice while in flight -> only 1 refresh request
+    refreshBtn.listeners.get("click")();
+    assert.strictEqual(h.core.runtime.themesRefreshPending, true);
+    assert.strictEqual(h.listThemesCalls, 1);
+
+    const pendingBtn = findRefreshBtn();
+    assert.strictEqual(pendingBtn.disabled, true);
+    pendingBtn.listeners.get("click")();
+    assert.strictEqual(h.listThemesCalls, 1, "duplicate clicks while refreshing must be ignored");
+
+    // Resolve with success -> success toast and button unlocks
+    pendingRead.resolve([builtin()]);
+    await settle();
+    assert.strictEqual(h.core.runtime.themesRefreshPending, false);
+    assert.strictEqual(toasts[0], h.t("toastThemesRefreshOk"));
+
+    // Now test failure (listThemes rejects, cached themes remain) -> error toast
+    h.setListThemes(() => Promise.reject(new Error("disk offline")));
+    const readyBtn = findRefreshBtn();
+    assert.strictEqual(readyBtn.disabled, false);
+    readyBtn.listeners.get("click")();
+    await settle();
+    assert.strictEqual(h.core.runtime.themesRefreshPending, false);
+    assert.strictEqual(toasts[1], h.t("toastThemesRefreshFailed"));
+  });
+
+  test("official uninstall and custom theme delete buttons lock in flight and prevent duplicate dialogs", async () => {
+    const h = createHarness({
+      localThemes: [
+        builtin(),
+        { id: "hash-sage", name: "hash-sage", builtin: false, active: false },
+        { id: "custom-1", name: "Custom One", builtin: false, active: false },
+      ],
+      officialThemes: [official("hash-sage", "installed")],
+    });
+    const uninstallDialog = deferred();
+    let uninstallCalls = 0;
+    h.window.settingsAPI.uninstallOfficialTheme = () => Promise.resolve({ status: "ok" });
+    h.window.settingsAPI.confirmUninstallOfficialTheme = () => {
+      uninstallCalls += 1;
+      return uninstallDialog.promise;
+    };
+
+    const deleteDialog = deferred();
+    let deleteCalls = 0;
+    h.window.settingsAPI.removeTheme = () => Promise.resolve({ status: "ok" });
+    h.window.settingsAPI.confirmRemoveTheme = () => {
+      deleteCalls += 1;
+      return deleteDialog.promise;
+    };
+
+    h.mount();
+
+    // Official uninstall lock
+    const uninstallBtn = cardButton(h, "hash-sage", ".theme-uninstall-btn");
+    assert.ok(uninstallBtn);
+    uninstallBtn.listeners.get("click")({ stopPropagation() {} });
+    assert.strictEqual(h.core.runtime.officialThemeUninstallPendingThemeId, "hash-sage");
+    assert.strictEqual(uninstallCalls, 1);
+
+    const lockedUninstallBtn = cardButton(h, "hash-sage", ".theme-uninstall-btn");
+    assert.strictEqual(lockedUninstallBtn.disabled, true);
+    lockedUninstallBtn.listeners.get("click")({ stopPropagation() {} });
+    assert.strictEqual(uninstallCalls, 1, "duplicate uninstall clicks must be ignored");
+
+    uninstallDialog.resolve({ status: "cancelled" });
+    await settle();
+    assert.strictEqual(h.core.runtime.officialThemeUninstallPendingThemeId, null);
+
+    // Custom theme delete lock
+    const deleteBtn = cardButton(h, "Custom One", ".theme-delete-btn");
+    assert.ok(deleteBtn);
+    deleteBtn.listeners.get("click")({ stopPropagation() {} });
+    assert.strictEqual(h.core.runtime.userThemeDeletePendingThemeId, "custom-1");
+    assert.strictEqual(deleteCalls, 1);
+
+    const lockedDeleteBtn = cardButton(h, "Custom One", ".theme-delete-btn");
+    assert.strictEqual(lockedDeleteBtn.disabled, true);
+    lockedDeleteBtn.listeners.get("click")({ stopPropagation() {} });
+    assert.strictEqual(deleteCalls, 1, "duplicate delete clicks must be ignored");
+
+    deleteDialog.resolve({ status: "cancelled" });
+    await settle();
+    assert.strictEqual(h.core.runtime.userThemeDeletePendingThemeId, null);
+  });
+});

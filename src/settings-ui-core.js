@@ -138,6 +138,8 @@
     themeList: null,
     themeListPromise: null,
     themeListError: false,
+    themeListRefreshError: null,
+    themesRefreshPending: false,
     officialThemeList: null,
     officialThemePromise: null,
     officialThemeListFetched: false,
@@ -146,6 +148,7 @@
     officialThemeCatalogRetrying: false,
     officialThemeOperation: null,
     officialThemePendingThemeId: null,
+    officialThemeUninstallPendingThemeId: null,
     // Bumped every time an operation end is observed, and mirrored onto a list
     // read that actually replaced the official list. When the two differ, the
     // cached per-card progress snapshots predate the observed end and must not
@@ -158,6 +161,7 @@
     codexPetsRefreshPending: false,
     codexPetZipImportPending: false,
     userThemeZipImportPending: false,
+    userThemeDeletePendingThemeId: null,
     codexPetRemovalPendingThemeId: null,
     animationOverridesData: null,
     animationOverridesError: false,

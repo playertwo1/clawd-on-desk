@@ -1598,17 +1598,33 @@ function applyReducedMotionToWebContents(wc, enabled) {
     wc.__clawdReducedMotionCssKey = null;
     Promise.resolve(wc.removeInsertedCSS(key)).catch(() => {});
   }
+  if (
+    typeof wc.getURL === "function" &&
+    typeof wc.executeJavaScript === "function" &&
+    String(wc.getURL() || "").includes("settings-animation-preview.html")
+  ) {
+    Promise.resolve(
+      wc.executeJavaScript(
+        `window.setAnimationPreviewReducedMotion && window.setAnimationPreviewReducedMotion(${on ? "true" : "false"})`
+      )
+    ).catch(() => {});
+  }
 }
 
 function applyReducedMotionNow(enabled) {
   const on = typeof enabled === "boolean"
     ? enabled
     : !!(_settingsController && _settingsController.get("reducedMotion"));
+  const currentPetCfg = rendererConfigChannel.getPetConfig();
+  if (currentPetCfg && typeof currentPetCfg === "object") {
+    currentPetCfg.reducedMotion = on;
+  }
   if (webContents && typeof webContents.getAllWebContents === "function") {
     for (const wc of webContents.getAllWebContents()) {
       applyReducedMotionToWebContents(wc, on);
     }
   }
+  sendToRenderer("reduced-motion-change", on);
 }
 
 app.on("web-contents-created", (_event, wc) => {
@@ -2650,6 +2666,7 @@ function buildRendererThemeConfig(accessorySnapshot = null) {
     const canonical = accessorySnapshot || getPetAccessorySlotsSnapshot(activeTheme);
     cfg.idleDefaultVisual = getIdleVisualChoice();
     cfg.petTintPayload = resolvePetTintPayload(tintId, activeTheme);
+    cfg.reducedMotion = !!(_settingsController && _settingsController.get("reducedMotion"));
     if (canonical) {
       cfg.accessorySlots = {
         themeId: canonical.themeId,
