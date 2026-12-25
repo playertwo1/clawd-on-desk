@@ -345,4 +345,138 @@ describe("shared desktop theme tokens and WCAG AA contrast", () => {
       /\.stale-pill\s*\{[^}]*color:\s*var\(--muted\);[^}]*background:\s*var\(--surface-stale\);[^}]*border:\s*1px dashed var\(--border-stale\);/
     );
   });
+
+  it("uses shared danger tokens with AA contrast across Settings error states and guards --toast-error usage", () => {
+    function blendHex(fgHex, bgHex, alpha) {
+      const fg = hexToRgb(fgHex);
+      const bg = hexToRgb(bgHex);
+      const mixed = fg.map((c, i) => Math.round(c * alpha + bg[i] * (1 - alpha)));
+      return `#${mixed.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+    }
+
+    const focusCss = fs.readFileSync(path.join(SRC_DIR, "focus-tokens.css"), "utf8");
+    const settingsCss = fs.readFileSync(path.join(SRC_DIR, "settings.css"), "utf8");
+
+    const lightFocus = parseTokenBlock(focusCss, /:root\s*\{([\s\S]*?)\}/);
+    const darkFocusOverrides = parseTokenBlock(
+      focusCss,
+      /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([\s\S]*?)\}/
+    );
+    const darkFocus = { ...lightFocus, ...darkFocusOverrides };
+
+    const lightSettings = parseTokenBlock(settingsCss, /:root\s*\{([\s\S]*?)\}/);
+    const darkSettingsOverrides = parseTokenBlock(
+      settingsCss,
+      /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([\s\S]*?)\}/
+    );
+
+    const lightDangerText = resolveColor(lightTheme, "--danger-text");
+    const darkDangerText = resolveColor(darkTheme, "--danger-text");
+    const lightDangerBorder = resolveColor(lightFocus, "--control-border-danger");
+    const darkDangerBorder = resolveColor(darkFocus, "--control-border-danger");
+
+    // 1. Light-mode Settings surfaces: --danger-text >= 4.5:1 and --control-border-danger >= 3.0:1
+    for (const surface of ["#ffffff", "#f5f5f7", "#f9eded", "#f8e8e8", "#fcf4f2"]) {
+      const ratio = contrastRatio(lightDangerText, surface);
+      assert.ok(
+        ratio >= 4.5,
+        `Light --danger-text (${lightDangerText}) on Settings surface ${surface} contrast ${ratio.toFixed(2)} < 4.5`
+      );
+    }
+    for (const surface of ["#ffffff", "#f5f5f7"]) {
+      const ratio = contrastRatio(lightDangerBorder, surface);
+      assert.ok(
+        ratio >= 3.0,
+        `Light --control-border-danger (${lightDangerBorder}) on Settings surface ${surface} contrast ${ratio.toFixed(2)} < 3.0`
+      );
+    }
+
+    // 2. Dark-mode Settings surfaces: --danger-text >= 4.5:1 and --control-border-danger >= 3.0:1
+    for (const surface of ["#1c1c1f", "#232327", "#34292d", "#382b2e", "#322a2b"]) {
+      const ratio = contrastRatio(darkDangerText, surface);
+      assert.ok(
+        ratio >= 4.5,
+        `Dark --danger-text (${darkDangerText}) on Settings surface ${surface} contrast ${ratio.toFixed(2)} < 4.5`
+      );
+    }
+    for (const surface of ["#1c1c1f", "#232327", "#34292d", "#382b2e"]) {
+      const ratio = contrastRatio(darkDangerBorder, surface);
+      assert.ok(
+        ratio >= 3.0,
+        `Dark --control-border-danger (${darkDangerBorder}) on Settings surface ${surface} contrast ${ratio.toFixed(2)} < 3.0`
+      );
+    }
+
+    // .about-update-error-card border mixes 58% --control-border-danger with dark --border over #232327
+    const darkBorderOnPanel = blendHex("#ffffff", "#232327", 0.08);
+    const darkErrorCardBorder = blendHex(darkDangerBorder, darkBorderOnPanel, 0.58);
+    const errorCardBorderRatio = contrastRatio(darkErrorCardBorder, "#232327");
+    assert.ok(
+      errorCardBorderRatio >= 3.0,
+      `Dark .about-update-error-card border (${darkErrorCardBorder}) vs #232327 contrast ${errorCardBorderRatio.toFixed(2)} < 3.0`
+    );
+
+    // 3. Preserve .toast.error background contrast in both light and dark modes
+    const toastErrorBg = resolveColor(lightSettings, "--toast-error");
+    const toastText = resolveColor(lightSettings, "--toast-text");
+    assert.strictEqual(
+      darkSettingsOverrides["--toast-error"],
+      undefined,
+      "Do not override --toast-error in dark mode; .toast.error pairs --toast-text over --toast-error"
+    );
+    assert.ok(
+      contrastRatio(toastText, toastErrorBg) >= 4.5,
+      `.toast.error (${toastText} on ${toastErrorBg}) contrast < 4.5`
+    );
+    assert.match(settingsCss, /\.toast\.error\s*\{\s*background:\s*var\(--toast-error\);/);
+
+    // 4. Reject --toast-error on foreground text, borders, and outlines in src/settings.css
+    assert.doesNotMatch(
+      settingsCss,
+      /(?:^|[;{\s])color\s*:[^;]*var\(--toast-error\)/m,
+      "src/settings.css must not use var(--toast-error) for color declarations"
+    );
+    assert.doesNotMatch(
+      settingsCss,
+      /(?:^|[;{\s])border-color\s*:[^;]*var\(--toast-error\)/m,
+      "src/settings.css must not use var(--toast-error) for border-color declarations"
+    );
+    assert.doesNotMatch(
+      settingsCss,
+      /(?:^|[;{\s])outline\s*:[^;]*var\(--toast-error\)/m,
+      "src/settings.css must not use var(--toast-error) for outline declarations"
+    );
+
+    // 5. Verify migrated non-text indicators and simplified .remote-ssh-status-failed
+    assert.match(
+      settingsCss,
+      /\.settings-status\.bad\s+\.settings-status-dot\s*\{[^}]*background:\s*var\(--danger-text\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.theme-delete-btn:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--control-border-danger\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.theme-uninstall-btn:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--control-border-danger\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.settings-text-input\.invalid,\s*\.settings-text-input\[aria-invalid="true"\]\s*\{[^}]*border-color:\s*var\(--control-border-danger\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.settings-text-input\.invalid:focus,\s*\.settings-text-input\[aria-invalid="true"\]:focus\s*\{[^}]*var\(--control-border-danger\)/
+    );
+    assert.match(
+      settingsCss,
+      /\.about-update-error-card\s*\{[^}]*border:\s*1px solid color-mix\(in srgb,\s*var\(--control-border-danger\)\s*58%,\s*var\(--border\)\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.remote-ssh-btn-danger:hover:not\(:disabled\)\s*\{[^}]*border-color:\s*var\(--control-border-danger\);/
+    );
+    assert.match(settingsCss, /\.remote-ssh-status-failed\s*\{[^}]*color:\s*var\(--danger-text\);/);
+    assert.doesNotMatch(settingsCss, /\.remote-ssh-status-failed\s*\{\s*color:\s*#f87171;\s*\}/);
+  });
 });
