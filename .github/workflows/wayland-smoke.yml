@@ -23,8 +23,8 @@ on:
       - ci/install-wayland-deps.sh
       - ci/wayland-apt-packages.txt
       - ci/appimage-wrapper-shutdown.py
-      - .github/workflows/wayland-smoke.yml
       - .github/actions/setup-node-deps/**
+      - .github/workflows/wayland-smoke.yml
       - package.json
       - package-lock.json
       - scripts/verify-appimage-apprun.js
@@ -65,7 +65,7 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Verify the Ozone resolver
+      - name: Verify the Ozone resolver and AppImage launcher
         run: |
           node --test test/linux-ozone.test.js
           node --test test/appimage-apprun.test.js

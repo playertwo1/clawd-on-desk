@@ -85,9 +85,9 @@ on:
       - "test/settings-recap.test.js"
       - "test/telegram-legacy-retirement.test.js"
       - "test/telegram-migration-*.test.js"
+      - ".github/actions/setup-node-deps/**"
       - ".github/workflows/build.yml"
       - ".github/workflows/telegram-retirement-package-audit.yml"
-      - ".github/actions/setup-node-deps/**"
   workflow_dispatch:
 
 permissions:

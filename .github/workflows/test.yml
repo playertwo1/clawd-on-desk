@@ -25,7 +25,7 @@ jobs:
       - uses: ./.github/actions/setup-node-deps
         with:
           node-version-file: .nvmrc
-          skip-electron: "true"
+          skip-electron: true
       - name: Lint changed files (pull request)
         if: github.event_name == 'pull_request'
         env:

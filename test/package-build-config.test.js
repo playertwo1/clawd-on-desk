@@ -226,7 +226,7 @@ describe("package build config", () => {
         path.join(ROOT, ".github", "workflows", "telegram-retirement-package-audit.yml"),
         "utf8"
       );
-      const compositeAction = fs.readFileSync(
+      const setupDepsAction = fs.readFileSync(
         path.join(ROOT, ".github", "actions", "setup-node-deps", "action.yml"),
         "utf8"
       );
@@ -238,10 +238,98 @@ describe("package build config", () => {
         (packageAudit.match(/      - uses: \.\/\.github\/actions\/setup-node-deps/g) || []).length,
         2
       );
-      assert.match(compositeAction, /run: npm ci/);
-      assert.doesNotMatch(compositeAction, /run: npm install(?:\s|$)/m);
+      assert.match(setupDepsAction, /run: npm ci/);
+      assert.doesNotMatch(setupDepsAction, /run: npm install(?:\s|$)/m);
       assert.doesNotMatch(release, /      - run: npm install(?:\s|$)/m);
       assert.doesNotMatch(packageAudit, /      - run: npm install(?:\s|$)/m);
+    });
+
+    it("centralizes Node, npm, and Electron caching in ./.github/actions/setup-node-deps", () => {
+      const actionPath = path.join(ROOT, ".github", "actions", "setup-node-deps", "action.yml");
+      assert.ok(fs.existsSync(actionPath), "setup-node-deps composite action should exist");
+      const action = yaml.load(fs.readFileSync(actionPath, "utf8"));
+      assert.strictEqual(action.runs.using, "composite");
+      assert.strictEqual(action.inputs["node-version-file"].default, ".nvmrc");
+      assert.strictEqual(action.inputs["node-version"].default, "");
+      assert.strictEqual(action.inputs["skip-electron"].default, "false");
+
+      const steps = action.runs.steps;
+      const setupNode = steps.find((step) => step.uses === "actions/setup-node@v4");
+      assert.ok(setupNode, "composite action must invoke actions/setup-node@v4");
+      assert.strictEqual(setupNode.with.cache, "npm");
+
+      const electronCache = steps.find((step) => step.uses === "actions/cache@v4");
+      assert.ok(electronCache, "composite action must cache Electron downloads");
+      assert.strictEqual(electronCache.if, "inputs.skip-electron != 'true'");
+      assert.strictEqual(electronCache.with.path, "${{ env.ELECTRON_CACHE }}");
+      assert.match(electronCache.with.key, /runner\.os/);
+      assert.match(electronCache.with.key, /runner\.arch/);
+      assert.match(electronCache.with.key, /hashFiles\('package-lock\.json'\)/);
+
+      const skipInstall = steps.find(
+        (step) => step.run === "npm ci" && step.if === "inputs.skip-electron == 'true'"
+      );
+      assert.ok(skipInstall, "composite action must support skipping Electron binary download");
+      assert.strictEqual(skipInstall.env.ELECTRON_SKIP_BINARY_DOWNLOAD, "1");
+
+      const fullInstall = steps.find(
+        (step) => step.run === "npm ci" && step.if === "inputs.skip-electron != 'true'"
+      );
+      assert.ok(fullInstall, "composite action must run npm ci with Electron when not skipped");
+      assert.strictEqual(fullInstall.env, undefined);
+
+      // Node-only jobs must skip Electron download and never use npm install.
+      const testWorkflow = loadWorkflow("test.yml");
+      const lintSetup = testWorkflow.jobs.lint.steps.find(
+        (step) => step.uses === "./.github/actions/setup-node-deps"
+      );
+      assert.strictEqual(lintSetup.with["skip-electron"], true);
+
+      const assetAudit = loadWorkflow("repository-asset-audit.yml");
+      const assetSetup = assetAudit.jobs.audit.steps.find(
+        (step) => step.uses === "./.github/actions/setup-node-deps"
+      );
+      assert.ok(assetSetup, "repository-asset-audit.yml must use setup-node-deps");
+      assert.notStrictEqual(
+        assetSetup.with["skip-electron"],
+        true,
+        "repository-asset-audit.yml runs tests that require electron via src/permission.js"
+      );
+      assert.strictEqual(
+        assetAudit.jobs.audit.steps.some((step) => step.run === "npm install"),
+        false
+      );
+
+      const cursorCompat = loadWorkflow("cursor-hook-compatibility.yml");
+      const cursorSetups = cursorCompat.jobs.compatibility.steps.filter(
+        (step) => step.uses === "./.github/actions/setup-node-deps"
+      );
+      assert.strictEqual(cursorSetups.length, 2);
+      assert.ok(cursorSetups.every((step) => step.with["skip-electron"] === true));
+      assert.ok(cursorSetups.some((step) => step.with["node-version-file"] === ".nvmrc"));
+      assert.ok(cursorSetups.some((step) => step.with["node-version"] === "22.12.0"));
+
+      // WinGet retains SHA-pinned setup-node with npm caching and --ignore-scripts.
+      const winget = loadWorkflow("winget.yml");
+      for (const jobName of ["prepare", "submit"]) {
+        const nodeStep = winget.jobs[jobName].steps.find(
+          (step) => typeof step.uses === "string" && step.uses.startsWith("actions/setup-node@")
+        );
+        assert.strictEqual(nodeStep.with.cache, "npm");
+      }
+
+      // Path-triggered workflows include composite action path so edits trigger CI.
+      for (const workflowName of [
+        "cursor-hook-compatibility.yml",
+        "telegram-retirement-package-audit.yml",
+        "wayland-smoke.yml",
+      ]) {
+        const wf = loadWorkflow(workflowName);
+        assert.ok(
+          wf.on.pull_request.paths.includes(".github/actions/setup-node-deps/**"),
+          `${workflowName} must trigger on .github/actions/setup-node-deps/**`
+        );
+      }
     });
   });
 

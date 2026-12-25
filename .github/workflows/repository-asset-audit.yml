@@ -24,6 +24,8 @@ jobs:
           # PR-history audit needs the base commit's objects, so a shallow
           # single-commit checkout is not enough.
           fetch-depth: 0
+      # Keep Electron installed (and cached) because permission-destructive-reminder
+      # and server-route-permission tests load src/permission.js, which requires electron.
       - uses: ./.github/actions/setup-node-deps
         with:
           node-version-file: .nvmrc

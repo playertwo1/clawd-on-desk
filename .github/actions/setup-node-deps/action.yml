@@ -1,50 +1,73 @@
-name: Setup Node.js and dependencies
-description: Configure Node.js with npm caching, optional Electron binary caching, and clean npm ci install.
+name: Set up Node.js and dependencies
+description: Configure Node.js with npm caching, optional cross-platform Electron binary caching, and clean dependency installation via npm ci.
 
 inputs:
   node-version-file:
-    description: Path to the Node.js version file (used when node-version is not set)
+    description: Path to a file containing the Node.js version (ignored when node-version is set).
     required: false
     default: .nvmrc
   node-version:
-    description: Explicit Node.js version (overrides node-version-file when non-empty)
+    description: Explicit Node.js version to install instead of reading node-version-file.
     required: false
     default: ""
   skip-electron:
-    description: Skip downloading the Electron binary (for Node-only jobs)
+    description: Skip downloading and caching the Electron binary for Node-only jobs.
     required: false
     default: "false"
 
 runs:
   using: composite
   steps:
-    - name: Setup Node.js (explicit version)
+    - name: Set up Node.js (explicit version)
       if: inputs.node-version != ''
       uses: actions/setup-node@v4
       with:
         node-version: ${{ inputs.node-version }}
-        cache: npm
+        cache: 'npm'
 
-    - name: Setup Node.js (version file)
+    - name: Set up Node.js (version file)
       if: inputs.node-version == ''
       uses: actions/setup-node@v4
       with:
         node-version-file: ${{ inputs.node-version-file }}
-        cache: npm
+        cache: 'npm'
 
     - name: Configure Electron cache directory
       if: inputs.skip-electron != 'true'
       shell: bash
-      run: echo "ELECTRON_CACHE=${RUNNER_TEMP}/electron-cache" >> "$GITHUB_ENV"
+      run: |
+        node -e '
+          const fs = require("node:fs");
+          const os = require("node:os");
+          const path = require("node:path");
+          const home = os.homedir();
+          let cacheDir;
+          if (process.platform === "darwin") {
+            cacheDir = path.join(home, "Library", "Caches", "electron");
+          } else if (process.platform === "win32") {
+            const localAppData = process.env.LOCALAPPDATA || path.join(home, "AppData", "Local");
+            cacheDir = path.join(localAppData, "electron", "Cache");
+          } else {
+            const xdgCache = process.env.XDG_CACHE_HOME || path.join(home, ".cache");
+            cacheDir = path.join(xdgCache, "electron");
+          }
+          fs.mkdirSync(cacheDir, { recursive: true });
+          fs.appendFileSync(
+            process.env.GITHUB_ENV,
+            `ELECTRON_CACHE=${cacheDir}\nelectron_config_cache=${cacheDir}\n`
+          );
+        '
 
     - name: Cache Electron binary
       if: inputs.skip-electron != 'true'
       uses: actions/cache@v4
       with:
         path: ${{ env.ELECTRON_CACHE }}
-        key: electron-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+        key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+        restore-keys: |
+          electron-${{ runner.os }}-${{ runner.arch }}-
 
-    - name: Install dependencies (Node-only)
+    - name: Install dependencies (skip Electron binary)
       if: inputs.skip-electron == 'true'
       shell: bash
       env:
