@@ -368,7 +368,7 @@ describe("Orca pane key validator copies", () => {
         /function normalizeString\([^)]*\)\s*\{[\s\S]{0,120}\.trim\(\)/.test(src);
       assert.ok(trimsDirectly || trimsViaNormalizer, `${rel} must trim before matching`);
     }
-    const py = fs.readFileSync(path.join(repo, "hooks/hermes-plugin/__init__.py"), "utf8");
+    const py = fs.readFileSync(path.join(repo, "hooks/hermes-plugin/process_ancestry.py"), "utf8");
     assert.ok(
       py.includes(String.raw`r"[\w-]+:[\w-]+"`),
       "the Python copy must use the same pattern"
@@ -386,7 +386,7 @@ describe("Orca pane key validator copies", () => {
     for (const rel of [
       "hooks/pi-family-extension-core.js",
       "hooks/opencode-family-plugin/core.mjs",
-      "hooks/hermes-plugin/__init__.py",
+      "hooks/hermes-plugin/process_ancestry.py",
     ]) {
       const src = fs.readFileSync(path.join(repo, rel), "utf8");
       const match = /NESTED_TERMINAL_ENV\s*=\s*[[(]/.exec(src);

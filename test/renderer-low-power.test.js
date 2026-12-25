@@ -2450,7 +2450,7 @@ describe("renderer discrete animation sampling", () => {
       const harness = scaleHarness(1);
       commitScaleObject(harness);
       assert.deepStrictEqual(
-        harness.mediaQueries.map((query) => query.query),
+        harness.mediaQueries.map((query) => query.query).filter((q) => q.includes("resolution")),
         ["(resolution: 1dppx)"]
       );
       harness.changeDisplayScale(1.5);
@@ -7168,5 +7168,136 @@ describe("renderer gravity spin", () => {
     } finally {
       loader.restore();
     }
+  });
+});
+
+describe("renderer runtime SVG reduced-motion control", () => {
+  it("preload's onReducedMotionChange relays reduced-motion-change boolean payload", () => {
+    const loader = loadPreloadWithElectron();
+    try {
+      const received = [];
+      loader.electronAPI.onReducedMotionChange((on) => received.push(on));
+      loader.emitFromMain("reduced-motion-change", true);
+      loader.emitFromMain("reduced-motion-change", false);
+      assert.deepStrictEqual(received, [true, false]);
+    } finally {
+      loader.restore();
+    }
+  });
+
+  it("forces SVG object channel and injects reduced-motion pause style on SVG documents when enabled via IPC", () => {
+    const harness = createRendererHarness({
+      themeConfig: {
+        reducedMotion: false,
+        states: {
+          idle: ["clawd-idle.svg"],
+          working: ["clawd-working.svg"],
+        },
+        displayScale: 1,
+      },
+    });
+    const { root: svgRoot, svgDoc } = attachFakeSvgDocument(harness.clawd);
+
+    harness.electronHandlers.onReducedMotionChange(true);
+    assert.ok(
+      svgDoc.getElementById("clawd-reduced-motion-pause-svg"),
+      "reduced-motion pause style should be injected into active SVG document"
+    );
+    assert.strictEqual(svgRoot.pauseCalls, 1);
+
+    // Turning reduced motion off unpauses and removes the style when low-power is inactive
+    harness.electronHandlers.onReducedMotionChange(false);
+    assert.strictEqual(
+      svgDoc.getElementById("clawd-reduced-motion-pause-svg"),
+      null,
+      "reduced-motion pause style should be removed when disabled"
+    );
+    assert.strictEqual(svgRoot.unpauseCalls, 1);
+  });
+
+  it("low-power resume does not unpause SVG animations while reduced motion is active", () => {
+    const harness = createRendererHarness({
+      themeConfig: {
+        reducedMotion: true,
+        states: {
+          idle: ["clawd-idle.svg"],
+        },
+        displayScale: 1,
+      },
+    });
+    const { root: svgRoot, svgDoc } = attachFakeSvgDocument(harness.clawd);
+
+    // Trigger sync so reduced-motion pause style is injected on attached SVG
+    harness.electronHandlers.onReducedMotionChange(true);
+    assert.ok(svgDoc.getElementById("clawd-reduced-motion-pause-svg"));
+    const pausesBefore = svgRoot.pauseCalls;
+
+    // Enter and exit low-power mode
+    harness.electronHandlers.onLowPowerIdleModeChange(true);
+    harness.electronHandlers.onLowPowerIdleModeChange(false);
+
+    assert.ok(
+      svgDoc.getElementById("clawd-reduced-motion-pause-svg"),
+      "reduced-motion pause style must remain after low-power exits"
+    );
+    assert.strictEqual(
+      svgRoot.unpauseCalls,
+      0,
+      "low-power resume must not unpause SVG animations while reduced motion is active"
+    );
+    assert.ok(svgRoot.pauseCalls >= pausesBefore);
+  });
+
+  it("respects OS prefers-reduced-motion media query change events and pauses reactions", () => {
+    const harness = createRendererHarness({
+      themeConfig: {
+        reducedMotion: false,
+        layout: {
+          bodyCenterX: 0.5,
+          bodyCenterY: 0.5,
+          bodyRadius: 0.25,
+          footOffsetY: 0.125,
+          baseWidth: 160,
+          baseHeight: 160,
+        },
+      },
+    });
+    const { svgDoc } = attachFakeSvgDocument(harness.clawd);
+    const rmQuery = harness.mediaQueries.find(
+      (q) => q.query === "(prefers-reduced-motion: reduce)"
+    );
+    assert.ok(rmQuery, "renderer should subscribe to (prefers-reduced-motion: reduce)");
+    assert.ok(rmQuery.listeners.length > 0, "renderer should register a change listener");
+
+    rmQuery.matches = true;
+    for (const listener of rmQuery.listeners) {
+      listener.callback({ matches: true });
+    }
+
+    assert.ok(svgDoc.getElementById("clawd-reduced-motion-pause-svg"));
+    const stage = harness.context.document.getElementById("pet-motion-stage");
+    const animations = [];
+    stage.animate = (...args) => {
+      const anim = { args, cancel() {} };
+      animations.push(anim);
+      return anim;
+    };
+    harness.electronHandlers.onGravityLanded(1);
+    assert.strictEqual(
+      animations.length,
+      0,
+      "gravity land squash should be suppressed under OS reduced motion"
+    );
+  });
+
+  it("settings-animation-preview.html exposes setAnimationPreviewReducedMotion and pauses preview SVG", () => {
+    const html = fs.readFileSync(
+      path.join(__dirname, "..", "src", "settings-animation-preview.html"),
+      "utf8"
+    );
+    assert.ok(html.includes("setAnimationPreviewReducedMotion"));
+    assert.ok(html.includes("clawd-reduced-motion-pause-svg"));
+    assert.ok(html.includes("pauseAnimations"));
+    assert.ok(html.includes("prefers-reduced-motion: reduce"));
   });
 });

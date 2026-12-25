@@ -2304,14 +2304,61 @@
       this._autoConnect();
     }
 
+    _clearPairingInputError(input, statusEl) {
+      if (input && typeof input.removeAttribute === "function") {
+        input.removeAttribute("aria-invalid");
+      }
+      if (statusEl && statusEl.classList) {
+        statusEl.classList.remove("error");
+      }
+    }
+
+    _validatePairingInput(input, statusEl, statusId) {
+      var code = input && typeof input.value === "string" ? input.value.trim() : "";
+      if (!code) {
+        if (input && typeof input.setAttribute === "function") {
+          input.setAttribute("aria-invalid", "true");
+          if (statusId) input.setAttribute("aria-describedby", statusId);
+        }
+        if (statusEl) {
+          statusEl.textContent = t("pairEmpty");
+          if (statusEl.classList) statusEl.classList.add("error");
+        }
+        if (input && typeof input.focus === "function") input.focus();
+        return "";
+      }
+      this._clearPairingInputError(input, statusEl);
+      return code;
+    }
+
+    _setRepairModalBusy(form, submitBtn, busy) {
+      var targets = [form, submitBtn];
+      for (var i = 0; i < targets.length; i++) {
+        var el = targets[i];
+        if (!el) continue;
+        if (busy) {
+          if (typeof el.setAttribute === "function") el.setAttribute("aria-busy", "true");
+        } else if (typeof el.removeAttribute === "function") {
+          el.removeAttribute("aria-busy");
+        }
+      }
+    }
+
     _autoConnect() {
       var self = this;
       var form = document.getElementById("pair-form");
+      var input = document.getElementById("pair-code");
+      var hintEl = document.getElementById("pair-hint");
+      if (input) {
+        input.addEventListener("input", function () {
+          self._clearPairingInputError(input, hintEl);
+        });
+      }
       if (form)
         form.addEventListener("submit", function (event) {
           event.preventDefault();
-          var input = document.getElementById("pair-code");
-          if (input && input.value.trim()) self.connection.rePair(input.value);
+          var code = self._validatePairingInput(input, hintEl, "pair-hint");
+          if (code) self.connection.rePair(code);
         });
       this.connection.start();
     }
@@ -2387,6 +2434,7 @@
         this.connection.showManualPairing();
         return;
       }
+      var triggerEl = document.activeElement || null;
       if (titleEl) titleEl.textContent = t("repairModalTitle");
       if (descEl) descEl.textContent = t("repairModalDesc");
       if (cancelBtn) cancelBtn.textContent = t("repairCancel");
@@ -2396,7 +2444,12 @@
       }
       input.value = "";
       input.disabled = false;
+      this._clearPairingInputError(input, statusEl);
+      if (typeof input.setAttribute === "function") {
+        input.setAttribute("aria-describedby", "repair-modal-status");
+      }
       if (submitBtn) submitBtn.disabled = false;
+      this._setRepairModalBusy(form, submitBtn, false);
       modal.classList.remove("hidden");
 
       var self = this;
@@ -2412,40 +2465,62 @@
             self._activeRepairProbe.cancel();
             self._activeRepairProbe = null;
           }
+          self._setRepairModalBusy(form, submitBtn, false);
+          self._clearPairingInputError(input, statusEl);
+          input.disabled = false;
+          if (submitBtn) submitBtn.disabled = false;
           modal.classList.add("hidden");
-          var repairTrigger = document.getElementById("btn-settings-repair");
-          if (repairTrigger && typeof repairTrigger.focus === "function") {
-            repairTrigger.focus();
+          if (
+            self._repairModalFocusController &&
+            typeof self._repairModalFocusController.deactivate === "function"
+          ) {
+            self._repairModalFocusController.deactivate({ restoreFocus: true });
+          } else {
+            var repairTrigger = document.getElementById("btn-settings-repair");
+            if (repairTrigger && typeof repairTrigger.focus === "function") {
+              repairTrigger.focus();
+            }
           }
         };
         this._closeRepairModal = closeModal;
+        if (
+          window.ClawdOverlayFocus &&
+          typeof window.ClawdOverlayFocus.createModalFocusController === "function"
+        ) {
+          this._repairModalFocusController = window.ClawdOverlayFocus.createModalFocusController({
+            dialog: modal,
+            backgroundSelectors: ["#top-bar", "#main-content", ".bottom-nav-shell"],
+            doc: document,
+            fallbackFocus: "#btn-settings-repair",
+            onEscape: closeModal,
+          });
+        } else {
+          document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape" && !modal.classList.contains("hidden")) {
+              e.preventDefault();
+              closeModal();
+            }
+          });
+        }
         if (cancelBtn) {
           cancelBtn.addEventListener("click", closeModal);
         }
         modal.addEventListener("click", function (e) {
           if (e.target === modal) closeModal();
         });
-        document.addEventListener("keydown", function (e) {
-          if (e.key === "Escape" && !modal.classList.contains("hidden")) {
-            e.preventDefault();
-            closeModal();
-          }
+        input.addEventListener("input", function () {
+          self._clearPairingInputError(input, statusEl);
         });
         form.addEventListener("submit", function (e) {
           e.preventDefault();
-          var code = input.value.trim();
-          if (!code) {
-            if (statusEl) {
-              statusEl.textContent = t("pairEmpty");
-              statusEl.classList.add("error");
-            }
-            return;
-          }
+          var code = self._validatePairingInput(input, statusEl, "repair-modal-status");
+          if (!code) return;
           if (self._activeRepairProbe && typeof self._activeRepairProbe.cancel === "function") {
             self._activeRepairProbe.cancel();
           }
           input.disabled = true;
           if (submitBtn) submitBtn.disabled = true;
+          self._setRepairModalBusy(form, submitBtn, true);
           if (statusEl) {
             statusEl.textContent = t("repairVerifying");
             statusEl.classList.remove("error");
@@ -2453,6 +2528,7 @@
           self._activeRepairProbe = self.connection.verifyAndSwapPairing(code, {
             onSuccess: function () {
               self._activeRepairProbe = null;
+              self._setRepairModalBusy(form, submitBtn, false);
               input.disabled = false;
               if (submitBtn) submitBtn.disabled = false;
               closeModal();
@@ -2461,8 +2537,13 @@
             },
             onError: function (msg) {
               self._activeRepairProbe = null;
+              self._setRepairModalBusy(form, submitBtn, false);
               input.disabled = false;
               if (submitBtn) submitBtn.disabled = false;
+              if (typeof input.setAttribute === "function") {
+                input.setAttribute("aria-invalid", "true");
+                input.setAttribute("aria-describedby", "repair-modal-status");
+              }
               if (statusEl) {
                 statusEl.textContent = msg;
                 statusEl.classList.add("error");
@@ -2470,6 +2551,16 @@
               if (typeof input.focus === "function") input.focus();
             },
           });
+        });
+      }
+
+      if (
+        this._repairModalFocusController &&
+        typeof this._repairModalFocusController.activate === "function"
+      ) {
+        this._repairModalFocusController.activate({
+          restoreTarget: triggerEl,
+          doc: document,
         });
       }
 

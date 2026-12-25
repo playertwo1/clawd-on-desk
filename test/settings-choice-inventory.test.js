@@ -55,11 +55,8 @@ test("the migrated choice inventory distinguishes navigation from values", () =>
     ],
     ["settings-tab-sessions.js", "buildSegmentedRadio", ["quota-ring-display-mode"]],
     ["settings-tab-permissions.js", "buildSegmentedRadio", ["permission-automation"]],
-    [
-      "settings-tab-telegram-approval.js",
-      "buildSegmentedRadio",
-      ["feishu-platform", "feishu-id-type", "approval-completion-output"],
-    ],
+    ["settings-channel-feishu.js", "buildSegmentedRadio", ["feishu-platform", "feishu-id-type"]],
+    ["settings-channel-telegram.js", "buildSegmentedRadio", ["approval-completion-output"]],
     ["settings-tab-recap.js", "buildSegmentedRadio", ["recap-period"]],
   ];
   for (const [name, helper, ids] of inventory) {

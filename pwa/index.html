@@ -29,7 +29,7 @@
       <form id="pair-form" class="hidden">
         <label for="pair-code">__CLAWD_T_PAIR_LABEL__</label>
         <div class="pair-input-row">
-          <input id="pair-code" name="pair-code" type="text" placeholder="K7Q2-9MXA" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+          <input id="pair-code" name="pair-code" type="text" placeholder="K7Q2-9MXA" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="pair-hint" required>
           <button id="pair-submit" type="submit">__CLAWD_T_PAIR_SUBMIT__</button>
         </div>
         <p id="pair-hint" role="status"></p>
@@ -61,12 +61,12 @@
   </footer>
 
   <!-- Transactional Re-pair Modal -->
-  <div id="repair-modal" class="repair-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="repair-modal-title" aria-describedby="repair-modal-desc">
+  <div id="repair-modal" class="repair-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="repair-modal-title" aria-describedby="repair-modal-desc" tabindex="-1">
     <form id="repair-modal-form" class="repair-modal-card">
       <h2 id="repair-modal-title" class="repair-modal-title"></h2>
       <p id="repair-modal-desc" class="repair-modal-desc"></p>
       <label id="repair-code-label" for="repair-code-input" class="repair-modal-label">__CLAWD_T_PAIR_LABEL__</label>
-      <input id="repair-code-input" name="repair-code" type="text" placeholder="K7Q2-9MXA" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+      <input id="repair-code-input" name="repair-code" type="text" placeholder="K7Q2-9MXA" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="repair-modal-status" required>
       <p id="repair-modal-status" class="repair-modal-status" role="status" aria-live="polite"></p>
       <div class="repair-modal-actions">
         <button id="repair-cancel-btn" type="button" class="secondary-btn"></button>

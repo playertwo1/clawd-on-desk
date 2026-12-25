@@ -95,9 +95,40 @@ describe("Wave 2 Batch C: Standalone Resume Session dialog (Item 6)", () => {
     assert.doesNotMatch(mainSrc, /loadURL\(`data:text\/html/);
     assert.match(mainSrc, /resume-session-dialog\.html/);
     assert.match(mainSrc, /preload-resume-session\.js/);
+
+    const linkedCssFiles = [
+      "a11y-base.css",
+      "focus-tokens.css",
+      "theme-tokens.css",
+      "resume-session-dialog.css",
+    ];
+    const definedVars = new Set();
+    for (const file of linkedCssFiles) {
+      const content = fs.readFileSync(path.join(ROOT, "src", file), "utf8");
+      for (const match of content.matchAll(/(--[a-z0-9-]+)\s*:/gi)) {
+        definedVars.add(match[1]);
+      }
+    }
+    const dialogCss = fs.readFileSync(path.join(ROOT, "src", "resume-session-dialog.css"), "utf8");
+    for (const match of dialogCss.matchAll(/var\(\s*(--[a-z0-9-]+)/gi)) {
+      assert.ok(
+        definedVars.has(match[1]),
+        `Unresolved CSS variable ${match[1]} in src/resume-session-dialog.css`
+      );
+    }
+    assert.match(dialogCss, /\.resume-btn-confirm\s*\{[^}]*color:\s*var\(--on-accent/);
+    assert.match(
+      dialogCss,
+      /\.resume-input:focus-visible\s*\{[^}]*var\(--focus-ring-color\)[^}]*var\(--focus-ring-inner\)/s
+    );
+    assert.match(
+      dialogCss,
+      /\.resume-btn:focus-visible\s*\{[^}]*var\(--focus-ring-color\)[^}]*var\(--focus-ring-inner\)/s
+    );
   });
 
   it("localizes labels, submits form values, and dismisses on document-level Escape", async () => {
+    const docLangSrc = fs.readFileSync(path.join(ROOT, "src", "document-lang.js"), "utf8");
     const src = fs.readFileSync(
       path.join(ROOT, "src", "resume-session-dialog-renderer.js"),
       "utf8"
@@ -126,15 +157,15 @@ describe("Wave 2 Batch C: Standalone Resume Session dialog (Item 6)", () => {
     };
     const submitted = [];
     let cancelCount = 0;
-    let appliedLang = null;
 
     const document = {
       title: "",
+      documentElement: { lang: "en" },
       getElementById: (id) => elements[id] || null,
       addEventListener: (type, fn) => listeners.set(`document:${type}`, fn),
     };
     const windowObj = {
-      ClawdDocumentLang: { setDocumentLang: (l) => (appliedLang = l) },
+      document,
       resumeSessionAPI: {
         getConfig: async () => ({
           lang: "ja",
@@ -149,10 +180,12 @@ describe("Wave 2 Batch C: Standalone Resume Session dialog (Item 6)", () => {
         },
       },
     };
-    vm.runInNewContext(src, { document, window: windowObj, Promise });
+    const context = { document, window: windowObj, globalThis: windowObj, Promise };
+    vm.runInNewContext(docLangSrc, context);
+    vm.runInNewContext(src, context);
     await new Promise((r) => setImmediate(r));
 
-    assert.strictEqual(appliedLang, "ja");
+    assert.strictEqual(document.documentElement.lang, "ja");
     assert.strictEqual(document.title, "セッションを再開");
     assert.strictEqual(elements.resumeTitle.textContent, "セッションを再開");
     assert.strictEqual(elements.resumeLabel.textContent, "Session ID を入力してください");

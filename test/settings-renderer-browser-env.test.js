@@ -28,6 +28,19 @@ function runSettingsUiCore(context) {
 function readAllSettingsUiCoreSource() {
   return SETTINGS_UI_CORE_PATHS.map((p) => fs.readFileSync(p, "utf8")).join("\n");
 }
+const {
+  SETTINGS_CHANNEL_SCRIPTS,
+  getSettingsChannelScriptPaths,
+} = require("./helpers/settings-channel-scripts");
+const SETTINGS_CHANNEL_PATHS = getSettingsChannelScriptPaths(SRC_DIR);
+function runSettingsChannels(context) {
+  for (const scriptPath of SETTINGS_CHANNEL_PATHS) {
+    vm.runInContext(fs.readFileSync(scriptPath, "utf8"), context);
+  }
+}
+function readAllSettingsChannelSource() {
+  return SETTINGS_CHANNEL_PATHS.map((p) => fs.readFileSync(p, "utf8")).join("\n");
+}
 const SETTINGS_ANIM_OVERRIDES_MERGE = path.join(SRC_DIR, "settings-anim-overrides-merge.js");
 const SETTINGS_I18N = path.join(SRC_DIR, "settings-i18n.js");
 const FEISHU_APPROVAL_RECIPIENT = path.join(SRC_DIR, "feishu-approval-recipient.js");
@@ -49,7 +62,7 @@ const TAB_MODULES = [
   path.join(SRC_DIR, "settings-tab-anim-map.js"),
   path.join(SRC_DIR, "settings-tab-anim-overrides.js"),
   path.join(SRC_DIR, "settings-tab-shortcuts.js"),
-  path.join(SRC_DIR, "settings-tab-telegram-approval.js"),
+  ...SETTINGS_CHANNEL_PATHS,
   SETTINGS_TAB_DISCORD_PRESENCE,
   path.join(SRC_DIR, "settings-tab-recap.js"),
   path.join(SRC_DIR, "settings-tab-about.js"),
@@ -2308,10 +2321,7 @@ function loadPermissionsTabForTest({
   vm.runInContext(fs.readFileSync(LANGUAGE_PICKER_JS, "utf8"), context);
   vm.runInContext(fs.readFileSync(FEISHU_APPROVAL_RECIPIENT, "utf8"), context);
   vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-mobile.js"), "utf8"), context);
-  vm.runInContext(
-    fs.readFileSync(path.join(SRC_DIR, "settings-tab-telegram-approval.js"), "utf8"),
-    context
-  );
+  runSettingsChannels(context);
   vm.runInContext(
     fs.readFileSync(path.join(SRC_DIR, "settings-tab-notifications.js"), "utf8"),
     context
@@ -4662,7 +4672,7 @@ describe("settings renderer browser environment", () => {
       "settings-tab-anim-map.js",
       "settings-tab-anim-overrides.js",
       "settings-tab-shortcuts.js",
-      "settings-tab-telegram-approval.js",
+      ...SETTINGS_CHANNEL_SCRIPTS,
       "settings-tab-discord-presence.js",
       "settings-tab-about.js",
       "settings-tab-remote-ssh.js",
@@ -11807,10 +11817,7 @@ describe("settings renderer browser environment", () => {
   });
 
   it("removes the legacy channel markup from source and CSS", () => {
-    const telegram = fs.readFileSync(
-      path.join(SRC_DIR, "settings-tab-telegram-approval.js"),
-      "utf8"
-    );
+    const telegram = readAllSettingsChannelSource();
     const mobile = fs.readFileSync(path.join(SRC_DIR, "settings-tab-mobile.js"), "utf8");
     const agents = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
@@ -11878,7 +11885,7 @@ describe("settings renderer browser environment", () => {
     // The source whitelist must keep both official hosts, each with its dots
     // escaped — an unescaped "." is what would admit open-larksuite.com.
     const approvalTabSource = fs.readFileSync(
-      path.join(SRC_DIR, "settings-tab-telegram-approval.js"),
+      path.join(SRC_DIR, "settings-channel-shared.js"),
       "utf8"
     );
     assert.ok(
@@ -14084,7 +14091,10 @@ describe("settings renderer browser environment", () => {
       "settings-tab-discord-presence.js",
       "settings-tab-notifications.js",
       "settings-tab-remote-ssh.js",
-      "settings-tab-telegram-approval.js",
+      "settings-channel-telegram.js",
+      "settings-channel-feishu.js",
+      "settings-channel-slack.js",
+      "settings-channel-ntfy.js",
     ];
     for (const file of files) {
       const source = fs.readFileSync(path.join(SRC_DIR, file), "utf8");
@@ -14110,7 +14120,10 @@ describe("settings renderer browser environment", () => {
     for (const file of [
       "settings-tab-agents.js",
       "settings-tab-discord-presence.js",
-      "settings-tab-telegram-approval.js",
+      "settings-channel-telegram.js",
+      "settings-channel-feishu.js",
+      "settings-channel-slack.js",
+      "settings-channel-ntfy.js",
     ]) {
       const source = fs.readFileSync(path.join(SRC_DIR, file), "utf8");
       assert.ok(

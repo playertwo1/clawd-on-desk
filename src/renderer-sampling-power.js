@@ -5,6 +5,7 @@
   const DISCRETE_SAMPLING_RETRY_MS = 16;
   const DISCRETE_SAMPLING_MAX_RETRIES = 60;
   const LOW_POWER_PAUSE_STYLE_ID = "clawd-low-power-pause-svg";
+  const REDUCED_MOTION_PAUSE_STYLE_ID = "clawd-reduced-motion-pause-svg";
   const DEEP_SLEEP_PAUSE_STATES = new Set(["collapsing", "sleeping"]);
   const LOW_POWER_OPTIONAL_PAUSE_STATES = new Set(["idle", "mini-idle", "dozing"]);
   const LOW_POWER_BOUNDARY_EPSILON_MS = 80;
@@ -33,6 +34,55 @@
       return getObjectSvgRoot(rt.clawdEl);
     }
 
+    function isReducedMotionActive() {
+      return typeof rt.isReducedMotionActive === "function" ? !!rt.isReducedMotionActive() : false;
+    }
+
+    function hasReducedMotionPauseStyle(root = getCurrentSvgRoot()) {
+      if (!root) return false;
+      try {
+        const svgDoc = root.ownerDocument;
+        return !!(svgDoc && svgDoc.getElementById(REDUCED_MOTION_PAUSE_STYLE_ID));
+      } catch {
+        return false;
+      }
+    }
+
+    function setSvgRootReducedMotionPaused(root, paused) {
+      if (!root) return false;
+      try {
+        const svgDoc = root.ownerDocument;
+        const existingStyle = svgDoc && svgDoc.getElementById(REDUCED_MOTION_PAUSE_STYLE_ID);
+        if (paused) {
+          if (!existingStyle && svgDoc) {
+            const style = svgDoc.createElementNS("http://www.w3.org/2000/svg", "style");
+            style.id = REDUCED_MOTION_PAUSE_STYLE_ID;
+            style.textContent = `
+              *, *::before, *::after {
+                animation-play-state: paused !important;
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-property: none !important;
+                transition-duration: 0s !important;
+              }
+            `;
+            root.appendChild(style);
+          }
+          if (typeof root.pauseAnimations === "function") root.pauseAnimations();
+        } else {
+          if (existingStyle) {
+            existingStyle.remove();
+            if (!hasLowPowerPauseStyle(root) && typeof root.unpauseAnimations === "function") {
+              root.unpauseAnimations();
+            }
+          }
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
     function setSvgRootLowPowerPaused(root, paused) {
       if (!root) return false;
       try {
@@ -53,7 +103,13 @@
           if (typeof root.pauseAnimations === "function") root.pauseAnimations();
         } else {
           if (existingStyle) existingStyle.remove();
-          if (typeof root.unpauseAnimations === "function") root.unpauseAnimations();
+          if (
+            !hasReducedMotionPauseStyle(root) &&
+            !isReducedMotionActive() &&
+            typeof root.unpauseAnimations === "function"
+          ) {
+            root.unpauseAnimations();
+          }
         }
         return true;
       } catch {
@@ -97,13 +153,53 @@
         return false;
       }
       const next = !!paused;
-      if (slot.pausedRoot === root && slot.documentPaused === next) return true;
+      const reduced = isReducedMotionActive();
+      setSvgRootReducedMotionPaused(root, reduced);
+      if (slot.pausedRoot === root && slot.documentPaused === next) {
+        if (reduced) stopAccessorySmilClock(slot);
+        return true;
+      }
       if (!setSvgRootLowPowerPaused(root, next)) return false;
       slot.pausedRoot = root;
       slot.documentPaused = next;
-      if (next) stopAccessorySmilClock(slot);
+      if (next || reduced) stopAccessorySmilClock(slot);
       else startAccessorySmilClock(slot, root);
       return true;
+    }
+
+    function applyReducedMotionToObject(objectEl) {
+      const root = getObjectSvgRoot(objectEl);
+      if (!root) return false;
+      const active = isReducedMotionActive();
+      return setSvgRootReducedMotionPaused(root, active);
+    }
+
+    function syncReducedMotion() {
+      const active = isReducedMotionActive();
+      applyReducedMotionToObject(rt.clawdEl);
+      if (typeof document !== "undefined" && typeof document.getElementById === "function") {
+        applyReducedMotionToObject(document.getElementById("clawd-balls"));
+      }
+      for (const slotName of ACCESSORY_SLOT_NAMES) {
+        const slot = deps.getAccessorySlot ? deps.getAccessorySlot(slotName) : null;
+        if (!slot || !slot.element || slot.element.tagName !== "OBJECT") continue;
+        const root = getObjectSvgRoot(slot.element);
+        if (root) {
+          setSvgRootReducedMotionPaused(root, active);
+        }
+        if (active) {
+          stopAccessorySmilClock(slot);
+        } else if (
+          root &&
+          !slot.documentPaused &&
+          !rt.petHidden &&
+          slot.element.style.display !== "none"
+        ) {
+          startAccessorySmilClock(slot, root);
+        }
+      }
+      setCurrentScriptedSvgLowPowerPaused(active || lowPowerSvgPaused);
+      return active;
     }
 
     function syncAccessorySvgLowPowerPaused(paused) {
@@ -119,7 +215,7 @@
       if (!target || target.tagName !== "OBJECT") return;
       try {
         const fn = target.contentWindow && target.contentWindow.__clawdSetLowPowerPaused;
-        if (typeof fn === "function") fn(!!paused);
+        if (typeof fn === "function") fn(!!paused || isReducedMotionActive());
       } catch {}
     }
 
@@ -623,6 +719,10 @@
       getObjectSvgRoot,
       getCurrentSvgRoot,
       hasLowPowerPauseStyle,
+      hasReducedMotionPauseStyle,
+      setSvgRootReducedMotionPaused,
+      applyReducedMotionToObject,
+      syncReducedMotion,
       shouldPauseAnimationsForState,
       shouldPauseForLowPower,
       shouldSuppressPassiveTrackingForLowPower,

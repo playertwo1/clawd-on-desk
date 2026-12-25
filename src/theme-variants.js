@@ -16,20 +16,36 @@ const {
 // warning so author typos are visible without breaking theme load.
 const VARIANT_ALLOWED_KEYS = new Set([
   // Metadata (not merged into runtime theme)
-  "name", "description", "preview",
+  "name",
+  "description",
+  "preview",
   // Runtime fields
-  "workingTiers", "jugglingTiers", "idleAnimations", "idleVisualOptions",
-  "wideHitboxFiles", "sleepingHitboxFiles",
-  "hitBoxes", "fileHitBoxes", "timings", "transitions",
-  "objectScale", "displayHintMap", "completionVisualMap",
+  "workingTiers",
+  "jugglingTiers",
+  "idleAnimations",
+  "idleVisualOptions",
+  "wideHitboxFiles",
+  "sleepingHitboxFiles",
+  "hitBoxes",
+  "fileHitBoxes",
+  "timings",
+  "transitions",
+  "objectScale",
+  "displayHintMap",
+  "completionVisualMap",
 ]);
 
 // Fields that replace wholesale instead of deep-merge. Arrays always replace;
 // displayHintMap explicitly replaces because deep-merge cannot express removals.
 const VARIANT_REPLACE_FIELDS = new Set([
-  "workingTiers", "jugglingTiers", "idleAnimations", "idleVisualOptions",
-  "wideHitboxFiles", "sleepingHitboxFiles",
-  "displayHintMap", "completionVisualMap",
+  "workingTiers",
+  "jugglingTiers",
+  "idleAnimations",
+  "idleVisualOptions",
+  "wideHitboxFiles",
+  "sleepingHitboxFiles",
+  "displayHintMap",
+  "completionVisualMap",
 ]);
 
 function resolveVariant(raw, requestedVariant) {
@@ -52,7 +68,9 @@ function applyVariantPatch(raw, variantSpec, themeId, variantId) {
     // Metadata-only fields belong to the variant metadata layer, not runtime config.
     if (key === "name" || key === "description" || key === "preview") continue;
     if (!VARIANT_ALLOWED_KEYS.has(key)) {
-      console.warn(`[theme-loader] variant "${themeId}:${variantId}" declares ignored field "${key}" (not in allow-list)`);
+      console.warn(
+        `[theme-loader] variant "${themeId}:${variantId}" declares ignored field "${key}" (not in allow-list)`
+      );
       continue;
     }
     if (key === "fileHitBoxes") {
@@ -80,39 +98,83 @@ function normalizeTransitionOverride(transition) {
 
 function buildBaseBindingMetadata(raw) {
   const states = {};
+  const statePools = {};
   if (isPlainObject(raw.states)) {
     for (const [stateKey, entry] of Object.entries(raw.states)) {
       if (stateKey.startsWith("_")) continue;
-      const files = getStateFiles(entry);
-      if (files[0]) states[stateKey] = basenameOnly(files[0]);
+      const files = getStateFiles(entry).map(basenameOnly).filter(Boolean);
+      if (files[0]) {
+        states[stateKey] = files[0];
+        statePools[stateKey] = files;
+      }
     }
   }
   const miniStates = {};
+  const miniStatePools = {};
   if (isPlainObject(raw.miniMode) && isPlainObject(raw.miniMode.states)) {
     for (const [stateKey, entry] of Object.entries(raw.miniMode.states)) {
       if (stateKey.startsWith("_")) continue;
-      if (Array.isArray(entry) && entry[0]) miniStates[stateKey] = basenameOnly(entry[0]);
+      if (Array.isArray(entry) && entry[0]) {
+        const files = entry
+          .filter((f) => typeof f === "string" && f)
+          .map(basenameOnly)
+          .filter(Boolean);
+        if (files[0]) {
+          miniStates[stateKey] = files[0];
+          miniStatePools[stateKey] = files;
+        }
+      }
     }
   }
   const mapTierGroup = (tiers) =>
     Array.isArray(tiers)
       ? tiers
-        .filter((tier) => isPlainObject(tier))
-        .map((tier) => ({
-          minSessions: Number.isFinite(tier.minSessions) ? tier.minSessions : 0,
-          originalFile: basenameOnly(getTierKeyFile(tier)),
-        }))
-        .sort((a, b) => b.minSessions - a.minSessions)
+          .filter((tier) => isPlainObject(tier))
+          .map((tier) => ({
+            minSessions: Number.isFinite(tier.minSessions) ? tier.minSessions : 0,
+            originalFile: basenameOnly(getTierKeyFile(tier)),
+          }))
+          .sort((a, b) => b.minSessions - a.minSessions)
       : [];
+  const mapTierPools = (tiers) => {
+    const pools = {};
+    if (!Array.isArray(tiers)) return pools;
+    for (const tier of tiers) {
+      if (!isPlainObject(tier)) continue;
+      const key = basenameOnly(getTierKeyFile(tier));
+      const files = getTierFiles(tier).map(basenameOnly).filter(Boolean);
+      if (key && files.length > 0) pools[key] = files;
+    }
+    return pools;
+  };
   const idleAnimations = Array.isArray(raw.idleAnimations)
     ? raw.idleAnimations
-      .filter((entry) => isPlainObject(entry) && typeof entry.file === "string" && entry.file)
-      .map((entry, index) => ({
-        index,
-        originalFile: basenameOnly(entry.file),
-        duration: Number.isFinite(entry.duration) ? entry.duration : null,
-      }))
+        .filter((entry) => isPlainObject(entry) && typeof entry.file === "string" && entry.file)
+        .map((entry, index) => ({
+          index,
+          originalFile: basenameOnly(entry.file),
+          duration: Number.isFinite(entry.duration) ? entry.duration : null,
+        }))
     : [];
+  const reactions = {};
+  const reactionPools = {};
+  if (isPlainObject(raw.reactions)) {
+    for (const [reactionKey, entry] of Object.entries(raw.reactions)) {
+      if (!isPlainObject(entry)) continue;
+      const files = Array.isArray(entry.files)
+        ? entry.files
+            .filter((f) => typeof f === "string" && f)
+            .map(basenameOnly)
+            .filter(Boolean)
+        : typeof entry.file === "string" && entry.file
+          ? [basenameOnly(entry.file)].filter(Boolean)
+          : [];
+      if (files[0]) {
+        reactions[reactionKey] = files[0];
+        reactionPools[reactionKey] = files;
+      }
+    }
+  }
   const displayHintMap = {};
   if (isPlainObject(raw.displayHintMap)) {
     for (const [key, value] of Object.entries(raw.displayHintMap)) {
@@ -121,12 +183,42 @@ function buildBaseBindingMetadata(raw) {
   }
   return {
     states,
+    statePools,
     miniStates,
+    miniStatePools,
     workingTiers: mapTierGroup(raw.workingTiers),
     jugglingTiers: mapTierGroup(raw.jugglingTiers),
+    workingTierPools: mapTierPools(raw.workingTiers),
+    jugglingTierPools: mapTierPools(raw.jugglingTiers),
     idleAnimations,
+    reactions,
+    reactionPools,
     displayHintMap,
   };
+}
+
+function resolvePatchedPoolFiles(baseFiles, entry) {
+  const cleanFiles = Array.isArray(entry.files)
+    ? entry.files.filter((f) => typeof f === "string" && f)
+    : null;
+  if (entry.pinSingle === true) {
+    const pinned =
+      (typeof entry.file === "string" && entry.file) ||
+      (cleanFiles && cleanFiles[0]) ||
+      (Array.isArray(baseFiles) && baseFiles[0]) ||
+      null;
+    return pinned ? [pinned] : null;
+  }
+  if (cleanFiles && cleanFiles.length > 0) {
+    return cleanFiles;
+  }
+  if (typeof entry.file === "string" && entry.file) {
+    if (Array.isArray(baseFiles) && baseFiles.length > 0) {
+      return [entry.file, ...baseFiles.slice(1)];
+    }
+    return [entry.file];
+  }
+  return null;
 }
 
 function ensureTransitionsPatch(patched) {
@@ -151,9 +243,8 @@ function applyUserOverridesPatch(raw, overrides) {
   if (Object.keys(stateOverrides).length > 0) {
     const nextStates = { ...raw.states };
     const nextMiniMode = isPlainObject(raw.miniMode) ? { ...raw.miniMode } : null;
-    const nextMiniStates = nextMiniMode && isPlainObject(raw.miniMode.states)
-      ? { ...raw.miniMode.states }
-      : null;
+    const nextMiniStates =
+      nextMiniMode && isPlainObject(raw.miniMode.states) ? { ...raw.miniMode.states } : null;
     for (const [stateKey, entry] of Object.entries(stateOverrides)) {
       if (!isPlainObject(entry)) continue;
       const rawStateEntry = nextStates[stateKey];
@@ -176,12 +267,9 @@ function applyUserOverridesPatch(raw, overrides) {
       }
       const currentState = getStateBindingEntry(targetCollection[stateKey] || []);
       const currentFiles = currentState.files;
-      if (currentFiles.length === 0 && !(typeof entry.file === "string" && entry.file)) continue;
-      const nextFiles = [...currentFiles];
-      if (typeof entry.file === "string" && entry.file) {
-        if (nextFiles.length > 0) nextFiles[0] = entry.file;
-        else nextFiles.push(entry.file);
-      }
+      const resolvedPoolFiles = resolvePatchedPoolFiles(currentFiles, entry);
+      if (currentFiles.length === 0 && !resolvedPoolFiles) continue;
+      const nextFiles = resolvedPoolFiles || [...currentFiles];
       if (Array.isArray(targetCollection[stateKey])) {
         targetCollection[stateKey] = nextFiles;
       } else if (isPlainObject(targetCollection[stateKey])) {
@@ -189,7 +277,8 @@ function applyUserOverridesPatch(raw, overrides) {
       } else {
         targetCollection[stateKey] = nextFiles;
       }
-      const transitionTarget = (typeof entry.file === "string" && entry.file) ? entry.file : nextFiles[0];
+      const transitionTarget =
+        nextFiles[0] || (typeof entry.file === "string" && entry.file) || null;
       applyTransitionOverride(patched, transitionTarget, entry.transition);
     }
     patched.states = nextStates;
@@ -208,19 +297,20 @@ function applyUserOverridesPatch(raw, overrides) {
     for (const [originalFile, entry] of Object.entries(tierOverrides)) {
       if (!isPlainObject(entry)) continue;
       const cleanOriginal = basenameOnly(originalFile);
-      const tier = nextTiers.find((candidate) =>
-        isPlainObject(candidate) && basenameOnly(getTierKeyFile(candidate)) === cleanOriginal
+      const tier = nextTiers.find(
+        (candidate) =>
+          isPlainObject(candidate) && basenameOnly(getTierKeyFile(candidate)) === cleanOriginal
       );
       if (!tier) continue;
-      if (typeof entry.file === "string" && entry.file) {
-        // Like a state slot, the override replaces the first file of a
-        // multi-file tier and leaves the rest of its pool in rotation.
-        if (Array.isArray(tier.files) && tier.files.length > 0) {
-          tier.files = [entry.file, ...getTierFiles(tier).slice(1)];
+      const resolvedPoolFiles = resolvePatchedPoolFiles(getTierFiles(tier), entry);
+      if (resolvedPoolFiles) {
+        if (Array.isArray(tier.files) || resolvedPoolFiles.length > 1) {
+          tier.files = resolvedPoolFiles;
         }
-        tier.file = entry.file;
+        tier.file = resolvedPoolFiles[0];
       }
-      const transitionTarget = (typeof entry.file === "string" && entry.file) ? entry.file : getTierFiles(tier)[0];
+      const transitionTarget =
+        getTierFiles(tier)[0] || (typeof entry.file === "string" && entry.file) || null;
       applyTransitionOverride(patched, transitionTarget, entry.transition);
     }
     patched[tierGroup] = nextTiers;
@@ -230,7 +320,9 @@ function applyUserOverridesPatch(raw, overrides) {
   const autoReturn = timings && isPlainObject(timings.autoReturn) ? timings.autoReturn : null;
   if (autoReturn) {
     const nextTimings = isPlainObject(raw.timings) ? deepMergeObject(raw.timings, {}) : {};
-    nextTimings.autoReturn = isPlainObject(nextTimings.autoReturn) ? { ...nextTimings.autoReturn } : {};
+    nextTimings.autoReturn = isPlainObject(nextTimings.autoReturn)
+      ? { ...nextTimings.autoReturn }
+      : {};
     for (const [stateKey, value] of Object.entries(autoReturn)) {
       if (!Number.isFinite(value)) continue;
       nextTimings.autoReturn[stateKey] = value;
@@ -241,7 +333,8 @@ function applyUserOverridesPatch(raw, overrides) {
   // Per-file wide-hitbox opt-in/opt-out. Only touches the file list the theme
   // publishes; state.js rebuilds WIDE_SVGS from theme.wideHitboxFiles on refresh.
   const hitboxOverrides = isPlainObject(overrides.hitbox) ? overrides.hitbox : null;
-  const wideOverrides = hitboxOverrides && isPlainObject(hitboxOverrides.wide) ? hitboxOverrides.wide : null;
+  const wideOverrides =
+    hitboxOverrides && isPlainObject(hitboxOverrides.wide) ? hitboxOverrides.wide : null;
   if (wideOverrides && Object.keys(wideOverrides).length > 0) {
     const currentSet = new Set(
       (Array.isArray(patched.wideHitboxFiles) ? patched.wideHitboxFiles : []).map(basenameOnly)
@@ -263,37 +356,45 @@ function applyUserOverridesPatch(raw, overrides) {
       const rawReaction = nextReactions[reactionKey];
       if (!isPlainObject(rawReaction)) continue;
       const nextReaction = { ...rawReaction };
-      const hasNewFile = typeof entry.file === "string" && entry.file;
-      if (hasNewFile) {
-        // `double` reaction stores a files array (random pool). The MVP exposes
-        // only files[0] to users, so overriding replaces the first entry while
-        // keeping the rest of the pool intact.
-        if (Array.isArray(nextReaction.files) && nextReaction.files.length > 0) {
-          nextReaction.files = [entry.file, ...nextReaction.files.slice(1)];
+      const baseReactionFiles = Array.isArray(nextReaction.files)
+        ? nextReaction.files
+        : nextReaction.file
+          ? [nextReaction.file]
+          : [];
+      const resolvedPoolFiles = resolvePatchedPoolFiles(baseReactionFiles, entry);
+      if (resolvedPoolFiles) {
+        if (Array.isArray(nextReaction.files) || resolvedPoolFiles.length > 1) {
+          nextReaction.files = resolvedPoolFiles;
+          delete nextReaction.file;
         } else {
-          nextReaction.file = entry.file;
+          nextReaction.file = resolvedPoolFiles[0];
         }
       }
       if (Number.isFinite(entry.durationMs)) {
         nextReaction.duration = entry.durationMs;
       }
       nextReactions[reactionKey] = nextReaction;
-      const transitionTarget = hasNewFile
-        ? entry.file
-        : (nextReaction.file || (Array.isArray(nextReaction.files) ? nextReaction.files[0] : null));
+      const transitionTarget =
+        (resolvedPoolFiles && resolvedPoolFiles[0]) ||
+        nextReaction.file ||
+        (Array.isArray(nextReaction.files) ? nextReaction.files[0] : null);
       if (transitionTarget) applyTransitionOverride(patched, transitionTarget, entry.transition);
     }
     patched.reactions = nextReactions;
   }
 
-  const idleAnimationOverrides = isPlainObject(overrides.idleAnimations) ? overrides.idleAnimations : null;
+  const idleAnimationOverrides = isPlainObject(overrides.idleAnimations)
+    ? overrides.idleAnimations
+    : null;
   if (idleAnimationOverrides && Array.isArray(raw.idleAnimations)) {
-    const nextIdleAnimations = raw.idleAnimations.map((entry) => (isPlainObject(entry) ? { ...entry } : entry));
+    const nextIdleAnimations = raw.idleAnimations.map((entry) =>
+      isPlainObject(entry) ? { ...entry } : entry
+    );
     for (const [originalFile, entry] of Object.entries(idleAnimationOverrides)) {
       if (!isPlainObject(entry)) continue;
       const cleanOriginal = basenameOnly(originalFile);
-      const idleAnimation = nextIdleAnimations.find((candidate) =>
-        isPlainObject(candidate) && basenameOnly(candidate.file) === cleanOriginal
+      const idleAnimation = nextIdleAnimations.find(
+        (candidate) => isPlainObject(candidate) && basenameOnly(candidate.file) === cleanOriginal
       );
       if (!idleAnimation) continue;
       if (typeof entry.file === "string" && entry.file) {
@@ -302,7 +403,8 @@ function applyUserOverridesPatch(raw, overrides) {
       if (Number.isFinite(entry.durationMs)) {
         idleAnimation.duration = entry.durationMs;
       }
-      const transitionTarget = (typeof entry.file === "string" && entry.file) ? entry.file : idleAnimation.file;
+      const transitionTarget =
+        typeof entry.file === "string" && entry.file ? entry.file : idleAnimation.file;
       applyTransitionOverride(patched, transitionTarget, entry.transition);
     }
     patched.idleAnimations = nextIdleAnimations;
