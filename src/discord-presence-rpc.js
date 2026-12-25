@@ -91,6 +91,20 @@ const SVG_GIF = Object.freeze({
   "clawd-mini-crabwalk.svg": "clawd-mini-crabwalk.gif",
   "clawd-mini-sleep.svg": "clawd-sleeping.gif",
   "clawd-mini-enter-sleep.svg": "clawd-sleeping.gif",
+  "clawd-dev-treadmill.svg": "clawd-typing.gif",
+  "clawd-dev-checklist.svg": "clawd-typing.gif",
+  "clawd-dev-tug.svg": "clawd-headphones-groove.gif",
+  "clawd-dev-duck.svg": "clawd-thinking.gif",
+  "clawd-dev-subagents.svg": "clawd-headphones-groove.gif",
+  "clawd-dev-confetti.svg": "clawd-happy.gif",
+  "clawd-dev-rocket.svg": "clawd-happy.gif",
+  "clawd-dev-fire.svg": "clawd-error.gif",
+  "clawd-dev-press.svg": "clawd-sweeping.gif",
+  "clawd-dev-fishing.svg": "clawd-idle.gif",
+  "clawd-dev-umbrella.svg": "clawd-idle.gif",
+  "clawd-dev-plant.svg": "clawd-idle.gif",
+  "clawd-dev-clockout.svg": "clawd-idle.gif",
+  "clawd-dev-box.svg": "clawd-idle.gif",
 });
 
 const READY_TIMEOUT_MS = 5000;
