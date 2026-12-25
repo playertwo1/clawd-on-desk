@@ -218,6 +218,11 @@ async function mountDashboard(apiOverrides = {}, sessions = null) {
     },
   };
   sandbox.globalThis = sandbox;
+  vm.runInNewContext(
+    fs.readFileSync(path.join(__dirname, "..", "src", "document-lang.js"), "utf8"),
+    sandbox,
+    { filename: "document-lang.js" }
+  );
   vm.runInNewContext(RENDERER_SOURCE, sandbox, { filename: "dashboard-renderer.js" });
   await flush();
   await flush();

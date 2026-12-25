@@ -214,6 +214,11 @@ function createHarness(options = {}) {
     console,
   };
   context.globalThis = context;
+  vm.runInNewContext(
+    fs.readFileSync(path.join(__dirname, "..", "src", "document-lang.js"), "utf8"),
+    context,
+    { filename: "document-lang.js" }
+  );
   vm.runInNewContext(SOURCE, context);
 
   return {

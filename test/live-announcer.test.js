@@ -688,6 +688,8 @@ describe("surface 3: tutorial live-region announcements", () => {
     );
     assert.notEqual(polite.parentNode, bodyEl);
 
+    const docLangSource = fs.readFileSync(path.join(ROOT, "src", "document-lang.js"), "utf8");
+    vm.runInContext(docLangSource, context, { filename: "src/document-lang.js" });
     const rendererSource = fs.readFileSync(path.join(ROOT, "src", "tutorial-renderer.js"), "utf8");
     vm.runInContext(rendererSource, context, { filename: "src/tutorial-renderer.js" });
     await new Promise((r) => setImmediate(r));
@@ -788,6 +790,8 @@ describe("surface 4: update bubble live-region announcements", () => {
     assert.equal(polite.textContent, "");
     assert.equal(assertive.textContent, "");
 
+    const docLangSource = fs.readFileSync(path.join(ROOT, "src", "document-lang.js"), "utf8");
+    vm.runInContext(docLangSource, context, { filename: "src/document-lang.js" });
     vm.runInContext(inlineScript, context, { filename: "src/update-bubble.html" });
     assert.equal(typeof onShowCb, "function");
     assert.equal(typeof onCopyResultCb, "function");

@@ -1579,18 +1579,6 @@ function renderCodexUserInputPreview(data) {
   commandBlock.style.display = "none";
 }
 
-function syncDocumentLang(lang) {
-  const helper = globalThis.ClawdDocumentLang;
-  if (helper && typeof helper.syncDocumentLang === "function") {
-    return helper.syncDocumentLang(lang, document);
-  }
-  const next = typeof lang === "string" && lang.trim() ? lang.trim() : "en";
-  if (typeof document !== "undefined" && document && document.documentElement) {
-    if (document.documentElement.lang !== next) document.documentElement.lang = next;
-  }
-  return next;
-}
-
 function show(data) {
   const isPassiveRefresh =
     data.toolName === "CodexExec" ||
@@ -1609,7 +1597,7 @@ function show(data) {
       presentation: data.presentation,
     };
     currentLang = currentData.lang || "en";
-    syncDocumentLang(currentLang);
+    globalThis.ClawdDocumentLang.syncDocumentLang(currentLang, document);
     setSessionTag(currentData);
     const presentation =
       currentData.presentation && typeof currentData.presentation === "object"
@@ -1646,7 +1634,7 @@ function show(data) {
     : 0;
   resetBubbleContent();
   currentLang = data.lang || "en";
-  syncDocumentLang(currentLang);
+  globalThis.ClawdDocumentLang.syncDocumentLang(currentLang, document);
   const interaction =
     data.interaction && typeof data.interaction === "object" ? data.interaction : null;
   const interactionCapabilities =

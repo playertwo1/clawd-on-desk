@@ -354,6 +354,10 @@ async function loadDashboard(
     requestAnimationFrame: (cb) => cb(),
   });
   vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "src", "document-lang.js"), "utf8"),
+    context
+  );
+  vm.runInContext(
     fs.readFileSync(path.join(__dirname, "..", "src", "session-focus-unavailable.js"), "utf8"),
     context
   );
@@ -428,6 +432,10 @@ async function loadHud(sessions, openResult = { status: "ok" }) {
       feedbackTimeout = null;
     },
   });
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "src", "document-lang.js"), "utf8"),
+    context
+  );
   vm.runInContext(
     fs.readFileSync(path.join(__dirname, "..", "src", "session-focus-unavailable.js"), "utf8"),
     context

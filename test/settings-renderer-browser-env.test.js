@@ -26,7 +26,9 @@ function runSettingsUiCore(context) {
   }
 }
 function readAllSettingsUiCoreSource() {
-  return SETTINGS_UI_CORE_PATHS.map((p) => fs.readFileSync(p, "utf8")).join("\n");
+  return SETTINGS_UI_CORE_PATHS.filter((p) => path.basename(p) !== "document-lang.js")
+    .map((p) => fs.readFileSync(p, "utf8"))
+    .join("\n");
 }
 const SETTINGS_ANIM_OVERRIDES_MERGE = path.join(SRC_DIR, "settings-anim-overrides-merge.js");
 const SETTINGS_I18N = path.join(SRC_DIR, "settings-i18n.js");
@@ -4645,12 +4647,13 @@ describe("settings renderer browser environment", () => {
   it("loads browser scripts in dependency order and keeps CommonJS helpers out of settings.html", () => {
     const html = fs.readFileSync(SETTINGS_HTML, "utf8");
     const scriptOrder = [
+      "document-lang.js",
       "shortcut-actions.js",
       "settings-size-slider.js",
       "settings-i18n.js",
       "feishu-approval-recipient.js",
       "settings-anim-overrides-merge.js",
-      ...SETTINGS_UI_CORE_SCRIPTS,
+      ...SETTINGS_UI_CORE_SCRIPTS.filter((name) => name !== "document-lang.js"),
       "settings-agent-order.js",
       "settings-tab-general.js",
       "settings-tab-pet.js",

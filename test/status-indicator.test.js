@@ -201,6 +201,7 @@ describe("renderer integration with status-indicator", () => {
     context.globalThis = context;
     vm.createContext(context);
     for (const file of [
+      "document-lang.js",
       "session-focus-unavailable.js",
       "session-hud-tagged-fallback.js",
       "status-indicator.js",
@@ -271,6 +272,7 @@ describe("renderer integration with status-indicator", () => {
     context.globalThis = context;
     vm.createContext(context);
     for (const file of [
+      "document-lang.js",
       "session-focus-unavailable.js",
       "language-picker.js",
       "quota-balance.js",
@@ -345,7 +347,12 @@ describe("renderer integration with status-indicator", () => {
     };
     context.globalThis = context;
     vm.createContext(context);
-    for (const file of ["quota-balance.js", "status-indicator.js", "quota-ring-renderer.js"]) {
+    for (const file of [
+      "document-lang.js",
+      "quota-balance.js",
+      "status-indicator.js",
+      "quota-ring-renderer.js",
+    ]) {
       vm.runInContext(fs.readFileSync(path.join(ROOT, "src", file), "utf8"), context);
     }
     const now = 2_000_000;
