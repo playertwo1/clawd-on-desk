@@ -60,19 +60,30 @@
     </nav>
   </footer>
 
-  <!-- Transactional Re-pair Modal -->
-  <div id="repair-modal" class="repair-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="repair-modal-title" aria-describedby="repair-modal-desc">
-    <form id="repair-modal-form" class="repair-modal-card">
-      <h2 id="repair-modal-title" class="repair-modal-title"></h2>
-      <p id="repair-modal-desc" class="repair-modal-desc"></p>
-      <label id="repair-code-label" for="repair-code-input" class="repair-modal-label">__CLAWD_T_PAIR_LABEL__</label>
-      <input id="repair-code-input" name="repair-code" type="text" placeholder="K7Q2-9MXA" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-      <p id="repair-modal-status" class="repair-modal-status" role="status" aria-live="polite"></p>
-      <div class="repair-modal-actions">
-        <button id="repair-cancel-btn" type="button" class="secondary-btn"></button>
-        <button id="repair-submit-btn" type="submit" class="primary-btn">__CLAWD_T_PAIR_SUBMIT__</button>
+  <!-- Re-pair Modal -->
+  <div id="repair-modal-backdrop" class="repair-modal-backdrop hidden">
+    <div id="repair-modal" class="repair-modal" role="dialog" aria-modal="true" aria-labelledby="repair-modal-title" aria-describedby="repair-modal-note">
+      <div class="repair-modal-header">
+        <div class="repair-modal-copy">
+          <h2 id="repair-modal-title" class="repair-modal-title"></h2>
+          <p id="repair-modal-note" class="repair-modal-note"></p>
+        </div>
+        <button type="button" id="repair-modal-close" class="repair-modal-close" aria-label="Close">
+          <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
-    </form>
+      <form id="repair-modal-form" class="repair-modal-form">
+        <div class="repair-modal-field">
+          <label id="repair-code-label" for="repair-code-input">__CLAWD_T_PAIR_LABEL__</label>
+          <input id="repair-code-input" name="repair-code" type="text" class="repair-modal-input" placeholder="K7Q2-9MXA" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+          <p id="repair-modal-status" class="repair-modal-status" role="status" aria-live="polite"></p>
+        </div>
+        <div class="repair-modal-actions">
+          <button type="button" id="repair-cancel-btn" class="secondary-btn"></button>
+          <button type="submit" id="repair-submit-btn" class="primary-btn">__CLAWD_T_PAIR_SUBMIT__</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <!-- Toast -->

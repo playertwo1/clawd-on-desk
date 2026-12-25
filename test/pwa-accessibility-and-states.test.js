@@ -739,4 +739,97 @@ describe("PWA interactive semantics and connection states", () => {
     settings.updateNotifications(notifier);
     assert.equal(statusEl.textContent, "Enabled");
   });
+
+  it("opens transactional re-pair modal over Settings, restores focus on Cancel/Escape, and closes on 1008", () => {
+    const h = loadPwa();
+    const docListeners = {};
+    h.document.addEventListener = (type, fn) => {
+      if (!docListeners[type]) docListeners[type] = [];
+      docListeners[type].push(fn);
+    };
+    const repairBtn = h.document.getElementById("btn-settings-repair");
+    const backdrop = h.document.getElementById("repair-modal-backdrop");
+    backdrop.classList.add("hidden");
+    const cancelBtn = h.document.getElementById("repair-cancel-btn");
+    const input = h.document.getElementById("repair-code-input");
+    const form = h.document.getElementById("repair-modal-form");
+    const statusEl = h.document.getElementById("repair-modal-status");
+    const submitBtn = h.document.getElementById("repair-submit-btn");
+    const sessionList = h.document.getElementById("session-list");
+
+    const conn = new h.classes.ConnectionManager();
+    conn.config = {
+      host: "127.0.0.1",
+      port: 23334,
+      deviceId: "d_" + "1".repeat(16),
+      gen: 1,
+      token: "A",
+      prevToken: null,
+    };
+    h.data.set("clawd-cred-v2", JSON.stringify(conn.config));
+    conn._doConnect();
+    const liveWs = h.FakeWebSocket.instances.at(-1);
+    liveWs.message({ type: "snapshot" });
+
+    let switchedTo = null;
+    const app = Object.assign(Object.create(h.classes.App.prototype), {
+      connection: conn,
+      notifier: { getState: () => "unsupported", requestPermission() {} },
+      renderer: { setDisconnected() {}, setLoading() {}, setPairing() {}, updateFromSnapshot() {} },
+      permissionBanner: { setDisconnected() {}, clearForAccessReset() {} },
+      settingsRenderer: new h.classes.SettingsRenderer(fakeElement("div")),
+      activeTab: "settings",
+      _switchTab(tab) {
+        switchedTo = tab;
+        this.activeTab = tab;
+      },
+      _updateConnectionStatus() {},
+    });
+    app._bindRepairModal();
+    app._bindConnection();
+    app._renderSettings();
+
+    // Tapping Re-pair in Settings opens modal over Settings without switching tabs or hiding #session-list
+    repairBtn.dispatch("click");
+    assert.equal(backdrop.classList.contains("hidden"), false);
+    assert.equal(app.activeTab, "settings");
+    assert.equal(switchedTo, null);
+    assert.equal(sessionList.classList.contains("hidden"), false);
+    assert.equal(input.isFocused(), true);
+
+    // Submitting invalid code shows inline error, re-enables submit, and keeps live connection intact
+    input.value = "BAD-1234";
+    form.dispatch("submit", { preventDefault() {} });
+    assert.equal(submitBtn.disabled, true);
+    const pairWs = conn.pairWs;
+    assert.ok(pairWs && pairWs !== liveWs);
+    pairWs.end(4004);
+    assert.equal(submitBtn.disabled, false);
+    assert.match(statusEl.textContent, /invalid, expired, or already used/i);
+    assert.equal(statusEl.classList.contains("is-error"), true);
+    assert.equal(conn.state, "connected");
+
+    // Cancel closes modal and restores focus to #btn-settings-repair
+    cancelBtn.dispatch("click");
+    assert.equal(backdrop.classList.contains("hidden"), true);
+    assert.equal(repairBtn.isFocused(), true);
+
+    // Escape closes modal and aborts in-flight pairWs
+    app._openRepairModal();
+    input.value = "K7Q2-9MXA";
+    form.dispatch("submit", { preventDefault() {} });
+    assert.ok(conn.pairWs);
+    for (const fn of docListeners.keydown || []) {
+      fn({ key: "Escape", preventDefault() {} });
+    }
+    assert.equal(backdrop.classList.contains("hidden"), true);
+    assert.equal(conn.pairWs, null);
+
+    // 1008 on liveWs while modal is open closes modal and switches to mandatory #pair-form
+    app._openRepairModal();
+    assert.equal(backdrop.classList.contains("hidden"), false);
+    liveWs.end(1008);
+    assert.equal(backdrop.classList.contains("hidden"), true);
+    assert.equal(switchedTo, "sessions");
+  });
 });

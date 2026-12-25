@@ -40,6 +40,8 @@
   --focus-ring-inner: #18181b;
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
+  --modal-backdrop: rgba(13, 14, 17, 0.8);
+  --modal-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
   /* Mirrored dark-theme stale surface/border tokens from src/theme-tokens.css */
   --surface-stale: #202024;
   --border-stale: #7e7e88;
@@ -78,6 +80,8 @@
     --control-track: #76767e;
     --focus-ring-color: #c2410c;
     --focus-ring-inner: #ffffff;
+    --modal-backdrop: rgba(17, 24, 39, 0.48);
+    --modal-shadow: 0 18px 42px rgba(17, 24, 39, 0.22);
     --surface-stale: #f4f4f6;
     --border-stale: #76767e;
   }
@@ -305,7 +309,9 @@ a:focus-visible,
   .connection-dot,
   .conn-status-dot,
   .empty-icon,
-  .toast {
+  .toast,
+  .repair-modal-backdrop,
+  .repair-modal {
     animation: none;
   }
 
@@ -316,7 +322,9 @@ a:focus-visible,
   .nav-tab svg,
   .nav-tab span,
   .primary-btn,
-  .secondary-btn {
+  .secondary-btn,
+  .repair-modal-close,
+  .repair-modal-input {
     transition: none;
   }
 }
@@ -325,7 +333,9 @@ a:focus-visible,
 :root[data-reduced-motion="true"] .connection-dot,
 :root[data-reduced-motion="true"] .conn-status-dot,
 :root[data-reduced-motion="true"] .empty-icon,
-:root[data-reduced-motion="true"] .toast {
+:root[data-reduced-motion="true"] .toast,
+:root[data-reduced-motion="true"] .repair-modal-backdrop,
+:root[data-reduced-motion="true"] .repair-modal {
   animation: none;
 }
 
@@ -336,7 +346,9 @@ a:focus-visible,
 :root[data-reduced-motion="true"] .nav-tab svg,
 :root[data-reduced-motion="true"] .nav-tab span,
 :root[data-reduced-motion="true"] .primary-btn,
-:root[data-reduced-motion="true"] .secondary-btn {
+:root[data-reduced-motion="true"] .secondary-btn,
+:root[data-reduced-motion="true"] .repair-modal-close,
+:root[data-reduced-motion="true"] .repair-modal-input {
   transition: none;
 }
 
@@ -517,18 +529,6 @@ a:focus-visible,
 /* === Toast === */
 #toast-container { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); z-index: 2000; display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
 .toast { background: var(--card); color: var(--text); padding: 12px 20px; border-radius: 8px; font-size: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: 1px solid var(--card-border); animation: toast-in 0.3s ease-out; pointer-events: auto; max-width: calc(100vw - 32px); overflow-wrap: anywhere; word-break: break-word; }
-
-/* === Transactional Re-pair Modal === */
-.repair-modal-backdrop { position: fixed; inset: 0; z-index: 1500; background: rgba(0, 0, 0, 0.56); display: flex; align-items: center; justify-content: center; padding: 16px; }
-.repair-modal-card { width: 100%; max-width: 380px; background: var(--card); color: var(--text); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 18px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36); display: flex; flex-direction: column; gap: 10px; }
-.repair-modal-title { font-size: 16px; font-weight: 600; color: var(--text); margin: 0; }
-.repair-modal-desc { font-size: 13px; line-height: 1.45; color: var(--muted); margin: 0; }
-.repair-modal-label { font-size: 12px; font-weight: 500; color: var(--muted); }
-#repair-code-input { width: 100%; padding: 10px 12px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font: inherit; font-size: 15px; }
-#repair-code-input:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner); }
-.repair-modal-status { min-height: 18px; font-size: 12px; line-height: 1.4; color: var(--muted); margin: 0; }
-.repair-modal-status.error { color: var(--red); }
-.repair-modal-actions { display: flex; gap: 10px; margin-top: 4px; }
 .toast.success { border-left: 3px solid var(--green); }
 .toast.error { border-left: 3px solid var(--red); }
 .toast-persist { display: flex; align-items: center; gap: 12px; }
@@ -548,6 +548,140 @@ a:focus-visible,
 #pair-form button { flex: 0 0 auto; padding: 10px 18px; border: 0; border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
 #pair-form button:disabled { opacity: 0.6; cursor: not-allowed; }
 #pair-hint { margin-top: 12px; color: var(--muted); font-size: 13px; }
+
+/* === Transactional Re-pair Modal === */
+.repair-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--modal-backdrop);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  animation: repair-backdrop-in 0.16s ease-out;
+}
+.repair-modal {
+  width: 100%;
+  max-width: 358px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--modal-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  animation: repair-modal-in 0.18s ease-out;
+}
+.repair-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.repair-modal-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.repair-modal-title {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.repair-modal-note {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.repair-modal-close {
+  flex: 0 0 auto;
+  min-width: 32px;
+  min-height: 32px;
+  margin: -4px -4px 0 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+.repair-modal-close:hover {
+  color: var(--text);
+  background: var(--surface-subtle);
+}
+.repair-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.repair-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.repair-modal-field label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+.repair-modal-input {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 500;
+  transition: border-color 0.15s;
+}
+.repair-modal-input::placeholder {
+  color: var(--faint);
+}
+.repair-modal-input:focus {
+  border-color: var(--accent);
+}
+.repair-modal-status {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+  min-height: 17px;
+}
+.repair-modal-status.is-error {
+  color: var(--red);
+}
+.repair-modal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.repair-modal-actions .primary-btn,
+.repair-modal-actions .secondary-btn {
+  padding: 12px 16px;
+}
+.repair-modal-actions .primary-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+@keyframes repair-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes repair-modal-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
 
 /* === Settings Notifications Row === */
 .settings-notif-row {

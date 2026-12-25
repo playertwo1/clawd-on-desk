@@ -505,6 +505,7 @@
       this.prevTried = false;
       this.backupPair = null;
       this.storageOk = false;
+      this.pairWs = null;
       this._prepareCid();
       this._bindVisibility();
       this._bindStorage();
@@ -653,6 +654,49 @@
       this.start();
     }
 
+    hasActiveOrSavedSession() {
+      return !!(
+        this._readCredential() ||
+        this.state === "connected" ||
+        (this.ws && this.ws.readyState === WebSocket.OPEN)
+      );
+    }
+
+    _buildWsUrl(query) {
+      var scheme = window.location.protocol === "https:" ? "wss://" : "ws://";
+      var host =
+        this.config.host.indexOf(":") !== -1
+          ? "[" + this.config.host.replace(/^\[|\]$/g, "") + "]"
+          : this.config.host;
+      var url = scheme + host + ":" + this.config.port + "/ws?" + query;
+      if (this.storageOk) url += "&proto=2&cid=" + encodeURIComponent(this.cid);
+      // iOS home-screen PWAs share Safari's UA; report the display mode so the
+      // desktop device list can tell the two apart (#1299).
+      var standalone =
+        navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+      if (standalone) url += "&mode=pwa";
+      return url;
+    }
+
+    cancelTransactionalRePair() {
+      var old = this.pairWs;
+      this.pairWs = null;
+      if (!old) return;
+      old.onopen = null;
+      old.onmessage = null;
+      old.onclose = null;
+      old.onerror = null;
+      try {
+        old.close(1000);
+      } catch {}
+    }
+
+    startTransactionalRePair(code, callbacks) {
+      var handle = this.verifyAndSwapPairing(code, callbacks);
+      return !!(handle && handle.started);
+    }
+
     showManualPairing() {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -663,66 +707,48 @@
 
     verifyAndSwapPairing(code, callbacks) {
       var cb = callbacks || {};
-      var onSuccess = typeof cb.onSuccess === "function" ? cb.onSuccess : function () {};
-      var onError = typeof cb.onError === "function" ? cb.onError : function () {};
-      this._prepareCid();
-      if (!this.storageOk || !this._markMigrated()) {
-        onError(t("storageError"));
-        return { cancel: function () {} };
-      }
+      this.cancelTransactionalRePair();
       var normalized = String(code || "")
         .trim()
         .toUpperCase()
         .replace(/-/g, "");
       if (!normalized) {
-        onError(t("pairEmpty"));
-        return { cancel: function () {} };
+        if (typeof cb.onError === "function") cb.onError(t("pairEmpty"));
+        return { started: false, cancel: function () {} };
       }
-      if (!this.config || !this.config.host || !this.config.port) {
-        onError(t("repairFailedKept"));
-        return { cancel: function () {} };
+      if (!this.config) {
+        var loc = window.location;
+        this.config = {
+          host: loc.hostname,
+          port: Number(loc.port || (loc.protocol === "https:" ? 443 : 80)),
+        };
       }
-      var scheme = window.location.protocol === "https:" ? "wss://" : "ws://";
-      var host =
-        this.config.host.indexOf(":") !== -1
-          ? "[" + this.config.host.replace(/^\[|\]$/g, "") + "]"
-          : this.config.host;
-      var url =
-        scheme +
-        host +
-        ":" +
-        this.config.port +
-        "/ws?pair=" +
-        encodeURIComponent(normalized) +
-        "&proto=2&cid=" +
-        encodeURIComponent(this.cid);
-      var standalone =
-        navigator.standalone === true ||
-        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
-      if (standalone) url += "&mode=pwa";
-
-      var probeWs;
+      this._prepareCid();
+      if (!this.storageOk || !this._markMigrated()) {
+        if (typeof cb.onError === "function") cb.onError(t("storageError"));
+        return { started: false, cancel: function () {} };
+      }
+      var url = this._buildWsUrl("pair=" + encodeURIComponent(normalized));
+      var socket;
       try {
-        probeWs = new WebSocket(url);
+        socket = new WebSocket(url);
       } catch {
-        onError(t("repairFailedKept"));
-        return { cancel: function () {} };
+        log("Pair WS create failed");
+        if (typeof cb.onError === "function") cb.onError(t("pairRetryLater"));
+        return { started: false, cancel: function () {} };
       }
+      this.pairWs = socket;
       var self = this;
       var settled = false;
-      var cleanup = function () {
-        if (!probeWs) return;
-        probeWs.onopen = null;
-        probeWs.onmessage = null;
-        probeWs.onclose = null;
-        probeWs.onerror = null;
-        try {
-          probeWs.close(1000);
-        } catch {}
-        probeWs = null;
-      };
-      probeWs.onmessage = function (event) {
+      function finishError(message) {
         if (settled) return;
+        settled = true;
+        if (self.pairWs === socket) self.cancelTransactionalRePair();
+        if (typeof cb.onError === "function") cb.onError(message);
+      }
+      socket.onopen = function () {};
+      socket.onmessage = function (event) {
+        if (socket !== self.pairWs || settled) return;
         try {
           var msg = JSON.parse(event.data);
           if (msg.type !== "token_rotate") return;
@@ -732,56 +758,64 @@
             msg.gen < 1 ||
             typeof msg.newToken !== "string" ||
             !msg.newToken
-          ) {
+          )
             return;
+          var saved = self._readCredential();
+          var reuse = false;
+          if (saved && saved.deviceId === msg.deviceId) {
+            if (saved.token === msg.newToken) reuse = true;
+            else if (msg.gen <= saved.gen) return;
           }
-          var nextValue = {
-            host: self.config.host,
-            port: self.config.port,
-            deviceId: msg.deviceId,
-            gen: msg.gen,
-            token: msg.newToken,
-            prevToken: null,
-          };
-          if (!self._writeCredential(nextValue)) {
-            settled = true;
-            cleanup();
-            onError(t("pairStorageFail"));
+          var nextValue = reuse
+            ? saved
+            : {
+                host: self.config.host,
+                port: self.config.port,
+                deviceId: msg.deviceId,
+                gen: msg.gen,
+                token: msg.newToken,
+                prevToken: null,
+              };
+          if (!reuse && (!self._markMigrated() || !self._writeCredential(nextValue))) {
+            finishError(t("pairStorageFail"));
             return;
           }
           settled = true;
-          try {
-            probeWs.send(JSON.stringify({ type: "token_rotate_ack" }));
-          } catch {}
-          cleanup();
+          if (socket.readyState === WebSocket.OPEN) {
+            try {
+              socket.send(JSON.stringify({ type: "token_rotate_ack" }));
+            } catch {}
+          }
+          self.cancelTransactionalRePair();
           self.config = nextValue;
           self.backupPair = null;
           self.latestSwitches = 0;
           self.prevTried = false;
           self.authBlocked = false;
-          log("Transactional re-pair succeeded; swapping active session");
+          clearTimeout(self.reconnectTimer);
+          self.reconnectTimer = null;
+          log("Token rotated");
+          if (typeof cb.onSuccess === "function") cb.onSuccess(nextValue);
           self._doConnect();
-          onSuccess();
         } catch {}
       };
-      probeWs.onclose = function (event) {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        var errMsg =
-          event.code === 4005
-            ? t("pairDeviceLimit")
-            : event.code === 4004 || event.code === 1008
-              ? t("pairInvalid")
-              : t("repairFailedKept");
-        onError(errMsg);
+      socket.onclose = function (event) {
+        if (socket !== self.pairWs || settled) return;
+        var closeCode = event && event.code;
+        if (closeCode === 4005) finishError(t("pairDeviceLimit"));
+        else if (closeCode === 4004) finishError(t("pairInvalid"));
+        else finishError(t("pairRetryLater"));
       };
-      probeWs.onerror = function () {};
+      socket.onerror = function () {
+        if (socket !== self.pairWs || settled) return;
+        finishError(t("pairRetryLater"));
+      };
       return {
+        started: true,
         cancel: function () {
           if (settled) return;
           settled = true;
-          cleanup();
+          if (self.pairWs === socket) self.cancelTransactionalRePair();
         },
       };
     }
@@ -854,23 +888,11 @@
         return;
       }
       this.used = used;
-      var scheme = window.location.protocol === "https:" ? "wss://" : "ws://";
-      var host =
-        this.config.host.indexOf(":") !== -1
-          ? "[" + this.config.host.replace(/^\[|\]$/g, "") + "]"
-          : this.config.host;
-      var url = scheme + host + ":" + this.config.port + "/ws?";
-      url +=
+      var query =
         used.kind === "pair"
           ? "pair=" + encodeURIComponent(used.pair)
           : "token=" + encodeURIComponent(used.token);
-      if (this.storageOk) url += "&proto=2&cid=" + encodeURIComponent(this.cid);
-      // iOS home-screen PWAs share Safari's UA; report the display mode so the
-      // desktop device list can tell the two apart (#1299).
-      var standalone =
-        navigator.standalone === true ||
-        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
-      if (standalone) url += "&mode=pwa";
+      var url = this._buildWsUrl(query);
       this._setState("connecting");
       log("Connecting to " + this.config.host + ":" + this.config.port + "...");
       var socket;
@@ -1057,6 +1079,7 @@
       this.authBlocked = true;
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
+      this.cancelTransactionalRePair();
       if (this.onAccessReset) this.onAccessReset(event);
       this._setState("auth_failed");
       this._showPairing(t("credentialsInvalid"));
@@ -2296,6 +2319,7 @@
       window._clawdApp = this;
 
       this._bindNav();
+      this._bindRepairModal();
       this._bindConnection();
       this.renderer.startStaleCleanup();
 
@@ -2365,7 +2389,15 @@
             self.connection.reconnectNow();
           },
           onRepair: function () {
-            self._openRepairModal();
+            if (
+              self.connection &&
+              typeof self.connection.hasActiveOrSavedSession === "function" &&
+              self.connection.hasActiveOrSavedSession()
+            ) {
+              self._openRepairModal();
+            } else {
+              self.connection.showManualPairing();
+            }
           },
           onEnableAlerts: function () {
             self._handleEnableAlerts();
@@ -2374,106 +2406,134 @@
       }
     }
 
-    _openRepairModal() {
-      var modal = document.getElementById("repair-modal");
-      var form = document.getElementById("repair-modal-form");
-      var titleEl = document.getElementById("repair-modal-title");
-      var descEl = document.getElementById("repair-modal-desc");
-      var input = document.getElementById("repair-code-input");
-      var statusEl = document.getElementById("repair-modal-status");
-      var cancelBtn = document.getElementById("repair-cancel-btn");
-      var submitBtn = document.getElementById("repair-submit-btn");
-      if (!modal || !form || !input) {
-        this.connection.showManualPairing();
-        return;
-      }
-      if (titleEl) titleEl.textContent = t("repairModalTitle");
-      if (descEl) descEl.textContent = t("repairModalDesc");
-      if (cancelBtn) cancelBtn.textContent = t("repairCancel");
-      if (statusEl) {
-        statusEl.textContent = "";
-        statusEl.classList.remove("error");
-      }
-      input.value = "";
-      input.disabled = false;
-      if (submitBtn) submitBtn.disabled = false;
-      modal.classList.remove("hidden");
-
+    _bindRepairModal() {
       var self = this;
-      if (this._activeRepairProbe && typeof this._activeRepairProbe.cancel === "function") {
-        this._activeRepairProbe.cancel();
-        this._activeRepairProbe = null;
+      var backdrop = document.getElementById("repair-modal-backdrop");
+      if (!backdrop || this._repairModalBound) return;
+      this._repairModalBound = true;
+
+      var titleEl = document.getElementById("repair-modal-title");
+      var noteEl = document.getElementById("repair-modal-note");
+      var closeBtn = document.getElementById("repair-modal-close");
+      var cancelBtn = document.getElementById("repair-cancel-btn");
+      var form = document.getElementById("repair-modal-form");
+
+      if (titleEl) titleEl.textContent = t("repairModalTitle");
+      if (noteEl) noteEl.textContent = t("repairModalNote");
+      if (cancelBtn) cancelBtn.textContent = t("repairModalCancel");
+      if (closeBtn && closeBtn.setAttribute) {
+        closeBtn.setAttribute("aria-label", t("repairModalClose"));
       }
 
-      if (!this._repairModalBound) {
-        this._repairModalBound = true;
-        var closeModal = function () {
-          if (self._activeRepairProbe && typeof self._activeRepairProbe.cancel === "function") {
-            self._activeRepairProbe.cancel();
-            self._activeRepairProbe = null;
-          }
-          modal.classList.add("hidden");
-          var repairTrigger = document.getElementById("btn-settings-repair");
-          if (repairTrigger && typeof repairTrigger.focus === "function") {
-            repairTrigger.focus();
-          }
-        };
-        this._closeRepairModal = closeModal;
-        if (cancelBtn) {
-          cancelBtn.addEventListener("click", closeModal);
+      if (cancelBtn) {
+        cancelBtn.addEventListener("click", function () {
+          self._closeRepairModal({ restoreFocus: true });
+        });
+      }
+      if (closeBtn) {
+        closeBtn.addEventListener("click", function () {
+          self._closeRepairModal({ restoreFocus: true });
+        });
+      }
+      backdrop.addEventListener("click", function (event) {
+        if (event && event.target === backdrop) {
+          self._closeRepairModal({ restoreFocus: true });
         }
-        modal.addEventListener("click", function (e) {
-          if (e.target === modal) closeModal();
-        });
-        document.addEventListener("keydown", function (e) {
-          if (e.key === "Escape" && !modal.classList.contains("hidden")) {
-            e.preventDefault();
-            closeModal();
-          }
-        });
-        form.addEventListener("submit", function (e) {
-          e.preventDefault();
-          var code = input.value.trim();
-          if (!code) {
-            if (statusEl) {
-              statusEl.textContent = t("pairEmpty");
-              statusEl.classList.add("error");
-            }
+      });
+      if (form) {
+        form.addEventListener("submit", function (event) {
+          if (event && typeof event.preventDefault === "function") event.preventDefault();
+          var input = document.getElementById("repair-code-input");
+          var code = input ? input.value : "";
+          if (!String(code).trim()) {
+            self._setRepairModalStatus(t("pairEmpty"), true);
+            if (input && typeof input.focus === "function") input.focus();
             return;
           }
-          if (self._activeRepairProbe && typeof self._activeRepairProbe.cancel === "function") {
-            self._activeRepairProbe.cancel();
-          }
-          input.disabled = true;
-          if (submitBtn) submitBtn.disabled = true;
-          if (statusEl) {
-            statusEl.textContent = t("repairVerifying");
-            statusEl.classList.remove("error");
-          }
-          self._activeRepairProbe = self.connection.verifyAndSwapPairing(code, {
-            onSuccess: function () {
-              self._activeRepairProbe = null;
-              input.disabled = false;
-              if (submitBtn) submitBtn.disabled = false;
-              closeModal();
-              showToast(t("repairSuccess"), "success");
-              self._renderSettings();
+          self._setRepairModalBusy(true);
+          self._setRepairModalStatus(t("connConnecting"), false);
+          self.connection.startTransactionalRePair(code, {
+            onError: function (message) {
+              self._setRepairModalBusy(false);
+              self._setRepairModalStatus(message, true);
+              if (input && typeof input.focus === "function") input.focus();
             },
-            onError: function (msg) {
-              self._activeRepairProbe = null;
-              input.disabled = false;
-              if (submitBtn) submitBtn.disabled = false;
-              if (statusEl) {
-                statusEl.textContent = msg;
-                statusEl.classList.add("error");
-              }
-              if (typeof input.focus === "function") input.focus();
+            onSuccess: function () {
+              self._closeRepairModal({ restoreFocus: true });
             },
           });
         });
       }
+      document.addEventListener("keydown", function (event) {
+        if (!event || event.key !== "Escape") return;
+        if (!self._isRepairModalOpen()) return;
+        if (typeof event.preventDefault === "function") event.preventDefault();
+        self._closeRepairModal({ restoreFocus: true });
+      });
+    }
 
-      if (typeof input.focus === "function") input.focus();
+    _isRepairModalOpen() {
+      var backdrop = document.getElementById("repair-modal-backdrop");
+      return !!(backdrop && backdrop.classList && !backdrop.classList.contains("hidden"));
+    }
+
+    _setRepairModalStatus(message, isError) {
+      var statusEl = document.getElementById("repair-modal-status");
+      if (!statusEl) return;
+      statusEl.textContent = message || "";
+      if (statusEl.classList) statusEl.classList.toggle("is-error", !!isError);
+      if (message && isError) announceStatus(message, "assertive");
+    }
+
+    _setRepairModalBusy(busy) {
+      var submitBtn = document.getElementById("repair-submit-btn");
+      var input = document.getElementById("repair-code-input");
+      if (submitBtn) {
+        submitBtn.disabled = !!busy;
+        if (submitBtn.setAttribute) {
+          if (busy) submitBtn.setAttribute("aria-busy", "true");
+          else if (submitBtn.removeAttribute) submitBtn.removeAttribute("aria-busy");
+        }
+      }
+      if (input) input.disabled = !!busy;
+    }
+
+    _openRepairModal() {
+      this._bindRepairModal();
+      var backdrop = document.getElementById("repair-modal-backdrop");
+      if (!backdrop) return;
+      var input = document.getElementById("repair-code-input");
+      if (input) input.value = "";
+      this._setRepairModalBusy(false);
+      this._setRepairModalStatus(t("pairPrompt"), false);
+      if (backdrop.classList) backdrop.classList.remove("hidden");
+      if (input && typeof input.focus === "function") input.focus();
+    }
+
+    _closeRepairModal(options) {
+      var opts = options || {};
+      var backdrop = document.getElementById("repair-modal-backdrop");
+      if (this.connection && typeof this.connection.cancelTransactionalRePair === "function") {
+        this.connection.cancelTransactionalRePair();
+      }
+      this._setRepairModalBusy(false);
+      if (!backdrop || !backdrop.classList || backdrop.classList.contains("hidden")) return;
+      if (opts.restoreFocus !== false) {
+        var focusHelper = window.ClawdOverlayFocus;
+        var fallbacks = ["#btn-settings-repair", "#tab-settings"];
+        var restored = null;
+        if (focusHelper && typeof focusHelper.restoreFocusBeforeHide === "function") {
+          restored = focusHelper.restoreFocusBeforeHide(backdrop, fallbacks, document);
+        }
+        if (!restored && focusHelper && typeof focusHelper.focusFirstTarget === "function") {
+          restored = focusHelper.focusFirstTarget(fallbacks, document);
+        }
+        if (!restored) {
+          var trigger = document.getElementById("btn-settings-repair");
+          if (trigger && typeof trigger.focus === "function") trigger.focus();
+        }
+      }
+      backdrop.classList.add("hidden");
     }
 
     _handleEnableAlerts() {
@@ -2602,11 +2662,17 @@
           self.renderer.setDisconnected(true);
       };
       this.connection.onAccessReset = function () {
+        if (typeof self._closeRepairModal === "function") {
+          self._closeRepairModal({ restoreFocus: false });
+        }
         self.permissionBanner.clearForAccessReset();
         if (self.renderer && typeof self.renderer.setDisconnected === "function")
           self.renderer.setDisconnected(true);
       };
       this.connection.onShowPairing = function () {
+        if (typeof self._closeRepairModal === "function") {
+          self._closeRepairModal({ restoreFocus: false });
+        }
         if (self.renderer && typeof self.renderer.setPairing === "function")
           self.renderer.setPairing(true);
         if (self.renderer && typeof self.renderer.setLoading === "function")
