@@ -1255,3 +1255,258 @@ describe("HUD snapshot gating and keyed DOM reconciliation", () => {
     );
   });
 });
+
+describe("quota ring snapshot deduplication", () => {
+  it("ringSnapshotSignature deduplicates identical payloads and detects ring-relevant field changes", () => {
+    const base = {
+      accountQuota: [
+        {
+          sourceKey: "local",
+          claudeQuota: {
+            lastSeenAt: 1000,
+            group: {
+              claudeFiveHour: { usedPercent: 25, resetAt: 5000, windowMinutes: 300 },
+              claudeWeekly: { usedPercent: 40, resetAt: 9000, windowMinutes: 10080 },
+            },
+          },
+        },
+      ],
+      quotaAgentIcons: {
+        claudeQuota: "data:image/png;base64,AAA",
+        codexQuota: "data:image/png;base64,BBB",
+      },
+      displayMode: "used",
+      hiddenQuotaProviders: ["kimiQuota"],
+      shownQuotaProviders: ["claudeQuota", "codexQuota"],
+      side: "left",
+    };
+
+    const identicalWithExtraFields = {
+      ...base,
+      quotaAgentIcons: {
+        codexQuota: "data:image/png;base64,BBB",
+        claudeQuota: "data:image/png;base64,AAA",
+      },
+      sessions: [mkSession("s1")],
+      hudPinned: true,
+    };
+    assert.strictEqual(
+      sessionHud.__test.ringSnapshotSignature(base),
+      sessionHud.__test.ringSnapshotSignature(identicalWithExtraFields),
+      "identical ring payloads (even with different icon key order or non-ring fields) must match"
+    );
+
+    const changedQuota = {
+      ...base,
+      accountQuota: [
+        {
+          ...base.accountQuota[0],
+          claudeQuota: {
+            ...base.accountQuota[0].claudeQuota,
+            group: {
+              ...base.accountQuota[0].claudeQuota.group,
+              claudeFiveHour: { usedPercent: 26, resetAt: 5000, windowMinutes: 300 },
+            },
+          },
+        },
+      ],
+    };
+    assert.notStrictEqual(
+      sessionHud.__test.ringSnapshotSignature(base),
+      sessionHud.__test.ringSnapshotSignature(changedQuota),
+      "accountQuota changes must invalidate ring signature"
+    );
+
+    const changedIcons = {
+      ...base,
+      quotaAgentIcons: { ...base.quotaAgentIcons, claudeQuota: "data:image/png;base64,CCC" },
+    };
+    assert.notStrictEqual(
+      sessionHud.__test.ringSnapshotSignature(base),
+      sessionHud.__test.ringSnapshotSignature(changedIcons),
+      "quotaAgentIcons changes must invalidate ring signature"
+    );
+
+    assert.notStrictEqual(
+      sessionHud.__test.ringSnapshotSignature(base),
+      sessionHud.__test.ringSnapshotSignature({ ...base, displayMode: "remaining" }),
+      "displayMode changes must invalidate ring signature"
+    );
+
+    assert.notStrictEqual(
+      sessionHud.__test.ringSnapshotSignature(base),
+      sessionHud.__test.ringSnapshotSignature({ ...base, hiddenQuotaProviders: [] }),
+      "hiddenQuotaProviders changes must invalidate ring signature"
+    );
+
+    assert.notStrictEqual(
+      sessionHud.__test.ringSnapshotSignature(base),
+      sessionHud.__test.ringSnapshotSignature({ ...base, shownQuotaProviders: null }),
+      "shownQuotaProviders changes must invalidate ring signature"
+    );
+
+    assert.notStrictEqual(
+      sessionHud.__test.ringSnapshotSignature(base),
+      sessionHud.__test.ringSnapshotSignature({ ...base, side: "right" }),
+      "side changes must invalidate ring signature"
+    );
+  });
+
+  it("sendRingSnapshot deduplicates unchanged broadcasts and resets signature after window close and recreation", () => {
+    const Module = require("node:module");
+    const sentRingPayloads = [];
+    const createdWindows = [];
+
+    class FakeBrowserWindow {
+      constructor() {
+        this._visible = false;
+        this._destroyed = false;
+        this._events = new Map();
+        this._wcEvents = new Map();
+        this.webContents = {
+          isDestroyed: () => this._destroyed,
+          once: (ev, fn) => {
+            this._wcEvents.set(ev, fn);
+          },
+          send: (channel, payload) => {
+            if (channel === "quota-ring:snapshot") sentRingPayloads.push(payload);
+          },
+          setZoomFactor() {},
+        };
+        createdWindows.push(this);
+      }
+      loadFile() {}
+      isDestroyed() {
+        return this._destroyed;
+      }
+      isVisible() {
+        return this._visible;
+      }
+      showInactive() {
+        this._visible = true;
+      }
+      hide() {
+        this._visible = false;
+      }
+      setBounds() {}
+      setAlwaysOnTop() {}
+      setVisibleOnAllWorkspaces() {}
+      on(ev, fn) {
+        this._events.set(ev, fn);
+      }
+      destroy() {
+        this._destroyed = true;
+        const cb = this._events.get("closed");
+        if (cb) cb();
+      }
+      emitDidFinishLoad() {
+        const cb = this._wcEvents.get("did-finish-load");
+        if (cb) cb();
+      }
+    }
+
+    const origLoad = Module._load;
+    const sessionHudPath = require.resolve("../src/session-hud");
+    const prevCached = require.cache[sessionHudPath];
+    Module._load = function (request, _parent, _isMain) {
+      if (request === "electron") {
+        return {
+          BrowserWindow: FakeBrowserWindow,
+          screen: { getCursorScreenPoint: () => ({ x: 0, y: 0 }) },
+        };
+      }
+      return origLoad.apply(this, arguments);
+    };
+
+    try {
+      delete require.cache[sessionHudPath];
+      const initSessionHud = require("../src/session-hud");
+      const baseSnapshot = {
+        sessions: [],
+        groups: [],
+        orderedIds: [],
+        menuOrderedIds: [],
+        accountQuota: [
+          {
+            sourceKey: "local",
+            claudeQuota: {
+              lastSeenAt: 1000,
+              group: {
+                claudeFiveHour: { usedPercent: 25, resetAt: 5000, windowMinutes: 300 },
+              },
+            },
+          },
+        ],
+        quotaAgentIcons: { claudeQuota: "data:image/png;base64,AAA" },
+      };
+
+      let currentDisplayMode = "used";
+      const hud = initSessionHud({
+        win: { isDestroyed: () => false },
+        sessionHudEnabled: false,
+        sessionHudPinned: true,
+        sessionHudShowQuota: true,
+        petHidden: false,
+        get quotaRingDisplayMode() {
+          return currentDisplayMode;
+        },
+        quotaRingHiddenProviders: [],
+        quotaRingShownProviders: null,
+        getSessionSnapshot: () => baseSnapshot,
+        getPetWindowBounds: () => ({ x: 200, y: 200, width: 120, height: 120 }),
+        getHitRectScreen: () => ({ left: 200, top: 200, right: 320, bottom: 320 }),
+        getNearestWorkArea: () => ({ x: 0, y: 0, width: 1280, height: 800 }),
+      });
+
+      hud.broadcastSessionSnapshot(baseSnapshot);
+      const firstWin = hud.getQuotaRingWindow();
+      assert.ok(firstWin, "ring window should be created");
+      firstWin.emitDidFinishLoad();
+      assert.strictEqual(sentRingPayloads.length, 1, "initial load sends 1 ring snapshot");
+
+      // Repeated unchanged broadcasts (e.g. session events with identical quota) send 0 redundant IPCs.
+      for (let i = 0; i < 10; i++) {
+        hud.broadcastSessionSnapshot({
+          ...baseSnapshot,
+          sessions: [mkSession(`s-${i}`)],
+        });
+      }
+      assert.strictEqual(
+        sentRingPayloads.length,
+        1,
+        "unchanged quota broadcasts must not send redundant quota-ring:snapshot IPC"
+      );
+
+      // Display mode change invalidates signature and sends once.
+      currentDisplayMode = "remaining";
+      hud.broadcastSessionSnapshot(baseSnapshot);
+      assert.strictEqual(sentRingPayloads.length, 2, "displayMode change sends new ring snapshot");
+      hud.broadcastSessionSnapshot(baseSnapshot);
+      assert.strictEqual(
+        sentRingPayloads.length,
+        2,
+        "repeated remaining broadcast is deduplicated"
+      );
+
+      // Close/destroy ring window (e.g. after HIDDEN_WINDOW_DESTROY_MS) and recreate it:
+      // lastSentRingSignature must reset so the recreated window receives its initial snapshot.
+      firstWin.destroy();
+      assert.strictEqual(hud.getQuotaRingWindow(), null);
+      hud.broadcastSessionSnapshot(baseSnapshot);
+      const recreatedWin = hud.getQuotaRingWindow();
+      assert.ok(recreatedWin && recreatedWin !== firstWin, "ring window should be recreated");
+      recreatedWin.emitDidFinishLoad();
+      assert.strictEqual(
+        sentRingPayloads.length,
+        3,
+        "recreated ring window must receive initial snapshot immediately after load"
+      );
+
+      hud.cleanup();
+    } finally {
+      Module._load = origLoad;
+      if (prevCached) require.cache[sessionHudPath] = prevCached;
+      else delete require.cache[sessionHudPath];
+    }
+  });
+});
