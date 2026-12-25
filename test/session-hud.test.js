@@ -1182,6 +1182,10 @@ describe("HUD snapshot gating and keyed DOM reconciliation", () => {
     };
     sandbox.globalThis = sandbox;
     vm.createContext(sandbox);
+    vm.runInContext(
+      fs.readFileSync(path.join(__dirname, "..", "src", "document-lang.js"), "utf8"),
+      sandbox
+    );
     vm.runInContext(focusUnavailableSrc, sandbox);
     vm.runInContext(taggedFallbackSrc, sandbox);
     vm.runInContext(rendererSrc, sandbox);

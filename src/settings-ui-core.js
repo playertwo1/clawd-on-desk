@@ -294,15 +294,7 @@
   }
 
   function syncDocumentLang(lang) {
-    const helper = root.ClawdDocumentLang;
-    if (helper && typeof helper.syncDocumentLang === "function") {
-      return helper.syncDocumentLang(lang, document);
-    }
-    const next = typeof lang === "string" && lang.trim() ? lang.trim() : "en";
-    if (typeof document !== "undefined" && document && document.documentElement) {
-      if (document.documentElement.lang !== next) document.documentElement.lang = next;
-    }
-    return next;
+    return root.ClawdDocumentLang.syncDocumentLang(lang, document);
   }
 
   function readThemeOverrideMap(themeId) {

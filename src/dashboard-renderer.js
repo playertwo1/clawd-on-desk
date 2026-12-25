@@ -2897,18 +2897,6 @@ function handleElapsedTick() {
   }
 }
 
-function syncDocumentLang(lang) {
-  const helper = globalThis.ClawdDocumentLang;
-  if (helper && typeof helper.syncDocumentLang === "function") {
-    return helper.syncDocumentLang(lang, document);
-  }
-  const next = typeof lang === "string" && lang.trim() ? lang.trim() : "en";
-  if (typeof document !== "undefined" && document && document.documentElement) {
-    if (document.documentElement.lang !== next) document.documentElement.lang = next;
-  }
-  return next;
-}
-
 let bootstrapListenersBound = false;
 let bootstrapReady = false;
 let bootstrapInFlight = false;
@@ -2959,7 +2947,7 @@ function bindBootstrapListenersOnce() {
   if (typeof window.dashboardAPI.onLangChange === "function") {
     window.dashboardAPI.onLangChange((payload) => {
       i18nPayload = payload || i18nPayload;
-      syncDocumentLang(i18nPayload && i18nPayload.lang);
+      globalThis.ClawdDocumentLang.syncDocumentLang(i18nPayload && i18nPayload.lang, document);
       if (!bootstrapReady) {
         if (bootstrapError) renderBootstrapError(bootstrapError);
         return;
@@ -3019,7 +3007,7 @@ async function init() {
 
     const i18nPromise = Promise.resolve(window.dashboardAPI.getI18n()).then((payload) => {
       if (payload) i18nPayload = payload;
-      syncDocumentLang(i18nPayload && i18nPayload.lang);
+      globalThis.ClawdDocumentLang.syncDocumentLang(i18nPayload && i18nPayload.lang, document);
       return payload;
     });
     const [nextI18n, nextSnapshot, nextKimiQuotaStatus] = await Promise.all([
