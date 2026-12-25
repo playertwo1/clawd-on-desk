@@ -66,7 +66,9 @@ function isObjectRoot(tree) {
 }
 
 function hasV2Array(state) {
-  return !!state && state.exists && isObjectRoot(state.tree) && Array.isArray(state.tree[V2_PLUGIN_KEY]);
+  return (
+    !!state && state.exists && isObjectRoot(state.tree) && Array.isArray(state.tree[V2_PLUGIN_KEY])
+  );
 }
 
 // #825 merge semantics apply to every global config array: the effective file
@@ -85,7 +87,9 @@ function assertSingleV2Property(text, configPath) {
     if (keyNode && keyNode.value === V2_PLUGIN_KEY) count++;
   }
   if (count > 1) {
-    throw new Error(`Failed to read ${configPath}: duplicate top-level "${V2_PLUGIN_KEY}" keys (${count}) — refusing to edit an ambiguous config`);
+    throw new Error(
+      `Failed to read ${configPath}: duplicate top-level "${V2_PLUGIN_KEY}" keys (${count}) — refusing to edit an ambiguous config`
+    );
   }
 }
 
@@ -116,9 +120,11 @@ function readV2Candidates(cfg, configPath) {
     } catch (err) {
       // parseJsoncStrict / assertSingleV2Property already name the candidate in
       // their message; wrap so the path is also machine-readable.
-      throw candidateError(err, candidate, err && err.message
-        ? err.message
-        : `Failed to read ${candidate}: invalid JSONC`);
+      throw candidateError(
+        err,
+        candidate,
+        err && err.message ? err.message : `Failed to read ${candidate}: invalid JSONC`
+      );
     }
     return { path: candidate, exists: true, text, tree };
   });
@@ -144,7 +150,9 @@ function classifyV2PluginEntries(pluginArray, ctx) {
 
 function planV2RegisterArray(pluginArray, ctx, { canonicalV2Entry }) {
   const { entries } = classifyV2PluginEntries(pluginArray, ctx);
-  const failClosed = entries.filter((entry) => entryOwnership.FAIL_CLOSED_CATEGORIES.has(entry.category));
+  const failClosed = entries.filter((entry) =>
+    entryOwnership.FAIL_CLOSED_CATEGORIES.has(entry.category)
+  );
   if (failClosed.length) {
     return {
       action: "needs-review",
@@ -154,10 +162,14 @@ function planV2RegisterArray(pluginArray, ctx, { canonicalV2Entry }) {
     };
   }
   const canonicalCurrent = entries.filter((entry) => entry.category === "canonical-current");
-  const remove = entries.filter((entry) => entryOwnership.OWNED_SAFE_CATEGORIES.has(entry.category)
-    && entry.category !== "canonical-current");
+  const remove = entries.filter(
+    (entry) =>
+      entryOwnership.OWNED_SAFE_CATEGORIES.has(entry.category) &&
+      entry.category !== "canonical-current"
+  );
   if (canonicalCurrent.length > 1) remove.push(...canonicalCurrent.slice(1));
-  if (canonicalCurrent.length >= 1 && remove.length === 0) return { action: "noop", remove: [], append: false };
+  if (canonicalCurrent.length >= 1 && remove.length === 0)
+    return { action: "noop", remove: [], append: false };
   return {
     action: "edit",
     remove,
@@ -169,12 +181,18 @@ function planV2RegisterArray(pluginArray, ctx, { canonicalV2Entry }) {
 
 function planV2UnregisterArray(pluginArray, ctx) {
   const { entries } = classifyV2PluginEntries(pluginArray, ctx);
-  const remove = entries.filter((entry) => entryOwnership.OWNED_SAFE_CATEGORIES.has(entry.category));
-  const retained = entries.filter((entry) => !entryOwnership.OWNED_SAFE_CATEGORIES.has(entry.category));
+  const remove = entries.filter((entry) =>
+    entryOwnership.OWNED_SAFE_CATEGORIES.has(entry.category)
+  );
+  const retained = entries.filter(
+    (entry) => !entryOwnership.OWNED_SAFE_CATEGORIES.has(entry.category)
+  );
   return {
     remove,
     retained,
-    failClosed: retained.filter((entry) => entryOwnership.FAIL_CLOSED_CATEGORIES.has(entry.category)),
+    failClosed: retained.filter((entry) =>
+      entryOwnership.FAIL_CLOSED_CATEGORIES.has(entry.category)
+    ),
   };
 }
 
@@ -182,9 +200,18 @@ function planV2UnregisterArray(pluginArray, ctx) {
 // jsonc.buildManagedContext but binds cfg.v2PluginDirName; the owner-record
 // marker shape check keeps validating the V1 marker (the shared owner.json
 // points at the v1 entry — the v2 entry has no owner marker of its own).
-function buildV2ManagedContext({ cfg, target, expectedCanonicalDir, expectedGeneration, sourceFiles, ownerRecord, fsImpl, platform, managedBoundary }) {
+function buildV2ManagedContext({
+  cfg,
+  target,
+  expectedCanonicalDir,
+  expectedGeneration,
+  sourceFiles,
+  ownerRecord,
+  fsImpl,
+  platform,
+  managedBoundary,
+}) {
   const fsy = fsImpl || fs;
-  const plat = platform || process.platform;
   const base = jsonc.buildManagedContext({
     cfg,
     target,
@@ -210,11 +237,10 @@ function buildV2ManagedContext({ cfg, target, expectedCanonicalDir, expectedGene
       if (dirName !== v2PluginDirName) return { state: "corrupt", reason: "boundary-plugin-name" };
       return baseInspectBoundary(path.join(path.dirname(abs), v1PluginDirName));
     },
-    bundleBytesMatch: (value) => (
+    bundleBytesMatch: (value) =>
       Array.isArray(sourceFiles) && sourceFiles.length
         ? managedGeneration.bundleBytesMatch(value, cfg, sourceFiles, fsy)
-        : false
-    ),
+        : false,
   });
 }
 
@@ -234,78 +260,21 @@ function describeV2Remediation(entry, candidatePath) {
   };
 }
 
-function skipTriviaForward(text, pos) {
-  let cursor = pos;
-  for (;;) {
-    while (cursor < text.length && /[ \t\r\n]/.test(text[cursor])) cursor++;
-    if (text[cursor] === "/" && text[cursor + 1] === "/") {
-      while (cursor < text.length && text[cursor] !== "\n") cursor++;
-      continue;
-    }
-    if (text[cursor] === "/" && text[cursor + 1] === "*") {
-      const close = text.indexOf("*/", cursor + 2);
-      if (close === -1) return cursor;
-      cursor = close + 2;
-      continue;
-    }
-    return cursor;
-  }
-}
-
 // Same span-surgery contract as jsonc.removeEntriesFromText, bound to the
 // `plugins` key: upstream jsonc-parser's modify() corrupts single-line-array
 // removals and swallows adjacent user comments, so elements are removed by
 // exact parse-tree span plus ONE adjacent comma. Takes plain indexes.
 function removeV2EntriesFromText(text, indexes) {
-  const root = parseTree(text, [], PARSE_OPTIONS);
-  const arr = root ? findNodeAtLocation(root, [V2_PLUGIN_KEY]) : null;
-  if (!arr || !Array.isArray(arr.children)) return text;
-
-  const spans = indexes.map((index) => {
-    const node = arr.children[index];
-    if (!node) return null;
-    let start = node.offset;
-    let end = node.offset + node.length;
-
-    const cursor = skipTriviaForward(text, end);
-    if (text[cursor] === ",") {
-      end = cursor + 1;
-    } else {
-      let back = start - 1;
-      while (back >= 0 && /[ \t\r\n]/.test(text[back])) back--;
-      if (text[back] === ",") start = back;
-    }
-
-    let lineStart = start;
-    while (lineStart > 0 && text[lineStart - 1] !== "\n") lineStart--;
-    let lineEnd = end;
-    while (lineEnd < text.length && text[lineEnd] !== "\n") lineEnd++;
-    if (/^[ \t]*$/.test(text.slice(lineStart, start)) && /^[ \t\r]*$/.test(text.slice(end, lineEnd))) {
-      start = lineStart;
-      end = Math.min(lineEnd + 1, text.length);
-    }
-    return { start, end };
-  }).filter(Boolean);
-
-  spans.sort((a, b) => a.start - b.start);
-  const merged = [];
-  for (const span of spans) {
-    const last = merged[merged.length - 1];
-    if (last && span.start <= last.end) last.end = Math.max(last.end, span.end);
-    else merged.push({ ...span });
-  }
-
-  let out = text;
-  for (let k = merged.length - 1; k >= 0; k--) {
-    out = out.slice(0, merged[k].start) + out.slice(merged[k].end);
-  }
-  return out;
+  return jsonc.removeEntriesFromText(text, indexes, V2_PLUGIN_KEY);
 }
 
 // Apply one plan's removals (by entry index) to config text.
 function v2ArrayEdits(text, plan) {
   if (!plan.remove.length) return text;
-  return removeV2EntriesFromText(text, plan.remove.map((entry) => entry.index));
+  return removeV2EntriesFromText(
+    text,
+    plan.remove.map((entry) => entry.index)
+  );
 }
 
 // Called only after removing the last proven-owned entry. An empty plugins
@@ -317,20 +286,20 @@ function removeEmptyV2Key(text) {
   if (!arr || arr.type !== "array" || arr.children.length) return text;
   const prop = arr.parent;
   const key = prop.children[0];
-  const colon = skipTriviaForward(text, key.offset + key.length);
+  const colon = jsonc.skipTriviaForward(text, key.offset + key.length);
   const spans = [
     [key.offset, key.offset + key.length],
     [colon, colon + 1],
     [arr.offset, arr.offset + 1],
     [arr.offset + arr.length - 1, arr.offset + arr.length],
   ];
-  const after = skipTriviaForward(text, arr.offset + arr.length);
+  const after = jsonc.skipTriviaForward(text, arr.offset + arr.length);
   if (text[after] === ",") {
     spans.push([after, after + 1]);
   } else {
     const previous = root.children[root.children.indexOf(prop) - 1];
     if (previous) {
-      const comma = skipTriviaForward(text, previous.offset + previous.length);
+      const comma = jsonc.skipTriviaForward(text, previous.offset + previous.length);
       if (text[comma] === ",") spans.push([comma, comma + 1]);
     }
   }
@@ -346,7 +315,13 @@ function appendV2Key(text, canonicalV2Entry) {
 }
 
 function appendV2Entry(text, canonicalV2Entry) {
-  return applyEdits(text, modify(text, [V2_PLUGIN_KEY, -1], canonicalV2Entry, { ...formattingFor(text), isArrayInsertion: true }));
+  return applyEdits(
+    text,
+    modify(text, [V2_PLUGIN_KEY, -1], canonicalV2Entry, {
+      ...formattingFor(text),
+      isArrayInsertion: true,
+    })
+  );
 }
 
 // Read-only pre-scan (lock-free). Mirrors inspectManagedRegister's contract.
@@ -369,13 +344,17 @@ function inspectV2Register({ cfg, configPath, candidates, makeContext, canonical
       const plan = planV2RegisterArray(state.tree[V2_PLUGIN_KEY], ctx, { canonicalV2Entry });
       if (plan.action === "needs-review") needsReview = plan;
       else if (plan.action !== "noop") needsMutation = true;
-      const pending = classification.entries.some((entry) => entry.category === "canonical-current" && entry.generationPending);
+      const pending = classification.entries.some(
+        (entry) => entry.category === "canonical-current" && entry.generationPending
+      );
       if (pending) needsMutation = true;
     } else {
       const plan = planV2UnregisterArray(state.tree[V2_PLUGIN_KEY], ctx);
       if (plan.remove.length) needsMutation = true;
       for (const entry of plan.failClosed) {
-        warnings.push(`masked ${entry.category} entry at ${state.path}[${entry.index}] retained (${JSON.stringify(entry.rawEntry)})`);
+        warnings.push(
+          `masked ${entry.category} entry at ${state.path}[${entry.index}] retained (${JSON.stringify(entry.rawEntry)})`
+        );
       }
     }
   }
@@ -393,7 +372,14 @@ function inspectV2Register({ cfg, configPath, candidates, makeContext, canonical
 // generation (including the v2 entry file) has been materialized. `candidates`
 // MUST be freshly read by the caller — the v1 `plugin`-key write may have
 // mutated the same files moments earlier inside the same lock.
-function applyV2Register({ cfg, configPath, candidates, makeContext, canonicalV2Entry, options = {} }) {
+function applyV2Register({
+  cfg,
+  configPath,
+  candidates,
+  makeContext,
+  canonicalV2Entry,
+  options = {},
+}) {
   const fsImpl = options.fs || fs;
   const states = candidates;
   const effective = selectEffectiveV2(states);
@@ -407,7 +393,9 @@ function applyV2Register({ cfg, configPath, candidates, makeContext, canonicalV2
     const plan = planV2UnregisterArray(state.tree[V2_PLUGIN_KEY], ctx);
     if (plan.remove.length) lowerEdits.push({ state, remove: plan.remove });
     for (const entry of plan.failClosed) {
-      warnings.push(`masked ${entry.category} entry at ${state.path}[${entry.index}] retained (${JSON.stringify(entry.rawEntry)})`);
+      warnings.push(
+        `masked ${entry.category} entry at ${state.path}[${entry.index}] retained (${JSON.stringify(entry.rawEntry)})`
+      );
     }
   }
 
@@ -457,7 +445,10 @@ function applyV2Register({ cfg, configPath, candidates, makeContext, canonicalV2
     const { entries } = classifyV2PluginEntries(state.tree[V2_PLUGIN_KEY], ctx);
     for (const entry of entries) {
       if (entry.category !== "legacy-missing-candidate") continue;
-      const check = jsonc.missingPathStillAbsent(entry.specifier, { fs: fsImpl, platform: options.platform });
+      const check = jsonc.missingPathStillAbsent(entry.specifier, {
+        fs: fsImpl,
+        platform: options.platform,
+      });
       if (!check.absent) {
         return {
           status: "error",
@@ -470,10 +461,7 @@ function applyV2Register({ cfg, configPath, candidates, makeContext, canonicalV2
     }
   }
 
-  const pendingPaths = [
-    ...lowerEdits.map((edit) => edit.state.path),
-    effective.path,
-  ];
+  const pendingPaths = [...lowerEdits.map((edit) => edit.state.path), effective.path];
 
   // ---- Execute phase: masked lower files first, effective last ----
   const mutatedPaths = [];
@@ -534,7 +522,9 @@ function inspectV2Unregister({ candidates, makeContext }) {
       for (const entry of plan.failClosed) failClosedActive.push({ path: state.path, entry });
     } else {
       for (const entry of plan.failClosed) {
-        warnings.push(`masked ${entry.category} entry at ${state.path}[${entry.index}] retained (${JSON.stringify(entry.rawEntry)})`);
+        warnings.push(
+          `masked ${entry.category} entry at ${state.path}[${entry.index}] retained (${JSON.stringify(entry.rawEntry)})`
+        );
       }
     }
   }
@@ -555,16 +545,26 @@ function applyV2Unregister({ cfg, configPath, candidates, makeContext, options =
     const { entries } = classifyV2PluginEntries(state.tree[V2_PLUGIN_KEY], ctx);
     for (const entry of entries) {
       if (entry.category !== "legacy-missing-candidate") continue;
-      const check = jsonc.missingPathStillAbsent(entry.specifier, { fs: fsImpl, platform: options.platform });
+      const check = jsonc.missingPathStillAbsent(entry.specifier, {
+        fs: fsImpl,
+        platform: options.platform,
+      });
       if (!check.absent) {
         return {
           removed: 0,
           changed: false,
           mutatedPaths: [],
-          warnings: [...warnings, `refusing to sweep ${state.path}: ${entry.specifier} is no longer provably absent (${check.reason})`],
+          warnings: [
+            ...warnings,
+            `refusing to sweep ${state.path}: ${entry.specifier} is no longer provably absent (${check.reason})`,
+          ],
           activeEntryRemaining: true,
           effectivePath: configPath,
-          error: { reason: "legacy-missing-candidate-unconfirmable", configPath: state.path, specifier: entry.specifier },
+          error: {
+            reason: "legacy-missing-candidate-unconfirmable",
+            configPath: state.path,
+            specifier: entry.specifier,
+          },
         };
       }
     }
@@ -588,9 +588,10 @@ function applyV2Unregister({ cfg, configPath, candidates, makeContext, options =
     }
     if (!plan.remove.length) continue;
     const sweptText = v2ArrayEdits(state.text, plan);
-    const nextText = plan.remove.length === state.tree[V2_PLUGIN_KEY].length
-      ? removeEmptyV2Key(sweptText)
-      : sweptText;
+    const nextText =
+      plan.remove.length === state.tree[V2_PLUGIN_KEY].length
+        ? removeEmptyV2Key(sweptText)
+        : sweptText;
     writeTextAtomic(state.path, nextText, { mode: fileMode(state.path) });
     mutatedPaths.push(state.path);
     removed += plan.remove.length;
@@ -615,7 +616,10 @@ function verifyV2RegisterPostcondition({ cfg, configPath, makeContext }) {
   if (!effective || !hasV2Array(effective)) {
     return { ok: false, reason: "no-effective-plugins-array" };
   }
-  const { entries } = classifyV2PluginEntries(effective.tree[V2_PLUGIN_KEY], makeContext(effective.path));
+  const { entries } = classifyV2PluginEntries(
+    effective.tree[V2_PLUGIN_KEY],
+    makeContext(effective.path)
+  );
   const canonicalCount = entries.filter((entry) => entry.category === "canonical-current").length;
   if (canonicalCount !== 1) return { ok: false, reason: `canonical-entry-count-${canonicalCount}` };
   if (entries.some((entry) => entryOwnership.FAIL_CLOSED_CATEGORIES.has(entry.category))) {
