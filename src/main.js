@@ -77,6 +77,7 @@ const {
   clampTextScale,
   scaleWidth,
   scaleHeight,
+  applyZoomToWindow,
   resolveTextScaleForKey,
   textScaleToUiPercent,
 } = require("./text-scale");
@@ -3799,7 +3800,7 @@ function showResumeInput(t) {
     const resumeScale = getTextScaleForPetWindows();
     const inputWin = new BrowserWindow({
       width: scaleWidth(420, resumeScale),
-      height: scaleHeight(196, resumeScale),
+      height: scaleHeight(216, resumeScale),
       resizable: false,
       alwaysOnTop: true,
       frame: false,
@@ -3810,6 +3811,7 @@ function showResumeInput(t) {
       webPreferences: {
         nodeIntegration: false,
         contextIsolation: true,
+        sandbox: true,
         preload: path.join(__dirname, "preload-resume-session.js"),
       },
     });
@@ -3829,41 +3831,55 @@ function showResumeInput(t) {
     const handleSubmit = (event, rawValue) => {
       if (!isSender(event)) return;
       const sessionId = typeof rawValue === "string" ? rawValue.trim() : "";
-      finish(sessionId || null);
+      finish(sessionId || null, true);
     };
     const handleCancel = (event) => {
       if (!isSender(event)) return;
-      finish(null);
+      finish(null, true);
     };
 
     const cleanup = () => {
-      try { ipcMain.removeHandler("resume-session-dialog:get-config"); } catch {}
+      try {
+        ipcMain.removeHandler("resume-session-dialog:get-config");
+      } catch {}
       ipcMain.removeListener("resume-session-dialog:submit", handleSubmit);
       ipcMain.removeListener("resume-session-dialog:cancel", handleCancel);
     };
 
-    const finish = (value) => {
+    const finish = (value, shouldClose = true) => {
       if (settled) return;
       settled = true;
       cleanup();
       resolve(value);
-      try {
-        if (!inputWin.isDestroyed()) inputWin.close();
-      } catch {}
+      if (shouldClose && !inputWin.isDestroyed()) {
+        try {
+          inputWin.close();
+        } catch {}
+      }
     };
 
-    try { ipcMain.removeHandler("resume-session-dialog:get-config"); } catch {}
+    try {
+      ipcMain.removeHandler("resume-session-dialog:get-config");
+    } catch {}
     ipcMain.handle("resume-session-dialog:get-config", handleGetConfig);
     ipcMain.on("resume-session-dialog:submit", handleSubmit);
     ipcMain.on("resume-session-dialog:cancel", handleCancel);
 
-    inputWin.webContents.on("did-finish-load", () => {
-      try {
-        inputWin.webContents.setZoomFactor(resumeScale);
-      } catch {}
+    inputWin.webContents.once("did-finish-load", () => {
+      if (settled || inputWin.isDestroyed()) return;
+      applyZoomToWindow(inputWin, resumeScale);
     });
-    inputWin.on("closed", () => finish(null));
-    inputWin.loadFile(path.join(__dirname, "resume-session-dialog.html"));
+    inputWin.webContents.once("did-fail-load", (_event, _code, _desc, _url, isMainFrame) => {
+      if (isMainFrame === false) return;
+      finish(null, true);
+    });
+    inputWin.webContents.once("render-process-gone", () => finish(null, true));
+    inputWin.on("closed", () => finish(null, false));
+
+    const loadPromise = inputWin.loadFile(path.join(__dirname, "resume-session-dialog.html"));
+    if (loadPromise && typeof loadPromise.catch === "function") {
+      loadPromise.catch(() => finish(null, true));
+    }
   });
 }
 

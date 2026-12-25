@@ -1138,5 +1138,19 @@ describe("document-lang helper and language picker lang support", () => {
       /resume-session-dialog\.html/,
       "src/main.js Resume Session modal should load standalone resume-session-dialog.html"
     );
+    assert.match(
+      mainSource,
+      /lang:\s*normalizeHtmlLang\(lang\)/,
+      "src/main.js Resume Session modal should pass lang via normalizeHtmlLang(lang)"
+    );
+    const resumeRenderer = fs.readFileSync(
+      path.join(ROOT, "src", "resume-session-dialog-renderer.js"),
+      "utf8"
+    );
+    assert.match(
+      resumeRenderer,
+      /syncDocumentLang\(config\.lang\)/,
+      "src/resume-session-dialog-renderer.js should sync document lang via ClawdDocumentLang"
+    );
   });
 });

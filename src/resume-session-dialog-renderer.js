@@ -8,14 +8,25 @@
   const cancelBtn = document.getElementById("cancelBtn");
   const confirmBtn = document.getElementById("confirmBtn");
 
+  function syncDocumentLang(lang) {
+    const helper =
+      (typeof window !== "undefined" && window.ClawdDocumentLang) || globalThis.ClawdDocumentLang;
+    if (helper && typeof helper.syncDocumentLang === "function") {
+      return helper.syncDocumentLang(lang, document);
+    }
+    if (helper && typeof helper.setDocumentLang === "function") {
+      return helper.setDocumentLang(lang);
+    }
+    const normalized = typeof lang === "string" && lang.trim() ? lang.trim() : "en";
+    if (document && document.documentElement) {
+      document.documentElement.lang = normalized;
+    }
+    return normalized;
+  }
+
   function applyConfig(config) {
     if (!config || typeof config !== "object") return;
-    if (
-      window.ClawdDocumentLang &&
-      typeof window.ClawdDocumentLang.setDocumentLang === "function"
-    ) {
-      window.ClawdDocumentLang.setDocumentLang(config.lang);
-    }
+    syncDocumentLang(config.lang);
     if (typeof config.title === "string" && config.title) {
       document.title = config.title;
       if (titleEl) titleEl.textContent = config.title;

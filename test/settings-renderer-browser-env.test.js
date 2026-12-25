@@ -12825,6 +12825,8 @@ describe("settings renderer browser environment", () => {
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     const dashboardHtml = fs.readFileSync(path.join(SRC_DIR, "dashboard.html"), "utf8");
     const resumeCss = fs.readFileSync(path.join(SRC_DIR, "resume-session-dialog.css"), "utf8");
+    const resumeHtml = fs.readFileSync(path.join(SRC_DIR, "resume-session-dialog.html"), "utf8");
+    const mainSource = fs.readFileSync(MAIN_PROCESS, "utf8");
     const bare = css.match(/\d+(?:\.\d+)?v[hw]\b(?!\s*\/\s*var\(--clawd-text-zoom)/g) || [];
     assert.deepStrictEqual(bare, [], "settings.css has uncompensated viewport units");
     assert.doesNotMatch(
@@ -12837,6 +12839,12 @@ describe("settings renderer browser environment", () => {
       /\d+(?:\.\d+)?v[hw]\b/,
       "resume-session-dialog.css must not use bare viewport units"
     );
+    assert.doesNotMatch(
+      resumeHtml,
+      /\d+(?:\.\d+)?v[hw]\b/,
+      "resume-session-dialog.html must not use viewport units"
+    );
+    assert.match(mainSource, /applyZoomToWindow\(inputWin,\s*resumeScale\)/);
   });
 
   it("keeps the text-scale slider in sync across display moves without fighting a live drag", () => {
