@@ -1588,35 +1588,49 @@
     );
     secondaryActions.appendChild(exportBtn);
 
+    const themeName = (data.theme && data.theme.name) || themeId || "clawd";
     const resetAllBtn = document.createElement("button");
     resetAllBtn.type = "button";
     resetAllBtn.className = "soft-btn danger";
     resetAllBtn.textContent = t("animOverridesResetAll");
     resetAllBtn.disabled = !themeId || !readers.hasAnyThemeOverride(themeId);
+    const formatResetError = (message) =>
+      t("toastAnimOverridesResetFailed").replace("{message}", message || "unknown error");
+    let resetPending = false;
     helpers.attachActivation(resetAllBtn, async () => {
-      if (typeof helpers.showSettingsConfirmModal === "function") {
-        const confirmed = await helpers.showSettingsConfirmModal({
-          title: t("animOverridesResetAllConfirmTitle"),
-          detail: t("animOverridesResetAllConfirmDetail"),
-          confirmLabel: t("animOverridesResetAllConfirmAction"),
-          cancelLabel: t("permissionAutomationCancel"),
-          tone: "danger",
-        });
-        if (!confirmed || confirmed === "cancel") return { status: "ok", noop: true };
+      if (resetAllBtn.disabled || resetPending) return { status: "ok", noop: true };
+      if (!helpers || typeof helpers.showSettingsConfirmModal !== "function") {
+        ops.showToast(formatResetError("confirmation dialog unavailable"), { error: true });
+        return { status: "ok", handled: true };
       }
+      resetPending = true;
       try {
+        const actionId = await helpers.showSettingsConfirmModal({
+          title: t("animOverridesResetConfirmTitle"),
+          detail: t("animOverridesResetConfirmDetail").replace("{theme}", themeName),
+          actions: [
+            {
+              id: "cancel",
+              label: t("animOverridesResetConfirmCancel"),
+              tone: "neutral",
+              defaultFocus: true,
+            },
+            { id: "confirm", label: t("animOverridesResetConfirmAction"), tone: "danger" },
+          ],
+        });
+        if (actionId !== "confirm") return { status: "ok", noop: true };
         const result = await window.settingsAPI.command("resetThemeOverrides", { themeId });
-        if (result && result.status === "ok" && !result.noop) {
-          ops.showToast(t("toastAnimMapResetOk"));
-        } else if (!result || result.status !== "ok") {
-          ops.showToast((result && result.message) || t("toastAnimMapResetFailed"), {
-            error: true,
-          });
+        if (result && result.status === "ok") {
+          if (!result.noop) ops.showToast(t("toastAnimMapResetOk"));
+          return result;
         }
-        return result;
+        ops.showToast(formatResetError(result && result.message), { error: true });
+        return { status: "ok", handled: true };
       } catch (err) {
-        ops.showToast((err && err.message) || t("toastAnimMapResetFailed"), { error: true });
-        return { status: "error", message: err && err.message };
+        ops.showToast(formatResetError(err && err.message), { error: true });
+        return { status: "ok", handled: true };
+      } finally {
+        resetPending = false;
       }
     });
     secondaryActions.appendChild(resetAllBtn);
