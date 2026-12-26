@@ -32,7 +32,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates git python3 gnupg gpgv dpkg-dev
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Verify APT authentication, package policy, and dpkg lifecycle
         run: python3 test/apt-repository.test.py
 
@@ -40,7 +40,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Download and verify the latest stable release assets
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -48,7 +48,7 @@ jobs:
       - name: Upgrade real released Clawd packages in this disposable runner
         run: sudo env CLAWD_APT_DISPOSABLE=1 python3 scripts/apt/smoke-installed.py --input "$RUNNER_TEMP/apt-input" --preview-output "$RUNNER_TEMP/apt-guide-preview"
       - name: Save the generated guide for visual review (disposable test key)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apt-guide-preview-test-key-only
           path: ${{ runner.temp }}/apt-guide-preview
@@ -59,7 +59,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-node-deps
         with:
           node-version-file: .nvmrc
