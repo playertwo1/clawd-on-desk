@@ -6,7 +6,7 @@ const path = require("path");
 const { clampTextScale, scaleWidth, scaleHeight, applyZoomToWebContents } = require("./text-scale");
 const { createDashboardHost } = require("./dashboard-host");
 const { createDashboardQuickMode } = require("./dashboard-quick-mode");
-const { getAgentLabelMap } = require("../agents/registry");
+const { getAgentLabelMap: buildAgentLabelMap } = require("../agents/registry");
 const {
   FALLBACK_WORK_AREA,
   isUsableBounds,
@@ -24,6 +24,65 @@ const MIN_WIDTH = 320;
 const MIN_HEIGHT = 400;
 const LIGHT_BACKGROUND = "#f5f5f7";
 const DARK_BACKGROUND = "#1c1c1f";
+const AGENT_LABEL_MAP = buildAgentLabelMap();
+
+function getAgentLabelMap() {
+  return AGENT_LABEL_MAP;
+}
+
+function dashboardSnapshotSignature(payload) {
+  if (!payload || typeof payload !== "object") return "";
+  const sessions = Array.isArray(payload.sessions) ? payload.sessions : [];
+  return JSON.stringify({
+    showStateElapsed: payload.showStateElapsed === true,
+    orderedIds: Array.isArray(payload.orderedIds) ? payload.orderedIds : [],
+    groups: Array.isArray(payload.groups) ? payload.groups : [],
+    accountQuota: Array.isArray(payload.accountQuota) ? payload.accountQuota : [],
+    sessionAutomationOrphans: Array.isArray(payload.sessionAutomationOrphans)
+      ? payload.sessionAutomationOrphans
+      : [],
+    sessions: sessions.map((session) => [
+      session.id || "",
+      session.agentId || "",
+      session.agentName || "",
+      session.badge || "",
+      session.state || "",
+      session.effectiveState || "",
+      session.stateEnteredAt ?? null,
+      session.updatedAt ?? null,
+      session.displayTitle || "",
+      session.sessionTitle || "",
+      session.cwd || "",
+      session.host || "",
+      session.wslDistro || "",
+      !!session.headless,
+      session.canFocus === true,
+      session.canOpenInTerminal === true,
+      session.focusTarget ?? null,
+      session.iconUrl || "",
+      session.model || "",
+      session.profileId || "",
+      session.rawSessionId || "",
+      session.sourceType || "",
+      session.sourceDisplayLabel || "",
+      session.sourceLabel || "",
+      session.codexOriginator || "",
+      session.codexProfileId || "",
+      session.codexProfileLabel || "",
+      session.claudeConfigDir || "",
+      session.claudeProfileLabel || "",
+      !!session.pendingAttention,
+      !!session.startupRecovered,
+      !!session.requiresCompletionAck,
+      !!session.canConfigureSessionAutomation,
+      session.sessionAutomationGrantId || "",
+      session.sessionAutomationMode || "",
+      session.contextUsage ?? null,
+      session.planProgress ?? null,
+      session.lastEvent ?? null,
+    ]),
+  });
+}
 
 function getDashboardBackgroundColor() {
   return nativeTheme.shouldUseDarkColors ? DARK_BACKGROUND : LIGHT_BACKGROUND;
@@ -35,6 +94,10 @@ module.exports = function initDashboard(ctx) {
   // Host wrapper for the single Dashboard page: BaseWindow + WebContentsView
   // on darwin/win32, plain BrowserWindow on Linux.
   let dashboardHost = null;
+  let didFinishLoad = false;
+  let latestSnapshot = null;
+  let hasPendingSnapshot = false;
+  let lastSentDashboardSignature = null;
   let programmaticEventBounds = null;
   let programmaticBoundsMutationDepth = 0;
   const scheduleLater = typeof ctx.setTimeout === "function" ? ctx.setTimeout : setTimeout;
@@ -304,13 +367,42 @@ module.exports = function initDashboard(ctx) {
     } catch {}
   }
 
-  function sendSnapshot(snapshot = getCurrentSnapshot()) {
-    if (!dashboardWindow || dashboardWindow.isDestroyed()) return;
-    sendToPage("dashboard:session-snapshot", {
-      ...(snapshot || {}),
+  function isDashboardVisibleForSnapshot() {
+    if (!dashboardWindow || dashboardWindow.isDestroyed() || !didFinishLoad) return false;
+    if (quickMode.isShown() || quickMode.isActive() || quickMode.getPendingRevision() > 0) {
+      return true;
+    }
+    if (quickMode.isParked()) return false;
+    const visible =
+      typeof dashboardWindow.isVisible === "function" ? dashboardWindow.isVisible() : true;
+    const minimized =
+      typeof dashboardWindow.isMinimized === "function" ? dashboardWindow.isMinimized() : false;
+    return visible && !minimized;
+  }
+
+  function sendSnapshot(snapshot) {
+    if (snapshot !== undefined) {
+      latestSnapshot = snapshot;
+      hasPendingSnapshot = true;
+    }
+    if (!isDashboardVisibleForSnapshot()) return;
+    const effectiveSnapshot =
+      snapshot !== undefined
+        ? snapshot
+        : latestSnapshot !== null &&
+            (typeof ctx.getSessionSnapshot !== "function" || hasPendingSnapshot)
+          ? latestSnapshot
+          : getCurrentSnapshot();
+    const payload = {
+      ...(effectiveSnapshot || {}),
       agentLabels: getAgentLabelMap(),
       showStateElapsed: ctx.sessionHudShowStateElapsed === true,
-    });
+    };
+    const signature = dashboardSnapshotSignature(payload);
+    hasPendingSnapshot = false;
+    if (signature === lastSentDashboardSignature) return;
+    lastSentDashboardSignature = signature;
+    sendToPage("dashboard:session-snapshot", payload);
   }
 
   function sendI18n() {
@@ -356,6 +448,8 @@ module.exports = function initDashboard(ctx) {
       windowOptions: opts,
     });
     dashboardWindow = dashboardHost.window;
+    didFinishLoad = false;
+    lastSentDashboardSignature = null;
     // BrowserWindow's constructor can quantize framed window geometry at
     // fractional Windows DPI. Re-apply the requested outer bounds before
     // listeners are attached, and treat the post-correction rectangle as the
@@ -442,12 +536,21 @@ module.exports = function initDashboard(ctx) {
       if (dashboardWindow !== createdWindow) return;
       quickMode.handleNormalHostBlur();
     });
+    dashboardWindow.on("show", () => {
+      if (dashboardWindow !== createdWindow) return;
+      sendSnapshot();
+    });
+    dashboardWindow.on("restore", () => {
+      if (dashboardWindow !== createdWindow) return;
+      sendSnapshot();
+    });
     // `closed` is too late to query native geometry. Flush while the window
     // is still live so a pending debounce cannot lose the user's last move.
     dashboardWindow.on("close", () => persistWindowBoundsNow(createdWindow));
     const createdHost = dashboardHost;
     createdHost.webContents.once("did-finish-load", () => {
       if (dashboardHost !== createdHost) return;
+      didFinishLoad = true;
       applyZoomToWebContents(createdHost.webContents, getTextScale());
       sendI18n();
       sendSnapshot();
@@ -456,10 +559,15 @@ module.exports = function initDashboard(ctx) {
     // signal to the real WebContents load on that path.
     createdHost.onceFirstPaint(() => {
       if (dashboardHost !== createdHost) return;
+      didFinishLoad = true;
       if (!dashboardWindow || dashboardWindow.isDestroyed()) return;
-      if (!autoShow) return;
+      if (!autoShow) {
+        sendSnapshot();
+        return;
+      }
       applySettingsPlacement(options);
       dashboardWindow.show();
+      sendSnapshot();
       scheduleSettingsPlacementSync(options);
       focusPage();
     });
@@ -475,6 +583,8 @@ module.exports = function initDashboard(ctx) {
     createdHost.webContents.on("did-start-navigation", (_event, _url, isInPlace, isMainFrame) => {
       if (dashboardHost !== createdHost) return;
       if (isInPlace || isMainFrame === false) return;
+      didFinishLoad = false;
+      lastSentDashboardSignature = null;
       quickMode.invalidateRound("navigation");
     });
     createdHost.webContents.on("did-fail-load", (_event, _code, _desc, _url, isMainFrame) => {
@@ -499,6 +609,8 @@ module.exports = function initDashboard(ctx) {
       if (dashboardHost === createdHost) {
         createdHost.closeWebContents();
         dashboardHost = null;
+        didFinishLoad = false;
+        lastSentDashboardSignature = null;
         // A closed ordinary owner ends this Dashboard's lifetime. Its quick
         // shell may still contain the now-closed view after a failed return;
         // never reuse that shell for the next Dashboard's different page.
@@ -759,6 +871,7 @@ module.exports = function initDashboard(ctx) {
     // getWebContents() filters dead pages; null alone is not death proof.
     isPageDestroyed: () => dashboardHost?.webContents?.isDestroyed() === true,
     ensurePage: ensurePageForQuickMode,
+    flushSnapshot: () => sendSnapshot(),
     getQuickHostBounds,
     attachViewTo,
     syncViewBounds: () => syncViewBoundsFor(null),
@@ -801,6 +914,7 @@ module.exports = function initDashboard(ctx) {
         if (dashboardWindow.isMinimized()) dashboardWindow.restore();
         dashboardWindow.show();
       } catch {}
+      sendSnapshot();
       focusPage();
       return dashboardWindow;
     },

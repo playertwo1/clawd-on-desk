@@ -6,7 +6,11 @@
 const fs = require("fs");
 const path = require("path");
 const { isPathInsideDir } = require("./path-containment");
-const { sanitizeSvg, collectSafeRasterRefs } = require("./theme-sanitizer");
+const {
+  sanitizeSvg,
+  collectSafeRasterRefs,
+  normalizeRasterReference,
+} = require("./theme-sanitizer");
 
 function isPlainObject(value) {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -56,6 +60,18 @@ function normalizeCacheMeta(value) {
     };
   }
   return { meta: emptyCacheMeta(), changed: true, invalidateSvgs: true };
+}
+
+function restoreCachedRasterRefs(cachedRasters, sourceAssetsDir) {
+  if (!Array.isArray(cachedRasters)) return null;
+  const refs = [];
+  for (const relPath of cachedRasters) {
+    if (typeof relPath !== "string") return null;
+    const ref = normalizeRasterReference(relPath, sourceAssetsDir);
+    if (!ref || ref.destRel !== relPath) return null;
+    refs.push(ref);
+  }
+  return refs;
 }
 
 function removeCachedRaster(cacheDir, relPath) {
@@ -226,14 +242,25 @@ function resolveExternalAssetsDir(themeId, themeDir, opts = {}) {
       if (file.endsWith(".svg")) {
         const cachedSvgPath = path.join(cacheDir, file);
         const cached = cacheMeta.svgs[file];
-        let sanitized = null;
-        if (
+        const isWarmHit =
           !forceSvgRefresh &&
           cached &&
           cached.mtime === stat.mtimeMs &&
           cached.size === stat.size &&
-          fs.existsSync(cachedSvgPath)
-        ) {
+          fs.existsSync(cachedSvgPath);
+
+        if (isWarmHit) {
+          const restoredRefs = restoreCachedRasterRefs(cached.rasters, sourceAssetsDir);
+          if (restoredRefs !== null) {
+            for (const ref of restoredRefs) {
+              rasterRefs.set(ref.destRel, ref);
+            }
+            continue;
+          }
+        }
+
+        let sanitized = null;
+        if (isWarmHit) {
           try {
             sanitized = fs.readFileSync(cachedSvgPath, "utf8");
           } catch {
@@ -246,12 +273,17 @@ function resolveExternalAssetsDir(themeId, themeDir, opts = {}) {
             const svgContent = fs.readFileSync(srcFile, "utf8");
             sanitized = sanitizeSvg(svgContent);
             fs.writeFileSync(cachedSvgPath, sanitized, "utf8");
-            cacheMeta.svgs[file] = { mtime: stat.mtimeMs, size: stat.size };
-            metaChanged = true;
           }
-          for (const ref of collectSafeRasterRefs(sanitized, sourceAssetsDir).values()) {
+          const svgRasterRefs = collectSafeRasterRefs(sanitized, sourceAssetsDir);
+          for (const ref of svgRasterRefs.values()) {
             rasterRefs.set(ref.destRel, ref);
           }
+          cacheMeta.svgs[file] = {
+            mtime: stat.mtimeMs,
+            size: stat.size,
+            rasters: [...svgRasterRefs.keys()].sort(),
+          };
+          metaChanged = true;
         } catch (e) {
           if (requireCompleteAssets) {
             const error = new Error(`Failed to cache SVG "${file}": ${e?.message ?? String(e)}`, {
