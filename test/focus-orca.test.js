@@ -348,10 +348,12 @@ describe("Orca pane key validator copies", () => {
     "hooks/shared-process.js",
     "hooks/pi-family-extension-core.js",
     "hooks/opencode-family-plugin/core.mjs",
+    "src/session-focus.js",
+  ];
+  const sharedProcessImporters = [
     "src/server-route-state.js",
     "src/server-route-permission.js",
     "src/focus.js",
-    "src/session-focus.js",
   ];
 
   it("shares one pattern across every copy", () => {
@@ -367,6 +369,14 @@ describe("Orca pane key validator copies", () => {
         /normalizeString\([^)]*\)/.test(validatorPrefix) &&
         /function normalizeString\([^)]*\)\s*\{[\s\S]{0,120}\.trim\(\)/.test(src);
       assert.ok(trimsDirectly || trimsViaNormalizer, `${rel} must trim before matching`);
+    }
+    for (const rel of sharedProcessImporters) {
+      const src = fs.readFileSync(path.join(repo, rel), "utf8");
+      assert.match(
+        src,
+        /\{[\s\S]*?\bnormalizeOrcaPaneKey\b[\s\S]*?\}\s*=\s*require\(["']\.\.\/hooks\/shared-process["']\)/,
+        `${rel} must import canonical normalizeOrcaPaneKey from ../hooks/shared-process`
+      );
     }
     const py = fs.readFileSync(path.join(repo, "hooks/hermes-plugin/__init__.py"), "utf8");
     assert.ok(

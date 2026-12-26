@@ -92,6 +92,14 @@ const WINDOWS_TERMINAL_PROCESS_NAMES = new Set([
 // each adapter still decides per call whether its provenance is verified.
 const PREFER_AGENT_PID_NAMESPACES = new Set(["codex", "claude-code"]);
 
+function normalizeTmuxSocket(value) {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  if (!text || text.length > 4096 || /[\0\r\n]/.test(text)) return null;
+  if (text.startsWith("/")) return text;
+  return text !== "default" && /^[\w.-]{1,64}$/.test(text) ? text : null;
+}
+
 function normalizeTmuxSocketPath(value) {
   if (typeof value !== "string") return null;
   const text = value.trim();
@@ -1858,4 +1866,9 @@ module.exports = {
   WINDOWS_PROCESS_SNAPSHOT_TYPE_DEF,
   buildWindowsProcessSnapshotScript,
   normalizePosixProcessName,
+  normalizeHwndString,
+  normalizeTmuxSocket,
+  normalizeTmuxSocketPath,
+  normalizeTmuxClientTarget,
+  normalizeOrcaPaneKey,
 };

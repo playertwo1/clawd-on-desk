@@ -1609,3 +1609,55 @@ describe("processAlive()", () => {
     assert.strictEqual(processAlive("nope"), false);
   });
 });
+
+describe("exported canonical terminal/window normalizers", () => {
+  const {
+    normalizeHwndString,
+    normalizeTmuxSocket,
+    normalizeTmuxSocketPath,
+    normalizeTmuxClientTarget,
+    normalizeOrcaPaneKey,
+  } = require("../hooks/shared-process");
+
+  it("normalizeHwndString validates positive signed 64-bit integer strings", () => {
+    assert.strictEqual(normalizeHwndString(" 12345 "), "12345");
+    assert.strictEqual(normalizeHwndString(98765), "98765");
+    assert.strictEqual(normalizeHwndString("9223372036854775807"), "9223372036854775807");
+    assert.strictEqual(normalizeHwndString("9223372036854775808"), null);
+    assert.strictEqual(normalizeHwndString("0"), null);
+    assert.strictEqual(normalizeHwndString("-1"), null);
+    assert.strictEqual(normalizeHwndString(null), null);
+    assert.strictEqual(normalizeHwndString(undefined), null);
+  });
+
+  it("normalizeTmuxSocket accepts absolute paths and non-default socket names", () => {
+    assert.strictEqual(normalizeTmuxSocket(" /tmp/tmux-1000/default "), "/tmp/tmux-1000/default");
+    assert.strictEqual(normalizeTmuxSocket("custom-sock.1"), "custom-sock.1");
+    assert.strictEqual(normalizeTmuxSocket("default"), null);
+    assert.strictEqual(normalizeTmuxSocket("/tmp/bad\nsock"), null);
+    assert.strictEqual(normalizeTmuxSocket(""), null);
+    assert.strictEqual(normalizeTmuxSocket(null), null);
+  });
+
+  it("normalizeTmuxSocketPath accepts only absolute paths without control chars", () => {
+    assert.strictEqual(normalizeTmuxSocketPath(" /tmp/herdr.sock "), "/tmp/herdr.sock");
+    assert.strictEqual(normalizeTmuxSocketPath("relative/sock"), null);
+    assert.strictEqual(normalizeTmuxSocketPath("/tmp/bad\0sock"), null);
+    assert.strictEqual(normalizeTmuxSocketPath(123), null);
+  });
+
+  it("normalizeTmuxClientTarget rejects leading hyphens and unsafe characters", () => {
+    assert.strictEqual(normalizeTmuxClientTarget(" /dev/ttys001 "), "/dev/ttys001");
+    assert.strictEqual(normalizeTmuxClientTarget("-t"), null);
+    assert.strictEqual(normalizeTmuxClientTarget("bad target"), null);
+    assert.strictEqual(normalizeTmuxClientTarget(""), null);
+  });
+
+  it("normalizeOrcaPaneKey validates tabId:leafId shape", () => {
+    assert.strictEqual(normalizeOrcaPaneKey(" tab-1:leaf_2 "), "tab-1:leaf_2");
+    assert.strictEqual(normalizeOrcaPaneKey("w5:p4"), "w5:p4");
+    assert.strictEqual(normalizeOrcaPaneKey("invalid"), null);
+    assert.strictEqual(normalizeOrcaPaneKey("a:b:c"), null);
+    assert.strictEqual(normalizeOrcaPaneKey(null), null);
+  });
+});

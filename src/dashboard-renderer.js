@@ -375,6 +375,7 @@ async function beginQuickRound(revision) {
   quick.active = true;
   // Pin the layout the user is already looking at before the first render of
   // the round, so entering the mode never rearranges existing cards.
+  flushPendingHiddenRender();
   quick.skeleton = quick.capture ? captureQuickSkeleton() : null;
   quick.feedbackKey = "";
   quick.hintKey = quick.capture ? "" : "dashboardQuickSelectEmpty";
@@ -2784,6 +2785,8 @@ function render(options = {}) {
   // Replacing an open picker closes its menu, but focus alone must not block an
   // authoritative snapshot that carries a newly created automation grant.
   if ((activeEdit || hasOpenSessionAutomationPicker()) && !options.force) return;
+  pendingHiddenSnapshotRender = false;
+  pendingHiddenSnapshotForce = false;
   if (bootstrapShell && typeof bootstrapShell.clearLoading === "function") {
     bootstrapShell.clearLoading(contentEl);
   } else if (contentEl && typeof contentEl.removeAttribute === "function") {
@@ -2915,6 +2918,46 @@ let bootstrapInFlight = false;
 let bootstrapError = null;
 let elapsedTickTimer = null;
 let quickModeInitialized = false;
+let pendingHiddenSnapshotRender = false;
+let pendingHiddenSnapshotForce = false;
+
+function isDocumentHidden() {
+  return typeof document !== "undefined" && !!document && document.hidden === true;
+}
+
+function stopElapsedTickTimer() {
+  if (elapsedTickTimer !== null) {
+    clearInterval(elapsedTickTimer);
+    elapsedTickTimer = null;
+  }
+}
+
+function startElapsedTickTimer() {
+  if (!bootstrapReady || isDocumentHidden()) return;
+  if (elapsedTickTimer === null) {
+    elapsedTickTimer = setInterval(handleElapsedTick, 1000);
+  }
+}
+
+function flushPendingHiddenRender() {
+  if (!pendingHiddenSnapshotRender) return false;
+  const force = pendingHiddenSnapshotForce;
+  pendingHiddenSnapshotRender = false;
+  pendingHiddenSnapshotForce = false;
+  render(force ? { force: true } : undefined);
+  return true;
+}
+
+function handleVisibilityChange() {
+  if (isDocumentHidden()) {
+    stopElapsedTickTimer();
+    return;
+  }
+  if (!bootstrapReady) return;
+  flushPendingHiddenRender();
+  handleElapsedTick();
+  startElapsedTickTimer();
+}
 
 function renderBootstrapLoading() {
   if (!contentEl) return;
@@ -2956,6 +2999,13 @@ function renderBootstrapError(err) {
 function bindBootstrapListenersOnce() {
   if (bootstrapListenersBound || !window.dashboardAPI) return;
   bootstrapListenersBound = true;
+  if (
+    typeof document !== "undefined" &&
+    document &&
+    typeof document.addEventListener === "function"
+  ) {
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+  }
   if (typeof window.dashboardAPI.onLangChange === "function") {
     window.dashboardAPI.onLangChange((payload) => {
       i18nPayload = payload || i18nPayload;
@@ -2982,7 +3032,16 @@ function bindBootstrapListenersOnce() {
       }
       if (activeEdit && !snapshotHasSession(snapshot, activeEdit.sessionId)) {
         activeEdit = null;
+        if (isDocumentHidden()) {
+          pendingHiddenSnapshotRender = true;
+          pendingHiddenSnapshotForce = true;
+          return;
+        }
         render({ force: true });
+        return;
+      }
+      if (isDocumentHidden()) {
+        pendingHiddenSnapshotRender = true;
         return;
       }
       render();
@@ -3035,9 +3094,7 @@ async function init() {
     render();
     void reloadSessionHistory();
 
-    if (elapsedTickTimer === null) {
-      elapsedTickTimer = setInterval(handleElapsedTick, 1000);
-    }
+    startElapsedTickTimer();
 
     if (!quickModeInitialized) {
       quickModeInitialized = true;
