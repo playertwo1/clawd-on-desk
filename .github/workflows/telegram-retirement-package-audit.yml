@@ -102,7 +102,7 @@ jobs:
     timeout-minutes: 30
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-node-deps
         with:
           node-version-file: .nvmrc
@@ -220,7 +220,7 @@ jobs:
               dist/Clawd-on-Desk-*-amd64.deb
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-node-deps
         with:
           node-version-file: .nvmrc
@@ -264,7 +264,7 @@ jobs:
           --target "${{ matrix.target }}"
           --output "dist/koffi-smoke/${{ matrix.target }}.json"
           ${{ matrix.smoke_extra }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: package-audit-${{ matrix.target }}

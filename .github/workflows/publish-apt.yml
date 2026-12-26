@@ -32,7 +32,7 @@ jobs:
     outputs:
       latest: ${{ steps.version.outputs.latest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Validate repository builder with a disposable signing key
         run: python3 test/apt-repository.test.py
       - name: Fetch and validate current stable release assets
@@ -86,7 +86,7 @@ jobs:
           PY
       - name: Upload preview (test trust only; never install on a normal machine)
         if: '!inputs.publish'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apt-preview-test-key-only
           path: ${{ runner.temp }}/apt-site/apt
@@ -94,7 +94,7 @@ jobs:
           if-no-files-found: error
       - name: Upload verified Pages snapshot
         if: inputs.publish
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: ${{ runner.temp }}/apt-site/apt
       - name: Destroy temporary signing material
@@ -118,7 +118,7 @@ jobs:
       name: apt-production
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Reject a stale snapshot before deployment
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -129,4 +129,4 @@ jobs:
           test "$latest" = "$STAGED_VERSION"
       - name: Deploy complete verified snapshot
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

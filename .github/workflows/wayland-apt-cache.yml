@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Resolve apt cache key
         id: apt-key
@@ -48,7 +48,7 @@ jobs:
       - name: Look up cached apt packages
         id: cache
         if: steps.apt-key.outputs.skip != 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/wayland-apt-debs
           key: wayland-apt-v1-${{ steps.apt-key.outputs.image }}-${{ runner.arch }}-${{ hashFiles('ci/wayland-apt-packages.txt', 'ci/install-wayland-deps.sh') }}
@@ -61,7 +61,7 @@ jobs:
       - name: Save the apt package cache
         if: steps.apt-key.outputs.skip != 'true' && steps.cache.outputs.cache-hit != 'true'
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/wayland-apt-debs
           key: wayland-apt-v1-${{ steps.apt-key.outputs.image }}-${{ runner.arch }}-${{ hashFiles('ci/wayland-apt-packages.txt', 'ci/install-wayland-deps.sh') }}
