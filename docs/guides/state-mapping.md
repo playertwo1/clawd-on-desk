@@ -10,9 +10,9 @@ An ordinary tool result returns to `working`, even when another parallel call ha
 
 This hint deliberately favors uncertainty: a duplicate Pre can return to `working`, and cleanup of an approval already answered in the native terminal can temporarily suppress it. Hiding approval bubbles through DND or Settings does not itself run the normal resolution callback or invalidate the hint. Without a per-tool identity in the approval result, an accepted older batch can still release suppression before another denied call's late Pre arrives; this remains an event-ordering limitation.
 
-Subagent events still map to the logical `juggling` state, but Clawd now chooses a tiered asset by live subagent count: 1 subagent uses `clawd-headphones-groove.svg`, while 2+ subagents use `clawd-working-juggling.svg`. The old Clawd conducting asset is retired; Calico and Cloudling still use their conducting animations for their 2+ subagent tier.
+Subagent events still map to the logical `juggling` state, but Clawd now chooses a tiered asset by live subagent count: 1 subagent uses `clawd-dev-subagents.svg`, while 2+ subagents draw between `clawd-working-juggling.svg` and `clawd-dev-subagents.svg`. The old Clawd conducting asset is retired; Calico and Cloudling still use their conducting animations for their 2+ subagent tier.
 
-The default theme also uses headphones for two ordinary working/thinking sessions. After the last child finishes, the parent can correctly return to `working` while the pet keeps the same headphones asset for other active conversations. Use the parent's HUD state and `activeSubagentCount` to distinguish this from a child that is still active; the asset alone does not prove a stuck subagent.
+The default theme uses headphones (or the merge tug-of-war) for two ordinary working/thinking sessions, so that pose does not indicate a subagent. Use the parent's HUD state and `activeSubagentCount` to distinguish this from a child that is still active; the asset alone does not prove a stuck subagent.
 
 Local Codex JSONL monitoring also uses this tier for active delegated children with an explicit `session_meta.source.subagent.thread_spawn.parent_thread_id`. Only direct children of an existing visible local parent count. Internal guardian threads, unknown relationships, completed historical turns and grandchildren do not add to the parent's tier. A child's accepted turn starts/finishes independently of the parent; parent completion can leave the busy tier visible until the final child finishes. Its completion cue then plays once when the final child truly finishes or the parent session ends. The parent's real phase, plan and completion history remain unchanged; snapshots expose `effectiveState` and `activeSubagentCount` separately for presentation. Child progress expires after 20 minutes without a real lifecycle/tool/model event; metadata and token-count refreshes do not extend it. Remote/WSL monitoring and Codex permission handling are unchanged.
 
@@ -34,7 +34,7 @@ Clawd also has a conditional Outlaw idle easter egg: while both the Western cowb
 | PreToolUse / PostToolUse (1 session) | working (typing) | Typing | <img src="../../assets/gif/clawd-typing.gif" width="160"> | <img src="../../assets/gif/calico-typing.gif" width="130"> | <img src="../../assets/gif/cloudling-typing.gif" width="140"> |
 | PreToolUse / PostToolUse (2 sessions) | working (2-session tier) | Headphones groove | <img src="../../assets/gif/clawd-headphones-groove.gif" width="160"> | <img src="../../assets/gif/calico-juggling.gif" width="130"> | <img src="../../assets/gif/cloudling-juggling.gif" width="140"> |
 | PreToolUse (3+ sessions) | working (building) | Building | <img src="../../assets/gif/clawd-building.gif" width="160"> | <img src="../../assets/gif/calico-building.gif" width="130"> | <img src="../../assets/gif/cloudling-building.gif" width="140"> |
-| SubagentStart (1 live subagent) | juggling | Headphones groove | <img src="../../assets/gif/clawd-headphones-groove.gif" width="160"> | <img src="../../assets/gif/calico-juggling.gif" width="130"> | <img src="../../assets/gif/cloudling-juggling.gif" width="140"> |
+| SubagentStart (1 live subagent) | juggling | Calling the subagents (Clawd) / juggling | <img src="../../assets/gif/clawd-dev-subagents.gif" width="160"> | <img src="../../assets/gif/calico-juggling.gif" width="130"> | <img src="../../assets/gif/cloudling-juggling.gif" width="140"> |
 | SubagentStart (2+ live subagents) | juggling (2+ tier) | Three-ball juggling | <img src="../../assets/gif/clawd-juggling.gif" width="160"> | <img src="../../assets/gif/calico-conducting.gif" width="130"> | <img src="../../assets/gif/cloudling-conducting.gif" width="140"> |
 | PostToolUseFailure | error | Error | <img src="../../assets/gif/clawd-error.gif" width="160"> | <img src="../../assets/gif/calico-error.gif" width="130"> | <img src="../../assets/gif/cloudling-error.gif" width="140"> |
 | Stop / PostCompact | attention | Happy | <img src="../../assets/gif/clawd-happy.gif" width="160"> | <img src="../../assets/gif/calico-happy.gif" width="130"> | <img src="../../assets/gif/cloudling-attention.gif" width="140"> |
@@ -44,6 +44,28 @@ Clawd also has a conditional Outlaw idle easter egg: while both the Western cowb
 | WorktreeCreate | carrying | Carrying | <img src="../../assets/gif/clawd-carrying.gif" width="160"> | <img src="../../assets/gif/calico-carrying.gif" width="130"> | <img src="../../assets/gif/cloudling-carrying.gif" width="140"> |
 | 60s mouse idle | sleeping | Sleep | <img src="../../assets/gif/clawd-sleeping.gif" width="160"> | <img src="../../assets/gif/calico-sleeping.gif" width="130"> | <img src="../../assets/gif/cloudling-sleeping.gif" width="140"> |
 | SessionEnd | remove session; idle if no live sessions | No sleep transition | | | |
+
+### Clawd "dev moments"
+
+The Clawd theme draws these at random alongside the stock animation of the same state. Head accessories follow Clawd in all of them. The mouth accessory is hidden only in the tug of war, fire and clock-out scenes, where a prop takes its place.
+
+| When | State | Animation | Clawd |
+|---|---|---|---|
+| UserPromptSubmit | thinking | Rubber duck | <img src="../../assets/gif/clawd-dev-duck.gif" width="160"> |
+| 1 working session | working | Infinite-loop treadmill | <img src="../../assets/gif/clawd-dev-treadmill.gif" width="160"> |
+| 1 working session | working | Checklist | <img src="../../assets/gif/clawd-dev-checklist.gif" width="160"> |
+| 2 working sessions | working | Merge tug-of-war | <img src="../../assets/gif/clawd-dev-tug.gif" width="160"> |
+| Subagents running | juggling | Calling the subagents | <img src="../../assets/gif/clawd-dev-subagents.gif" width="160"> |
+| Stop / PostCompact | attention | Green tests | <img src="../../assets/gif/clawd-dev-confetti.gif" width="160"> |
+| Stop / PostCompact | attention | Rocket deploy | <img src="../../assets/gif/clawd-dev-rocket.gif" width="160"> |
+| PostToolUseFailure | error | Everything is under control | <img src="../../assets/gif/clawd-dev-fire.gif" width="160"> |
+| PreCompact | sweeping | Context press | <img src="../../assets/gif/clawd-dev-press.gif" width="160"> |
+| Idle (random) | idle | Fishing | <img src="../../assets/gif/clawd-dev-fishing.gif" width="160"> |
+| Idle (random) | idle | Memory leak | <img src="../../assets/gif/clawd-dev-umbrella.gif" width="160"> |
+| Idle (random) | idle | Watering the plant | <img src="../../assets/gif/clawd-dev-plant.gif" width="160"> |
+| Idle (random) | idle | Clocking out | <img src="../../assets/gif/clawd-dev-clockout.gif" width="160"> |
+| Idle (random) | idle | Hiding in a box | <img src="../../assets/gif/clawd-dev-box.gif" width="160"> |
+| Four quick clicks | reaction | Detached head | <img src="../../assets/gif/clawd-dev-headless.gif" width="160"> |
 
 In the Clawd theme, a direct Claude Code `/design` command selects the painting visual through `UserPromptExpansion`. The accepted main-session `Stop` selects heart eyes; this marks a completed turn, not successful publication. Temporary tool failures, notifications and automatic compaction keep the design hint for resumed work, while terminal failures, session end and the next ordinary prompt clear it. Both poses retain the selected head accessory and temporarily hide the mouth accessory, which returns on supported ordinary poses. Other themes use their normal state visuals.
 
