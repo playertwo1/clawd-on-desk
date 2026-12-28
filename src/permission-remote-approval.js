@@ -12,8 +12,8 @@ function dispatchRemoteApprovalClient(
 ) {
   const { ctx, permLog } = state;
   const { compactRemoteApprovalText, isRemoteApprovalDecision } = state.remote;
-  const controller = typeof AbortController === "function" ? new AbortController() : null;
-  if (controller) dispatchState.controllers.push(controller);
+  const controller = new AbortController();
+  dispatchState.controllers.push(controller);
   let request;
   try {
     if (
@@ -23,7 +23,7 @@ function dispatchRemoteApprovalClient(
     ) {
       if (typeof client.requestElicitation !== "function") return;
       request = client.requestElicitation(payload, {
-        ...(controller ? { signal: controller.signal } : {}),
+        signal: controller.signal,
         onDelivered: dispatchState.onRemoteCardDelivered,
       });
     } else {
@@ -34,7 +34,7 @@ function dispatchRemoteApprovalClient(
           ctx.canOfferRemoteSessionTrust(permEntry, { name, client }) === true,
       };
       request = client.requestApproval(clientPayload, {
-        ...(controller ? { signal: controller.signal } : {}),
+        signal: controller.signal,
         onDelivered: dispatchState.onRemoteCardDelivered,
       });
     }
@@ -42,7 +42,7 @@ function dispatchRemoteApprovalClient(
       name,
       client,
       controller,
-      signal: controller ? controller.signal : null,
+      signal: controller.signal,
     });
     permEntry.remoteApprovalRequests = dispatchState.remoteRequests;
     dispatchState.started = true;
@@ -84,7 +84,7 @@ function dispatchRemoteApprovalClient(
       dispatchState.maybeFallBackRemoteOnlyEntry();
     })
     .finally(() => {
-      if (!controller || !Array.isArray(permEntry.remoteApprovalAbortControllers)) return;
+      if (!Array.isArray(permEntry.remoteApprovalAbortControllers)) return;
       const idx = permEntry.remoteApprovalAbortControllers.indexOf(controller);
       if (idx !== -1) permEntry.remoteApprovalAbortControllers.splice(idx, 1);
     });

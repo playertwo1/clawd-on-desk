@@ -17,8 +17,8 @@ function asSkipped(result, reason, message) {
   return {
     status: "skipped",
     ...base,
-    reason: (base.reason || reason),
-    message: (base.message || message),
+    reason: base.reason || reason,
+    message: base.message || message,
   };
 }
 
@@ -26,12 +26,12 @@ function normalizeCountSyncResult(result, agentName, reason) {
   if (!result || typeof result !== "object") return { status: "ok" };
   if (typeof result.status === "string") return result;
   const changed =
-    hasPositiveCount(result.added)
-    || hasPositiveCount(result.updated)
-    || hasPositiveCount(result.removed)
-    || result.changed === true
-    || result.created === true
-    || result.configChanged === true;
+    hasPositiveCount(result.added) ||
+    hasPositiveCount(result.updated) ||
+    hasPositiveCount(result.removed) ||
+    result.changed === true ||
+    result.created === true ||
+    result.configChanged === true;
   const alreadyCurrent = hasPositiveCount(result.skipped);
   if (!changed && !alreadyCurrent) {
     return asSkipped(result, reason, `${agentName} is not installed; skipped integration sync`);
@@ -44,18 +44,22 @@ function normalizeInstalledFlagResult(result, agentName, reason) {
   if (typeof result.status === "string") return result;
   if (result.installed === false) {
     const skipReason = result.reason || reason;
-    return asSkipped(result, skipReason, result.message || defaultInstalledFlagSkipMessage(agentName, skipReason));
+    return asSkipped(
+      result,
+      skipReason,
+      result.message || defaultInstalledFlagSkipMessage(agentName, skipReason)
+    );
   }
   return asOk(result);
 }
 
 function isNotInstalledReason(reason) {
-  return reason === "not-found"
-    || reason === "not-installed"
-    || (typeof reason === "string" && (
-      reason.endsWith("-not-found")
-      || reason.endsWith("-not-installed")
-    ));
+  return (
+    reason === "not-found" ||
+    reason === "not-installed" ||
+    (typeof reason === "string" &&
+      (reason.endsWith("-not-found") || reason.endsWith("-not-installed")))
+  );
 }
 
 function defaultInstalledFlagSkipMessage(agentName, reason) {
@@ -67,31 +71,61 @@ function defaultInstalledFlagSkipMessage(agentName, reason) {
     : `${agentName} integration sync skipped`;
 }
 
-function createIntegrationSyncRuntime(options = {}) {
-  const ctx = options.ctx || {};
-  const getHookServerPort = options.getHookServerPort;
-  const shouldManageClaudeHooks = options.shouldManageClaudeHooks;
-  const isAgentEnabled = typeof options.isAgentEnabled === "function" ? options.isAgentEnabled : (() => true);
-  const shouldSyncAgentIntegration = typeof options.shouldSyncAgentIntegration === "function"
-    ? options.shouldSyncAgentIntegration
-    : isAgentEnabled;
-  const getAgentIntegrationOptions = typeof options.getAgentIntegrationOptions === "function"
-    ? options.getAgentIntegrationOptions
-    : (() => ({}));
-  const startClaudeSettingsWatcher = options.startClaudeSettingsWatcher;
-  const stopClaudeSettingsWatcher = options.stopClaudeSettingsWatcher;
-  const platform = options.platform || process.platform;
+function createIntegrationSyncRuntime(runtimeOptions = {}) {
+  const ctx = runtimeOptions.ctx || {};
+  const getHookServerPort = runtimeOptions.getHookServerPort;
+  const shouldManageClaudeHooks = runtimeOptions.shouldManageClaudeHooks;
+  const isAgentEnabled =
+    typeof runtimeOptions.isAgentEnabled === "function"
+      ? runtimeOptions.isAgentEnabled
+      : () => true;
+  const shouldSyncAgentIntegration =
+    typeof runtimeOptions.shouldSyncAgentIntegration === "function"
+      ? runtimeOptions.shouldSyncAgentIntegration
+      : isAgentEnabled;
+  const getAgentIntegrationOptions =
+    typeof runtimeOptions.getAgentIntegrationOptions === "function"
+      ? runtimeOptions.getAgentIntegrationOptions
+      : () => ({});
+  const startClaudeSettingsWatcher = runtimeOptions.startClaudeSettingsWatcher;
+  const stopClaudeSettingsWatcher = runtimeOptions.stopClaudeSettingsWatcher;
+  const platform = runtimeOptions.platform || process.platform;
+  const yieldToEventLoop = () => new Promise((resolve) => setImmediate(resolve));
+
+  function withNodeBin(baseOptions, syncOptions) {
+    if (syncOptions && typeof syncOptions === "object" && syncOptions.nodeBin !== undefined) {
+      return { ...baseOptions, nodeBin: syncOptions.nodeBin };
+    }
+    return baseOptions;
+  }
+
+  async function resolveStartupNodeBin() {
+    try {
+      if (typeof ctx.resolveNodeBinAsyncImpl === "function") {
+        return await ctx.resolveNodeBinAsyncImpl();
+      }
+      const { resolveNodeBinAsync } = require("../hooks/server-config.js");
+      return await resolveNodeBinAsync();
+    } catch (err) {
+      console.warn(
+        "Clawd: failed to resolve Node binary for startup sync:",
+        err && err.message ? err.message : err
+      );
+      return undefined;
+    }
+  }
   // Desktop discovery is a static cache on Windows; warm it once at startup so
   // the installation detector and Doctor can see the desktop app. This runs
   // even when DSH is not enabled, because those surfaces exist to help users
   // who have not enabled anything yet.
-  const preheatDshDesktopDiscovery = typeof options.preheatDshDesktopDiscovery === "function"
-    ? options.preheatDshDesktopDiscovery
-    : async () => {
-      if (platform !== "win32") return;
-      const { refreshDshDesktopDiscovery } = require("../hooks/dsh-install.js");
-      await refreshDshDesktopDiscovery({});
-    };
+  const preheatDshDesktopDiscovery =
+    typeof runtimeOptions.preheatDshDesktopDiscovery === "function"
+      ? runtimeOptions.preheatDshDesktopDiscovery
+      : async () => {
+          if (platform !== "win32") return;
+          const { refreshDshDesktopDiscovery } = require("../hooks/dsh-install.js");
+          await refreshDshDesktopDiscovery({});
+        };
 
   function readAgentIntegrationOptions(agentId) {
     try {
@@ -116,7 +150,8 @@ function createIntegrationSyncRuntime(options = {}) {
         };
         // Settings passes the folder list it is about to commit, so the
         // install covers the same extra Claude folders prefs will record.
-        if (Array.isArray(options.claudeConfigDirs)) implOptions.claudeConfigDirs = options.claudeConfigDirs;
+        if (Array.isArray(options.claudeConfigDirs))
+          implOptions.claudeConfigDirs = options.claudeConfigDirs;
         return ctx.syncClawdHooksImpl(implOptions);
       }
       const {
@@ -165,39 +200,54 @@ function createIntegrationSyncRuntime(options = {}) {
       return { status: "ok", added, updated, removed };
     } catch (err) {
       console.warn("Clawd: failed to sync hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync Claude hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync Claude hooks",
+      };
     }
   }
 
-  function syncGeminiHooks() {
+  function syncGeminiHooks(options = {}) {
     try {
       if (typeof ctx.syncGeminiHooksImpl === "function") return ctx.syncGeminiHooksImpl();
       const { registerGeminiHooks } = require("../hooks/gemini-install.js");
-      const result = registerGeminiHooks({ silent: true });
+      const result = registerGeminiHooks(withNodeBin({ silent: true }, options));
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
-        console.log(`Clawd: synced Gemini hooks (added ${result.added}, updated ${result.updated})`);
+        console.log(
+          `Clawd: synced Gemini hooks (added ${result.added}, updated ${result.updated})`
+        );
       }
       return normalizeCountSyncResult(result, "Gemini CLI", "gemini-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync Gemini hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync Gemini hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync Gemini hooks",
+      };
     }
   }
 
-  function syncAntigravityHooks() {
+  async function syncAntigravityHooks(options = {}) {
     try {
-      if (typeof ctx.syncAntigravityHooksImpl === "function") return ctx.syncAntigravityHooksImpl();
-      const { registerAntigravityHooks, registerAntigravityStatusline } = require("../hooks/antigravity-install.js");
-      const result = registerAntigravityHooks({ silent: true });
+      if (typeof ctx.syncAntigravityHooksImpl === "function")
+        return await ctx.syncAntigravityHooksImpl();
+      const {
+        registerAntigravityHooksAsync,
+        registerAntigravityStatuslineAsync,
+      } = require("../hooks/antigravity-install.js");
+      const syncOptions = withNodeBin({ silent: true }, options);
+      const result = await registerAntigravityHooksAsync(syncOptions);
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
-        console.log(`Clawd: synced Antigravity hooks (added ${result.added}, updated ${result.updated})`);
+        console.log(
+          `Clawd: synced Antigravity hooks (added ${result.added}, updated ${result.updated})`
+        );
       }
       // Statusline registration is best-effort and reported separately: it only
       // takes the slot when empty/already ours (never overwrites a user's own
       // statusline), so a skip here is expected and must not affect the
       // hooks-sync status returned below.
       try {
-        const statuslineResult = registerAntigravityStatusline({ silent: true });
+        const statuslineResult = await registerAntigravityStatuslineAsync(syncOptions);
         if (statuslineResult.changed) {
           console.log("Clawd: registered Antigravity statusline (context usage)");
         }
@@ -207,140 +257,187 @@ function createIntegrationSyncRuntime(options = {}) {
       return normalizeInstalledFlagResult(result, "Antigravity CLI", "antigravity-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync Antigravity hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync Antigravity hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync Antigravity hooks",
+      };
     }
   }
 
   function syncCodeBuddyHooks(options = {}) {
     try {
-      const permissionTarget = options.permissionTarget && typeof options.permissionTarget === "object"
-        ? options.permissionTarget
-        : { mode: "local" };
+      const permissionTarget =
+        options.permissionTarget && typeof options.permissionTarget === "object"
+          ? options.permissionTarget
+          : { mode: "local" };
       const syncOptions = { ...options, permissionTarget, port: getHookServerPort() };
-      if (typeof ctx.syncCodeBuddyHooksImpl === "function") return ctx.syncCodeBuddyHooksImpl(syncOptions);
+      if (typeof ctx.syncCodeBuddyHooksImpl === "function")
+        return ctx.syncCodeBuddyHooksImpl(syncOptions);
       const { registerCodeBuddyHooks } = require("../hooks/codebuddy-install.js");
       const result = registerCodeBuddyHooks({ ...syncOptions, silent: true });
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
-        console.log(`Clawd: synced CodeBuddy hooks (added ${result.added}, updated ${result.updated})`);
+        console.log(
+          `Clawd: synced CodeBuddy hooks (added ${result.added}, updated ${result.updated})`
+        );
       }
       return normalizeCountSyncResult(result, "CodeBuddy", "codebuddy-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync CodeBuddy hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync CodeBuddy hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync CodeBuddy hooks",
+      };
     }
   }
 
-  function syncWorkBuddyHooks() {
+  function syncWorkBuddyHooks(options = {}) {
     try {
       if (typeof ctx.syncWorkBuddyHooksImpl === "function") return ctx.syncWorkBuddyHooksImpl();
       const { registerWorkBuddyHooks } = require("../hooks/workbuddy-install.js");
-      const result = registerWorkBuddyHooks({ silent: true });
+      const result = registerWorkBuddyHooks(withNodeBin({ silent: true }, options));
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
-        console.log(`Clawd: synced WorkBuddy hooks (added ${result.added}, updated ${result.updated})`);
+        console.log(
+          `Clawd: synced WorkBuddy hooks (added ${result.added}, updated ${result.updated})`
+        );
       }
       for (const warning of result.warnings || []) console.warn(`Clawd: ${warning}`);
       return normalizeCountSyncResult(result, "WorkBuddy", "workbuddy-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync WorkBuddy hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync WorkBuddy hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync WorkBuddy hooks",
+      };
     }
   }
 
-  function syncGrokBuildHooks() {
+  function syncGrokBuildHooks(options = {}) {
     try {
       if (typeof ctx.syncGrokBuildHooksImpl === "function") return ctx.syncGrokBuildHooksImpl();
       const { registerGrokHooks } = require("../hooks/grok-install.js");
-      const result = registerGrokHooks({ silent: true });
+      const result = registerGrokHooks(withNodeBin({ silent: true }, options));
       if (result && result.status === "skipped") {
         return { status: "skipped", reason: "grok-not-installed" };
       }
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
-        console.log(`Clawd: synced Grok Build hooks (added ${result.added}, updated ${result.updated})`);
+        console.log(
+          `Clawd: synced Grok Build hooks (added ${result.added}, updated ${result.updated})`
+        );
       }
       return normalizeCountSyncResult(result, "Grok Build", "grok-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync Grok Build hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync Grok Build hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync Grok Build hooks",
+      };
     }
   }
 
-  function syncTraeCodeHooks() {
+  function syncTraeCodeHooks(options = {}) {
     try {
       if (typeof ctx.syncTraeCodeHooksImpl === "function") return ctx.syncTraeCodeHooksImpl();
       const { registerTraeCodeHooks } = require("../hooks/traecode-install.js");
-      const result = registerTraeCodeHooks({ silent: true });
+      const result = registerTraeCodeHooks(withNodeBin({ silent: true }, options));
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
-        console.log(`Clawd: synced TraeCode hooks (added ${result.added}, updated ${result.updated})`);
+        console.log(
+          `Clawd: synced TraeCode hooks (added ${result.added}, updated ${result.updated})`
+        );
       }
       return normalizeCountSyncResult(result, "TraeCode", "traecode-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync TraeCode hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync TraeCode hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync TraeCode hooks",
+      };
     }
   }
 
-  function syncKiroDesktopHooks() {
+  function syncKiroDesktopHooks(options = {}) {
     try {
       if (typeof ctx.syncKiroDesktopHooksImpl === "function") return ctx.syncKiroDesktopHooksImpl();
       const { registerKiroDesktopHooks } = require("../hooks/kiro-desktop-install.js");
-      const result = registerKiroDesktopHooks({ silent: true });
+      const result = registerKiroDesktopHooks(withNodeBin({ silent: true }, options));
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
-        console.log(`Clawd: synced Kiro IDE hooks (added ${result.added}, updated ${result.updated})`);
+        console.log(
+          `Clawd: synced Kiro IDE hooks (added ${result.added}, updated ${result.updated})`
+        );
       }
       return normalizeCountSyncResult(result, "Kiro IDE", "kiro-desktop-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync Kiro IDE hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync Kiro IDE hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync Kiro IDE hooks",
+      };
     }
   }
 
-  function syncMinimaxHooks() {
+  function syncMinimaxHooks(options = {}) {
     try {
       if (typeof ctx.syncMinimaxHooksImpl === "function") return ctx.syncMinimaxHooksImpl();
       const { installMinimaxPlugin } = require("../hooks/minimax-install.js");
-      const result = installMinimaxPlugin({ silent: true });
+      const result = installMinimaxPlugin(withNodeBin({ silent: true }, options));
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
-        console.log(`Clawd: synced MiniMax Code plugin (added ${result.added}, updated ${result.updated})`);
+        console.log(
+          `Clawd: synced MiniMax Code plugin (added ${result.added}, updated ${result.updated})`
+        );
       }
       return normalizeCountSyncResult(result, "MiniMax Code", "minimax-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync MiniMax Code plugin:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync MiniMax Code plugin" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync MiniMax Code plugin",
+      };
     }
   }
 
-  function syncKiroHooks() {
+  function syncKiroHooks(options = {}) {
     try {
       if (typeof ctx.syncKiroHooksImpl === "function") return ctx.syncKiroHooksImpl();
       const { registerKiroHooks } = require("../hooks/kiro-install.js");
-      const result = registerKiroHooks({ silent: true });
+      const result = registerKiroHooks(withNodeBin({ silent: true }, options));
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
         console.log(`Clawd: synced Kiro hooks (added ${result.added}, updated ${result.updated})`);
       }
       return normalizeCountSyncResult(result, "Kiro CLI", "kiro-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync Kiro hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync Kiro hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync Kiro hooks",
+      };
     }
   }
 
   function syncKiroCrewHooks(options = {}) {
     const syncOptions = options && typeof options === "object" ? options : {};
-    const registrationOptions = {
-      silent: true,
-      preserveDisabled: syncOptions.automatic !== false,
-    };
+    const registrationOptions = withNodeBin(
+      {
+        silent: true,
+        preserveDisabled: syncOptions.automatic !== false,
+      },
+      syncOptions
+    );
     try {
-      if (typeof ctx.syncKiroCrewHooksImpl === "function") return ctx.syncKiroCrewHooksImpl(registrationOptions);
+      if (typeof ctx.syncKiroCrewHooksImpl === "function")
+        return ctx.syncKiroCrewHooksImpl(registrationOptions);
       const { registerKiroCrewHooks } = require("../hooks/kirocrew-install.js");
       const result = registerKiroCrewHooks(registrationOptions);
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
-        console.log(`Clawd: synced KiroCrew hooks (added ${result.added}, updated ${result.updated})`);
+        console.log(
+          `Clawd: synced KiroCrew hooks (added ${result.added}, updated ${result.updated})`
+        );
       }
       return normalizeCountSyncResult(result, "KiroCrew", "kirocrew-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync KiroCrew hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync KiroCrew hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync KiroCrew hooks",
+      };
     }
   }
 
@@ -348,66 +445,79 @@ function createIntegrationSyncRuntime(options = {}) {
     return syncKiroCrewHooks({ ...options, automatic: false });
   }
 
-  function syncKimiHooks() {
+  function syncKimiHooks(options = {}) {
     try {
       if (typeof ctx.syncKimiHooksImpl === "function") return ctx.syncKimiHooksImpl();
       const { registerKimiHooks } = require("../hooks/kimi-install.js");
-      const result = registerKimiHooks({ silent: true });
+      const result = registerKimiHooks(withNodeBin({ silent: true }, options));
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
         console.log(`Clawd: synced Kimi hooks (added ${result.added}, updated ${result.updated})`);
       }
       return normalizeCountSyncResult(result, "Kimi Code", "kimi-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync Kimi hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync Kimi hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync Kimi hooks",
+      };
     }
   }
 
-  function syncQwenHooks() {
+  function syncQwenHooks(options = {}) {
     try {
       if (typeof ctx.syncQwenHooksImpl === "function") return ctx.syncQwenHooksImpl();
       const { registerQwenCodeHooks } = require("../hooks/qwen-code-install.js");
-      const result = registerQwenCodeHooks({ silent: true });
+      const result = registerQwenCodeHooks(withNodeBin({ silent: true }, options));
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
         console.log(`Clawd: synced Qwen hooks (added ${result.added}, updated ${result.updated})`);
       }
       return normalizeCountSyncResult(result, "Qwen Code", "qwen-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync Qwen hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync Qwen hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync Qwen hooks",
+      };
     }
   }
 
-  function syncZcodeHooks() {
+  function syncZcodeHooks(options = {}) {
     try {
       if (typeof ctx.syncZcodeHooksImpl === "function") return ctx.syncZcodeHooksImpl();
       const { registerZcodeHooks } = require("../hooks/zcode-install.js");
-      const result = registerZcodeHooks({ silent: true });
+      const result = registerZcodeHooks(withNodeBin({ silent: true }, options));
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
         console.log(`Clawd: synced ZCode hooks (added ${result.added}, updated ${result.updated})`);
       }
       return normalizeCountSyncResult(result, "ZCode", "zcode-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync ZCode hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync ZCode hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync ZCode hooks",
+      };
     }
   }
 
-  function syncCodexHooks() {
+  function syncCodexHooks(options = {}) {
     try {
       if (typeof ctx.syncCodexHooksImpl === "function") return ctx.syncCodexHooksImpl();
       const { registerCodexHooks } = require("../hooks/codex-install.js");
-      const result = registerCodexHooks({ silent: true });
+      const result = registerCodexHooks(withNodeBin({ silent: true }, options));
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
         console.log(`Clawd: synced Codex hooks (added ${result.added}, updated ${result.updated})`);
       }
       if (Array.isArray(result.warnings)) {
-        for (const warning of result.warnings) console.warn(`Clawd: Codex hook sync warning: ${warning}`);
+        for (const warning of result.warnings)
+          console.warn(`Clawd: Codex hook sync warning: ${warning}`);
       }
       return normalizeCountSyncResult(result, "Codex CLI", "codex-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync Codex hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync Codex hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync Codex hooks",
+      };
     }
   }
 
@@ -415,15 +525,23 @@ function createIntegrationSyncRuntime(options = {}) {
     try {
       if (typeof ctx.repairCodexHooksImpl === "function") return ctx.repairCodexHooksImpl(options);
       const { registerCodexHooks } = require("../hooks/codex-install.js");
-      const { added, updated, configChanged, warnings } = registerCodexHooks({
-        silent: true,
-        forceCodexHooksFeature: options && options.forceCodexHooksFeature === true,
-      });
+      const { added, updated, configChanged, warnings } = registerCodexHooks(
+        withNodeBin(
+          {
+            silent: true,
+            forceCodexHooksFeature: options && options.forceCodexHooksFeature === true,
+          },
+          options
+        )
+      );
       if (added > 0 || updated > 0 || configChanged) {
-        console.log(`Clawd: repaired Codex hooks (added ${added}, updated ${updated}, configChanged=${!!configChanged})`);
+        console.log(
+          `Clawd: repaired Codex hooks (added ${added}, updated ${updated}, configChanged=${!!configChanged})`
+        );
       }
       if (Array.isArray(warnings)) {
-        for (const warning of warnings) console.warn(`Clawd: Codex hook repair warning: ${warning}`);
+        for (const warning of warnings)
+          console.warn(`Clawd: Codex hook repair warning: ${warning}`);
         if (warnings.length > 0) {
           return {
             status: "error",
@@ -446,42 +564,58 @@ function createIntegrationSyncRuntime(options = {}) {
     }
   }
 
-  function syncCursorHooks() {
+  function syncCursorHooks(options = {}) {
     try {
-      const result = typeof ctx.syncCursorHooksImpl === "function"
-        ? ctx.syncCursorHooksImpl()
-        : require("../hooks/cursor-install.js").registerCursorHooks({ silent: true });
+      const result =
+        typeof ctx.syncCursorHooksImpl === "function"
+          ? ctx.syncCursorHooksImpl()
+          : require("../hooks/cursor-install.js").registerCursorHooks(
+              withNodeBin({ silent: true }, options)
+            );
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
-        console.log(`Clawd: synced Cursor hooks (added ${result.added}, updated ${result.updated})`);
+        console.log(
+          `Clawd: synced Cursor hooks (added ${result.added}, updated ${result.updated})`
+        );
       }
       return normalizeCountSyncResult(result, "Cursor Agent", "cursor-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync Cursor hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync Cursor hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync Cursor hooks",
+      };
     }
   }
 
-  function syncCopilotHooks() {
+  function syncCopilotHooks(options = {}) {
     try {
       if (typeof ctx.syncCopilotHooksImpl === "function") return ctx.syncCopilotHooksImpl();
       const { registerCopilotHooks } = require("../hooks/copilot-install.js");
-      const result = registerCopilotHooks({ silent: true });
+      const result = registerCopilotHooks(withNodeBin({ silent: true }, options));
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
-        console.log(`Clawd: synced Copilot hooks (added ${result.added}, updated ${result.updated})`);
+        console.log(
+          `Clawd: synced Copilot hooks (added ${result.added}, updated ${result.updated})`
+        );
       }
       return normalizeCountSyncResult(result, "Copilot CLI", "copilot-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync Copilot hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync Copilot hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync Copilot hooks",
+      };
     }
   }
 
   async function syncDeepSeekHarnessPlugin(options = {}) {
     try {
-      const operation = options.operation
-        || (options.source === "settings-agent-install"
+      const operation =
+        options.operation ||
+        (options.source === "settings-agent-install"
           ? "install"
-          : (options.automatic === false ? "explicit-repair" : "startup-sync"));
+          : options.automatic === false
+            ? "explicit-repair"
+            : "startup-sync");
       const normalizedOptions = { ...options, silent: true, operation };
       if (typeof ctx.syncDeepSeekHarnessPluginImpl === "function") {
         return await ctx.syncDeepSeekHarnessPluginImpl(normalizedOptions);
@@ -490,12 +624,19 @@ function createIntegrationSyncRuntime(options = {}) {
       return await syncDeepSeekHarnessIntegration(normalizedOptions);
     } catch (err) {
       console.warn("Clawd: failed to sync DeepSeek Harness plugin:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync DeepSeek Harness plugin" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync DeepSeek Harness plugin",
+      };
     }
   }
 
   function repairDeepSeekHarnessPlugin(options = {}) {
-    return syncDeepSeekHarnessPlugin({ ...options, operation: "explicit-repair", automatic: false });
+    return syncDeepSeekHarnessPlugin({
+      ...options,
+      operation: "explicit-repair",
+      automatic: false,
+    });
   }
 
   function syncOpencodePlugin(options = {}) {
@@ -504,17 +645,28 @@ function createIntegrationSyncRuntime(options = {}) {
       // reach the real installer (and any injected test impl), or alternate
       // homes and startup-vs-interactive lock semantics are lost here.
       const normalizedOptions = { ...options, silent: true };
-      if (typeof ctx.syncOpencodePluginImpl === "function") return ctx.syncOpencodePluginImpl(normalizedOptions);
+      if (typeof ctx.syncOpencodePluginImpl === "function")
+        return ctx.syncOpencodePluginImpl(normalizedOptions);
       const { registerOpencodePlugin } = require("../hooks/opencode-install.js");
       const result = registerOpencodePlugin(normalizedOptions);
       if (result.added || result.created) {
-        console.log(`Clawd: synced opencode plugin (added=${result.added}, created=${result.created})`);
+        console.log(
+          `Clawd: synced opencode plugin (added=${result.added}, created=${result.created})`
+        );
       }
       if (result && result.reason === "opencode-not-found") {
-        return asSkipped(result, "opencode-not-found", "opencode is not installed; skipped plugin sync");
+        return asSkipped(
+          result,
+          "opencode-not-found",
+          "opencode is not installed; skipped plugin sync"
+        );
       }
       if (result && result.status === "skipped") {
-        return asSkipped(result, result.reason || "opencode-skipped", result.message || "opencode plugin sync skipped");
+        return asSkipped(
+          result,
+          result.reason || "opencode-skipped",
+          result.message || "opencode plugin sync skipped"
+        );
       }
       if (result && result.status === "error") {
         return { ...result, message: result.message || "Failed to sync opencode plugin" };
@@ -522,49 +674,65 @@ function createIntegrationSyncRuntime(options = {}) {
       return asOk(result);
     } catch (err) {
       console.warn("Clawd: failed to sync opencode plugin:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync opencode plugin" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync opencode plugin",
+      };
     }
   }
 
   function syncMimocodePlugin(options = {}) {
     try {
       const normalizedOptions = { ...options, silent: true };
-      if (typeof ctx.syncMimocodePluginImpl === "function") return ctx.syncMimocodePluginImpl(normalizedOptions);
+      if (typeof ctx.syncMimocodePluginImpl === "function")
+        return ctx.syncMimocodePluginImpl(normalizedOptions);
       const { registerMimocodePlugin } = require("../hooks/mimocode-install.js");
       const result = registerMimocodePlugin(normalizedOptions);
       if (result.added || result.created) {
-        console.log(`Clawd: synced mimocode plugin (added=${result.added}, created=${result.created})`);
+        console.log(
+          `Clawd: synced mimocode plugin (added=${result.added}, created=${result.created})`
+        );
       }
       if (result && result.reason === "mimocode-not-found") {
-        return asSkipped(result, "mimocode-not-found", "mimocode is not installed; skipped plugin sync");
+        return asSkipped(
+          result,
+          "mimocode-not-found",
+          "mimocode is not installed; skipped plugin sync"
+        );
       }
       return asOk(result);
     } catch (err) {
       console.warn("Clawd: failed to sync mimocode plugin:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync mimocode plugin" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync mimocode plugin",
+      };
     }
   }
 
-  function syncPiExtension() {
+  async function syncPiExtension(options = {}) {
     try {
-      if (typeof ctx.syncPiExtensionImpl === "function") return ctx.syncPiExtensionImpl();
-      const { registerPiExtension } = require("../hooks/pi-install.js");
-      const result = registerPiExtension({ silent: true });
+      if (typeof ctx.syncPiExtensionImpl === "function") return await ctx.syncPiExtensionImpl();
+      const { registerPiExtensionAsync } = require("../hooks/pi-install.js");
+      const result = await registerPiExtensionAsync(withNodeBin({ silent: true }, options));
       if (result.installed && result.updated) {
         console.log("Clawd: synced Pi extension");
       }
       return normalizeInstalledFlagResult(result, "Pi", "pi-not-found");
     } catch (err) {
       console.warn("Clawd: failed to sync Pi extension:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync Pi extension" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync Pi extension",
+      };
     }
   }
 
-  function syncOmpExtension() {
+  async function syncOmpExtension(options = {}) {
     try {
-      if (typeof ctx.syncOmpExtensionImpl === "function") return ctx.syncOmpExtensionImpl();
-      const { registerOmpExtension } = require("../hooks/omp-install.js");
-      const result = registerOmpExtension({ silent: true });
+      if (typeof ctx.syncOmpExtensionImpl === "function") return await ctx.syncOmpExtensionImpl();
+      const { registerOmpExtensionAsync } = require("../hooks/omp-install.js");
+      const result = await registerOmpExtensionAsync(withNodeBin({ silent: true }, options));
       if (result.installed && result.updated) {
         console.log("Clawd: synced OMP extension");
       }
@@ -580,30 +748,40 @@ function createIntegrationSyncRuntime(options = {}) {
       return normalizeInstalledFlagResult(result, "OMP", "omp-not-found");
     } catch (err) {
       console.warn("Clawd: failed to sync OMP extension:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync OMP extension" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync OMP extension",
+      };
     }
   }
 
-  function syncOpenClawPlugin() {
+  async function syncOpenClawPlugin(options = {}) {
     try {
-      if (typeof ctx.syncOpenClawPluginImpl === "function") return ctx.syncOpenClawPluginImpl();
-      const { registerOpenClawPlugin } = require("../hooks/openclaw-install.js");
-      const result = registerOpenClawPlugin({ silent: true });
+      if (typeof ctx.syncOpenClawPluginImpl === "function")
+        return await ctx.syncOpenClawPluginImpl();
+      const { registerOpenClawPluginAsync } = require("../hooks/openclaw-install.js");
+      const result = await registerOpenClawPluginAsync(withNodeBin({ silent: true }, options));
       if (result.installed && result.updated) {
         console.log("Clawd: synced OpenClaw plugin");
       }
       return normalizeInstalledFlagResult(result, "OpenClaw", "openclaw-not-found");
     } catch (err) {
       console.warn("Clawd: failed to sync OpenClaw plugin:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync OpenClaw plugin" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync OpenClaw plugin",
+      };
     }
   }
 
-  function repairOpenClawPlugin() {
+  async function repairOpenClawPlugin(options = {}) {
     try {
-      if (typeof ctx.repairOpenClawPluginImpl === "function") return ctx.repairOpenClawPluginImpl();
-      const { registerOpenClawPlugin } = require("../hooks/openclaw-install.js");
-      const result = registerOpenClawPlugin({ silent: true, useCliFallback: true });
+      if (typeof ctx.repairOpenClawPluginImpl === "function")
+        return await ctx.repairOpenClawPluginImpl();
+      const { registerOpenClawPluginAsync } = require("../hooks/openclaw-install.js");
+      const result = await registerOpenClawPluginAsync(
+        withNodeBin({ silent: true, useCliFallback: true }, options)
+      );
       if (result.status === "error" || result.installed === false) {
         return {
           status: "error",
@@ -613,17 +791,21 @@ function createIntegrationSyncRuntime(options = {}) {
       return { status: "ok", ...result, message: "OpenClaw plugin repaired" };
     } catch (err) {
       console.warn("Clawd: failed to repair OpenClaw plugin:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to repair OpenClaw plugin" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to repair OpenClaw plugin",
+      };
     }
   }
 
-  function syncHermesPlugin() {
+  function syncHermesPlugin(options = {}) {
     try {
       if (typeof ctx.syncHermesPluginImpl === "function") return ctx.syncHermesPluginImpl();
       const { isHermesInstalled, registerHermesPlugin } = require("../hooks/hermes-install.js");
-      const installed = typeof ctx.isHermesInstalledImpl === "function"
-        ? ctx.isHermesInstalledImpl()
-        : isHermesInstalled();
+      const installed =
+        typeof ctx.isHermesInstalledImpl === "function"
+          ? ctx.isHermesInstalledImpl()
+          : isHermesInstalled();
       if (!installed) {
         return {
           status: "skipped",
@@ -631,93 +813,121 @@ function createIntegrationSyncRuntime(options = {}) {
           message: "Hermes Agent is not installed; skipped plugin sync",
         };
       }
-      const result = registerHermesPlugin({ silent: true });
+      const result = registerHermesPlugin(withNodeBin({ silent: true }, options));
       if (result && result.status === "error") {
         console.warn("Clawd: failed to sync Hermes plugin:", result.message);
         return result;
       }
       if (result && (result.installed > 0 || result.updated > 0)) {
-        console.log(`Clawd: synced Hermes plugin (installed=${result.installed}, updated=${result.updated})`);
+        console.log(
+          `Clawd: synced Hermes plugin (installed=${result.installed}, updated=${result.updated})`
+        );
       }
       return asOk(result);
     } catch (err) {
       console.warn("Clawd: failed to sync Hermes plugin:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync Hermes plugin" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync Hermes plugin",
+      };
     }
   }
 
-  function syncQoderHooks() {
+  function syncQoderHooks(options = {}) {
     try {
       if (typeof ctx.syncQoderHooksImpl === "function") return ctx.syncQoderHooksImpl();
       const { registerQoderHooks } = require("../hooks/qoder-install.js");
-      const result = registerQoderHooks({ silent: true });
+      const result = registerQoderHooks(withNodeBin({ silent: true }, options));
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
         console.log(`Clawd: synced Qoder hooks (added ${result.added}, updated ${result.updated})`);
       }
       return normalizeCountSyncResult(result, "Qoder", "qoder-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync Qoder hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync Qoder hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync Qoder hooks",
+      };
     }
   }
 
-  function syncCodewhaleHooks() {
+  function syncCodewhaleHooks(options = {}) {
     try {
       if (typeof ctx.syncCodewhaleHooksImpl === "function") return ctx.syncCodewhaleHooksImpl();
       const { registerCodewhaleHooks } = require("../hooks/codewhale-install.js");
-      const result = registerCodewhaleHooks({ silent: true });
+      const result = registerCodewhaleHooks(withNodeBin({ silent: true }, options));
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
-        console.log(`Clawd: synced CodeWhale hooks (added ${result.added}, updated ${result.updated})`);
+        console.log(
+          `Clawd: synced CodeWhale hooks (added ${result.added}, updated ${result.updated})`
+        );
       }
       return normalizeCountSyncResult(result, "CodeWhale", "codewhale-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync CodeWhale hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync CodeWhale hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync CodeWhale hooks",
+      };
     }
   }
 
-  function syncReasonixHooks() {
+  async function syncReasonixHooks(options = {}) {
     try {
-      if (typeof ctx.syncReasonixHooksImpl === "function") return ctx.syncReasonixHooksImpl();
-      const { registerReasonixHooks } = require("../hooks/reasonix-install.js");
-      const result = registerReasonixHooks({ silent: true });
+      if (typeof ctx.syncReasonixHooksImpl === "function") return await ctx.syncReasonixHooksImpl();
+      const { registerReasonixHooksAsync } = require("../hooks/reasonix-install.js");
+      const result = await registerReasonixHooksAsync(withNodeBin({ silent: true }, options));
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
-        console.log(`Clawd: synced Reasonix hooks (added ${result.added}, updated ${result.updated})`);
+        console.log(
+          `Clawd: synced Reasonix hooks (added ${result.added}, updated ${result.updated})`
+        );
       }
       return normalizeCountSyncResult(result, "Reasonix", "reasonix-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync Reasonix hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync Reasonix hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync Reasonix hooks",
+      };
     }
   }
 
-  function syncQoderWorkHooks() {
+  function syncQoderWorkHooks(options = {}) {
     try {
       if (typeof ctx.syncQoderWorkHooksImpl === "function") return ctx.syncQoderWorkHooksImpl();
       const { registerQoderWorkHooks } = require("../hooks/qoderwork-install.js");
-      const result = registerQoderWorkHooks({ silent: true });
+      const result = registerQoderWorkHooks(withNodeBin({ silent: true }, options));
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
-        console.log(`Clawd: synced QoderWork hooks (added ${result.added}, updated ${result.updated})`);
+        console.log(
+          `Clawd: synced QoderWork hooks (added ${result.added}, updated ${result.updated})`
+        );
       }
       return normalizeCountSyncResult(result, "QoderWork", "qoderwork-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync QoderWork hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync QoderWork hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync QoderWork hooks",
+      };
     }
   }
 
-  function syncQwenWorkHooks() {
+  function syncQwenWorkHooks(options = {}) {
     try {
       if (typeof ctx.syncQwenWorkHooksImpl === "function") return ctx.syncQwenWorkHooksImpl();
       const { registerQwenWorkHooks } = require("../hooks/qwenwork-install.js");
-      const result = registerQwenWorkHooks({ silent: true });
+      const result = registerQwenWorkHooks(withNodeBin({ silent: true }, options));
       if (hasPositiveCount(result.added) || hasPositiveCount(result.updated)) {
-        console.log(`Clawd: synced QwenWork hooks (added ${result.added}, updated ${result.updated})`);
+        console.log(
+          `Clawd: synced QwenWork hooks (added ${result.added}, updated ${result.updated})`
+        );
       }
       return normalizeCountSyncResult(result, "QwenWork", "qwenwork-not-installed");
     } catch (err) {
       console.warn("Clawd: failed to sync QwenWork hooks:", err.message);
-      return { status: "error", message: err && err.message ? err.message : "Failed to sync QwenWork hooks" };
+      return {
+        status: "error",
+        message: err && err.message ? err.message : "Failed to sync QwenWork hooks",
+      };
     }
   }
 
@@ -830,9 +1040,9 @@ function createIntegrationSyncRuntime(options = {}) {
   function uninstallIntegrationForAgent(agentId) {
     try {
       if (
-        ctx.uninstallIntegrationImpls
-        && typeof ctx.uninstallIntegrationImpls === "object"
-        && typeof ctx.uninstallIntegrationImpls[agentId] === "function"
+        ctx.uninstallIntegrationImpls &&
+        typeof ctx.uninstallIntegrationImpls === "object" &&
+        typeof ctx.uninstallIntegrationImpls[agentId] === "function"
       ) {
         if (agentId === "claude-code") stopClaudeSettingsWatcher();
         return ctx.uninstallIntegrationImpls[agentId]({ silent: true });
@@ -844,9 +1054,8 @@ function createIntegrationSyncRuntime(options = {}) {
       const uninstall = AGENT_CLEANERS && AGENT_CLEANERS[agentId];
       if (typeof uninstall !== "function") return false;
       if (agentId === "claude-code") stopClaudeSettingsWatcher();
-      const cleanupOptions = ctx.cleanupOptions && typeof ctx.cleanupOptions === "object"
-        ? ctx.cleanupOptions
-        : {};
+      const cleanupOptions =
+        ctx.cleanupOptions && typeof ctx.cleanupOptions === "object" ? ctx.cleanupOptions : {};
       const plan = buildCleanupOptionsForHome(ctx.cleanupHomeDir || ctx.homeDir, cleanupOptions);
       const agentOptions = plan.byAgent && plan.byAgent[agentId];
       if (!agentOptions) return false;
@@ -861,16 +1070,18 @@ function createIntegrationSyncRuntime(options = {}) {
     }
   }
 
-  function syncEnabledStartupIntegrations() {
+  async function syncEnabledStartupIntegrations() {
     // Fire-and-forget: the sync loop must not wait on a PowerShell read. The
     // platform gate is here so non-Windows hosts never start one.
     if (platform === "win32") {
       Promise.resolve()
         .then(() => preheatDshDesktopDiscovery())
-        .catch((err) => console.warn(
-          "Clawd: DeepSeek Harness desktop discovery preheat failed:",
-          err && err.message ? err.message : err
-        ));
+        .catch((err) =>
+          console.warn(
+            "Clawd: DeepSeek Harness desktop discovery preheat failed:",
+            err && err.message ? err.message : err
+          )
+        );
     }
     if (shouldManageClaudeHooks() && shouldSyncAgentIntegration("claude-code")) {
       const result = syncClawdHooks({ source: "startup", automatic: true });
@@ -880,10 +1091,31 @@ function createIntegrationSyncRuntime(options = {}) {
         startClaudeSettingsWatcher();
       }
     }
-    // Other agents' syncs are independent files and run in parallel — they do
-    // not wait for Claude's (possibly queued/async) sync to settle.
-    for (const [agentId, sync] of Object.entries(AGENT_INTEGRATION_SYNCERS)) {
-      if (shouldSyncAgentIntegration(agentId)) sync(readAgentIntegrationOptions(agentId));
+    // Collect enabled non-Claude agents up front so we resolve the host Node
+    // binary at most once per startup, and yield between agents to keep the
+    // Electron main thread responsive for pet rendering and incoming hooks.
+    const enabledEntries = Object.entries(AGENT_INTEGRATION_SYNCERS).filter(([agentId]) =>
+      shouldSyncAgentIntegration(agentId)
+    );
+    if (enabledEntries.length === 0) return;
+
+    const resolvedNodeBin = await resolveStartupNodeBin();
+    for (let i = 0; i < enabledEntries.length; i++) {
+      if (i > 0) await yieldToEventLoop();
+      const [agentId, sync] = enabledEntries[i];
+      const baseOptions = readAgentIntegrationOptions(agentId);
+      const syncOptions =
+        resolvedNodeBin !== undefined && baseOptions.nodeBin === undefined
+          ? { ...baseOptions, nodeBin: resolvedNodeBin }
+          : baseOptions;
+      try {
+        await sync(syncOptions);
+      } catch (err) {
+        console.warn(
+          `Clawd: failed to sync ${agentId} integration on startup:`,
+          err && err.message ? err.message : err
+        );
+      }
     }
   }
 
