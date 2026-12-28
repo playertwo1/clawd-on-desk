@@ -1002,45 +1002,48 @@ function registerSettingsIpc(options = {}) {
     return settingsController.applyCommand("officialTheme.uninstall", { themeId });
   });
 
+  let confirmUninstallOfficialThemePending = false;
   handle("settings:confirm-uninstall-official-theme", async (event, themeId) => {
     const rejected = rejectUntrustedSettingsEvent(event);
     if (rejected) return rejected;
     if (typeof themeId !== "string" || !themeId) return { confirmed: false };
-    let displayName = themeId;
-    let bytes = null;
-    let byteKind = null;
-    if (officialThemeMain) {
-      try {
-        const listing = await officialThemeMain.listOfficialThemes();
-        const card = (listing.themes || []).find((entry) => entry && entry.id === themeId);
-        if (card) {
-          const localize = (value) => {
-            if (typeof value === "string" && value) return value;
-            if (isPlainObject(value)) {
-              const lang = getLang();
-              return value[lang] || value.en || value.zh || Object.values(value)[0] || themeId;
-            }
-            return themeId;
-          };
-          displayName = localize(card.officialThemeName) || localize(card.name) || themeId;
-          if (
-            Number.isFinite(card.officialThemeUnpackedBytes) &&
-            card.officialThemeUnpackedBytes > 0
-          ) {
-            bytes = card.officialThemeUnpackedBytes;
-            byteKind = "unpacked";
-          } else if (Number.isFinite(card.officialThemeBytes) && card.officialThemeBytes > 0) {
-            bytes = card.officialThemeBytes;
-            byteKind = "archive";
-          }
-        }
-      } catch {}
-    }
-    const mib = bytes ? Math.max(1, Math.round(bytes / (1024 * 1024))) : null;
-    const lang = getLang();
-    const strings =
-      UNINSTALL_OFFICIAL_THEME_DIALOG_STRINGS[lang] || UNINSTALL_OFFICIAL_THEME_DIALOG_STRINGS.en;
+    if (confirmUninstallOfficialThemePending) return { confirmed: false };
+    confirmUninstallOfficialThemePending = true;
     try {
+      let displayName = themeId;
+      let bytes = null;
+      let byteKind = null;
+      if (officialThemeMain) {
+        try {
+          const listing = await officialThemeMain.listOfficialThemes();
+          const card = (listing.themes || []).find((entry) => entry && entry.id === themeId);
+          if (card) {
+            const localize = (value) => {
+              if (typeof value === "string" && value) return value;
+              if (isPlainObject(value)) {
+                const lang = getLang();
+                return value[lang] || value.en || value.zh || Object.values(value)[0] || themeId;
+              }
+              return themeId;
+            };
+            displayName = localize(card.officialThemeName) || localize(card.name) || themeId;
+            if (
+              Number.isFinite(card.officialThemeUnpackedBytes) &&
+              card.officialThemeUnpackedBytes > 0
+            ) {
+              bytes = card.officialThemeUnpackedBytes;
+              byteKind = "unpacked";
+            } else if (Number.isFinite(card.officialThemeBytes) && card.officialThemeBytes > 0) {
+              bytes = card.officialThemeBytes;
+              byteKind = "archive";
+            }
+          }
+        } catch {}
+      }
+      const mib = bytes ? Math.max(1, Math.round(bytes / (1024 * 1024))) : null;
+      const lang = getLang();
+      const strings =
+        UNINSTALL_OFFICIAL_THEME_DIALOG_STRINGS[lang] || UNINSTALL_OFFICIAL_THEME_DIALOG_STRINGS.en;
       const { response } = await dialog.showMessageBox(getDialogParent(event), {
         type: "warning",
         buttons: [strings.uninstall, strings.cancel],
@@ -1059,6 +1062,8 @@ function registerSettingsIpc(options = {}) {
     } catch (err) {
       console.warn("Clawd: confirm-uninstall-official-theme dialog failed:", err && err.message);
       return { confirmed: false };
+    } finally {
+      confirmUninstallOfficialThemePending = false;
     }
   });
 
@@ -1107,8 +1112,11 @@ function registerSettingsIpc(options = {}) {
   handle("settings:import-codex-pet-zip", (event) => codexPetMain.importCodexPetZip(event));
   handle("settings:remove-codex-pet", (_event, themeId) => codexPetMain.removeCodexPet(themeId));
 
+  let confirmRemoveThemePending = false;
   handle("settings:confirm-remove-theme", async (event, themeId) => {
     if (typeof themeId !== "string" || !themeId) return { confirmed: false };
+    if (confirmRemoveThemePending) return { confirmed: false };
+    confirmRemoveThemePending = true;
     const meta = themeLoader.getThemeMetadata(themeId);
     const displayName = (meta && meta.name) || themeId;
     const lang = getLang();
@@ -1127,6 +1135,8 @@ function registerSettingsIpc(options = {}) {
     } catch (err) {
       console.warn("Clawd: confirm-remove-theme dialog failed:", err && err.message);
       return { confirmed: false };
+    } finally {
+      confirmRemoveThemePending = false;
     }
   });
 

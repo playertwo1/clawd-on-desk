@@ -77,6 +77,30 @@ class FakeElement {
     this.children.push(child);
     return child;
   }
+  removeChild(child) {
+    const idx = this.children.indexOf(child);
+    if (idx >= 0) this.children.splice(idx, 1);
+    if (child) {
+      child.parentElement = null;
+      child.parentNode = null;
+    }
+    return child;
+  }
+  replaceChildren(...nodes) {
+    for (const c of this.children) {
+      c.parentElement = null;
+      c.parentNode = null;
+    }
+    this.children = [];
+    for (const n of nodes) if (n && typeof n === "object") this.appendChild(n);
+  }
+  get innerHTML() {
+    return this._innerHTML || "";
+  }
+  set innerHTML(val) {
+    this._innerHTML = String(val ?? "");
+    if (this._innerHTML === "") this.replaceChildren();
+  }
   append(...nodes) {
     for (const n of nodes) if (n && typeof n === "object") this.appendChild(n);
   }
@@ -90,9 +114,34 @@ class FakeElement {
   removeAttribute(k) {
     this.attributes.delete(k);
   }
+  hasAttribute(k) {
+    return this.attributes.has(k);
+  }
+  contains(node) {
+    let cur = node;
+    while (cur) {
+      if (cur === this) return true;
+      cur = cur.parentNode || cur.parentElement;
+    }
+    return false;
+  }
+  remove() {
+    if (this.parentNode && Array.isArray(this.parentNode.children)) {
+      const idx = this.parentNode.children.indexOf(this);
+      if (idx >= 0) this.parentNode.children.splice(idx, 1);
+    }
+    this.parentNode = null;
+    this.parentElement = null;
+  }
   addEventListener(type, fn) {
     if (!this.listeners.has(type)) this.listeners.set(type, []);
     this.listeners.get(type).push(fn);
+  }
+  removeEventListener(type, fn) {
+    const list = this.listeners.get(type);
+    if (!list) return;
+    const idx = list.indexOf(fn);
+    if (idx >= 0) list.splice(idx, 1);
   }
   click() {
     if (this.disabled) return;
@@ -103,10 +152,20 @@ class FakeElement {
   }
   querySelectorAll(sel) {
     const out = [];
-    const match = (el) => {
-      if (sel.startsWith(".")) return el.classList.contains(sel.slice(1));
-      return el.tagName.toLowerCase() === sel.toLowerCase();
+    const selectors = sel
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const matchSingle = (el, single) => {
+      if (single.startsWith(".")) return el.classList.contains(single.slice(1));
+      if (single.startsWith("#")) return el.id === single.slice(1);
+      if (single.includes(":not(:disabled)")) {
+        const tag = single.split(":")[0];
+        return el.tagName.toLowerCase() === tag.toLowerCase() && !el.disabled;
+      }
+      return el.tagName.toLowerCase() === single.toLowerCase();
     };
+    const match = (el) => selectors.some((s) => matchSingle(el, s));
     const walk = (node) => {
       for (const c of node.children) {
         if (match(c)) out.push(c);
@@ -121,28 +180,41 @@ class FakeElement {
   }
 }
 
-function loadShortcutsHarness({
-  shortcuts = {},
-  lang = "en",
-  platform = "MacIntel",
-  confirmResult = true,
-} = {}) {
+function loadShortcutsHarness({ shortcuts = {}, lang = "en", platform = "MacIntel" } = {}) {
   const commands = [];
-  const confirmCalls = [];
   const renderCalls = [];
   const focusCalls = [];
+  const docListeners = new Map();
+  const body = new FakeElement("body");
+  const modalRoot = new FakeElement("div");
+  modalRoot.id = "modalRoot";
+  body.appendChild(modalRoot);
   const document = {
-    body: new FakeElement("body"),
+    body,
     activeElement: null,
     createElement(tag) {
       const el = new FakeElement(tag);
       el._ownerDocument = document;
       return el;
     },
-    getElementById: () => null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
+    getElementById: (id) => (id === "modalRoot" ? modalRoot : null),
+    querySelector: (sel) => body.querySelector(sel),
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = docListeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    },
+    dispatchEvent(type, ev) {
+      for (const fn of [...(docListeners.get(type) || [])]) fn(ev);
+    },
   };
+  body._ownerDocument = document;
+  modalRoot._ownerDocument = document;
   const sandbox = {
     console,
     setTimeout,
@@ -181,10 +253,6 @@ function loadShortcutsHarness({
   const core = sandbox.ClawdSettingsCore;
   core.state.snapshot = { lang, shortcuts };
   core.state.activeTab = "shortcuts";
-  core.helpers.showSettingsConfirmModal = (opts) => {
-    confirmCalls.push(opts);
-    return Promise.resolve(confirmResult);
-  };
   const origRequestRender = core.ops.requestRender;
   core.ops.requestRender = (opts) => {
     renderCalls.push(opts);
@@ -196,7 +264,7 @@ function loadShortcutsHarness({
     return origFocus(key);
   };
   sandbox.ClawdSettingsTabShortcuts.init(core);
-  return { core, document, commands, confirmCalls, renderCalls, focusCalls };
+  return { core, document, modalRoot, commands, renderCalls, focusCalls };
 }
 
 describe("Settings Shortcuts tab decluttering, confirmation, localization, and focus", () => {
@@ -248,16 +316,63 @@ describe("Settings Shortcuts tab decluttering, confirmation, localization, and f
         ...allDefaults,
         [Object.keys(allDefaults)[0]]: "CommandOrControl+Alt+K",
       },
-      confirmResult: false,
     });
     const customParent = customHarness.document.createElement("main");
     customHarness.core.tabs.shortcuts.render(customParent, customHarness.core);
     const customHeadBtn = customParent.querySelector(".shortcuts-head").querySelector("button");
     assert.equal(customHeadBtn.disabled, false);
+
+    // Open real confirmation modal, check title/detail/buttons/default focus, and click Cancel
     customHeadBtn.click();
     await new Promise((r) => setImmediate(r));
-    assert.equal(customHarness.confirmCalls.length, 1, "Reset All should open confirmation modal");
+    const dialogText = customHarness.modalRoot.textContent;
+    assert.ok(dialogText.includes(customHarness.core.helpers.t("shortcutResetAllConfirmTitle")));
+    assert.ok(dialogText.includes(customHarness.core.helpers.t("shortcutResetAllConfirmMessage")));
+    const modalButtons = customHarness.modalRoot.querySelectorAll("button");
+    assert.equal(
+      modalButtons.length,
+      2,
+      "Reset All modal must render Cancel and Reset All buttons"
+    );
+    const cancelBtn = modalButtons.find(
+      (btn) => btn.textContent === customHarness.core.helpers.t("shortcutResetAllCancel")
+    );
+    const confirmBtn = modalButtons.find(
+      (btn) => btn.textContent === customHarness.core.helpers.t("shortcutResetAllButton")
+    );
+    assert.ok(cancelBtn, "Cancel button must render");
+    assert.ok(confirmBtn, "Reset All confirm button must render");
+    assert.equal(
+      customHarness.document.activeElement,
+      cancelBtn,
+      "Default focus must land on Cancel button"
+    );
+    cancelBtn.click();
+    await new Promise((r) => setImmediate(r));
     assert.equal(customHarness.commands.length, 0, "Cancelling modal must not reset shortcuts");
+
+    // Re-open and dismiss with Escape
+    customHeadBtn.click();
+    await new Promise((r) => setImmediate(r));
+    assert.equal(customHarness.modalRoot.querySelectorAll("button").length, 2);
+    customHarness.document.dispatchEvent("keydown", {
+      key: "Escape",
+      preventDefault() {},
+      stopPropagation() {},
+    });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(customHarness.commands.length, 0, "Escape dismissal must not reset shortcuts");
+
+    // Re-open and click Reset All confirm button
+    customHeadBtn.click();
+    await new Promise((r) => setImmediate(r));
+    const confirmBtn2 = customHarness.modalRoot
+      .querySelectorAll("button")
+      .find((btn) => btn.textContent === customHarness.core.helpers.t("shortcutResetAllButton"));
+    confirmBtn2.click();
+    await new Promise((r) => setImmediate(r));
+    assert.equal(customHarness.commands.length, 1, "Confirming modal must reset shortcuts");
+    assert.equal(customHarness.commands[0].action, "resetAllShortcuts");
   });
 
   it("localizes Click pet gestures in non-English locales and emits data-settings-focus-key on buttons", () => {

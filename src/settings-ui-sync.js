@@ -167,6 +167,7 @@
     function fetchThemes() {
       if (runtime.themeListPromise) return runtime.themeListPromise;
       runtime.themeListError = false;
+      runtime.themeListRefreshError = null;
       // Official metadata is network-backed. Start it beside the local scan, but
       // never join it to the promise that gates the Theme tab's first paint.
       void fetchOfficialThemes()
@@ -183,6 +184,7 @@
       const hadCachedThemes = Array.isArray(runtime.themeList) && runtime.themeList.length > 0;
       const previousThemeList = hadCachedThemes ? runtime.themeList : [];
       if (!window.settingsAPI || typeof window.settingsAPI.listThemes !== "function") {
+        runtime.themeListRefreshError = "listThemes unavailable";
         if (!hadCachedThemes) {
           runtime.themeList = null;
           runtime.themeListError = true;
@@ -198,6 +200,7 @@
           // install. Main also returns [] when enumeration throws, so preserve an
           // already-rendered list instead of blanking the entire Theme tab.
           if (nextThemeList.length === 0) {
+            runtime.themeListRefreshError = "empty theme list";
             if (hadCachedThemes) {
               runtime.themeListError = false;
               return previousThemeList;
@@ -207,11 +210,13 @@
             return null;
           }
           runtime.themeListError = false;
+          runtime.themeListRefreshError = null;
           runtime.themeList = nextThemeList;
           return runtime.themeList;
         })
         .catch((err) => {
           console.warn("settings: listThemes failed", err);
+          runtime.themeListRefreshError = (err && err.message) || "unknown error";
           if (hadCachedThemes) {
             runtime.themeList = previousThemeList;
             return previousThemeList;
