@@ -41,13 +41,30 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Download and verify the latest stable release assets
+      - name: Check for published amd64 .deb releases
+        id: deb-releases
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python3 scripts/apt/repository.py download --output "$RUNNER_TEMP/apt-input"
+        run: |
+          set -euo pipefail
+          count=$(python3 scripts/apt/repository.py count-deb-releases --repo "$GITHUB_REPOSITORY")
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          if (( count >= 2 )); then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Skipping live upgrade test: $GITHUB_REPOSITORY has $count published stable amd64 .deb release(s); at least 2 are required."
+          fi
+      - name: Download and verify the latest stable release assets
+        if: steps.deb-releases.outputs.ready == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/apt/repository.py download --repo "$GITHUB_REPOSITORY" --output "$RUNNER_TEMP/apt-input"
       - name: Upgrade real released Clawd packages in this disposable runner
-        run: sudo env CLAWD_APT_DISPOSABLE=1 python3 scripts/apt/smoke-installed.py --input "$RUNNER_TEMP/apt-input" --preview-output "$RUNNER_TEMP/apt-guide-preview"
+        if: steps.deb-releases.outputs.ready == 'true'
+        run: sudo env CLAWD_APT_DISPOSABLE=1 GITHUB_REPOSITORY="$GITHUB_REPOSITORY" python3 scripts/apt/smoke-installed.py --repo "$GITHUB_REPOSITORY" --input "$RUNNER_TEMP/apt-input" --preview-output "$RUNNER_TEMP/apt-guide-preview"
       - name: Save the generated guide for visual review (disposable test key)
+        if: steps.deb-releases.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: apt-guide-preview-test-key-only

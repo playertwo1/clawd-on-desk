@@ -1515,6 +1515,11 @@ function normalizeSlotOverride(entry, { allowDisabled = true } = {}) {
   const out = {};
   if (allowDisabled && entry.disabled === true) out.disabled = true;
   if (typeof entry.file === "string" && entry.file) out.file = entry.file;
+  if (Array.isArray(entry.files)) {
+    const cleanFiles = entry.files.filter((f) => typeof f === "string" && f);
+    if (cleanFiles.length > 0) out.files = cleanFiles;
+  }
+  if (entry.pinSingle === true) out.pinSingle = true;
   if (typeof entry.sourceThemeId === "string" && entry.sourceThemeId)
     out.sourceThemeId = entry.sourceThemeId;
   if (typeof entry.durationMs === "number" && Number.isFinite(entry.durationMs))

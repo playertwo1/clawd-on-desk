@@ -407,6 +407,7 @@ function remoteSshTabHarness(profile, deployResult, listStatusesResult, extra = 
           commands.push({ action, payload });
           return { status: "ok" };
         },
+        ...(extra.settingsAPI || {}),
       },
       remoteSsh: {
         deploy: deployFn,
@@ -1161,4 +1162,93 @@ test("Remote SSH localized error fallbacks and label placeholder exist across al
   jaHarness.find(jaHarness.render(), (el) => el.labelKey === "remoteSshAuthenticate").click();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(jaHarness.toasts[0], allStrings.ja.remoteSshErrAuthenticateFailed);
+});
+
+test("authBtn, termBtn, and saveBtn lock while pending, block duplicate clicks, toast on rejection, and unlock", async () => {
+  const deferred = () => {
+    let resolve;
+    let reject;
+    const promise = new Promise((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+
+  const profile = {
+    id: "p1",
+    label: "Prod",
+    host: "prod.example",
+    deployStamp: "stamp-1",
+    remoteHome: "/home/dev",
+    routingNonce: "nonce-1",
+  };
+  let authCalls = 0;
+  let termCalls = 0;
+  let saveCalls = 0;
+  let authDef = deferred();
+  let termDef = deferred();
+  let saveDef = deferred();
+
+  const h = remoteSshTabHarness(profile, undefined, undefined, {
+    settingsAPI: {
+      command: () => {
+        saveCalls += 1;
+        return saveDef.promise;
+      },
+    },
+    remoteSsh: {
+      authenticate: () => {
+        authCalls += 1;
+        return authDef.promise;
+      },
+      openTerminal: () => {
+        termCalls += 1;
+        return termDef.promise;
+      },
+    },
+  });
+
+  // authBtn pending lock + rejection toast
+  const authBtn = h.find(h.render(), (el) => el.labelKey === "remoteSshAuthenticate");
+  authBtn.click();
+  assert.equal(authCalls, 1);
+  const authBtnPending = h.find(h.render(), (el) => el.labelKey === "remoteSshAuthenticate");
+  assert.equal(authBtnPending.pending, true);
+  authBtnPending.click();
+  assert.equal(authCalls, 1, "duplicate authBtn clicks must be blocked while pending");
+  authDef.reject(new Error("ssh boom"));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(h.toasts.some((t) => t.includes("ssh boom")));
+  const authBtnAfter = h.find(h.render(), (el) => el.labelKey === "remoteSshAuthenticate");
+  assert.equal(authBtnAfter.pending, false);
+
+  // termBtn pending lock + rejection toast
+  const termBtn = h.find(h.render(), (el) => el.labelKey === "remoteSshOpenTerminal");
+  termBtn.click();
+  assert.equal(termCalls, 1);
+  const termBtnPending = h.find(h.render(), (el) => el.labelKey === "remoteSshOpenTerminal");
+  assert.equal(termBtnPending.pending, true);
+  termBtnPending.click();
+  assert.equal(termCalls, 1, "duplicate termBtn clicks must be blocked while pending");
+  termDef.reject(new Error("terminal boom"));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(h.toasts.some((t) => t.includes("terminal boom")));
+  const termBtnAfter = h.find(h.render(), (el) => el.labelKey === "remoteSshOpenTerminal");
+  assert.equal(termBtnAfter.pending, false);
+
+  // saveBtn pending lock + rejection unlocks button
+  const editBtn = h.find(h.render(), (el) => el.labelKey === "remoteSshEdit");
+  editBtn.click();
+  const saveBtn = h.find(h.render(), (el) => el.labelKey === "remoteSshSave");
+  saveBtn.click();
+  assert.equal(saveCalls, 1);
+  const saveBtnPending = h.find(h.render(), (el) => el.labelKey === "remoteSshSave");
+  assert.equal(saveBtnPending.pending, true);
+  saveBtnPending.click();
+  assert.equal(saveCalls, 1, "duplicate saveBtn clicks must be blocked while pending");
+  saveDef.reject(new Error("save boom"));
+  await new Promise((resolve) => setImmediate(resolve));
+  const saveBtnAfter = h.find(h.render(), (el) => el.labelKey === "remoteSshSave");
+  assert.equal(saveBtnAfter.pending, false);
 });
