@@ -799,13 +799,13 @@ describe("winget publish workflow", () => {
     for (const use of actionUses) {
       assert.match(use, /^[^@]+@[0-9a-f]{40}$/, `${use} must be commit-pinned`);
     }
-    assert.ok(actionUses.includes("actions/checkout@11d5960a326750d5838078e36cf38b85af677262"));
-    assert.ok(actionUses.includes("actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020"));
+    assert.ok(actionUses.includes("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"));
+    assert.ok(actionUses.includes("actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce"));
     assert.ok(
-      actionUses.includes("actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02")
+      actionUses.includes("actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9")
     );
     assert.ok(
-      actionUses.includes("actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093")
+      actionUses.includes("actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333")
     );
   });
 

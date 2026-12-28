@@ -1203,13 +1203,17 @@ test("Hermes phase stages exactly two assets, installs under the fence, and remo
   ]);
   assert.equal(labels.length, 21);
 
-  // scp carries exactly the two plugin assets into the exact stage directory.
+  // scp carries all six managed plugin assets into the exact stage directory.
   const assetScp = recorder.calls.find(
     (call, index) => call.command === "scp" && labels[index] === "hermes-scp"
   );
-  assert.deepEqual(assetScp.args.slice(-3), [
+  assert.deepEqual(assetScp.args.slice(-7), [
     path.join(REPO_ROOT, "hooks", "hermes-plugin", "plugin.yaml"),
     path.join(REPO_ROOT, "hooks", "hermes-plugin", "__init__.py"),
+    path.join(REPO_ROOT, "hooks", "hermes-plugin", "logging_config.py"),
+    path.join(REPO_ROOT, "hooks", "hermes-plugin", "transport.py"),
+    path.join(REPO_ROOT, "hooks", "hermes-plugin", "process_ancestry.py"),
+    path.join(REPO_ROOT, "hooks", "hermes-plugin", "session_store.py"),
     `${fixture.profile.host}:${hermesStage}/`,
   ]);
 
@@ -1243,7 +1247,7 @@ test("Hermes phase stages exactly two assets, installs under the fence, and remo
   assert.ok(labels.indexOf("hermes-cleanup") > labels.indexOf("hermes-installer"));
   assert.ok(
     cleanupCommand.includes(
-      `rm -f '${hermesStage}/plugin.yaml' '${hermesStage}/__init__.py' && rmdir '${hermesStage}'`
+      `rm -f '${hermesStage}/plugin.yaml' '${hermesStage}/__init__.py' '${hermesStage}/logging_config.py' '${hermesStage}/transport.py' '${hermesStage}/process_ancestry.py' '${hermesStage}/session_store.py' && rmdir '${hermesStage}'`
     )
   );
   assert.doesNotMatch(cleanupCommand, /rm -rf|rmSync|recursive/);

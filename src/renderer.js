@@ -138,7 +138,29 @@ const rt = {
   _layeredTrackingDocument: null,
   _layerTargetDx: 0,
   _layerTargetDy: 0,
+  reducedMotion: !!(window.themeConfig && window.themeConfig.reducedMotion),
+  isReducedMotionActive: () => false,
 };
+
+const _initialMatchMedia = typeof window.matchMedia === "function" ? window.matchMedia : null;
+const _reducedMotionMediaQuery = _initialMatchMedia
+  ? _initialMatchMedia.call(window, "(prefers-reduced-motion: reduce)")
+  : null;
+let _osReducedMotion = !!(_reducedMotionMediaQuery && _reducedMotionMediaQuery.matches);
+
+function isReducedMotionActive() {
+  if (rt.reducedMotion || _osReducedMotion) return true;
+  if (typeof window.matchMedia === "function" && window.matchMedia !== _initialMatchMedia) {
+    try {
+      const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+      return !!(mq && mq.matches);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+rt.isReducedMotionActive = isReducedMotionActive;
 for (const key of ["clawdEl", "currentDisplayedSvg", "pendingNext"]) {
   Object.defineProperty(globalThis, key, {
     configurable: true,
@@ -562,6 +584,7 @@ function getObjectSvgName(objectEl) {
 
 function needsObjectChannel(state, file) {
   if (!isSvgFile(file)) return false;
+  if (isReducedMotionActive()) return true;
   const needsAccessoryFollow = ACCESSORY_SLOT_NAMES.some((slotName) => {
     const slot = getAccessorySlot(slotName);
     const descriptor = getAccessoryDescriptor(slotName, file, state);
@@ -759,6 +782,7 @@ function swapToFile(file, state, useObjectChannel, options = {}) {
       // force reload): each carries its own refreshed animation timeline, so the
       // cap must be reapplied here rather than once per file.
       applyDiscreteSampling(next, file);
+      samplingPower.applyReducedMotionToObject(next);
 
       if (commitState && tracksEyesForFile(commitState, file)) {
         attachEyeTracking(next);
@@ -1090,6 +1114,61 @@ if (window.electronAPI && typeof window.electronAPI.onPetScreenSide === "functio
     rt._petOnRightSide = !!onRight;
     applyMiniFlip(rt.clawdEl, rt.currentState);
   });
+}
+
+function handleReducedMotionChange() {
+  samplingPower.syncReducedMotion();
+  if (
+    isReducedMotionActive() &&
+    rt.clawdEl &&
+    rt.clawdEl.tagName === "IMG" &&
+    rt.currentDisplayedSvg &&
+    isSvgFile(rt.currentDisplayedSvg) &&
+    !rt.pendingNext
+  ) {
+    swapToFile(rt.currentDisplayedSvg, rt.currentDisplayedState || rt.currentState, true);
+  }
+}
+
+if (window.electronAPI && typeof window.electronAPI.onReducedMotionChange === "function") {
+  window.electronAPI.onReducedMotionChange((enabled) => {
+    rt.reducedMotion = !!enabled;
+    handleReducedMotionChange();
+  });
+}
+
+if (_reducedMotionMediaQuery) {
+  const onOsReducedMotionChange = (event) => {
+    _osReducedMotion = !!(event && "matches" in event
+      ? event.matches
+      : _reducedMotionMediaQuery.matches);
+    handleReducedMotionChange();
+  };
+  if (typeof _reducedMotionMediaQuery.addEventListener === "function") {
+    _reducedMotionMediaQuery.addEventListener("change", onOsReducedMotionChange);
+  } else if (typeof _reducedMotionMediaQuery.addListener === "function") {
+    _reducedMotionMediaQuery.addListener(onOsReducedMotionChange);
+  }
+}
+
+for (const staticObj of [
+  rt.clawdEl,
+  accessoryEl,
+  mouthAccessoryEl,
+  document.getElementById("clawd-balls"),
+]) {
+  if (
+    staticObj &&
+    staticObj.tagName === "OBJECT" &&
+    typeof staticObj.addEventListener === "function"
+  ) {
+    staticObj.addEventListener("load", () => {
+      samplingPower.applyReducedMotionToObject(staticObj);
+    });
+  }
+}
+if (isReducedMotionActive()) {
+  samplingPower.syncReducedMotion();
 }
 
 // --- Initial frame: always go through swapToFile so the right channel and theme scaling apply ---
