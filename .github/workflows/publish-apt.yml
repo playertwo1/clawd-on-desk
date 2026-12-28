@@ -23,9 +23,8 @@ jobs:
   build:
     if: >-
       !inputs.publish ||
-      (github.repository == 'rullerzhou-afk/clawd-on-desk' &&
-       github.ref == 'refs/heads/main' &&
-       github.workflow_ref == 'rullerzhou-afk/clawd-on-desk/.github/workflows/publish-apt.yml@refs/heads/main')
+      (github.ref == 'refs/heads/main' &&
+       github.workflow_ref == format('{0}/.github/workflows/publish-apt.yml@refs/heads/main', github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: ${{ inputs.publish && 'apt-production' || 'apt-preview' }}

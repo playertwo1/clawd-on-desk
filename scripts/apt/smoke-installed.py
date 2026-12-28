@@ -19,6 +19,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--preview-output", type=Path)
+    parser.add_argument("--repo", default=None)
     args = parser.parse_args()
     if os.geteuid() != 0 or os.environ.get("CLAWD_APT_DISPOSABLE") != "1" or platform.machine() != "x86_64":
         raise SystemExit("Requires an explicitly disposable root amd64 CI machine")
@@ -43,7 +44,8 @@ def main():
             config = work / "config.json"
             config.write_text(json.dumps(cfg))
             repo.build(types.SimpleNamespace(config=config, input=args.input, output=work / "site",
-                public_key=public, signing_key=fingerprint, previous_url=None, allow_initial=False))
+                public_key=public, signing_key=fingerprint, previous_url=None, allow_initial=False,
+                repo=args.repo))
             if args.preview_output:
                 args.preview_output.mkdir(parents=True, exist_ok=False)
                 for name in ("index.html", "clawd-on-desk.asc", "dists/stable/manifest.json"):
