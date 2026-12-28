@@ -2328,14 +2328,52 @@
       this._autoConnect();
     }
 
+    _clearPairingInputError(input, statusEl) {
+      if (input && typeof input.removeAttribute === "function") {
+        input.removeAttribute("aria-invalid");
+      }
+      if (statusEl && statusEl.classList) {
+        statusEl.classList.remove("error");
+        statusEl.classList.remove("is-error");
+      }
+    }
+
+    _validatePairingInput(input, statusEl, statusId) {
+      var code = input && typeof input.value === "string" ? input.value.trim() : "";
+      if (!code) {
+        if (input && typeof input.setAttribute === "function") {
+          input.setAttribute("aria-invalid", "true");
+          if (statusId) input.setAttribute("aria-describedby", statusId);
+        }
+        if (statusEl) {
+          statusEl.textContent = t("pairEmpty");
+          if (statusEl.classList) {
+            statusEl.classList.add("error");
+            statusEl.classList.add("is-error");
+          }
+        }
+        if (input && typeof input.focus === "function") input.focus();
+        return "";
+      }
+      this._clearPairingInputError(input, statusEl);
+      return code;
+    }
+
     _autoConnect() {
       var self = this;
       var form = document.getElementById("pair-form");
+      var input = document.getElementById("pair-code");
+      var hintEl = document.getElementById("pair-hint");
+      if (input) {
+        input.addEventListener("input", function () {
+          self._clearPairingInputError(input, hintEl);
+        });
+      }
       if (form)
         form.addEventListener("submit", function (event) {
           event.preventDefault();
-          var input = document.getElementById("pair-code");
-          if (input && input.value.trim()) self.connection.rePair(input.value);
+          var code = self._validatePairingInput(input, hintEl, "pair-hint");
+          if (code) self.connection.rePair(code);
         });
       this.connection.start();
     }
@@ -2409,6 +2447,7 @@
     _bindRepairModal() {
       var self = this;
       var backdrop = document.getElementById("repair-modal-backdrop");
+      var dialog = document.getElementById("repair-modal");
       if (!backdrop || this._repairModalBound) return;
       this._repairModalBound = true;
 
@@ -2417,12 +2456,36 @@
       var closeBtn = document.getElementById("repair-modal-close");
       var cancelBtn = document.getElementById("repair-cancel-btn");
       var form = document.getElementById("repair-modal-form");
+      var input = document.getElementById("repair-code-input");
+      var statusEl = document.getElementById("repair-modal-status");
 
       if (titleEl) titleEl.textContent = t("repairModalTitle");
       if (noteEl) noteEl.textContent = t("repairModalNote");
       if (cancelBtn) cancelBtn.textContent = t("repairModalCancel");
       if (closeBtn && closeBtn.setAttribute) {
         closeBtn.setAttribute("aria-label", t("repairModalClose"));
+      }
+
+      if (
+        window.ClawdOverlayFocus &&
+        typeof window.ClawdOverlayFocus.createModalFocusController === "function"
+      ) {
+        this._repairModalFocusController = window.ClawdOverlayFocus.createModalFocusController({
+          dialog: dialog || backdrop,
+          backgroundSelectors: ["#top-bar", "#main-content", ".bottom-nav-shell"],
+          doc: document,
+          fallbackFocus: "#btn-settings-repair",
+          onEscape: function () {
+            self._closeRepairModal({ restoreFocus: true });
+          },
+        });
+      } else {
+        document.addEventListener("keydown", function (event) {
+          if (!event || event.key !== "Escape") return;
+          if (!self._isRepairModalOpen()) return;
+          if (typeof event.preventDefault === "function") event.preventDefault();
+          self._closeRepairModal({ restoreFocus: true });
+        });
       }
 
       if (cancelBtn) {
@@ -2440,14 +2503,19 @@
           self._closeRepairModal({ restoreFocus: true });
         }
       });
+      if (input) {
+        input.addEventListener("input", function () {
+          self._clearPairingInputError(input, statusEl);
+        });
+      }
       if (form) {
         form.addEventListener("submit", function (event) {
           if (event && typeof event.preventDefault === "function") event.preventDefault();
-          var input = document.getElementById("repair-code-input");
-          var code = input ? input.value : "";
-          if (!String(code).trim()) {
-            self._setRepairModalStatus(t("pairEmpty"), true);
-            if (input && typeof input.focus === "function") input.focus();
+          var codeInput = document.getElementById("repair-code-input");
+          var modalStatus = document.getElementById("repair-modal-status");
+          var code = self._validatePairingInput(codeInput, modalStatus, "repair-modal-status");
+          if (!code) {
+            announceStatus(t("pairEmpty"), "assertive");
             return;
           }
           self._setRepairModalBusy(true);
@@ -2455,21 +2523,20 @@
           self.connection.startTransactionalRePair(code, {
             onError: function (message) {
               self._setRepairModalBusy(false);
+              if (codeInput && typeof codeInput.setAttribute === "function") {
+                codeInput.setAttribute("aria-invalid", "true");
+                codeInput.setAttribute("aria-describedby", "repair-modal-status");
+              }
               self._setRepairModalStatus(message, true);
-              if (input && typeof input.focus === "function") input.focus();
+              if (codeInput && typeof codeInput.focus === "function") codeInput.focus();
             },
             onSuccess: function () {
+              self._setRepairModalBusy(false);
               self._closeRepairModal({ restoreFocus: true });
             },
           });
         });
       }
-      document.addEventListener("keydown", function (event) {
-        if (!event || event.key !== "Escape") return;
-        if (!self._isRepairModalOpen()) return;
-        if (typeof event.preventDefault === "function") event.preventDefault();
-        self._closeRepairModal({ restoreFocus: true });
-      });
     }
 
     _isRepairModalOpen() {
@@ -2481,59 +2548,96 @@
       var statusEl = document.getElementById("repair-modal-status");
       if (!statusEl) return;
       statusEl.textContent = message || "";
-      if (statusEl.classList) statusEl.classList.toggle("is-error", !!isError);
+      if (statusEl.classList) {
+        statusEl.classList.toggle("is-error", !!isError);
+        statusEl.classList.toggle("error", !!isError);
+      }
       if (message && isError) announceStatus(message, "assertive");
     }
 
     _setRepairModalBusy(busy) {
+      var form = document.getElementById("repair-modal-form");
       var submitBtn = document.getElementById("repair-submit-btn");
       var input = document.getElementById("repair-code-input");
-      if (submitBtn) {
-        submitBtn.disabled = !!busy;
-        if (submitBtn.setAttribute) {
-          if (busy) submitBtn.setAttribute("aria-busy", "true");
-          else if (submitBtn.removeAttribute) submitBtn.removeAttribute("aria-busy");
+      var targets = [form, submitBtn];
+      for (var i = 0; i < targets.length; i++) {
+        var el = targets[i];
+        if (!el) continue;
+        if (busy) {
+          if (typeof el.setAttribute === "function") el.setAttribute("aria-busy", "true");
+        } else if (typeof el.removeAttribute === "function") {
+          el.removeAttribute("aria-busy");
         }
       }
+      if (submitBtn) submitBtn.disabled = !!busy;
       if (input) input.disabled = !!busy;
     }
 
     _openRepairModal() {
+      var triggerEl = document.activeElement || null;
       this._bindRepairModal();
       var backdrop = document.getElementById("repair-modal-backdrop");
       if (!backdrop) return;
       var input = document.getElementById("repair-code-input");
-      if (input) input.value = "";
+      var statusEl = document.getElementById("repair-modal-status");
+      if (input) {
+        input.value = "";
+        this._clearPairingInputError(input, statusEl);
+        if (typeof input.setAttribute === "function") {
+          input.setAttribute("aria-describedby", "repair-modal-status");
+        }
+      }
       this._setRepairModalBusy(false);
       this._setRepairModalStatus(t("pairPrompt"), false);
       if (backdrop.classList) backdrop.classList.remove("hidden");
+      if (
+        this._repairModalFocusController &&
+        typeof this._repairModalFocusController.activate === "function"
+      ) {
+        this._repairModalFocusController.activate({
+          restoreTarget: triggerEl,
+          doc: document,
+        });
+      }
       if (input && typeof input.focus === "function") input.focus();
     }
 
     _closeRepairModal(options) {
       var opts = options || {};
       var backdrop = document.getElementById("repair-modal-backdrop");
+      var input = document.getElementById("repair-code-input");
+      var statusEl = document.getElementById("repair-modal-status");
       if (this.connection && typeof this.connection.cancelTransactionalRePair === "function") {
         this.connection.cancelTransactionalRePair();
       }
       this._setRepairModalBusy(false);
+      this._clearPairingInputError(input, statusEl);
       if (!backdrop || !backdrop.classList || backdrop.classList.contains("hidden")) return;
-      if (opts.restoreFocus !== false) {
-        var focusHelper = window.ClawdOverlayFocus;
-        var fallbacks = ["#btn-settings-repair", "#tab-settings"];
-        var restored = null;
-        if (focusHelper && typeof focusHelper.restoreFocusBeforeHide === "function") {
-          restored = focusHelper.restoreFocusBeforeHide(backdrop, fallbacks, document);
+      var shouldRestore = opts.restoreFocus !== false;
+      if (
+        this._repairModalFocusController &&
+        typeof this._repairModalFocusController.deactivate === "function"
+      ) {
+        backdrop.classList.add("hidden");
+        this._repairModalFocusController.deactivate({ restoreFocus: shouldRestore });
+      } else {
+        if (shouldRestore) {
+          var focusHelper = window.ClawdOverlayFocus;
+          var fallbacks = ["#btn-settings-repair", "#tab-settings"];
+          var restored = null;
+          if (focusHelper && typeof focusHelper.restoreFocusBeforeHide === "function") {
+            restored = focusHelper.restoreFocusBeforeHide(backdrop, fallbacks, document);
+          }
+          if (!restored && focusHelper && typeof focusHelper.focusFirstTarget === "function") {
+            restored = focusHelper.focusFirstTarget(fallbacks, document);
+          }
+          if (!restored) {
+            var trigger = document.getElementById("btn-settings-repair");
+            if (trigger && typeof trigger.focus === "function") trigger.focus();
+          }
         }
-        if (!restored && focusHelper && typeof focusHelper.focusFirstTarget === "function") {
-          restored = focusHelper.focusFirstTarget(fallbacks, document);
-        }
-        if (!restored) {
-          var trigger = document.getElementById("btn-settings-repair");
-          if (trigger && typeof trigger.focus === "function") trigger.focus();
-        }
+        backdrop.classList.add("hidden");
       }
-      backdrop.classList.add("hidden");
     }
 
     _handleEnableAlerts() {

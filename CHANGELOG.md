@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.10.0
+
+- 15 animações novas no tema Clawd, incluindo uma para subagentes.
+- Chapéu e cigarro acompanham o Clawd nas cenas novas.
+
+[Notas completas da v1.10.0](docs/releases/release-v1.10.0.md)
+
 ## v1.9.0
 
 - Configurações e acessibilidade revistas, texto em até 200% e canais push em Notificações.

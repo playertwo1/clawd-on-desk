@@ -11,6 +11,9 @@ const themeLoader = require("../src/theme-loader");
 const createRuntime = require("../src/agent-runtime-main");
 const { resolveSessionIdentity } = require("../src/session-key");
 const { CODEX_LOCAL_WORKING_STALE_FLOOR_MS: TTL } = require("../src/state-stale-cleanup");
+
+// Built-in pools draw at random; always take the first entry so asserts stay exact.
+Math.random = () => 0;
 // Test aliases are resolved to native UUIDs before any production boundary.
 const nativeIds = new Map();
 function native(id) {
@@ -84,10 +87,10 @@ describe("Codex delegated child presentation", () => {
     update(state, "UserPromptSubmit", "thinking");
     assert.equal(state.resolveDisplayState(), "juggling");
     child(state, "a", "stop");
-    assert.equal(svg(state), "clawd-headphones-groove.svg");
+    assert.equal(svg(state), "clawd-dev-subagents.svg");
     child(state, "a", "stop");
     child(state, "unknown", "stop");
-    assert.equal(svg(state), "clawd-headphones-groove.svg");
+    assert.equal(svg(state), "clawd-dev-subagents.svg");
     child(state, "b", "stop");
     assert.equal(state.resolveDisplayState(), "thinking");
   });
@@ -205,7 +208,7 @@ describe("Codex delegated child presentation", () => {
       }),
       false
     );
-    assert.equal(svg(state), "clawd-headphones-groove.svg");
+    assert.equal(svg(state), "clawd-dev-subagents.svg");
     state.updateSession(key("other"), "working", "PreToolUse", {
       agentId: "codex",
       profileId: "remote-profile",

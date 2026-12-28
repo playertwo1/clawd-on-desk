@@ -165,12 +165,23 @@
     helpers
       .showSettingsConfirmModal({
         title: t("shortcutResetAllConfirmTitle"),
-        message: t("shortcutResetAllConfirmMessage"),
-        confirmLabel: t("shortcutResetAllButton"),
-        cancelLabel: t("shortcutResetAllCancel"),
+        detail: t("shortcutResetAllConfirmMessage"),
+        actions: [
+          {
+            id: "cancel",
+            label: t("shortcutResetAllCancel"),
+            tone: "neutral",
+            defaultFocus: true,
+          },
+          {
+            id: "confirm",
+            label: t("shortcutResetAllButton"),
+            tone: "danger",
+          },
+        ],
       })
-      .then((confirmed) => {
-        if (confirmed) runShortcutAction("resetAllShortcuts", null);
+      .then((actionId) => {
+        if (actionId === "confirm") runShortcutAction("resetAllShortcuts", null);
       })
       .catch(() => {});
   }
