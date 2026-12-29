@@ -1,6 +1,7 @@
 const { BrowserWindow } = require("electron");
 const path = require("path");
 const { keepOutOfTaskbar } = require("./taskbar");
+const { deferMacFloatingVisibility } = require("./floating-window-runtime");
 const { clampTextScale, scaleWidth, scaleHeight, applyZoomToWindow } = require("./text-scale");
 const { i18n } = require("./i18n");
 
@@ -30,7 +31,6 @@ const WIDTH = 340;
 const EDGE_MARGIN = 8;
 const GAP = 6;
 const MAX_WORK_AREA_WIDTH_RATIO = 0.9;
-const MAC_FLOATING_TOPMOST_DELAY_MS = 120;
 
 function requiredDependency(value, name, owner) {
   if (!value) throw new Error(`${owner} requires ${name}`);
@@ -76,19 +76,6 @@ function registerUpdateBubbleIpc(options = {}) {
       }
     },
   };
-}
-
-function deferMacFloatingVisibility(ctx, win) {
-  if (!isMac || !win || win.isDestroyed()) return;
-  const deferUntil = Date.now() + MAC_FLOATING_TOPMOST_DELAY_MS;
-  win.__clawdMacDeferredVisibilityUntil = deferUntil;
-  setTimeout(() => {
-    if (!win || win.isDestroyed()) return;
-    if (win.__clawdMacDeferredVisibilityUntil === deferUntil) {
-      delete win.__clawdMacDeferredVisibilityUntil;
-    }
-    if (typeof ctx.reapplyMacVisibility === "function") ctx.reapplyMacVisibility();
-  }, MAC_FLOATING_TOPMOST_DELAY_MS);
 }
 
 function getPolicy(ctx) {
