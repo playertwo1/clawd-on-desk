@@ -15,7 +15,7 @@
 </head>
 <body>
   <header>
-    <nav aria-label="Language and repository"><strong>Clawd on Desk</strong><span><a href="#english">English</a> · <a href="#chinese">中文</a> · <a href="https://github.com/rullerzhou-afk/clawd-on-desk">GitHub</a></span></nav>
+    <nav aria-label="Language and repository"><strong>Clawd on Desk</strong><span><a href="#english">English</a> · <a href="#chinese">中文</a> · <a href="https://github.com/{{REPO}}">GitHub</a></span></nav>
   </header>
   <main>
     <h1>Clawd on Desk · APT setup</h1>
@@ -49,7 +49,7 @@ sudo apt install clawd-on-desk</code></pre>
 
       <details><summary>Verify the signing key</summary>
         <p>Primary fingerprint: <code>{{FINGERPRINT}}</code></p>
-        <p>Inspect the <a href="clawd-on-desk.asc">public key</a> with <code>gpg --show-keys --with-fingerprint clawd-on-desk.asc</code>. Compare the full fingerprint with the maintainer’s reviewed <a href="https://github.com/rullerzhou-afk/clawd-on-desk/blob/main/docs/guides/apt-maintenance.md">activation record</a> before first installation. APT uses this key only for this source via <code>Signed-By</code>; it is not added to global trust.</p>
+        <p>Inspect the <a href="clawd-on-desk.asc">public key</a> with <code>gpg --show-keys --with-fingerprint clawd-on-desk.asc</code>. Compare the full fingerprint with the maintainer’s reviewed <a href="https://github.com/{{REPO}}/blob/main/docs/guides/apt-maintenance.md">activation record</a> before first installation. APT uses this key only for this source via <code>Signed-By</code>; it is not added to global trust.</p>
       </details>
       <details><summary>Remove or temporarily disable the source</summary>
         <pre><code>sudo apt purge clawd-apt-source
@@ -60,7 +60,7 @@ sudo apt update</code></pre>
       <details><summary>New version missing, expired key, or source unavailable?</summary>
         <p>A release notification may arrive before source publication completes. Check <code>apt-cache policy clawd-on-desk</code>, wait a few minutes, then retry <code>sudo apt update</code>. Refresh indexes if an older package URL returns 404.</p>
         <p>If signature verification fails, stop and check this guide and the official repository for key renewal instructions. Do not use <code>trusted=yes</code>, disable signature checks, or ignore authentication errors. Before expiry, normal <code>clawd-apt-source</code> upgrades can deliver an overlapping key update; after expiry, download and verify a newly versioned source package through this guide.</p>
-        <p>You can keep the current app or temporarily disable the source. If you prefer manual updates, download the matching <code>.deb</code> from <a href="https://github.com/rullerzhou-afk/clawd-on-desk/releases/latest">GitHub Releases</a> and install it with <code>sudo apt install ./Clawd-on-Desk-VERSION-amd64.deb</code> after quitting Clawd.</p>
+        <p>You can keep the current app or temporarily disable the source. If you prefer manual updates, download the matching <code>.deb</code> from <a href="https://github.com/{{REPO}}/releases/latest">GitHub Releases</a> and install it with <code>sudo apt install ./Clawd-on-Desk-VERSION-amd64.deb</code> after quitting Clawd.</p>
       </details>
     </section>
 
@@ -91,7 +91,7 @@ sudo apt install clawd-on-desk</code></pre>
       <p>以后 <code>.deb</code> 的更新提示会打开本指南，Clawd 不会自行运行提权安装器，也不会在退出时安装 <code>.deb</code> 更新。</p>
       <details><summary>公钥核验与信任范围</summary>
         <p>主密钥指纹：<code>{{FINGERPRINT}}</code></p>
-        <p>下载<a href="clawd-on-desk.asc">公钥</a>，运行 <code>gpg --show-keys --with-fingerprint clawd-on-desk.asc</code>，并与维护者审核过的<a href="https://github.com/rullerzhou-afk/clawd-on-desk/blob/main/docs/guides/apt-maintenance.md">启用记录</a>核对完整指纹。APT 通过 <code>Signed-By</code> 将此密钥限制于本软件源，不添加全局信任。</p>
+        <p>下载<a href="clawd-on-desk.asc">公钥</a>，运行 <code>gpg --show-keys --with-fingerprint clawd-on-desk.asc</code>，并与维护者审核过的<a href="https://github.com/{{REPO}}/blob/main/docs/guides/apt-maintenance.md">启用记录</a>核对完整指纹。APT 通过 <code>Signed-By</code> 将此密钥限制于本软件源，不添加全局信任。</p>
       </details>
       <details><summary>移除或暂时停用软件源</summary>
         <pre><code>sudo apt purge clawd-apt-source
@@ -102,10 +102,10 @@ sudo apt update</code></pre>
       <details><summary>找不到新版、密钥过期或软件源暂时不可用</summary>
         <p>应用通知可能早于软件源发布。可用 <code>apt-cache policy clawd-on-desk</code> 查看候选版本，稍等几分钟再运行 <code>sudo apt update</code>。旧包地址返回 404 时，也应先刷新索引。</p>
         <p>签名校验失败时请停止安装，查看本指南及官方仓库的密钥更新说明。不要使用 <code>trusted=yes</code>、关闭签名检查或忽略认证错误。密钥过期前，正常更新 <code>clawd-apt-source</code> 可获得交叠的新密钥；已过期时，请从本指南重新下载、核验并安装新版本接入包。</p>
-        <p>也可以暂时保留当前版本或停用软件源。若选择手动更新，从 <a href="https://github.com/rullerzhou-afk/clawd-on-desk/releases/latest">GitHub Releases</a> 下载相应的 <code>.deb</code>，退出 Clawd 后用 <code>sudo apt install ./Clawd-on-Desk-VERSION-amd64.deb</code> 安装。</p>
+        <p>也可以暂时保留当前版本或停用软件源。若选择手动更新，从 <a href="https://github.com/{{REPO}}/releases/latest">GitHub Releases</a> 下载相应的 <code>.deb</code>，退出 Clawd 后用 <code>sudo apt install ./Clawd-on-Desk-VERSION-amd64.deb</code> 安装。</p>
       </details>
     </section>
   </main>
-  <footer>Clawd on Desk · <a href="https://github.com/rullerzhou-afk/clawd-on-desk/blob/main/docs/guides/apt-maintenance.md">Maintainer documentation</a></footer>
+  <footer>Clawd on Desk · <a href="https://github.com/{{REPO}}/blob/main/docs/guides/apt-maintenance.md">Maintainer documentation</a></footer>
 </body>
 </html>

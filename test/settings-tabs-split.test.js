@@ -11,9 +11,10 @@ const I18N = path.join(SRC_DIR, "settings-i18n.js");
 const LANGUAGE_PICKER_JS = path.join(SRC_DIR, "language-picker.js");
 const ANIM_MERGE = path.join(SRC_DIR, "settings-anim-overrides-merge.js");
 const { getSettingsUiCoreScriptPaths } = require("./helpers/settings-ui-core-scripts");
+const { getSettingsChannelScriptPaths } = require("./helpers/settings-channel-scripts");
 const UI_CORE_SCRIPTS = getSettingsUiCoreScriptPaths(SRC_DIR);
 const FEISHU_APPROVAL_RECIPIENT = path.join(SRC_DIR, "feishu-approval-recipient.js");
-const TELEGRAM_APPROVAL_TAB = path.join(SRC_DIR, "settings-tab-telegram-approval.js");
+const CHANNEL_SCRIPTS = getSettingsChannelScriptPaths(SRC_DIR);
 const MOBILE_TAB = path.join(SRC_DIR, "settings-tab-mobile.js");
 const ICONS = path.join(SRC_DIR, "settings-icons.js");
 const RENDERER = path.join(SRC_DIR, "settings-renderer.js");
@@ -652,7 +653,9 @@ function createHarness({
   // Remote-approval bodies are loaded separately: they are not part of
   // TAB_FILES (whose key ownership scan covers only the five split pages).
   vm.runInContext(fs.readFileSync(FEISHU_APPROVAL_RECIPIENT, "utf8"), context);
-  vm.runInContext(fs.readFileSync(TELEGRAM_APPROVAL_TAB, "utf8"), context);
+  for (const scriptPath of CHANNEL_SCRIPTS) {
+    vm.runInContext(fs.readFileSync(scriptPath, "utf8"), context);
+  }
   vm.runInContext(fs.readFileSync(MOBILE_TAB, "utf8"), context);
   const core = context.ClawdSettingsCore;
   core.state.snapshot = snapshot || makeSnapshot();
@@ -2008,7 +2011,7 @@ describe("settings tab split", () => {
   });
 
   it("routes every remote-body repaint through the scroll-preserving render", () => {
-    const source = fs.readFileSync(TELEGRAM_APPROVAL_TAB, "utf8");
+    const source = CHANNEL_SCRIPTS.map((p) => fs.readFileSync(p, "utf8")).join("\n");
     const requestRenders = [...source.matchAll(/ops\.requestRender\(\{([^}]*)\}\)/g)];
     assert.strictEqual(
       source.match(/ops\.requestRender\(\{ content: true \}\)/g),
