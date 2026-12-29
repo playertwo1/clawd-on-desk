@@ -20,6 +20,7 @@ class FakeElement {
     this.tag = tag;
     this.attributes = {};
     this.children = [];
+    this.parentNode = null;
     this.className = "";
     this.textContent = "";
     this.title = "";
@@ -29,21 +30,66 @@ class FakeElement {
     this.attributes[name] = String(value);
   }
 
+  getAttribute(name) {
+    return Object.hasOwn(this.attributes, name) ? this.attributes[name] : null;
+  }
+
   setAttributeNS(_namespace, name, value) {
     this.setAttribute(name, value);
   }
 
   appendChild(child) {
+    if (child.parentNode) child.parentNode.removeChild(child);
+    child.parentNode = this;
     this.children.push(child);
     return child;
   }
 
   append(...children) {
-    this.children.push(...children);
+    for (const child of children) this.appendChild(child);
+  }
+
+  removeChild(child) {
+    const idx = this.children.indexOf(child);
+    if (idx >= 0) {
+      this.children.splice(idx, 1);
+      child.parentNode = null;
+    }
+    return child;
+  }
+
+  remove() {
+    if (this.parentNode) this.parentNode.removeChild(this);
+  }
+
+  replaceChild(next, prev) {
+    const idx = this.children.indexOf(prev);
+    if (idx >= 0) {
+      if (next.parentNode) next.parentNode.removeChild(next);
+      prev.parentNode = null;
+      next.parentNode = this;
+      this.children[idx] = next;
+    }
+    return prev;
+  }
+
+  insertBefore(node, ref) {
+    if (node.parentNode) node.parentNode.removeChild(node);
+    node.parentNode = this;
+    if (!ref) {
+      this.children.push(node);
+      return node;
+    }
+    const idx = this.children.indexOf(ref);
+    if (idx < 0) this.children.push(node);
+    else this.children.splice(idx, 0, node);
+    return node;
   }
 
   replaceChildren(...children) {
-    this.children = children;
+    for (const c of this.children) c.parentNode = null;
+    this.children = [];
+    for (const child of children) this.appendChild(child);
   }
 
   addEventListener() {}
@@ -60,7 +106,9 @@ function loadRenderer() {
     window: {
       quotaRingAPI: {
         onLangChange() {},
-        onSnapshot(cb) { context.pushSnapshot = cb; },
+        onSnapshot(cb) {
+          context.pushSnapshot = cb;
+        },
         getI18n: async () => null,
         openDashboard() {},
       },
@@ -72,9 +120,13 @@ function loadRenderer() {
   };
   context.globalThis = context;
   vm.createContext(context);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "quota-balance.js"), "utf8"), context);
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "src", "quota-balance.js"), "utf8"),
+    context
+  );
   vm.runInContext(rendererSource, context);
-  vm.runInContext(`
+  vm.runInContext(
+    `
     payload = {
       accountQuota: [],
       quotaAgentIcons: {},
@@ -94,7 +146,9 @@ function loadRenderer() {
         dashboardQuotaAsOf: "as of {time} ago"
       }
     };
-  `, context);
+  `,
+    context
+  );
   return context;
 }
 
@@ -107,9 +161,11 @@ function flashHarness(context) {
   };
   return {
     push(accountQuota, now) {
-      run("payload = { ...payload, accountQuota: __q };"
-        + " __coins = collectCoins(__now); noteRestingWindows(__coins, __now);",
-      { __q: accountQuota, __now: now });
+      run(
+        "payload = { ...payload, accountQuota: __q };" +
+          " __coins = collectCoins(__now); noteRestingWindows(__coins, __now);",
+        { __q: accountQuota, __now: now }
+      );
     },
     setVisible(visible) {
       run("ringVisible = __v", { __v: visible });
@@ -121,7 +177,8 @@ function flashHarness(context) {
     // object returned straight out of the vm has a different Object prototype
     // and deepStrictEqual compares prototypes.
     readout(now) {
-      const out = run(`(() => {
+      const out = run(
+        `(() => {
         const model = collectCoins(__now)[0];
         model.flashingResting = isFlashing(model, __now);
         const row = buildCoinRow(model);
@@ -130,22 +187,36 @@ function flashHarness(context) {
           win: row.children[0].children[1].textContent,
           flashing: model.flashingResting,
         };
-      })()`, { __now: now });
+      })()`,
+        { __now: now }
+      );
       return { pct: out.pct, win: out.win, flashing: out.flashing };
     },
   };
 }
 
-const claudeSource = (five, week, now) => [{
-  host: null,
-  claudeQuota: {
-    lastSeenAt: now,
-    group: {
-      claudeFiveHour: { usedPercent: five, resetAt: now + 3_600_000, windowMinutes: 300, lastSeenAt: now },
-      claudeWeekly: { usedPercent: week, resetAt: now + 3_600_000, windowMinutes: 10080, lastSeenAt: now },
+const claudeSource = (five, week, now) => [
+  {
+    host: null,
+    claudeQuota: {
+      lastSeenAt: now,
+      group: {
+        claudeFiveHour: {
+          usedPercent: five,
+          resetAt: now + 3_600_000,
+          windowMinutes: 300,
+          lastSeenAt: now,
+        },
+        claudeWeekly: {
+          usedPercent: week,
+          resetAt: now + 3_600_000,
+          windowMinutes: 10080,
+          lastSeenAt: now,
+        },
+      },
     },
   },
-}];
+];
 
 function modelFor(context, source, providerIndex, now, multiSource = false) {
   context.__source = source;
@@ -162,17 +233,22 @@ describe("quota ring renderer model", () => {
     const context = loadRenderer();
     const now = 1_000_000;
     const future = now + 3_600_000;
-    const model = modelFor(context, {
-      antigravityQuota: {
-        group: {
-          geminiFiveHour: { usedPercent: 30, resetAt: future, windowMinutes: 300 },
-          geminiWeekly: { usedPercent: 40, resetAt: future, windowMinutes: 10080 },
-          thirdPartyFiveHour: { usedPercent: 72, resetAt: future, windowMinutes: 300 },
-          thirdPartyWeekly: { usedPercent: 91, resetAt: future, windowMinutes: 10080 },
+    const model = modelFor(
+      context,
+      {
+        antigravityQuota: {
+          group: {
+            geminiFiveHour: { usedPercent: 30, resetAt: future, windowMinutes: 300 },
+            geminiWeekly: { usedPercent: 40, resetAt: future, windowMinutes: 10080 },
+            thirdPartyFiveHour: { usedPercent: 72, resetAt: future, windowMinutes: 300 },
+            thirdPartyWeekly: { usedPercent: 91, resetAt: future, windowMinutes: 10080 },
+          },
+          lastSeenAt: now,
         },
-        lastSeenAt: now,
       },
-    }, 0, now);
+      0,
+      now
+    );
 
     assert.strictEqual(model.windows.length, 2);
     assert.strictEqual(model.windows[0].field, "thirdPartyFiveHour");
@@ -185,18 +261,23 @@ describe("quota ring renderer model", () => {
   it("renders third-party-only Antigravity quota instead of dropping the provider", () => {
     const context = loadRenderer();
     const now = 1_000_000;
-    const model = modelFor(context, {
-      antigravityQuota: {
-        group: {
-          thirdPartyWeekly: {
-            usedPercent: 52,
-            resetAt: now + 3_600_000,
-            windowMinutes: 10080,
+    const model = modelFor(
+      context,
+      {
+        antigravityQuota: {
+          group: {
+            thirdPartyWeekly: {
+              usedPercent: 52,
+              resetAt: now + 3_600_000,
+              windowMinutes: 10080,
+            },
           },
+          lastSeenAt: now,
         },
-        lastSeenAt: now,
       },
-    }, 0, now);
+      0,
+      now
+    );
 
     assert.ok(model);
     assert.strictEqual(model.windows.length, 1);
@@ -206,19 +287,26 @@ describe("quota ring renderer model", () => {
   it("pulses only the binding ring when the inner window is near exhaustion", () => {
     const context = loadRenderer();
     const now = 1_000_000;
-    const model = modelFor(context, {
-      claudeQuota: {
-        group: {
-          claudeFiveHour: { usedPercent: 20, resetAt: now + 3_600_000, windowMinutes: 300 },
-          claudeWeekly: { usedPercent: 90, resetAt: now + 3_600_000, windowMinutes: 10080 },
+    const model = modelFor(
+      context,
+      {
+        claudeQuota: {
+          group: {
+            claudeFiveHour: { usedPercent: 20, resetAt: now + 3_600_000, windowMinutes: 300 },
+            claudeWeekly: { usedPercent: 90, resetAt: now + 3_600_000, windowMinutes: 10080 },
+          },
+          lastSeenAt: now,
         },
-        lastSeenAt: now,
       },
-    }, 1, now);
+      1,
+      now
+    );
     context.__model = model;
     const svg = vm.runInContext("buildCoinSvg(__model)", context);
-    const fills = svg.children.filter((child) =>
-      typeof child.attributes.class === "string" && child.attributes.class.includes("fill"));
+    const fills = svg.children.filter(
+      (child) =>
+        typeof child.attributes.class === "string" && child.attributes.class.includes("fill")
+    );
 
     assert.strictEqual(fills.length, 2);
     assert.doesNotMatch(fills[0].attributes.class, /is-near/);
@@ -241,15 +329,20 @@ describe("quota ring renderer model", () => {
     // yielding on every higher number would bury the rolling window for good.
     const context = loadRenderer();
     const now = 1_000_000;
-    const model = modelFor(context, {
-      claudeQuota: {
-        group: {
-          claudeFiveHour: { usedPercent: 20, resetAt: now + 3_600_000, windowMinutes: 300 },
-          claudeWeekly: { usedPercent: 59, resetAt: now + 3_600_000, windowMinutes: 10080 },
+    const model = modelFor(
+      context,
+      {
+        claudeQuota: {
+          group: {
+            claudeFiveHour: { usedPercent: 20, resetAt: now + 3_600_000, windowMinutes: 300 },
+            claudeWeekly: { usedPercent: 59, resetAt: now + 3_600_000, windowMinutes: 10080 },
+          },
+          lastSeenAt: now,
         },
-        lastSeenAt: now,
       },
-    }, 1, now);
+      1,
+      now
+    );
     assert.strictEqual(model.binding.field, "claudeWeekly");
     assert.strictEqual(model.displayWindow.field, "claudeFiveHour");
     context.__model = model;
@@ -264,15 +357,20 @@ describe("quota ring renderer model", () => {
     // is the only signal — and the digits actively contradict it.
     const context = loadRenderer();
     const now = 1_000_000;
-    const model = modelFor(context, {
-      claudeQuota: {
-        group: {
-          claudeFiveHour: { usedPercent: 1, resetAt: now + 3_600_000, windowMinutes: 300 },
-          claudeWeekly: { usedPercent: 61, resetAt: now + 3_600_000, windowMinutes: 10080 },
+    const model = modelFor(
+      context,
+      {
+        claudeQuota: {
+          group: {
+            claudeFiveHour: { usedPercent: 1, resetAt: now + 3_600_000, windowMinutes: 300 },
+            claudeWeekly: { usedPercent: 61, resetAt: now + 3_600_000, windowMinutes: 10080 },
+          },
+          lastSeenAt: now,
         },
-        lastSeenAt: now,
       },
-    }, 1, now);
+      1,
+      now
+    );
     assert.strictEqual(model.displayWindow.field, "claudeWeekly");
     context.__model = model;
     context.__now = now;
@@ -284,14 +382,19 @@ describe("quota ring renderer model", () => {
   it("falls back to the weekly readout when the short window is absent", () => {
     const context = loadRenderer();
     const now = 1_000_000;
-    const model = modelFor(context, {
-      codexQuota: {
-        group: {
-          codexWeekly: { usedPercent: 12, resetAt: now + 3_600_000, windowMinutes: 10080 },
+    const model = modelFor(
+      context,
+      {
+        codexQuota: {
+          group: {
+            codexWeekly: { usedPercent: 12, resetAt: now + 3_600_000, windowMinutes: 10080 },
+          },
+          lastSeenAt: now,
         },
-        lastSeenAt: now,
       },
-    }, 2, now);
+      2,
+      now
+    );
     context.__model = model;
     context.__now = now;
     const row = vm.runInContext("buildCoinRow(__model, __now)", context);
@@ -316,14 +419,26 @@ describe("quota ring renderer model", () => {
     const remote = { ...source, sourceKey: "remote:workbox", host: "workbox" };
     const company = { ...source, sourceKey: "codex-profile:company", host: "Company" };
     for (const [sources, labels] of [
-      [[source, remote], ["Local", "workbox"]],
-      [[source, company], ["Codex", "Company"]],
+      [
+        [source, remote],
+        ["Local", "workbox"],
+      ],
+      [
+        [source, company],
+        ["Codex", "Company"],
+      ],
       [[company], ["Company"]],
-      [[source, remote, { ...remote, sourceKey: "remote:lab", host: "lab" }, company], ["Local", "workbox", "lab"]],
+      [
+        [source, remote, { ...remote, sourceKey: "remote:lab", host: "lab" }, company],
+        ["Local", "workbox", "lab"],
+      ],
     ]) {
       context.__sources = sources;
       context.__now = now;
-      const markers = vm.runInContext("payload.accountQuota = __sources; collectCoins(__now).map(m => m.sourceMarker)", context);
+      const markers = vm.runInContext(
+        "payload.accountQuota = __sources; collectCoins(__now).map(m => m.sourceMarker)",
+        context
+      );
       assert.deepStrictEqual(Array.from(markers), labels);
     }
   });
@@ -335,44 +450,71 @@ describe("quota ring renderer model", () => {
       group: { codexWeekly: { usedPercent: 80, resetAt: now + 3_600_000, windowMinutes: 10080 } },
       lastSeenAt: now,
     };
-    const onlyExtra = modelFor(context, {
-      sourceKey: "codex-profile:company", host: "Company", codexQuota: quota,
-    }, 2, now, false);
+    const onlyExtra = modelFor(
+      context,
+      {
+        sourceKey: "codex-profile:company",
+        host: "Company",
+        codexQuota: quota,
+      },
+      2,
+      now,
+      false
+    );
     assert.equal(onlyExtra.sourceMarker, "Company");
     context.__model = onlyExtra;
     context.__now = now;
     const row = vm.runInContext("buildCoinRow(__model, __now)", context);
-    assert.equal(row.children[0].children.find((child) => child.className === "source").textContent, "Company");
+    assert.equal(
+      row.children[0].children.find((child) => child.className === "source").textContent,
+      "Company"
+    );
 
-    const defaultOnly = modelFor(context, {
-      sourceKey: null, host: null, codexQuota: quota,
-    }, 2, now, false);
-    assert.equal(defaultOnly.sourceMarker, null,
-      "the legacy single default subscription still has no source marker");
+    const defaultOnly = modelFor(
+      context,
+      {
+        sourceKey: null,
+        host: null,
+        codexQuota: quota,
+      },
+      2,
+      now,
+      false
+    );
+    assert.equal(
+      defaultOnly.sourceMarker,
+      null,
+      "the legacy single default subscription still has no source marker"
+    );
   });
 
   it("uses a fresh weekly readout instead of presenting a stale short window as live", () => {
     const context = loadRenderer();
     const now = 1_000_000;
-    const model = modelFor(context, {
-      codexQuota: {
-        group: {
-          codexFiveHour: {
-            usedPercent: 3,
-            resetAt: now + 3_600_000,
-            windowMinutes: 300,
-            lastSeenAt: now - 6 * 60_000,
+    const model = modelFor(
+      context,
+      {
+        codexQuota: {
+          group: {
+            codexFiveHour: {
+              usedPercent: 3,
+              resetAt: now + 3_600_000,
+              windowMinutes: 300,
+              lastSeenAt: now - 6 * 60_000,
+            },
+            codexWeekly: {
+              usedPercent: 88,
+              resetAt: now + 3_600_000,
+              windowMinutes: 10080,
+              lastSeenAt: now,
+            },
           },
-          codexWeekly: {
-            usedPercent: 88,
-            resetAt: now + 3_600_000,
-            windowMinutes: 10080,
-            lastSeenAt: now,
-          },
+          lastSeenAt: now - 6 * 60_000,
         },
-        lastSeenAt: now - 6 * 60_000,
       },
-    }, 2, now);
+      2,
+      now
+    );
     context.__model = model;
     context.__now = now;
     const row = vm.runInContext("buildCoinRow(__model, __now)", context);
@@ -388,15 +530,20 @@ describe("quota ring renderer model", () => {
   it("keeps an existing reset short window as the readout while weekly remains live", () => {
     const context = loadRenderer();
     const now = 1_000_000;
-    const model = modelFor(context, {
-      codexQuota: {
-        group: {
-          codexFiveHour: { usedPercent: 90, resetAt: now - 1, windowMinutes: 300 },
-          codexWeekly: { usedPercent: 40, resetAt: now + 3_600_000, windowMinutes: 10080 },
+    const model = modelFor(
+      context,
+      {
+        codexQuota: {
+          group: {
+            codexFiveHour: { usedPercent: 90, resetAt: now - 1, windowMinutes: 300 },
+            codexWeekly: { usedPercent: 40, resetAt: now + 3_600_000, windowMinutes: 10080 },
+          },
+          lastSeenAt: now,
         },
-        lastSeenAt: now,
       },
-    }, 2, now);
+      2,
+      now
+    );
     context.__model = model;
     context.__now = now;
     const row = vm.runInContext("buildCoinRow(__model, __now)", context);
@@ -412,14 +559,19 @@ describe("quota ring renderer model", () => {
   it("renders remaining percentage and arc length without changing exhaustion severity", () => {
     const context = loadRenderer();
     const now = 1_000_000;
-    const model = modelFor(context, {
-      claudeQuota: {
-        group: {
-          claudeFiveHour: { usedPercent: 80, resetAt: now + 3_600_000, windowMinutes: 300 },
+    const model = modelFor(
+      context,
+      {
+        claudeQuota: {
+          group: {
+            claudeFiveHour: { usedPercent: 80, resetAt: now + 3_600_000, windowMinutes: 300 },
+          },
+          lastSeenAt: now,
         },
-        lastSeenAt: now,
       },
-    }, 1, now);
+      1,
+      now
+    );
     context.__model = model;
     vm.runInContext('payload.displayMode = "remaining"', context);
 
@@ -427,8 +579,10 @@ describe("quota ring renderer model", () => {
     assert.strictEqual(row.children[0].children[0].textContent, "20%");
 
     const svg = vm.runInContext("buildCoinSvg(__model)", context);
-    const fill = svg.children.find((child) =>
-      typeof child.attributes.class === "string" && child.attributes.class.includes("fill"));
+    const fill = svg.children.find(
+      (child) =>
+        typeof child.attributes.class === "string" && child.attributes.class.includes("fill")
+    );
     assert.match(fill.attributes.class, /sev-warn/);
     assert.match(fill.attributes["stroke-dasharray"], /^13\.82 /);
   });
@@ -436,14 +590,19 @@ describe("quota ring renderer model", () => {
   it("shows a reset outer ring as a weak full remaining arc", () => {
     const context = loadRenderer();
     const now = 1_000_000;
-    const model = modelFor(context, {
-      codexQuota: {
-        group: {
-          codexFiveHour: { usedPercent: 90, resetAt: now - 1, windowMinutes: 300 },
+    const model = modelFor(
+      context,
+      {
+        codexQuota: {
+          group: {
+            codexFiveHour: { usedPercent: 90, resetAt: now - 1, windowMinutes: 300 },
+          },
+          lastSeenAt: now,
         },
-        lastSeenAt: now,
       },
-    }, 2, now);
+      2,
+      now
+    );
     context.__model = model;
     vm.runInContext('payload.displayMode = "remaining"', context);
 
@@ -452,8 +611,10 @@ describe("quota ring renderer model", () => {
     assert.strictEqual(row.children[0].children[1].textContent, "reset");
 
     const svg = vm.runInContext("buildCoinSvg(__model)", context);
-    const fills = svg.children.filter((child) =>
-      typeof child.attributes.class === "string" && child.attributes.class.includes("fill"));
+    const fills = svg.children.filter(
+      (child) =>
+        typeof child.attributes.class === "string" && child.attributes.class.includes("fill")
+    );
     assert.strictEqual(fills.length, 1);
     assert.match(fills[0].attributes.class, /sev-reset/);
     assert.match(fills[0].attributes["stroke-dasharray"], /^69\.12 69\.12$/);
@@ -463,21 +624,28 @@ describe("quota ring renderer model", () => {
   it("renders an inner reset window as a weak full arc in a dual-ring coin", () => {
     const context = loadRenderer();
     const now = 1_000_000;
-    const model = modelFor(context, {
-      claudeQuota: {
-        group: {
-          claudeFiveHour: { usedPercent: 80, resetAt: now + 3_600_000, windowMinutes: 300 },
-          claudeWeekly: { usedPercent: 95, resetAt: now - 1, windowMinutes: 10080 },
+    const model = modelFor(
+      context,
+      {
+        claudeQuota: {
+          group: {
+            claudeFiveHour: { usedPercent: 80, resetAt: now + 3_600_000, windowMinutes: 300 },
+            claudeWeekly: { usedPercent: 95, resetAt: now - 1, windowMinutes: 10080 },
+          },
+          lastSeenAt: now,
         },
-        lastSeenAt: now,
       },
-    }, 1, now);
+      1,
+      now
+    );
     context.__model = model;
     vm.runInContext('payload.displayMode = "remaining"', context);
 
     const svg = vm.runInContext("buildCoinSvg(__model)", context);
-    const fills = svg.children.filter((child) =>
-      typeof child.attributes.class === "string" && child.attributes.class.includes("fill"));
+    const fills = svg.children.filter(
+      (child) =>
+        typeof child.attributes.class === "string" && child.attributes.class.includes("fill")
+    );
     assert.strictEqual(fills.length, 2);
     assert.match(fills[0].attributes.class, /sev-warn/);
     assert.match(fills[0].attributes["stroke-dasharray"], /^13\.82 /);
@@ -489,14 +657,19 @@ describe("quota ring renderer model", () => {
   it("keeps quota rows free of hover tooltips", () => {
     const context = loadRenderer();
     const now = 1_000_000;
-    const model = modelFor(context, {
-      codexQuota: {
-        group: {
-          codexWeekly: { usedPercent: 46, resetAt: now + 3_600_000, windowMinutes: 10080 },
+    const model = modelFor(
+      context,
+      {
+        codexQuota: {
+          group: {
+            codexWeekly: { usedPercent: 46, resetAt: now + 3_600_000, windowMinutes: 10080 },
+          },
+          lastSeenAt: now,
         },
-        lastSeenAt: now,
       },
-    }, 2, now);
+      2,
+      now
+    );
     context.__model = model;
 
     const row = vm.runInContext("buildCoinRow(__model)", context);
@@ -506,15 +679,21 @@ describe("quota ring renderer model", () => {
   it("shows a compact source marker when more than one machine contributes quota", () => {
     const context = loadRenderer();
     const now = 1_000_000;
-    const model = modelFor(context, {
-      host: "remote-build-host",
-      codexQuota: {
-        group: {
-          codexWeekly: { usedPercent: 12, resetAt: now + 3_600_000, windowMinutes: 10080 },
+    const model = modelFor(
+      context,
+      {
+        host: "remote-build-host",
+        codexQuota: {
+          group: {
+            codexWeekly: { usedPercent: 12, resetAt: now + 3_600_000, windowMinutes: 10080 },
+          },
+          lastSeenAt: now,
         },
-        lastSeenAt: now,
       },
-    }, 2, now, true);
+      2,
+      now,
+      true
+    );
     context.__model = model;
     const row = vm.runInContext("buildCoinRow(__model, __now)", context);
     const readout = row.children[0];
@@ -528,28 +707,32 @@ describe("quota ring renderer model", () => {
   it("changes its fingerprint when a non-binding window resets or stale age advances", () => {
     const context = loadRenderer();
     const now = 1_000_000;
-    context.__accountQuota = [{
-      claudeQuota: {
-        group: {
-          claudeFiveHour: { usedPercent: 20, resetAt: now + 1_000, windowMinutes: 300 },
-          claudeWeekly: { usedPercent: 80, resetAt: now + 3_600_000, windowMinutes: 10080 },
+    context.__accountQuota = [
+      {
+        claudeQuota: {
+          group: {
+            claudeFiveHour: { usedPercent: 20, resetAt: now + 1_000, windowMinutes: 300 },
+            claudeWeekly: { usedPercent: 80, resetAt: now + 3_600_000, windowMinutes: 10080 },
+          },
+          lastSeenAt: now,
         },
-        lastSeenAt: now,
       },
-    }];
+    ];
     vm.runInContext("payload.accountQuota = __accountQuota", context);
     const beforeReset = vm.runInContext("fingerprint(1000000)", context);
     const afterReset = vm.runInContext("fingerprint(1002000)", context);
     assert.notStrictEqual(beforeReset, afterReset);
 
-    context.__accountQuota = [{
-      codexQuota: {
-        group: {
-          codexWeekly: { usedPercent: 10, resetAt: now + 3_600_000, windowMinutes: 10080 },
+    context.__accountQuota = [
+      {
+        codexQuota: {
+          group: {
+            codexWeekly: { usedPercent: 10, resetAt: now + 3_600_000, windowMinutes: 10080 },
+          },
+          lastSeenAt: 1,
         },
-        lastSeenAt: 1,
       },
-    }];
+    ];
     vm.runInContext("payload.accountQuota = __accountQuota", context);
     const staleMinuteA = vm.runInContext("fingerprint(1000000)", context);
     const staleMinuteB = vm.runInContext("fingerprint(1060000)", context);
@@ -558,14 +741,16 @@ describe("quota ring renderer model", () => {
 
   it("never collects Dashboard-only Spark quota into an Orbit coin", () => {
     const context = loadRenderer();
-    context.__accountQuota = [{
-      codexSparkQuota: {
-        group: {
-          codexWeekly: { usedPercent: 7, resetAt: 2_000_000, windowMinutes: 10080 },
+    context.__accountQuota = [
+      {
+        codexSparkQuota: {
+          group: {
+            codexWeekly: { usedPercent: 7, resetAt: 2_000_000, windowMinutes: 10080 },
+          },
+          lastSeenAt: 1_000_000,
         },
-        lastSeenAt: 1_000_000,
       },
-    }];
+    ];
     vm.runInContext("payload.accountQuota = __accountQuota", context);
     const coins = vm.runInContext("collectCoins(1000000)", context);
     assert.strictEqual(coins.length, 0);
@@ -577,20 +762,29 @@ describe("quota ring renderer model", () => {
     // gives its Weekly bar — so a color names one window on both surfaces.
     const context = loadRenderer();
     const now = 1_000_000;
-    const model = modelFor(context, {
-      codexQuota: {
-        group: {
-          codexWeekly: { usedPercent: 12, resetAt: now + 3_600_000, windowMinutes: 10080 },
+    const model = modelFor(
+      context,
+      {
+        codexQuota: {
+          group: {
+            codexWeekly: { usedPercent: 12, resetAt: now + 3_600_000, windowMinutes: 10080 },
+          },
+          lastSeenAt: now,
         },
-        lastSeenAt: now,
       },
-    }, 2, now);
+      2,
+      now
+    );
     context.__model = model;
     const svg = vm.runInContext("buildCoinSvg(__model)", context);
-    const tracks = svg.children.filter((child) =>
-      typeof child.attributes.class === "string" && child.attributes.class.includes("track"));
-    const fills = svg.children.filter((child) =>
-      typeof child.attributes.class === "string" && child.attributes.class.includes("fill"));
+    const tracks = svg.children.filter(
+      (child) =>
+        typeof child.attributes.class === "string" && child.attributes.class.includes("track")
+    );
+    const fills = svg.children.filter(
+      (child) =>
+        typeof child.attributes.class === "string" && child.attributes.class.includes("fill")
+    );
     assert.strictEqual(tracks.length, 1);
     assert.match(tracks[0].attributes.class, /pv-codexQuota rg-inner/);
     assert.strictEqual(fills.length, 1);
@@ -600,32 +794,38 @@ describe("quota ring renderer model", () => {
   it("neutralizes only the stale ring when a provider is partially refreshed", () => {
     const context = loadRenderer();
     const now = 1_000_000;
-    const model = modelFor(context, {
-      claudeQuota: {
-        group: {
-          claudeFiveHour: {
-            usedPercent: 72,
-            resetAt: now + 3_600_000,
-            windowMinutes: 300,
-            lastSeenAt: now - 6 * 60_000,
+    const model = modelFor(
+      context,
+      {
+        claudeQuota: {
+          group: {
+            claudeFiveHour: {
+              usedPercent: 72,
+              resetAt: now + 3_600_000,
+              windowMinutes: 300,
+              lastSeenAt: now - 6 * 60_000,
+            },
+            claudeWeekly: {
+              usedPercent: 18,
+              resetAt: now + 86_400_000,
+              windowMinutes: 10080,
+              lastSeenAt: now,
+            },
           },
-          claudeWeekly: {
-            usedPercent: 18,
-            resetAt: now + 86_400_000,
-            windowMinutes: 10080,
-            lastSeenAt: now,
-          },
+          lastSeenAt: now,
         },
-        lastSeenAt: now,
       },
-    }, 1, now);
+      1,
+      now
+    );
     assert.strictEqual(model.state, "live", "one fresh window keeps the provider live");
     context.__model = model;
     const svg = vm.runInContext("buildCoinSvg(__model)", context);
-    const ring = (kind, slot) => svg.children.find((child) => {
-      const cls = child.attributes.class || "";
-      return cls.includes(kind) && cls.includes(`rg-${slot}`);
-    });
+    const ring = (kind, slot) =>
+      svg.children.find((child) => {
+        const cls = child.attributes.class || "";
+        return cls.includes(kind) && cls.includes(`rg-${slot}`);
+      });
     assert.match(ring("track", "outer").attributes.class, /\bis-stale\b/);
     assert.match(ring("fill", "outer").attributes.class, /\bis-stale\b/);
     assert.doesNotMatch(ring("track", "inner").attributes.class, /\bis-stale\b/);
@@ -646,19 +846,24 @@ describe("quota ring renderer model", () => {
     const now = 1_000_000;
     for (const ageMinutes of [6, 86]) {
       const seenAt = now - ageMinutes * 60_000;
-      const model = modelFor(context, {
-        codexQuota: {
-          group: {
-            codexWeekly: {
-              usedPercent: 12,
-              resetAt: now + 3_600_000,
-              windowMinutes: 10080,
-              lastSeenAt: seenAt,
+      const model = modelFor(
+        context,
+        {
+          codexQuota: {
+            group: {
+              codexWeekly: {
+                usedPercent: 12,
+                resetAt: now + 3_600_000,
+                windowMinutes: 10080,
+                lastSeenAt: seenAt,
+              },
             },
+            lastSeenAt: seenAt,
           },
-          lastSeenAt: seenAt,
         },
-      }, 2, now);
+        2,
+        now
+      );
       assert.strictEqual(model.state, "stale", `${ageMinutes}m should read as stale`);
       context.__model = model;
       context.__now = now;
@@ -666,7 +871,8 @@ describe("quota ring renderer model", () => {
       // Readout holds the percent and the window label, and nothing else: no
       // source marker is set on a local coin, so there is no third line at all.
       assert.strictEqual(
-        row.children[0].children.length, 2,
+        row.children[0].children.length,
+        2,
         `a stale coin (${ageMinutes}m) grew a third readout line`
       );
       assert.match(row.className, /is-stale/, "the row dim is still the stale channel");
@@ -676,19 +882,24 @@ describe("quota ring renderer model", () => {
   it("labels the readout while remaining mode flips the percent's meaning", () => {
     const context = loadRenderer();
     const now = 1_000_000;
-    const model = modelFor(context, {
-      codexQuota: {
-        group: {
-          codexWeekly: {
-            usedPercent: 12,
-            resetAt: now + 3_600_000,
-            windowMinutes: 10080,
-            lastSeenAt: now,
+    const model = modelFor(
+      context,
+      {
+        codexQuota: {
+          group: {
+            codexWeekly: {
+              usedPercent: 12,
+              resetAt: now + 3_600_000,
+              windowMinutes: 10080,
+              lastSeenAt: now,
+            },
           },
+          lastSeenAt: now,
         },
-        lastSeenAt: now,
       },
-    }, 2, now);
+      2,
+      now
+    );
     context.__model = model;
     context.__now = now;
     vm.runInContext('payload.displayMode = "remaining"', context);
@@ -728,10 +939,11 @@ describe("quota ring rolling-window flashback", () => {
 
     assert.deepStrictEqual(flash.readout(NOW + 10), { pct: "4%", win: "5h", flashing: true });
     // ...and hands the headline back on its own.
-    assert.deepStrictEqual(
-      flash.readout(NOW + 10 + FLASH_MS + 1),
-      { pct: "61%", win: "7d", flashing: false }
-    );
+    assert.deepStrictEqual(flash.readout(NOW + 10 + FLASH_MS + 1), {
+      pct: "61%",
+      win: "7d",
+      flashing: false,
+    });
   });
 
   it("banks the change while hidden and spends it when the cluster appears", () => {
@@ -809,8 +1021,18 @@ describe("quota ring flashback — identity and bookkeeping", () => {
       claudeQuota: {
         lastSeenAt: now,
         group: {
-          claudeFiveHour: { usedPercent: fiveA, resetAt: now + 3_600_000, windowMinutes: 300, lastSeenAt: now },
-          claudeWeekly: { usedPercent: 61, resetAt: now + 3_600_000, windowMinutes: 10080, lastSeenAt: now },
+          claudeFiveHour: {
+            usedPercent: fiveA,
+            resetAt: now + 3_600_000,
+            windowMinutes: 300,
+            lastSeenAt: now,
+          },
+          claudeWeekly: {
+            usedPercent: 61,
+            resetAt: now + 3_600_000,
+            windowMinutes: 10080,
+            lastSeenAt: now,
+          },
         },
       },
     },
@@ -820,8 +1042,18 @@ describe("quota ring flashback — identity and bookkeeping", () => {
       claudeQuota: {
         lastSeenAt: now,
         group: {
-          claudeFiveHour: { usedPercent: fiveB, resetAt: now + 3_600_000, windowMinutes: 300, lastSeenAt: now },
-          claudeWeekly: { usedPercent: 61, resetAt: now + 3_600_000, windowMinutes: 10080, lastSeenAt: now },
+          claudeFiveHour: {
+            usedPercent: fiveB,
+            resetAt: now + 3_600_000,
+            windowMinutes: 300,
+            lastSeenAt: now,
+          },
+          claudeWeekly: {
+            usedPercent: 61,
+            resetAt: now + 3_600_000,
+            windowMinutes: 10080,
+            lastSeenAt: now,
+          },
         },
       },
     },
@@ -896,8 +1128,8 @@ describe("quota ring flashback — identity and bookkeeping", () => {
     const flash = flashHarness(context);
     flash.setVisible(true);
     flash.push(twoProfiles(1, 1, NOW), NOW);
-    flash.push(twoProfiles(4, 1, NOW), NOW + 10);      // coin A flashes
-    flash.push(twoProfiles(4, 7, NOW), NOW + 900);     // coin B flashes later
+    flash.push(twoProfiles(4, 1, NOW), NOW + 10); // coin A flashes
+    flash.push(twoProfiles(4, 7, NOW), NOW + 900); // coin B flashes later
     const at = NOW + 10 + FLASH_MS + 1;
     const flags = vm.runInContext(
       "collectCoins(__now).map((m) => isFlashing(m, __now))",
@@ -919,19 +1151,44 @@ describe("quota ring — visible selection", () => {
   };
   const remote = { ...all, sourceKey: "remote", host: "build" };
   const cases = [
-    { name: "automatic mode takes the first three providers", sources: [all], shown: null,
-      expected: ["local:antigravityQuota", "local:claudeQuota", "local:codexQuota"] },
-    { name: "automatic mode respects legacy hidden providers", sources: [all], hidden: ["claudeQuota"],
-      expected: ["local:antigravityQuota", "local:codexQuota", "local:kimiQuota"] },
-    { name: "manual mode ignores hidden providers", sources: [all], hidden: ["kimiQuota"], shown: ["kimiQuota"],
-      expected: ["local:kimiQuota"] },
-    { name: "new providers do not fill manual vacancies", sources: [all], shown: ["kimiQuota", "claudeQuota"],
-      expected: ["local:claudeQuota", "local:kimiQuota"] },
-    { name: "manual providers without data leave vacancies", sources: [{ ...all, kimiQuota: null }], shown: ["kimiQuota"],
-      expected: [] },
+    {
+      name: "automatic mode takes the first three providers",
+      sources: [all],
+      shown: null,
+      expected: ["local:antigravityQuota", "local:claudeQuota", "local:codexQuota"],
+    },
+    {
+      name: "automatic mode respects legacy hidden providers",
+      sources: [all],
+      hidden: ["claudeQuota"],
+      expected: ["local:antigravityQuota", "local:codexQuota", "local:kimiQuota"],
+    },
+    {
+      name: "manual mode ignores hidden providers",
+      sources: [all],
+      hidden: ["kimiQuota"],
+      shown: ["kimiQuota"],
+      expected: ["local:kimiQuota"],
+    },
+    {
+      name: "new providers do not fill manual vacancies",
+      sources: [all],
+      shown: ["kimiQuota", "claudeQuota"],
+      expected: ["local:claudeQuota", "local:kimiQuota"],
+    },
+    {
+      name: "manual providers without data leave vacancies",
+      sources: [{ ...all, kimiQuota: null }],
+      shown: ["kimiQuota"],
+      expected: [],
+    },
     { name: "an empty manual selection draws nothing", sources: [all], shown: [], expected: [] },
-    { name: "multiple sources consume coins in fixed provider order", sources: [all, remote], shown: ["codexQuota", "claudeQuota"],
-      expected: ["local:claudeQuota", "remote:claudeQuota", "local:codexQuota"] },
+    {
+      name: "multiple sources consume coins in fixed provider order",
+      sources: [all, remote],
+      shown: ["codexQuota", "claudeQuota"],
+      expected: ["local:claudeQuota", "remote:claudeQuota", "local:codexQuota"],
+    },
   ];
   for (const scenario of cases) {
     it(scenario.name + " in geometry and renderer", () => {
@@ -939,21 +1196,43 @@ describe("quota ring — visible selection", () => {
       context.__sources = scenario.sources;
       context.__shown = scenario.shown;
       context.__hidden = scenario.hidden || [];
-      vm.runInContext("payload.accountQuota = __sources; payload.shownQuotaProviders = __shown; payload.hiddenQuotaProviders = __hidden", context);
-      const rendered = vm.runInContext("collectCoins(Date.now()).map(m => m.sourceKey + ':' + m.providerKey)", context);
+      vm.runInContext(
+        "payload.accountQuota = __sources; payload.shownQuotaProviders = __shown; payload.hiddenQuotaProviders = __hidden",
+        context
+      );
+      const rendered = vm.runInContext(
+        "collectCoins(Date.now()).map(m => m.sourceKey + ':' + m.providerKey)",
+        context
+      );
       assert.deepStrictEqual(Array.from(rendered), scenario.expected);
       const snapshot = { accountQuota: scenario.sources };
-      const sized = geometry.collectQuotaCoins(snapshot, scenario.hidden, scenario.shown)
+      const sized = geometry
+        .collectQuotaCoins(snapshot, scenario.hidden, scenario.shown)
         .map(({ source, def }) => source.sourceKey + ":" + def.key);
       assert.deepStrictEqual(sized, scenario.expected);
-      assert.strictEqual(geometry.countQuotaCoins(snapshot, true, scenario.hidden, scenario.shown), rendered.length);
+      assert.strictEqual(
+        geometry.countQuotaCoins(snapshot, true, scenario.hidden, scenario.shown),
+        rendered.length
+      );
       const listed = geometry.listQuotaRingProviders(snapshot, scenario.hidden, scenario.shown);
-      assert.deepStrictEqual(listed.filter(p => p.shown).map(p => p.key),
-        [...new Set(scenario.expected.map(key => key.split(":")[1]))]);
-      assert.strictEqual(listed.reduce((sum, p) => sum + p.shownCoinCount, 0), rendered.length);
+      assert.deepStrictEqual(
+        listed.filter((p) => p.shown).map((p) => p.key),
+        [...new Set(scenario.expected.map((key) => key.split(":")[1]))]
+      );
+      assert.strictEqual(
+        listed.reduce((sum, p) => sum + p.shownCoinCount, 0),
+        rendered.length
+      );
       vm.runInContext("render()", context);
-      assert.strictEqual(context.document.getElementById("cluster").children.length, scenario.expected.length);
-      assert.ok(context.document.getElementById("cluster").children.every(el => el.className !== "overflow"));
+      assert.strictEqual(
+        context.document.getElementById("cluster").children.length,
+        scenario.expected.length
+      );
+      assert.ok(
+        context.document
+          .getElementById("cluster")
+          .children.every((el) => el.className !== "overflow")
+      );
     });
   }
 });
@@ -972,46 +1251,54 @@ describe("quota ring — snapshot IPC", () => {
 describe("quota ring — defensive coin models", () => {
   it("skips a missing visual model without crashing the renderer", () => {
     const context = loadRenderer();
-    vm.runInContext(`
+    vm.runInContext(
+      `
       payload.accountQuota = [{ claudeQuota: { group: { claudeFiveHour: { usedPercent: 10 } } } }];
       buildCoinModel = () => null;
-    `, context);
+    `,
+      context
+    );
     assert.strictEqual(vm.runInContext("collectCoins(Date.now()).length", context), 0);
     assert.doesNotThrow(() => vm.runInContext("render()", context));
   });
 });
 
-
 describe("DeepSeek balance coins", () => {
   it("always draws remaining credit with a money readout, one ring and no mode footnote", () => {
     const ctx = loadRenderer();
-    vm.runInContext(`
+    vm.runInContext(
+      `
       payload.translations.quotaRingBalance = "Balance";
       payload.accountQuota = [{ deepseekQuota: { lastSeenAt: 1000000,
         group: { deepseekBalance: { usedPercent: 75, amount: 45.20, baseline: 180.80, currency: "CNY" } } } }];
       var balanceModel = collectCoins(1000000)[0];
-    `, ctx);
-    assert.strictEqual(vm.runInContext('balanceModel.kind', ctx), "balance");
-    assert.strictEqual(vm.runInContext('balanceModel.windows.length', ctx), 1);
+    `,
+      ctx
+    );
+    assert.strictEqual(vm.runInContext("balanceModel.kind", ctx), "balance");
+    assert.strictEqual(vm.runInContext("balanceModel.windows.length", ctx), 1);
     for (const mode of ["used", "remaining"]) {
       ctx.mode = mode;
-      vm.runInContext('payload.displayMode = mode', ctx);
-      const row = vm.runInContext('buildCoinRow(balanceModel)', ctx);
+      vm.runInContext("payload.displayMode = mode", ctx);
+      const row = vm.runInContext("buildCoinRow(balanceModel)", ctx);
       assert.strictEqual(row.children[0].children[0].textContent, "¥45.20");
       assert.strictEqual(row.children[0].children[1].textContent, "Balance");
       assert.strictEqual(row.children[0].children.length, 2);
-      const fill = row.children[1].children.find((node) => /^fill /.test(node.attributes.class || ""));
+      const fill = row.children[1].children.find((node) =>
+        /^fill /.test(node.attributes.class || "")
+      );
       assert.match(fill.attributes["stroke-dasharray"], /^17\.28 /);
       assert.match(fill.attributes.class, /sev-warn/);
-      assert.ok(!row.children[1].children.some((node) => /is-reset-bed/.test(node.attributes.class || "")));
+      assert.ok(
+        !row.children[1].children.some((node) => /is-reset-bed/.test(node.attributes.class || ""))
+      );
     }
     assert.strictEqual(vm.runInContext('formatBalanceAmount(289.3, "CNY")', ctx), "¥289");
     assert.strictEqual(vm.runInContext('formatBalanceAmount(12, "USD")', ctx), "$12.00");
-    assert.strictEqual(vm.runInContext('collectCoins(1720000)[0].state', ctx), "live");
-    assert.strictEqual(vm.runInContext('collectCoins(1720001)[0].state', ctx), "stale");
+    assert.strictEqual(vm.runInContext("collectCoins(1720000)[0].state", ctx), "live");
+    assert.strictEqual(vm.runInContext("collectCoins(1720001)[0].state", ctx), "stale");
   });
 });
-
 
 describe("balance selection mirror", () => {
   it("skips incomplete balance data without hiding valid subscription coins", () => {
@@ -1023,20 +1310,28 @@ describe("balance selection mirror", () => {
       delete bucket[field];
       return bucket;
     });
-    invalid.push({ ...complete, amount: -1 }, { ...complete, baseline: Infinity },
-      { ...complete, currency: "EUR" });
+    invalid.push(
+      { ...complete, amount: -1 },
+      { ...complete, baseline: Infinity },
+      { ...complete, currency: "EUR" }
+    );
     for (const balance of invalid) {
-      const snapshot = { accountQuota: [{
-        claudeQuota: { group: { claudeWeekly: { usedPercent: 12 } } },
-        deepseekQuota: { group: { deepseekBalance: balance } },
-      }] };
+      const snapshot = {
+        accountQuota: [
+          {
+            claudeQuota: { group: { claudeWeekly: { usedPercent: 12 } } },
+            deepseekQuota: { group: { deepseekBalance: balance } },
+          },
+        ],
+      };
       ctx.data = snapshot.accountQuota;
       assert.doesNotThrow(() => vm.runInContext("payload.accountQuota = data; render()", ctx));
       const rendered = vm.runInContext("collectCoins(1000).map((coin) => coin.providerKey)", ctx);
       assert.deepStrictEqual(JSON.parse(JSON.stringify(rendered)), ["claudeQuota"]);
       assert.strictEqual(geometry.countQuotaCoins(snapshot, true), 1);
       const model = vm.runInContext(
-        'buildCoinModel(data[0], RING_PROVIDERS.find((def) => def.kind === "balance"), 1000, false)', ctx
+        'buildCoinModel(data[0], RING_PROVIDERS.find((def) => def.kind === "balance"), 1000, false)',
+        ctx
       );
       assert.strictEqual(model, null);
     }
@@ -1045,18 +1340,364 @@ describe("balance selection mirror", () => {
   it("matches geometry when DeepSeek is selected alongside subscriptions and multiple sources", () => {
     const ctx = loadRenderer();
     const geometry = require("../src/quota-ring-geometry");
-    const snapshot = { accountQuota: [
-      { host: null, sourceKey: "", claudeQuota: { group: { claudeWeekly: { usedPercent: 1 } } },
-        deepseekQuota: { group: { deepseekBalance: { amount: 12, baseline: 20, currency: "USD", usedPercent: 40 } } } },
-      { host: "box", sourceKey: "remote:box", claudeQuota: { group: { claudeWeekly: { usedPercent: 1 } } } },
-    ] };
+    const snapshot = {
+      accountQuota: [
+        {
+          host: null,
+          sourceKey: "",
+          claudeQuota: { group: { claudeWeekly: { usedPercent: 1 } } },
+          deepseekQuota: {
+            group: {
+              deepseekBalance: { amount: 12, baseline: 20, currency: "USD", usedPercent: 40 },
+            },
+          },
+        },
+        {
+          host: "box",
+          sourceKey: "remote:box",
+          claudeQuota: { group: { claudeWeekly: { usedPercent: 1 } } },
+        },
+      ],
+    };
     for (const selection of [null, ["deepseekQuota"], ["claudeQuota", "deepseekQuota"]]) {
-      ctx.data = snapshot.accountQuota; ctx.selection = selection;
-      const rendered = vm.runInContext(`payload.accountQuota = data; payload.shownQuotaProviders = selection;
-        collectCoins(1000).map((coin) => [coin.providerKey, coin.sourceKey])`, ctx);
-      const expected = geometry.collectQuotaCoins(snapshot, [], selection)
+      ctx.data = snapshot.accountQuota;
+      ctx.selection = selection;
+      const rendered = vm.runInContext(
+        `payload.accountQuota = data; payload.shownQuotaProviders = selection;
+        collectCoins(1000).map((coin) => [coin.providerKey, coin.sourceKey])`,
+        ctx
+      );
+      const expected = geometry
+        .collectQuotaCoins(snapshot, [], selection)
         .map(({ def, source }) => [def.key, source.sourceKey]);
       assert.deepStrictEqual(JSON.parse(JSON.stringify(rendered)), expected);
     }
+  });
+});
+
+describe("quota ring renderer — single-pass patching and visibility-gated timer", () => {
+  function loadInstrumentedRenderer(initialNow = 1_700_000_000_000) {
+    const stats = {
+      collectCoins: 0,
+      createElement: 0,
+      createElementNS: 0,
+      replaceChildren: 0,
+      setInterval: 0,
+      clearInterval: 0,
+    };
+    const activeIntervals = new Map();
+    let nextTimerId = 1;
+    let now = initialNow;
+    const cluster = new FakeElement("div");
+    const origReplaceChildren = cluster.replaceChildren.bind(cluster);
+    cluster.replaceChildren = (...children) => {
+      stats.replaceChildren += 1;
+      return origReplaceChildren(...children);
+    };
+
+    const context = {
+      stats,
+      activeIntervals,
+      getNow: () => now,
+      setNow: (v) => {
+        now = v;
+      },
+      cluster,
+      document: {
+        documentElement: { lang: "en" },
+        getElementById: () => cluster,
+        createElement: (tag) => {
+          stats.createElement += 1;
+          return new FakeElement(tag);
+        },
+        createElementNS: (_ns, tag) => {
+          stats.createElementNS += 1;
+          return new FakeElement(tag);
+        },
+      },
+      window: {
+        quotaRingAPI: {
+          onLangChange(cb) {
+            context.pushLangChange = cb;
+          },
+          onSnapshot(cb) {
+            context.pushSnapshot = cb;
+          },
+          onVisibility(cb) {
+            context.pushVisibility = cb;
+          },
+          getI18n: () =>
+            Promise.resolve({
+              lang: "en",
+              translations: {
+                quotaRingReset: "reset",
+                quotaRingRemainingWord: "remaining",
+                quotaRingBalance: "Balance",
+              },
+            }),
+          openDashboard() {},
+        },
+      },
+      setInterval: (fn, ms) => {
+        stats.setInterval += 1;
+        const id = nextTimerId++;
+        activeIntervals.set(id, { fn, ms });
+        return id;
+      },
+      clearInterval: (id) => {
+        stats.clearInterval += 1;
+        activeIntervals.delete(id);
+      },
+      setTimeout: () => nextTimerId++,
+      clearTimeout: () => {},
+      Date: { now: () => now },
+      Math,
+      Promise,
+      Number,
+      String,
+      Array,
+      Set,
+      Map,
+      Object,
+      JSON,
+      __onCollectCoins: () => {
+        stats.collectCoins += 1;
+      },
+    };
+    context.globalThis = context;
+    vm.createContext(context);
+    vm.runInContext(
+      fs.readFileSync(path.join(__dirname, "..", "src", "quota-balance.js"), "utf8"),
+      context
+    );
+    const instrumentedSource = rendererSource.replace(
+      "function collectCoins(now) {",
+      "function collectCoins(now) { __onCollectCoins();"
+    );
+    vm.runInContext(instrumentedSource, context);
+    return context;
+  }
+
+  function makeDualSnapshot(now, claudeFive, claudeWeek, codexFive, codexWeek, overrides = {}) {
+    return {
+      accountQuota: [
+        {
+          sourceKey: "local",
+          host: null,
+          claudeQuota: {
+            lastSeenAt: now,
+            group: {
+              claudeFiveHour: {
+                usedPercent: claudeFive,
+                resetAt: now + 3_600_000,
+                windowMinutes: 300,
+                lastSeenAt: now,
+              },
+              claudeWeekly: {
+                usedPercent: claudeWeek,
+                resetAt: now + 86_400_000,
+                windowMinutes: 10080,
+                lastSeenAt: now,
+              },
+            },
+          },
+          codexQuota: {
+            lastSeenAt: now,
+            group: {
+              codexFiveHour: {
+                usedPercent: codexFive,
+                resetAt: now + 3_600_000,
+                windowMinutes: 300,
+                lastSeenAt: now,
+              },
+              codexWeekly: {
+                usedPercent: codexWeek,
+                resetAt: now + 86_400_000,
+                windowMinutes: 10080,
+                lastSeenAt: now,
+              },
+            },
+          },
+        },
+      ],
+      quotaAgentIcons: {
+        claudeQuota: "data:image/png;base64,AAA",
+        codexQuota: "data:image/png;base64,BBB",
+      },
+      displayMode: "used",
+      hiddenQuotaProviders: [],
+      shownQuotaProviders: null,
+      side: "left",
+      ...overrides,
+    };
+  }
+
+  it("runs 1 collectCoins per identical snapshot with 0 DOM mutations", async () => {
+    const ctx = loadInstrumentedRenderer();
+    await new Promise((r) => setImmediate(r));
+
+    const snap = makeDualSnapshot(ctx.getNow(), 25, 40, 15, 30);
+    ctx.pushSnapshot(snap);
+    assert.strictEqual(ctx.cluster.children.length, 2);
+
+    ctx.stats.collectCoins = 0;
+    ctx.stats.createElement = 0;
+    ctx.stats.createElementNS = 0;
+    ctx.stats.replaceChildren = 0;
+
+    for (let i = 0; i < 20; i++) {
+      ctx.pushSnapshot(snap);
+    }
+
+    assert.strictEqual(
+      ctx.stats.collectCoins,
+      20,
+      "must call collectCoins exactly once per snapshot"
+    );
+    assert.strictEqual(ctx.stats.replaceChildren, 0, "must never call clusterEl.replaceChildren()");
+    assert.strictEqual(
+      ctx.stats.createElement,
+      0,
+      "identical snapshots must allocate 0 HTML elements"
+    );
+    assert.strictEqual(
+      ctx.stats.createElementNS,
+      0,
+      "identical snapshots must allocate 0 SVG elements"
+    );
+  });
+
+  it("patches existing circle and readout nodes in place without recreating button or svg nodes", async () => {
+    const ctx = loadInstrumentedRenderer();
+    await new Promise((r) => setImmediate(r));
+
+    const now = ctx.getNow();
+    ctx.pushSnapshot(makeDualSnapshot(now, 25, 40, 15, 30));
+
+    const claudeBtn = ctx.cluster.children[0];
+    const codexBtn = ctx.cluster.children[1];
+    const claudePctEl = claudeBtn.children[0].children[0];
+    const claudeSvg = claudeBtn.children[1];
+    const claudeOuterFill = claudeSvg.children[1];
+    const initialDash = claudeOuterFill.getAttribute("stroke-dasharray");
+
+    ctx.stats.collectCoins = 0;
+    ctx.stats.createElement = 0;
+    ctx.stats.createElementNS = 0;
+    ctx.stats.replaceChildren = 0;
+
+    ctx.pushSnapshot(makeDualSnapshot(now, 72, 40, 15, 30));
+
+    assert.strictEqual(ctx.stats.collectCoins, 1, "updated snapshot runs 1 collectCoins call");
+    assert.strictEqual(ctx.stats.replaceChildren, 0, "must not tear down cluster");
+    assert.strictEqual(ctx.stats.createElement, 0, "in-place update creates 0 HTML elements");
+    assert.strictEqual(ctx.stats.createElementNS, 0, "in-place update creates 0 SVG elements");
+    assert.strictEqual(ctx.cluster.children[0], claudeBtn, "Claude button node identity preserved");
+    assert.strictEqual(ctx.cluster.children[1], codexBtn, "Codex button node identity preserved");
+    assert.strictEqual(claudeBtn.children[1], claudeSvg, "Claude SVG node identity preserved");
+    assert.strictEqual(
+      claudeSvg.children[1],
+      claudeOuterFill,
+      "outer fill circle identity preserved"
+    );
+    assert.strictEqual(claudePctEl.textContent, "72%");
+    assert.strictEqual(claudeBtn.getAttribute("aria-label"), "Claude 72% 5h");
+    assert.notStrictEqual(
+      claudeOuterFill.getAttribute("stroke-dasharray"),
+      initialDash,
+      "outer fill stroke-dasharray must be patched in place"
+    );
+    assert.match(
+      claudeOuterFill.getAttribute("class"),
+      /sev-warn/,
+      "outer fill severity class must be patched in place"
+    );
+
+    // Structural change on Claude only (single ring instead of dual) rebuilds only Claude's SVG.
+    const snapSingleClaude = makeDualSnapshot(now, 72, 40, 15, 30);
+    delete snapSingleClaude.accountQuota[0].claudeQuota.group.claudeWeekly;
+    const codexSvgBefore = codexBtn.children[1];
+    ctx.pushSnapshot(snapSingleClaude);
+    assert.strictEqual(
+      ctx.cluster.children[0],
+      claudeBtn,
+      "Claude button survives SVG shape change"
+    );
+    assert.notStrictEqual(
+      claudeBtn.children[1],
+      claudeSvg,
+      "Claude SVG rebuilds on ring arity change"
+    );
+    assert.strictEqual(codexBtn.children[1], codexSvgBefore, "sibling Codex SVG stays untouched");
+  });
+
+  it("invalidates fingerprint on onLangChange so translated labels repaint", async () => {
+    const ctx = loadInstrumentedRenderer();
+    await new Promise((r) => setImmediate(r));
+
+    const now = ctx.getNow();
+    ctx.pushSnapshot(makeDualSnapshot(now, 25, 40, 15, 30, { displayMode: "remaining" }));
+    const claudeFoot = ctx.cluster.children[0].children[0].children[2];
+    assert.strictEqual(claudeFoot.textContent, "remaining");
+
+    ctx.pushLangChange({
+      lang: "zh",
+      translations: {
+        quotaRingReset: "已重置",
+        quotaRingRemainingWord: "剩余",
+        quotaRingBalance: "余额",
+      },
+    });
+    assert.strictEqual(
+      ctx.cluster.children[0].children[0].children[2].textContent,
+      "剩余",
+      "language change must repaint translated footnote"
+    );
+  });
+
+  it("pauses 1 Hz interval on onVisibility(false) and resumes + reconciles expiry on onVisibility(true)", async () => {
+    const ctx = loadInstrumentedRenderer(1_000_000);
+    await new Promise((r) => setImmediate(r));
+
+    assert.strictEqual(ctx.activeIntervals.size, 1, "starts with 1 active 1 Hz interval");
+
+    const snap = makeDualSnapshot(1_000_000, 25, 40, 15, 30);
+    snap.accountQuota[0].claudeQuota.group.claudeFiveHour.resetAt = 1_005_000;
+    ctx.pushSnapshot(snap);
+    assert.strictEqual(ctx.cluster.children[0].children[0].children[0].textContent, "25%");
+
+    // Hide: clears interval immediately (1 clear per hide)
+    ctx.pushVisibility(false);
+    assert.strictEqual(
+      ctx.stats.clearInterval,
+      1,
+      "onVisibility(false) clears interval immediately"
+    );
+    assert.strictEqual(ctx.activeIntervals.size, 0, "no active intervals while hidden");
+
+    // Advance clock past claudeFiveHour.resetAt while hidden
+    ctx.setNow(1_010_000);
+
+    // Reveal: resumes 1 interval (no duplicates) and reconciles expired window immediately
+    ctx.pushVisibility(true);
+    assert.strictEqual(ctx.activeIntervals.size, 1, "onVisibility(true) restores 1 interval");
+    assert.strictEqual(
+      ctx.cluster.children[0].children[0].children[0].textContent,
+      "0%",
+      "reconciles expired window on reveal"
+    );
+    assert.strictEqual(
+      ctx.cluster.children[0].children[0].children[1].textContent,
+      "reset",
+      "reconciles reset label on reveal"
+    );
+
+    // Redundant onVisibility(true) must not create duplicate timers
+    ctx.pushVisibility(true);
+    assert.strictEqual(
+      ctx.activeIntervals.size,
+      1,
+      "repeated onVisibility(true) creates no duplicate timer"
+    );
   });
 });

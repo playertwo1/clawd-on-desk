@@ -376,13 +376,9 @@ function collectCoins(now) {
     .filter(Boolean);
 }
 
-function ringCircle(cls, r, sw, dashFill) {
-  const c = document.createElementNS(SVG_NS, "circle");
+function applyRingCircleAttrs(c, cls, r, sw, dashFill) {
   c.setAttribute("class", cls);
-  c.setAttribute("cx", String(CX));
-  c.setAttribute("cy", String(CY));
   c.setAttribute("r", String(r));
-  c.setAttribute("fill", "none");
   c.setAttribute("stroke-width", String(sw));
   if (dashFill) {
     const circ = 2 * Math.PI * r;
@@ -401,16 +397,19 @@ function ringCircle(cls, r, sw, dashFill) {
     }
     c.setAttribute("transform", `rotate(-90 ${CX} ${CY})`);
   }
+}
+
+function ringCircle(cls, r, sw, dashFill) {
+  const c = document.createElementNS(SVG_NS, "circle");
+  c.setAttribute("cx", String(CX));
+  c.setAttribute("cy", String(CY));
+  c.setAttribute("fill", "none");
+  applyRingCircleAttrs(c, cls, r, sw, dashFill);
   return c;
 }
 
-function buildCoinSvg(model) {
+function describeCoinSvg(model) {
   const dual = model.windows.length > 1;
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("class", "coin");
-  svg.setAttribute("viewBox", "0 0 26 26");
-  svg.setAttribute("aria-hidden", "true");
-
   const outer = model.windows.find((w) => w.ring === "outer") || model.windows[0];
   const inner = model.windows.find((w) => w.ring === "inner");
 
@@ -430,58 +429,82 @@ function buildCoinSvg(model) {
   // Identity classes come from each window's LOGICAL slot (outer.ring), so a
   // single-window provider drawn at the outer radius still wears the hue of
   // the window it is actually reporting (see identityClass).
-  svg.appendChild(
-    ringCircle(
-      `track ${identityClass(model.providerKey, outer.ring)}${bedOnly(outer) ? " is-reset-bed" : ""}${staleClass(outer)}`,
-      OUTER_R,
-      OUTER_SW,
-      null
-    )
-  );
-  if (outer && (!outer.reset || quotaDisplayMode() === "remaining")) {
-    const outerNear = !outer.reset && model.near && model.binding === outer;
-    const f = ringCircle(
-      `fill ${outer.reset ? "sev-reset" : severityClass(outer.pct)}${outerNear ? " is-near" : ""} ${identityClass(model.providerKey, outer.ring)}${staleClass(outer)}`,
-      OUTER_R,
-      OUTER_SW,
-      {
-        pct:
-          model.kind === "balance"
-            ? 100 - outer.pct
-            : outer.reset
-              ? 100
-              : quotaDisplayPercent(outer.pct),
-        stale: outer.stale === true,
+  const outerTrackClass = `track ${identityClass(model.providerKey, outer.ring)}${bedOnly(outer) ? " is-reset-bed" : ""}${staleClass(outer)}`;
+  const hasOuterFill = !!(outer && (!outer.reset || quotaDisplayMode() === "remaining"));
+  const outerFill = hasOuterFill
+    ? {
+        cls: `fill ${outer.reset ? "sev-reset" : severityClass(outer.pct)}${!outer.reset && model.near && model.binding === outer ? " is-near" : ""} ${identityClass(model.providerKey, outer.ring)}${staleClass(outer)}`,
+        dashFill: {
+          pct:
+            model.kind === "balance"
+              ? 100 - outer.pct
+              : outer.reset
+                ? 100
+                : quotaDisplayPercent(outer.pct),
+          stale: outer.stale === true,
+        },
       }
-    );
-    svg.appendChild(f);
+    : null;
+
+  const innerTrackClass = dual
+    ? `track ${identityClass(model.providerKey, inner.ring)}${bedOnly(inner) ? " is-reset-bed" : ""}${staleClass(inner)}`
+    : null;
+  const hasInnerFill = !!(dual && inner && (!inner.reset || quotaDisplayMode() === "remaining"));
+  const innerFill = hasInnerFill
+    ? {
+        cls: `fill ${inner.reset ? "sev-reset" : severityClass(inner.pct)}${!inner.reset && model.near && model.binding === inner ? " is-near" : ""} ${identityClass(model.providerKey, inner.ring)}${staleClass(inner)}`,
+        dashFill: {
+          pct: inner.reset ? 100 : quotaDisplayPercent(inner.pct),
+          stale: inner.stale === true,
+        },
+      }
+    : null;
+
+  const hasGlyph = !!model.glyphUrl;
+  const shape = `${dual ? 2 : 1}:${hasOuterFill ? 1 : 0}:${hasInnerFill ? 1 : 0}:${hasGlyph ? 1 : 0}`;
+  return {
+    dual,
+    shape,
+    outerTrackClass,
+    outerFill,
+    innerTrackClass,
+    innerFill,
+    hasGlyph,
+    glyphUrl: model.glyphUrl || null,
+  };
+}
+
+function buildCoinSvgEntry(model) {
+  const spec = describeCoinSvg(model);
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "coin");
+  svg.setAttribute("viewBox", "0 0 26 26");
+  svg.setAttribute("aria-hidden", "true");
+
+  const outerTrack = ringCircle(spec.outerTrackClass, OUTER_R, OUTER_SW, null);
+  svg.appendChild(outerTrack);
+
+  let outerFill = null;
+  if (spec.outerFill) {
+    outerFill = ringCircle(spec.outerFill.cls, OUTER_R, OUTER_SW, spec.outerFill.dashFill);
+    svg.appendChild(outerFill);
   }
-  if (dual) {
-    svg.appendChild(
-      ringCircle(
-        `track ${identityClass(model.providerKey, inner.ring)}${bedOnly(inner) ? " is-reset-bed" : ""}${staleClass(inner)}`,
-        INNER_R,
-        INNER_SW,
-        null
-      )
-    );
-    if (inner && (!inner.reset || quotaDisplayMode() === "remaining")) {
-      const innerNear = !inner.reset && model.near && model.binding === inner;
-      svg.appendChild(
-        ringCircle(
-          `fill ${inner.reset ? "sev-reset" : severityClass(inner.pct)}${innerNear ? " is-near" : ""} ${identityClass(model.providerKey, inner.ring)}${staleClass(inner)}`,
-          INNER_R,
-          INNER_SW,
-          { pct: inner.reset ? 100 : quotaDisplayPercent(inner.pct), stale: inner.stale === true }
-        )
-      );
+
+  let innerTrack = null;
+  let innerFill = null;
+  if (spec.dual) {
+    innerTrack = ringCircle(spec.innerTrackClass, INNER_R, INNER_SW, null);
+    svg.appendChild(innerTrack);
+    if (spec.innerFill) {
+      innerFill = ringCircle(spec.innerFill.cls, INNER_R, INNER_SW, spec.innerFill.dashFill);
+      svg.appendChild(innerFill);
     }
   }
 
   // Center token: a single-ring coin owns the whole inner hole; a dual-ring
   // coin only the space inside the weekly ring. The logo is clipped to a circle
   // (avatar mask) and oversized so it fills that circle edge-to-edge.
-  const plateR = dual ? 5.3 : 7.9;
+  const plateR = spec.dual ? 5.3 : 7.9;
   const plate = document.createElementNS(SVG_NS, "circle");
   plate.setAttribute("class", "plate");
   plate.setAttribute("cx", String(CX));
@@ -489,7 +512,8 @@ function buildCoinSvg(model) {
   plate.setAttribute("r", String(plateR));
   svg.appendChild(plate);
 
-  if (model.glyphUrl) {
+  let glyphImg = null;
+  if (spec.hasGlyph) {
     const clipId = `coin-clip-${coinClipSeq++}`;
     const defs = document.createElementNS(SVG_NS, "defs");
     const clip = document.createElementNS(SVG_NS, "clipPath");
@@ -512,11 +536,93 @@ function buildCoinSvg(model) {
     img.setAttribute("height", String(box));
     img.setAttribute("preserveAspectRatio", "xMidYMid slice");
     img.setAttribute("clip-path", `url(#${clipId})`);
-    img.setAttribute("href", model.glyphUrl);
-    img.setAttributeNS(XLINK_NS, "xlink:href", model.glyphUrl);
+    img.setAttribute("href", spec.glyphUrl);
+    img.setAttributeNS(XLINK_NS, "xlink:href", spec.glyphUrl);
     svg.appendChild(img);
+    glyphImg = img;
   }
-  return svg;
+
+  return {
+    svg,
+    shape: spec.shape,
+    outerTrack,
+    outerFill,
+    innerTrack,
+    innerFill,
+    glyphImg,
+    lastGlyphUrl: spec.glyphUrl,
+  };
+}
+
+// biome-ignore lint/correctness/noUnusedVariables: invoked directly by quota-ring-renderer unit tests
+function buildCoinSvg(model) {
+  return buildCoinSvgEntry(model).svg;
+}
+
+function removeChildNode(parent, child) {
+  if (!child) return;
+  if (typeof child.remove === "function") {
+    child.remove();
+    return;
+  }
+  if (parent && typeof parent.removeChild === "function") {
+    parent.removeChild(child);
+    return;
+  }
+  if (parent && Array.isArray(parent.children)) {
+    const idx = parent.children.indexOf(child);
+    if (idx >= 0) parent.children.splice(idx, 1);
+  }
+}
+
+function replaceChildNode(parent, nextChild, prevChild) {
+  if (parent && typeof parent.replaceChild === "function") {
+    parent.replaceChild(nextChild, prevChild);
+    return;
+  }
+  if (parent && Array.isArray(parent.children)) {
+    const idx = parent.children.indexOf(prevChild);
+    if (idx >= 0) parent.children[idx] = nextChild;
+    else parent.appendChild(nextChild);
+  }
+}
+
+function patchCoinSvg(entry, model) {
+  const spec = describeCoinSvg(model);
+  if (spec.shape !== entry.svgEntry.shape) {
+    const nextSvgEntry = buildCoinSvgEntry(model);
+    replaceChildNode(entry.row, nextSvgEntry.svg, entry.svgEntry.svg);
+    entry.svgEntry = nextSvgEntry;
+    return;
+  }
+  const refs = entry.svgEntry;
+  applyRingCircleAttrs(refs.outerTrack, spec.outerTrackClass, OUTER_R, OUTER_SW, null);
+  if (refs.outerFill && spec.outerFill) {
+    applyRingCircleAttrs(
+      refs.outerFill,
+      spec.outerFill.cls,
+      OUTER_R,
+      OUTER_SW,
+      spec.outerFill.dashFill
+    );
+  }
+  if (refs.innerTrack && spec.innerTrackClass) {
+    applyRingCircleAttrs(refs.innerTrack, spec.innerTrackClass, INNER_R, INNER_SW, null);
+  }
+  if (refs.innerFill && spec.innerFill) {
+    applyRingCircleAttrs(
+      refs.innerFill,
+      spec.innerFill.cls,
+      INNER_R,
+      INNER_SW,
+      spec.innerFill.dashFill
+    );
+  }
+  if (refs.glyphImg && refs.lastGlyphUrl !== spec.glyphUrl) {
+    refs.glyphImg.setAttribute("href", spec.glyphUrl);
+    refs.glyphImg.setAttributeNS(XLINK_NS, "xlink:href", spec.glyphUrl);
+    refs.lastGlyphUrl = spec.glyphUrl;
+  }
 }
 
 // Mirrored in dashboard-renderer.js; keep money formatting in sync.
@@ -525,7 +631,113 @@ function formatBalanceAmount(amount, currency) {
   return symbol + (amount >= 100 ? Math.round(amount).toString() : amount.toFixed(2));
 }
 
-function buildCoinRow(model, _now = Date.now()) {
+function resolveReadoutContent(model) {
+  // During a flashback the rolling window borrows the readout back. The rings
+  // never change — only which window the digits are reporting — so the alert
+  // stays on screen the whole time.
+  const shown = model.flashingResting ? model.restingWindow : model.displayWindow;
+  let pctText = "—";
+  let winText = model.windows[0] ? model.windows[0].label : "";
+  let indicator = null;
+  if (model.kind === "balance") {
+    pctText = formatBalanceAmount(model.balance.amount, model.balance.currency);
+    winText = t("quotaRingBalance");
+  } else if (shown && shown.reset) {
+    pctText = quotaDisplayMode() === "remaining" ? "100%" : "0%";
+    winText = t("quotaRingReset");
+  } else if (shown) {
+    pctText = `${Math.round(quotaDisplayPercent(shown.pct))}%`;
+    if (!shown.stale) {
+      const sevClass = severityClass(shown.pct);
+      const statusApi = globalThis.ClawdStatusIndicator;
+      if (
+        (sevClass === "sev-warn" || sevClass === "sev-hot") &&
+        statusApi &&
+        typeof statusApi.quotaSeverityIndicator === "function"
+      ) {
+        const resolved = statusApi.quotaSeverityIndicator(sevClass);
+        if (resolved && resolved.svg) indicator = resolved;
+      }
+    }
+    winText = shown.label;
+  }
+  return { pctText, winText, indicator };
+}
+
+function setPctContent(entry, text, indicator) {
+  const { pct } = entry;
+  if (
+    pct.firstChild &&
+    pct.firstChild.nodeType === 3 &&
+    typeof pct.firstChild.nodeValue === "string"
+  ) {
+    if (pct.firstChild.nodeValue !== text) pct.firstChild.nodeValue = text;
+  } else {
+    pct.textContent = text;
+    if (
+      entry.severityGlyph &&
+      typeof pct.contains === "function" &&
+      !pct.contains(entry.severityGlyph)
+    ) {
+      entry.severityGlyph = null;
+      entry.severityKey = null;
+    }
+  }
+  if (indicator && indicator.svg) {
+    const nextKey = `${indicator.className}|${indicator.svg}`;
+    if (!entry.severityGlyph) {
+      const glyph = document.createElement("span");
+      glyph.className = `quota-severity-glyph ${indicator.className}`;
+      glyph.setAttribute("aria-hidden", "true");
+      glyph.innerHTML = indicator.svg;
+      pct.appendChild(glyph);
+      entry.severityGlyph = glyph;
+      entry.severityKey = nextKey;
+    } else if (entry.severityKey !== nextKey) {
+      entry.severityGlyph.className = `quota-severity-glyph ${indicator.className}`;
+      entry.severityGlyph.innerHTML = indicator.svg;
+      entry.severityKey = nextKey;
+    }
+  } else if (entry.severityGlyph) {
+    removeChildNode(pct, entry.severityGlyph);
+    entry.severityGlyph = null;
+    entry.severityKey = null;
+  }
+}
+
+function patchCoinRow(entry, model, _now = Date.now()) {
+  const nextRowClass = `coin-row is-${model.state}`;
+  if (entry.row.className !== nextRowClass) entry.row.className = nextRowClass;
+
+  const { pctText, winText, indicator } = resolveReadoutContent(model);
+  setPctContent(entry, pctText, indicator);
+  if (entry.win.textContent !== winText) entry.win.textContent = winText;
+
+  const footText = readoutFootText(model);
+  if (footText) {
+    if (!entry.foot) {
+      const foot = document.createElement("span");
+      foot.className = "source";
+      foot.textContent = footText;
+      entry.readout.appendChild(foot);
+      entry.foot = foot;
+    } else if (entry.foot.textContent !== footText) {
+      entry.foot.textContent = footText;
+    }
+  } else if (entry.foot) {
+    removeChildNode(entry.readout, entry.foot);
+    entry.foot = null;
+  }
+
+  const providerLabel =
+    model.label || model.providerName || String(model.providerKey || "Quota").replace(/Quota$/, "");
+  const labelParts = [providerLabel, pctText, winText].filter(Boolean);
+  entry.row.setAttribute("aria-label", labelParts.join(" "));
+
+  patchCoinSvg(entry, model);
+}
+
+function createCoinRowEntry(model, _now = Date.now()) {
   const row = document.createElement("button");
   row.type = "button";
   row.className = `coin-row is-${model.state}`;
@@ -537,54 +749,30 @@ function buildCoinRow(model, _now = Date.now()) {
   pct.className = "pct";
   const win = document.createElement("span");
   win.className = "win";
-  // During a flashback the rolling window borrows the readout back. The rings
-  // never change — only which window the digits are reporting — so the alert
-  // stays on screen the whole time.
-  const shown = model.flashingResting ? model.restingWindow : model.displayWindow;
-  if (model.kind === "balance") {
-    pct.textContent = formatBalanceAmount(model.balance.amount, model.balance.currency);
-    win.textContent = t("quotaRingBalance");
-  } else if (shown && shown.reset) {
-    pct.textContent = quotaDisplayMode() === "remaining" ? "100%" : "0%";
-    win.textContent = t("quotaRingReset");
-  } else if (shown) {
-    pct.textContent = `${Math.round(quotaDisplayPercent(shown.pct))}%`;
-    if (!shown.stale) {
-      const sevClass = severityClass(shown.pct);
-      const statusApi = globalThis.ClawdStatusIndicator;
-      if (
-        (sevClass === "sev-warn" || sevClass === "sev-hot") &&
-        statusApi &&
-        typeof statusApi.quotaSeverityIndicator === "function"
-      ) {
-        const indicator = statusApi.quotaSeverityIndicator(sevClass);
-        if (indicator && indicator.svg) {
-          const glyph = document.createElement("span");
-          glyph.className = `quota-severity-glyph ${indicator.className}`;
-          glyph.setAttribute("aria-hidden", "true");
-          glyph.innerHTML = indicator.svg;
-          pct.appendChild(glyph);
-        }
-      }
-    }
-    win.textContent = shown.label;
-  } else {
-    pct.textContent = "—";
-    win.textContent = model.windows[0] ? model.windows[0].label : "";
-  }
   readout.append(pct, win);
-  const foot = buildReadoutFoot(model);
-  if (foot) readout.appendChild(foot);
 
-  const providerLabel =
-    model.label || model.providerName || String(model.providerKey || "Quota").replace(/Quota$/, "");
-  const labelParts = [providerLabel, pct.textContent, win.textContent].filter(Boolean);
-  row.setAttribute("aria-label", labelParts.join(" "));
-
-  const coinSvg = buildCoinSvg(model);
+  const svgEntry = buildCoinSvgEntry(model);
+  const coinSvg = svgEntry.svg;
   coinSvg.setAttribute("aria-hidden", "true");
   row.append(readout, coinSvg);
-  return row;
+
+  const entry = {
+    row,
+    readout,
+    pct,
+    win,
+    foot: null,
+    severityGlyph: null,
+    severityKey: null,
+    svgEntry,
+  };
+  patchCoinRow(entry, model, _now);
+  return entry;
+}
+
+// biome-ignore lint/correctness/noUnusedVariables: invoked directly by quota-ring-renderer unit tests
+function buildCoinRow(model, now = Date.now()) {
+  return createCoinRowEntry(model, now).row;
 }
 
 // The readout's optional third line answers, in priority order:
@@ -602,18 +790,14 @@ function buildCoinRow(model, _now = Date.now()) {
 // a third text line on a 26px coin row to say nothing new. If staleness needs
 // a second channel later, it should be one that is silent while normal —
 // desaturating the arc, or a dot — not standing text.
-function buildReadoutFoot(model) {
-  let text = null;
+function readoutFootText(model) {
   if (model.kind !== "balance" && quotaDisplayMode() === "remaining") {
-    text = t("quotaRingRemainingWord");
-  } else if (model.sourceMarker) {
-    text = model.sourceMarker;
+    return t("quotaRingRemainingWord");
   }
-  if (!text) return null;
-  const foot = document.createElement("span");
-  foot.className = "source";
-  foot.textContent = text;
-  return foot;
+  if (model.sourceMarker) {
+    return model.sourceMarker;
+  }
+  return null;
 }
 
 // ── Rolling-window flashback ──
@@ -737,60 +921,120 @@ function scheduleFlashEnd(now) {
   flashTimer = setTimeout(
     () => {
       flashTimer = null;
-      render();
+      const endNow = Date.now();
+      const coins = collectCoins(endNow);
+      render(coins, endNow);
       // Another coin may still be mid-flash with a later expiry.
-      scheduleFlashEnd(Date.now());
+      scheduleFlashEnd(endNow);
     },
     Math.max(0, earliest - now) + 30
   );
 }
 
-// Digest of everything time flips WITHOUT a new snapshot (bucket expiry, source
-// staleness), so the 1s tick can re-render on change even for a pinned cluster
-// receiving no snapshots.
+// Digest of everything time or snapshot flips (bucket expiry, source staleness,
+// layout side, language, glyph, balance), so both snapshot arrival and the 1s
+// tick can skip DOM work when nothing rendered changed.
 let lastFingerprint = "";
-function fingerprint(now) {
-  const coins = collectCoins(now);
-  const digest = coins
+const coinRows = new Map(); // coinKey -> { row, readout, pct, win, foot, severityGlyph, severityKey, svgEntry }
+let renderedKeys = [];
+let tickTimer = null;
+
+function startTickTimer() {
+  if (tickTimer != null || !ringVisible) return;
+  tickTimer = setInterval(tick, 1000);
+}
+
+function stopTickTimer() {
+  if (tickTimer == null) return;
+  if (typeof clearInterval === "function") clearInterval(tickTimer);
+  tickTimer = null;
+}
+
+function fingerprint(coins, now) {
+  let list = coins;
+  let ts = now;
+  if (!Array.isArray(coins)) {
+    ts = typeof coins === "number" ? coins : Date.now();
+    list = collectCoins(ts);
+  }
+  const digest = list
     .map((m) => {
       const windows = m.windows
         .map((w) => {
           const resetIn =
-            Number.isFinite(w.resetAt) && w.resetAt > now
-              ? Math.ceil((w.resetAt - now) / 60000)
-              : 0;
+            Number.isFinite(w.resetAt) && w.resetAt > ts ? Math.ceil((w.resetAt - ts) / 60000) : 0;
           const staleAge =
-            w.stale && Number.isFinite(w.seenAt) ? Math.floor((now - w.seenAt) / 60000) : 0;
-          return `${w.ring}:${w.field}:${w.pct}:${w.reset ? 1 : 0}:${resetIn}:${w.stale ? 1 : 0}:${staleAge}`;
+            w.stale && Number.isFinite(w.seenAt) ? Math.floor((ts - w.seenAt) / 60000) : 0;
+          return `${w.ring}:${w.field}:${w.pct}:${w.label || ""}:${w.reset ? 1 : 0}:${resetIn}:${w.stale ? 1 : 0}:${staleAge}`;
         })
         .join(",");
+      const balanceDigest = m.balance
+        ? `${m.balance.amount}:${m.balance.baseline}:${m.balance.currency}`
+        : "";
       // Include the flash so the 1s tick can repaint when one expires, as a
       // backstop for the precise timer. (It cannot recover a panel that was
       // destroyed and rebuilt mid-flash — that takes the whole Map with it.)
-      return `${m.providerKey}:${m.host || ""}:${m.state}:${isFlashing(m, now) ? 1 : 0}:${windows}`;
+      return `${m.providerKey}:${m.sourceKey ?? ""}:${m.sourceMarker || ""}:${m.host || ""}:${m.glyphUrl || ""}:${balanceDigest}:${m.state}:${isFlashing(m, ts) ? 1 : 0}:${windows}`;
     })
     .join("|");
-  return `${quotaDisplayMode()}|${digest}`;
+  const side = payload.side === "right" ? "right" : "left";
+  const lang = payload.lang || "";
+  return `${quotaDisplayMode()}|${side}|${lang}|${digest}`;
 }
 
-function render() {
-  const now = Date.now();
-  lastFingerprint = fingerprint(now);
-  clusterEl.className = `cluster side-${payload.side === "right" ? "right" : "left"}`;
-  clusterEl.replaceChildren();
-  coinClipSeq = 0;
+function render(coins, now = Date.now(), nextFingerprint) {
+  const list = Array.isArray(coins) ? coins : collectCoins(now);
+  lastFingerprint = typeof nextFingerprint === "string" ? nextFingerprint : fingerprint(list, now);
+  const nextClusterClass = `cluster side-${payload.side === "right" ? "right" : "left"}`;
+  if (clusterEl.className !== nextClusterClass) clusterEl.className = nextClusterClass;
 
-  const coins = collectCoins(now);
-  if (!coins.length) return;
-  for (const model of coins) {
+  const nextKeys = [];
+  const nextKeySet = new Set();
+  for (const model of list) {
+    const key = coinKey(model);
+    nextKeys.push(key);
+    nextKeySet.add(key);
     model.flashingResting = isFlashing(model, now);
-    clusterEl.appendChild(buildCoinRow(model, now));
+    const existing = coinRows.get(key);
+    if (existing) {
+      patchCoinRow(existing, model, now);
+    } else {
+      coinRows.set(key, createCoinRowEntry(model, now));
+    }
+  }
+
+  for (const [key, entry] of coinRows) {
+    if (!nextKeySet.has(key)) {
+      removeChildNode(clusterEl, entry.row);
+      coinRows.delete(key);
+    }
+  }
+
+  const orderChanged =
+    nextKeys.length !== renderedKeys.length ||
+    nextKeys.some((key, idx) => key !== renderedKeys[idx]);
+  if (orderChanged) {
+    for (let i = 0; i < nextKeys.length; i++) {
+      const row = coinRows.get(nextKeys[i]).row;
+      const currentAtI = clusterEl.children[i];
+      if (currentAtI !== row) {
+        if (typeof clusterEl.insertBefore === "function") {
+          clusterEl.insertBefore(row, currentAtI || null);
+        } else {
+          clusterEl.replaceChildren(...nextKeys.map((k) => coinRows.get(k).row));
+          break;
+        }
+      }
+    }
+    renderedKeys = nextKeys;
   }
 }
 
 function tick() {
   const now = Date.now();
-  if (fingerprint(now) !== lastFingerprint) render();
+  const coins = collectCoins(now);
+  const nextFingerprint = fingerprint(coins, now);
+  if (nextFingerprint !== lastFingerprint) render(coins, now, nextFingerprint);
 }
 
 function syncDocumentLang(lang) {
@@ -809,6 +1053,7 @@ async function init() {
   window.quotaRingAPI.onLangChange((next) => {
     if (next) payload = { ...payload, translations: next.translations || {}, lang: next.lang };
     syncDocumentLang(payload && payload.lang);
+    lastFingerprint = "";
     render();
   });
   window.quotaRingAPI.onSnapshot((next) => {
@@ -830,7 +1075,9 @@ async function init() {
     const coins = collectCoins(now);
     noteRestingWindows(coins, now);
     if (coins.some((model) => isFlashing(model, now))) scheduleFlashEnd(now);
-    render();
+    const nextFingerprint = fingerprint(coins, now);
+    if (nextFingerprint === lastFingerprint) return;
+    render(coins, now, nextFingerprint);
   });
 
   // Visibility comes from the main process rather than the Page Visibility API:
@@ -840,11 +1087,20 @@ async function init() {
     window.quotaRingAPI.onVisibility((visible) => {
       const wasVisible = ringVisible;
       ringVisible = visible !== false;
-      if (!ringVisible || wasVisible) return;
+      if (!ringVisible) {
+        stopTickTimer();
+        return;
+      }
+      startTickTimer();
+      if (wasVisible) return;
       const now = Date.now();
-      if (!armPendingFlashes(collectCoins(now), now)) return;
-      scheduleFlashEnd(now);
-      render();
+      const coins = collectCoins(now);
+      const armed = armPendingFlashes(coins, now);
+      if (armed) scheduleFlashEnd(now);
+      const nextFingerprint = fingerprint(coins, now);
+      if (armed || nextFingerprint !== lastFingerprint) {
+        render(coins, now, nextFingerprint);
+      }
     });
   }
 
@@ -853,9 +1109,11 @@ async function init() {
   syncDocumentLang(payload && payload.lang);
   // Establish the baseline before the first paint so a cold start never opens
   // on a flashback.
-  noteRestingWindows(collectCoins(Date.now()), Date.now());
-  render();
-  setInterval(tick, 1000);
+  const now = Date.now();
+  const initialCoins = collectCoins(now);
+  noteRestingWindows(initialCoins, now);
+  render(initialCoins, now);
+  if (ringVisible) startTickTimer();
 }
 
 init().catch((err) => {
