@@ -21,8 +21,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-REPO = "rullerzhou-afk/clawd-on-desk"
 ROOT = Path(__file__).resolve().parents[2]
+REPO_SLUG = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9._-]{1,100}\Z")
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\Z")
 MAX_DEB = 180 * 1024 * 1024
 IDENTITY = ("Origin", "Label", "Suite", "Codename", "Architectures", "Components")
@@ -59,40 +59,73 @@ def fetch(url, limit, *, api=False):
     return data
 
 
-def releases():
+def resolve_repo(value=None):
+    slug = os.environ.get("GITHUB_REPOSITORY", "") if value is None else value
+    if not isinstance(slug, str) or not slug:
+        raise ValueError("Missing GitHub repository slug: pass --repo owner/name or set GITHUB_REPOSITORY")
+    owner, sep, name = slug.partition("/")
+    if not sep or "/" in name or name in (".", "..") or not REPO_SLUG.fullmatch(slug):
+        raise ValueError(f"Invalid GitHub repository slug: {slug!r}")
+    return slug
+
+
+def expected_deb_name(app_version):
+    return f"Clawd-on-Desk-{app_version}-amd64.deb"
+
+
+def deb_assets(release):
+    app_version = release["tag_name"][1:]
+    expected_name = expected_deb_name(app_version)
+    return [asset for asset in release.get("assets", []) if asset.get("name") == expected_name]
+
+
+def releases(repo_slug=None, *, require_non_empty=True):
+    slug = resolve_repo(repo_slug)
     found = []
+    seen_tags = set()
     for page in range(1, 11):
-        items = json.loads(fetch(f"https://api.github.com/repos/{REPO}/releases?per_page=100&page={page}", 8 * 1024 * 1024, api=True))
+        items = json.loads(fetch(f"https://api.github.com/repos/{slug}/releases?per_page=100&page={page}", 8 * 1024 * 1024, api=True))
         for item in items:
             tag = item.get("tag_name", "")
             if not item.get("draft") and not item.get("prerelease") and tag.startswith("v") and VERSION.fullmatch(tag[1:]):
-                found.append(item)
+                if tag in seen_tags:
+                    raise ValueError("Duplicate stable release versions")
+                seen_tags.add(tag)
+                assets = deb_assets(item)
+                if len(assets) > 1:
+                    raise ValueError(f"Expected one amd64 deb for {tag[1:]}")
+                if len(assets) == 1:
+                    found.append(item)
         if len(items) < 100:
             break
     else:
         raise ValueError("Release pagination exceeded bound")
     found.sort(key=lambda item: version(item["tag_name"][1:]), reverse=True)
-    if not found:
-        raise ValueError("No stable releases")
-    if len({item["tag_name"] for item in found}) != len(found):
-        raise ValueError("Duplicate stable release versions")
+    if require_non_empty and not found:
+        raise ValueError(f"No stable releases with amd64 .deb assets in {slug}")
     return found
 
 
-def download_releases(destination):
+def count_deb_releases(repo_slug=None):
+    return len(releases(repo_slug, require_non_empty=False))
+
+
+def download_releases(destination, repo_slug=None):
+    slug = resolve_repo(repo_slug)
+    selected = releases(slug)[:3]
     destination.mkdir(parents=True, exist_ok=False)
     packages = []
-    for release in releases()[:3]:
+    for release in selected:
         app_version = release["tag_name"][1:]
-        expected_name = f"Clawd-on-Desk-{app_version}-amd64.deb"
-        assets = [asset for asset in release["assets"] if asset["name"] == expected_name]
+        expected_name = expected_deb_name(app_version)
+        assets = deb_assets(release)
         if len(assets) != 1:
             raise ValueError(f"Expected one amd64 deb for {app_version}")
         asset = assets[0]
         expected_hash = asset.get("digest", "")
         if not re.fullmatch(r"sha256:[a-f0-9]{64}", expected_hash):
             raise ValueError(f"Missing authoritative SHA-256 digest for {expected_name}")
-        url = f"https://github.com/{REPO}/releases/download/v{app_version}/{expected_name}"
+        url = f"https://github.com/{slug}/releases/download/v{app_version}/{expected_name}"
         if asset["browser_download_url"] != url or not 0 < asset["size"] <= MAX_DEB:
             raise ValueError("Unexpected release asset URL/size")
         data = fetch(url, MAX_DEB)
@@ -216,7 +249,9 @@ def source_templates(cfg):
     }
 
 
-def bootstrap(cfg, public_key, destination, directory):
+def bootstrap(cfg, public_key, destination, directory, repo_slug=None):
+    slug = resolve_repo(repo_slug)
+    owner = slug.split("/", 1)[0]
     root = directory / "bootstrap"
     files = source_templates(cfg)
     files["etc/apt/keyrings/clawd-on-desk.asc"] = public_key.read_text()
@@ -228,7 +263,7 @@ def bootstrap(cfg, public_key, destination, directory):
     control.mkdir()
     (control / "control").write_text(
         f"Package: clawd-apt-source\nVersion: {cfg['bootstrap_version']}\nArchitecture: all\n"
-        "Maintainer: Clawd on Desk <rullerzhou-afk@users.noreply.github.com>\n"
+        f"Maintainer: Clawd on Desk <{owner}@users.noreply.github.com>\n"
         "Section: admin\nPriority: optional\nDepends: apt (>= 2.4)\n"
         "Description: Official Clawd on Desk APT source and scoped signing key\n"
         " Use apt purge clawd-apt-source to remove this source and its trust key.\n"
@@ -256,6 +291,7 @@ def package_record(package, site):
 
 
 def build(args):
+    repo_slug = resolve_repo(getattr(args, "repo", None))
     cfg = json.loads(args.config.read_text())
     version(cfg["bootstrap_version"])
     if any("\n" in str(value) for value in cfg.values()):
@@ -291,7 +327,7 @@ def build(args):
                 raise ValueError("Release and deb identity disagree")
             records.append(record)
         latest = max((r["version"] for r in records), key=version)
-        source_package, extracted_key = bootstrap(cfg, args.public_key, pool, work)
+        source_package, extracted_key = bootstrap(cfg, args.public_key, pool, work, repo_slug=repo_slug)
         records.append(package_record(source_package, site))
         history = dict(previous["manifest"]["history"]) if previous else {}
         if previous:
@@ -348,7 +384,8 @@ def build(args):
         if not re.fullmatch(r"[A-F0-9]{40}", primary) or primary not in public_primaries:
             raise ValueError("Expected signing fingerprint missing from delivered public key")
         replacements = {"VERSION": latest, "FINGERPRINT": primary, "BOOTSTRAP": source_package.name,
-                        "BOOTSTRAP_SHA256": digest(source_package.read_bytes()), "URI": cfg["uri"]}
+                        "BOOTSTRAP_SHA256": digest(source_package.read_bytes()), "URI": cfg["uri"],
+                        "REPO": repo_slug}
         template = (ROOT / "distribution/apt/index.html").read_text()
         for key, value in replacements.items():
             template = template.replace("{{" + key + "}}", html.escape(value))
@@ -362,12 +399,17 @@ def build(args):
         print(json.dumps({"latest": latest, "site_bytes": total, "bootstrap_sha256": replacements["BOOTSTRAP_SHA256"], "fingerprint": primary}))
 
 
-def main():
+def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", default=None, help="GitHub repository slug (owner/name); defaults to GITHUB_REPOSITORY")
     commands = parser.add_subparsers(dest="command", required=True)
     download = commands.add_parser("download")
     download.add_argument("--output", required=True, type=Path)
-    commands.add_parser("latest")
+    download.add_argument("--repo", default=argparse.SUPPRESS)
+    latest_cmd = commands.add_parser("latest")
+    latest_cmd.add_argument("--repo", default=argparse.SUPPRESS)
+    count_cmd = commands.add_parser("count-deb-releases")
+    count_cmd.add_argument("--repo", default=argparse.SUPPRESS)
     signing = commands.add_parser("validate-signing-key")
     signing.add_argument("--fingerprint", required=True)
     live = commands.add_parser("verify-live")
@@ -381,11 +423,18 @@ def main():
     stage.add_argument("--signing-key", required=True)
     stage.add_argument("--previous-url")
     stage.add_argument("--allow-initial", action="store_true")
-    args = parser.parse_args()
+    stage.add_argument("--repo", default=argparse.SUPPRESS)
+    return parser
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
     if args.command == "download":
-        download_releases(args.output.resolve())
+        download_releases(args.output.resolve(), repo_slug=args.repo)
     elif args.command == "latest":
-        print(releases()[0]["tag_name"][1:])
+        print(releases(args.repo)[0]["tag_name"][1:])
+    elif args.command == "count-deb-releases":
+        print(count_deb_releases(args.repo))
     elif args.command == "validate-signing-key":
         validate_signing_subkey(args.fingerprint)
     elif args.command == "verify-live":

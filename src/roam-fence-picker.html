@@ -42,6 +42,12 @@
     .selection-handle.w, .selection-handle.e { width: 7px; height: 18px; top: 50%; }
     .selection-handle.w { left: 0; transform: translate(-50%, -50%); }
     .selection-handle.e { right: 0; transform: translate(50%, -50%); }
+    #corner-anchor {
+      position: absolute; display: none; width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid #f19a76; background: rgba(241, 154, 118, .35);
+      transform: translate(-50%, -50%); pointer-events: none;
+      box-shadow: 0 0 0 4px rgba(18, 20, 26, .65);
+    }
     #instruction {
       position: absolute; top: 22px; left: 50%; transform: translateX(-50%);
       max-width: min(680px, calc(100vw - 40px)); padding: 12px 16px; border-radius: 12px;
@@ -52,9 +58,15 @@
     #hint { margin-top: 4px; color: rgba(255,255,255,.76); font-size: 12px; line-height: 1.45; }
     #actions {
       position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%);
-      display: flex; align-items: center; gap: 9px; padding: 9px; border-radius: 12px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+      gap: 9px; max-width: calc(100vw - 32px); padding: 9px; border-radius: 12px;
       background: rgba(18, 20, 26, .9); cursor: default;
     }
+    .picker-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+      padding-right: 9px; border-right: 1px solid rgba(255,255,255,.16);
+    }
+    .picker-toolbar button { padding: 4px 9px; }
     button {
       border: 1px solid var(--control-border); background: rgba(255,255,255,.08); color: #fff;
       border-radius: 8px; padding: 8px 14px; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer;
@@ -71,6 +83,7 @@
 </head>
 <body>
   <main class="picker-main">
+    <div id="corner-anchor" aria-hidden="true"></div>
     <div id="selection">
       <span class="selection-handle nw"></span><span class="selection-handle n"></span>
       <span class="selection-handle ne"></span><span class="selection-handle e"></span>
@@ -80,6 +93,17 @@
     </div>
     <div id="instruction"><h1 id="title">Choose Clawd activity area</h1><div id="hint"></div></div>
     <div id="actions">
+      <div id="picker-toolbar" class="picker-toolbar" role="toolbar" aria-label="Area controls">
+        <button id="preset-center" class="a11y-target" type="button"></button>
+        <button id="move-left" class="a11y-target" type="button" disabled></button>
+        <button id="move-up" class="a11y-target" type="button" disabled></button>
+        <button id="move-down" class="a11y-target" type="button" disabled></button>
+        <button id="move-right" class="a11y-target" type="button" disabled></button>
+        <button id="resize-narrower" class="a11y-target" type="button" disabled></button>
+        <button id="resize-wider" class="a11y-target" type="button" disabled></button>
+        <button id="resize-shorter" class="a11y-target" type="button" disabled></button>
+        <button id="resize-taller" class="a11y-target" type="button" disabled></button>
+      </div>
       <button id="cancel" type="button"></button>
       <button id="confirm" class="primary" type="button" disabled></button>
     </div>
