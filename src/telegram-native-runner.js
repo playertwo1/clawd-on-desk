@@ -540,50 +540,11 @@ function createTelegramNativeRunner({
   }
 
   // A callback/render operation may need both the poll lifecycle signal and a
-  // card-work deadline signal. AbortSignal.any() is not available on every
-  // Electron runtime we support, so link them explicitly and tear the
-  // listeners down when the operation settles.
+  // card-work deadline signal. Filter out nullish entries before delegating to
+  // AbortSignal.any(), which throws TypeError on non-AbortSignal items.
   function linkAbortSignals(signals) {
-    const parents = [
-      ...new Set(
-        (Array.isArray(signals) ? signals : []).filter(
-          (signal) => signal && typeof signal.addEventListener === "function"
-        )
-      ),
-    ];
-    if (typeof AbortController !== "function") {
-      return {
-        signal: parents[0] || undefined,
-        cleanup: () => {},
-      };
-    }
-    const controller = new AbortController();
-    const listeners = [];
-    const abort = () => {
-      try {
-        controller.abort();
-      } catch {}
-    };
-    for (const parent of parents) {
-      if (parent.aborted) {
-        abort();
-        break;
-      }
-      try {
-        parent.addEventListener("abort", abort, { once: true });
-        listeners.push(parent);
-      } catch {}
-    }
-    return {
-      signal: controller.signal,
-      cleanup: () => {
-        for (const parent of listeners) {
-          try {
-            parent.removeEventListener("abort", abort);
-          } catch {}
-        }
-      },
-    };
+    const valid = (Array.isArray(signals) ? signals : []).filter((signal) => signal != null);
+    return AbortSignal.any(valid);
   }
 
   function isOperationRouteCurrent(route, signal, allowInactive = false) {
@@ -937,8 +898,8 @@ function createTelegramNativeRunner({
 
     const signal = abortController && abortController.signal;
     const generation = botIdentityGeneration;
-    const timeoutController = typeof AbortController === "function" ? new AbortController() : null;
-    const linked = linkAbortSignals([timeoutController && timeoutController.signal, signal]);
+    const timeoutController = new AbortController();
+    const linkedSignal = linkAbortSignals([timeoutController.signal, signal]);
     const timeoutMs =
       Number.isFinite(commandIdentityTimeoutMs) && commandIdentityTimeoutMs > 0
         ? commandIdentityTimeoutMs
@@ -946,18 +907,16 @@ function createTelegramNativeRunner({
     let timer = null;
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => {
-        if (timeoutController) {
-          try {
-            timeoutController.abort();
-          } catch {}
-        }
+        try {
+          timeoutController.abort();
+        } catch {}
         const err = new Error("Telegram bot identity lookup deadline exceeded");
         err.name = "AbortError";
         reject(err);
       }, timeoutMs);
       if (timer && typeof timer.unref === "function") timer.unref();
     });
-    const request = client.getMe(linked.signal ? { signal: linked.signal } : undefined);
+    const request = client.getMe({ signal: linkedSignal });
     const lookup = Promise.race([request, timeout])
       .then((me) => {
         const username = me && typeof me.username === "string" ? me.username.trim() : "";
@@ -972,7 +931,6 @@ function createTelegramNativeRunner({
       })
       .finally(() => {
         if (timer) clearTimeout(timer);
-        linked.cleanup();
         if (botUsernamePromise === lookup) botUsernamePromise = null;
       });
     botUsernamePromise = lookup;
@@ -1173,9 +1131,9 @@ function createTelegramNativeRunner({
     if (!isOperationRouteCurrent(route, signal, allowInactive)) {
       throw createRouteInactiveError();
     }
-    const timeoutController = typeof AbortController === "function" ? new AbortController() : null;
-    const linked = linkAbortSignals([
-      timeoutController && timeoutController.signal,
+    const timeoutController = new AbortController();
+    const linkedSignal = linkAbortSignals([
+      timeoutController.signal,
       allowInactive ? null : signal,
     ]);
     const timeoutMs =
@@ -1185,11 +1143,9 @@ function createTelegramNativeRunner({
     let timer = null;
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => {
-        if (timeoutController) {
-          try {
-            timeoutController.abort();
-          } catch {}
-        }
+        try {
+          timeoutController.abort();
+        } catch {}
         reject(new Error("Telegram session automation edit deadline exceeded"));
       }, timeoutMs);
       if (timer && typeof timer.unref === "function") timer.unref();
@@ -1199,7 +1155,7 @@ function createTelegramNativeRunner({
         editFormattedMessage(
           basePayload,
           message,
-          linked.signal ? { signal: linked.signal } : undefined,
+          { signal: linkedSignal },
           allowInactive
             ? undefined
             : { isRouteCurrent: () => isOperationRouteCurrent(route, signal) }
@@ -1212,7 +1168,6 @@ function createTelegramNativeRunner({
       return result;
     } finally {
       if (timer) clearTimeout(timer);
-      linked.cleanup();
     }
   }
 
@@ -1632,10 +1587,10 @@ function createTelegramNativeRunner({
       generation,
     };
 
-    const requestController = typeof AbortController === "function" ? new AbortController() : null;
-    if (requestController) routeRequestControllers.add(requestController);
+    const requestController = new AbortController();
+    routeRequestControllers.add(requestController);
     let onPollAbort = null;
-    if (requestController && pollSignal && typeof pollSignal.addEventListener === "function") {
+    if (pollSignal && typeof pollSignal.addEventListener === "function") {
       onPollAbort = () => {
         try {
           requestController.abort();
@@ -1648,10 +1603,10 @@ function createTelegramNativeRunner({
         } catch {}
       }
     }
-    const requestOptions = requestController ? { signal: requestController.signal } : undefined;
+    const requestOptions = { signal: requestController.signal };
     const isTestRouteCurrent = () => {
       if (generation !== testLifecycleGeneration) return false;
-      if (requestController && requestController.signal.aborted) return false;
+      if (requestController.signal.aborted) return false;
       if (route && !isOperationRouteCurrent(route, pollSignal)) return false;
       const currentChatId = getChatId();
       const currentAllowedUser = getAllowedUserId();
@@ -1696,7 +1651,7 @@ function createTelegramNativeRunner({
           pollSignal.removeEventListener("abort", onPollAbort);
         } catch {}
       }
-      if (requestController) routeRequestControllers.delete(requestController);
+      routeRequestControllers.delete(requestController);
     }
   }
 
@@ -1789,11 +1744,11 @@ function createTelegramNativeRunner({
         neutralizeMentions: true,
       });
     const message = appendTelegramStatus(baseMessage, status, { maxLength: MAX_MESSAGE_TEXT });
-    const linked = linkAbortSignals([
+    const linkedSignal = linkAbortSignals([
       options.signal,
       allowInactive || !requireCurrentRoute ? null : pollSignal,
     ]);
-    const requestOptions = linked.signal ? { signal: linked.signal } : undefined;
+    const requestOptions = { signal: linkedSignal };
     const deliveryOptions =
       requireCurrentRoute && !allowInactive
         ? { isRouteCurrent: () => isOperationRouteCurrent(route, pollSignal) }
@@ -1816,14 +1771,12 @@ function createTelegramNativeRunner({
       message,
       requestOptions,
       deliveryOptions
-    )
-      .then((delivery) => {
-        if (requireCurrentRoute && !isOperationRouteCurrent(route, pollSignal, allowInactive)) {
-          throw createRouteInactiveError();
-        }
-        return delivery.result;
-      })
-      .finally(() => linked.cleanup());
+    ).then((delivery) => {
+      if (requireCurrentRoute && !isOperationRouteCurrent(route, pollSignal, allowInactive)) {
+        throw createRouteInactiveError();
+      }
+      return delivery.result;
+    });
   }
 
   function renderSessionTrustTerminal(cardRef, status, options = {}) {
@@ -1842,11 +1795,11 @@ function createTelegramNativeRunner({
         neutralizeMentions: true,
       });
     const message = appendTelegramStatus(baseMessage, status, { maxLength: MAX_MESSAGE_TEXT });
-    const linked = linkAbortSignals([
+    const linkedSignal = linkAbortSignals([
       options.signal,
       allowInactive || !requireCurrentRoute ? null : pollSignal,
     ]);
-    const requestOptions = linked.signal ? { signal: linked.signal } : undefined;
+    const requestOptions = { signal: linkedSignal };
     const deliveryOptions =
       requireCurrentRoute && !allowInactive
         ? { isRouteCurrent: () => isOperationRouteCurrent(route, pollSignal) }
@@ -1859,13 +1812,11 @@ function createTelegramNativeRunner({
       message,
       requestOptions,
       deliveryOptions
-    )
-      .then((delivery) => {
-        if (requireCurrentRoute && !isOperationRouteCurrent(route, pollSignal, allowInactive))
-          return undefined;
-        return delivery.result;
-      })
-      .finally(() => linked.cleanup());
+    ).then((delivery) => {
+      if (requireCurrentRoute && !isOperationRouteCurrent(route, pollSignal, allowInactive))
+        return undefined;
+      return delivery.result;
+    });
   }
 
   function notifySessionAutomationRouteChange() {
@@ -2134,7 +2085,7 @@ function createTelegramNativeRunner({
         signal.addEventListener("abort", entry.onAbort, { once: true });
       }
 
-      const cardSignalLink = linkAbortSignals([signal, pollSignal]);
+      const cardSignal = linkAbortSignals([signal, pollSignal]);
       sendFormattedMessage(
         {
           chat_id: chatId,
@@ -2143,7 +2094,7 @@ function createTelegramNativeRunner({
           },
         },
         message,
-        cardSignalLink.signal ? { signal: cardSignalLink.signal } : undefined,
+        { signal: cardSignal },
         {
           isRouteCurrent: () => isOperationRouteCurrent(route, pollSignal),
         }
@@ -2171,7 +2122,7 @@ function createTelegramNativeRunner({
           safeLog("debug", "native approval card sent");
         })
         .catch((err) => {
-          if (cardSignalLink.signal && cardSignalLink.signal.aborted) {
+          if (cardSignal.aborted) {
             safeLog("debug", "native approval send aborted");
             finishApproval(id, null);
             return;
@@ -2179,8 +2130,7 @@ function createTelegramNativeRunner({
           safeLog("warn", "native approval send failed", { error: err && err.message });
           noteError("approval", classifyError(err));
           finishApproval(id, null);
-        })
-        .finally(() => cardSignalLink.cleanup());
+        });
     });
   }
 
@@ -2570,14 +2520,14 @@ function createTelegramNativeRunner({
         signal.addEventListener("abort", entry.onAbort, { once: true });
       }
 
-      const cardSignalLink = linkAbortSignals([signal, pollSignal]);
+      const cardSignal = linkAbortSignals([signal, pollSignal]);
       sendFormattedMessage(
         {
           chat_id: chatId,
           reply_markup: { inline_keyboard: keyboard },
         },
         message,
-        cardSignalLink.signal ? { signal: cardSignalLink.signal } : undefined,
+        { signal: cardSignal },
         {
           isRouteCurrent: () => isOperationRouteCurrent(route, pollSignal),
         }
@@ -2605,7 +2555,7 @@ function createTelegramNativeRunner({
           safeLog("debug", "native elicitation card sent");
         })
         .catch((err) => {
-          if (cardSignalLink.signal && cardSignalLink.signal.aborted) {
+          if (cardSignal.aborted) {
             safeLog("debug", "native elicitation send aborted");
             finishElicitation(id, null);
             return;
@@ -2613,8 +2563,7 @@ function createTelegramNativeRunner({
           safeLog("warn", "native elicitation send failed", { error: err && err.message });
           noteError("elicitation", classifyError(err));
           finishElicitation(id, null);
-        })
-        .finally(() => cardSignalLink.cleanup());
+        });
     });
   }
 

@@ -168,11 +168,13 @@ function createPermissionQueueHarness() {
     requestAnimationFrame: (fn) => fn(),
   };
 
+  const docLangSrc = fs.readFileSync(path.join(__dirname, "../src/document-lang.js"), "utf8");
   const helperSrc = fs.readFileSync(path.join(__dirname, "../src/overlay-focus-helper.js"), "utf8");
   const rendererSrc = fs.readFileSync(
     path.join(__dirname, "../src/permission-queue-renderer.js"),
     "utf8"
   );
+  vm.runInNewContext(docLangSrc, sandbox, { filename: "document-lang.js" });
   vm.runInNewContext(helperSrc, sandbox, { filename: "overlay-focus-helper.js" });
   vm.runInNewContext(rendererSrc, sandbox, { filename: "permission-queue-renderer.js" });
 

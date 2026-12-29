@@ -742,6 +742,43 @@ describe("winget publish workflow", () => {
     assert.equal(steps[tokenStepIndex].env.GH_TOKEN, "${{ secrets.WINGET_TOKEN }}");
   });
 
+  it("gates automatic release preparation on an explicit repository variable while keeping workflow_dispatch active", () => {
+    assert.equal(
+      WORKFLOW_DOCUMENT.jobs.prepare.if,
+      "github.event_name == 'workflow_dispatch' || (github.event.release.prerelease == false && vars.WINGET_AUTO_PREPARE == 'true')"
+    );
+  });
+
+  it("verifies playertwo1.clawd-on-desk exists in winget-pkgs before installing komac", () => {
+    const steps = WORKFLOW_DOCUMENT.jobs.prepare.steps;
+    const verifyArchIndex = steps.findIndex(
+      (step) => step.name === "Verify WinGet architecture contract"
+    );
+    const preflightIndex = steps.findIndex(
+      (step) => step.name === "Verify package exists in winget-pkgs"
+    );
+    const installIndex = steps.findIndex((step) => step.name === "Install komac");
+    const generateIndex = steps.findIndex(
+      (step) => step.name === "Generate manifest (no submission)"
+    );
+    assert.ok(preflightIndex > -1, "catalog preflight step must exist");
+    assert.ok(verifyArchIndex < preflightIndex, "preflight must follow architecture contract");
+    assert.ok(preflightIndex < installIndex, "preflight must run before installing komac");
+    assert.ok(installIndex < generateIndex, "komac install must precede generation");
+
+    const preflight = steps[preflightIndex];
+    assert.equal(preflight.if, undefined, "preflight must not be conditional");
+    assert.equal(preflight["continue-on-error"], undefined, "preflight failure must fail the job");
+    assert.equal(preflight.env.GH_TOKEN, "${{ github.token }}");
+    assert.match(preflight.run, /gh api/);
+    assert.match(
+      preflight.run,
+      /repos\/microsoft\/winget-pkgs\/contents\/manifests\/p\/playertwo1\/clawd-on-desk/
+    );
+    assert.match(preflight.run, /404/);
+    assert.match(preflight.run, /WINGET_AUTO_PREPARE/);
+  });
+
   it("gates submission on an explicit repository variable", () => {
     assert.equal(
       WORKFLOW_DOCUMENT.jobs.submit.if,

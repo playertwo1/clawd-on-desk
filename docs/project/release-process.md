@@ -745,10 +745,20 @@ electron-builder, recheck these overrides against `installUtil.nsh` as well;
 
 ## WinGet Publishing
 
-Publishing the draft release fires `.github/workflows/winget.yml`. The `prepare`
-job generates a manifest with Komac, normalizes the locale metadata, validates
-the complete generated tree, and uploads the exact files that may be submitted.
-It receives only the ambient read-only `GITHUB_TOKEN`.
+Publishing the draft release fires `.github/workflows/winget.yml`. Automatic
+`release` runs of the `prepare` job are gated behind the repository variable
+`WINGET_AUTO_PREPARE` comparing equal to `true` (GitHub expression comparisons
+are case-insensitive), while manual `workflow_dispatch` runs remain active.
+Leaving `WINGET_AUTO_PREPARE` unset lets workflow 417161387 (`Publish WinGet
+manifest`) stay enabled so published releases skip `prepare` cleanly until an
+initial `playertwo1.clawd-on-desk` manifest is registered in
+`microsoft/winget-pkgs`. Before installing Komac or downloading installers,
+`prepare` runs a catalog existence preflight check against
+`repos/microsoft/winget-pkgs/contents/manifests/p/playertwo1/clawd-on-desk` and
+fails fast on HTTP 404 (or fails closed on non-404 errors). When the package is
+registered, `prepare` generates a manifest with Komac, normalizes the locale
+metadata, validates the complete generated tree, and uploads the exact files
+that may be submitted. It receives only the ambient read-only `GITHUB_TOKEN`.
 
 An optional `submit` job can then open a one-version PR in
 `microsoft/winget-pkgs`. It is disabled unless the repository variable
@@ -907,6 +917,16 @@ explicitly; do not replace it with a mutable major-version tag.
 
 ### Optional automatic-submission setup
 
+Before enabling automatic release preparation, register an initial
+`playertwo1.clawd-on-desk` manifest in `microsoft/winget-pkgs` (see the fork
+WinGet identifier note above). Until that initial manifest exists, workflow
+417161387 (`Publish WinGet manifest`) can remain enabled with
+`WINGET_AUTO_PREPARE` unset so published releases skip `prepare` cleanly instead
+of failing on `komac update`. Once `playertwo1.clawd-on-desk` is registered in
+`microsoft/winget-pkgs`, set the repository variable `WINGET_AUTO_PREPARE` to
+`true` (comparison is case-insensitive) to enable automatic `prepare` runs on
+published releases; manual `workflow_dispatch` runs remain available either way.
+
 1. Choose the account that will submit. A dedicated low-privilege account is
    preferred; a PAT owned by `rullerzhou-afk` can also write to this source
    repository. The chosen account's `winget-pkgs` repository must be a fork of
@@ -924,7 +944,12 @@ explicitly; do not replace it with a mutable major-version tag.
 5. The former `SpecterShell/Dumplings` tracker was removed in
    [`a21ff13d`](https://github.com/SpecterShell/Dumplings/commit/a21ff13d2243afa0f58e9569a2f69e9903d726e2).
    Reconfirm it has not returned before enabling submission.
-6. Set the repository variable `WINGET_AUTO_SUBMIT` to `true` (comparison is
+6. Set the repository variable `WINGET_AUTO_PREPARE` to `true` (after the
+   initial `playertwo1.clawd-on-desk` manifest is registered in
+   `microsoft/winget-pkgs`) so published releases run `prepare` automatically.
+   Removing it or changing it to another value keeps workflow 417161387 enabled
+   while skipping `prepare` on published releases cleanly.
+7. Set the repository variable `WINGET_AUTO_SUBMIT` to `true` (comparison is
    case-insensitive). Removing it or changing it to another value returns the
    workflow to prepare-and-upload mode without deleting the secret.
 

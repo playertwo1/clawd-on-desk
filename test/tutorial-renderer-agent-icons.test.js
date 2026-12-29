@@ -180,6 +180,10 @@ function createHarness(state) {
   context.window = context;
   context.globalThis = context;
   vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "src", "document-lang.js"), "utf8"),
+    context
+  );
   vm.runInContext(RENDERER_SOURCE, context);
 
   return {

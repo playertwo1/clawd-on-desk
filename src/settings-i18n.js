@@ -357,7 +357,11 @@
         "Send an ntfy push notification when a turn ends with an error or is interrupted.",
       ntfyNotifyOutputMode: "Include assistant output",
       ntfyNotifyOutputModeDesc:
-        "Off (default) sends only agent and project name. Full appends redacted assistant output.",
+        "Off (default) sends only agent and project name. Full appends redacted assistant output, which may contain code, file contents, paths, or other sensitive content. Public ntfy.sh topics are readable by anyone who knows the topic name.",
+      ntfyNotifyOutputModeFullConfirmTitle: "Send assistant output to ntfy?",
+      ntfyNotifyOutputModeFullConfirm:
+        "Clawd will include the assistant's last output in ntfy notifications. Responses may contain code, file contents, paths, or other sensitive information, and public ntfy.sh topics are readable by anyone who knows the topic name.",
+      ntfyNotifyOutputModeFullConfirmAction: "Send full response",
       ntfyNotifySendTest: "Send test",
       ntfyNotifyTesting: "Sending…",
       ntfyNotifyTestSent: "Test ntfy notification sent.",
@@ -370,7 +374,12 @@
       slackNotifyEventPermissionDesc:
         "Post a read-only heads-up when a tool needs approval; Slack cannot answer it, so decide on the desktop.",
       slackNotifyOutputMode: "Include the last reply in completion notifications",
-      slackNotifyOutputModeDesc: "Append the assistant’s last output to completion messages.",
+      slackNotifyOutputModeDesc:
+        "Append the assistant’s last output to completion messages. Responses may contain code, file contents, paths, or other sensitive content.",
+      slackNotifyOutputModeFullConfirmTitle: "Send full responses to Slack?",
+      slackNotifyOutputModeFullConfirm:
+        "Clawd will include the assistant's last response in Slack completion notifications. Responses may contain code, file contents, paths, or other sensitive information.",
+      slackNotifyOutputModeFullConfirmAction: "Send full response",
       slackNotifySendTest: "Send test message",
       slackNotifyTesting: "Sending…",
       slackNotifyTestSent: "Test message sent.",
@@ -859,6 +868,8 @@
       doctorFix: "Fix",
       doctorFixing: "Fixing",
       doctorFixApplied: "Repair finished.",
+      doctorFixRefreshFailed:
+        "Repair succeeded, but diagnostic checks could not refresh. Click Re-run checks to verify.",
       doctorFixFailed: "Could not repair this issue.",
       doctorFixConfirmCodex:
         "Clawd will set [features].hooks = true in your Codex config. Continue?",
@@ -1067,7 +1078,7 @@
       agentGroupAdvanced: "Advanced",
       agentGroupInfo: "Info",
       rowDescToggle: "Details",
-      rowDescToggleFor: "{label} — Details",
+      rowDescToggleFor: "{label} details",
       agentDisconnectLink: "Disconnect {agent}…",
       agentDisconnectDetail:
         "Removes the hooks / plugin Clawd wrote into {agent}'s config; the card moves back to Discover and add.",
@@ -1484,6 +1495,27 @@
       toastClaudeConfigDirAdded: "Hooks installed in the Claude config folder",
       toastClaudeConfigDirListed:
         "Config folder added; hooks will be installed when the Claude Code integration is enabled",
+      claudeConfigDirRemoveAria: "Remove Claude config folder {dir}",
+      claudeConfigDirRemoveConfirmTitle: "Remove Claude config folder?",
+      claudeConfigDirRemoveConfirmDetail:
+        "Remove {dir} from Clawd? Clawd will also uninstall its hooks from settings.json in that folder.",
+      claudeConfigDirRemoveConfirmAction: "Remove folder",
+      claudeConfigDirRemoveCancel: "Cancel",
+      toastClaudeConfigDirRemoved: "Removed Claude config folder",
+      customToolRemovePathAria: "Remove discovery path {path}",
+      customToolRemovePathConfirmTitle: "Remove discovery path?",
+      customToolRemovePathConfirmDetail:
+        "Remove {path} from custom tool discovery? Clawd will stop scanning this path for custom tools.",
+      customToolRemovePathConfirmAction: "Remove path",
+      customToolRemovePathCancel: "Cancel",
+      toastCustomToolPathRemoved: "Removed discovery path",
+      customToolRemoveAria: "Remove custom app {name}",
+      customToolRemoveConfirmTitle: "Remove custom application?",
+      customToolRemoveConfirmDetail:
+        "Remove {name} from Clawd? You can add it again later from Discover.",
+      customToolRemoveConfirmAction: "Remove app",
+      customToolRemoveCancel: "Cancel",
+      toastCustomToolRemoved: "Removed {name}",
       claudeHooksDisableConfirmTitle: "Turn off automatic Claude hook management?",
       claudeHooksDisableConfirmDetail:
         "If you only turn management off, the Claude hooks already installed in ~/.claude/settings.json will stay in place. Start with Claude Code will be kept for later re-enable.",
@@ -1745,7 +1777,12 @@
         "Silence individual interrupt animations. Events still fire — Clawd just skips the visual and sound for the selected states.",
       animMapSemanticsNote:
         "Disable = no visual + no sound. Permission bubbles, sessions, and terminal focus still work.",
-      animMapResetAll: "Reset all",
+      animMapResetAll: "Reset switches",
+      animMapResetConfirmTitle: "Reset interrupt switches?",
+      animMapResetConfirmDetail:
+        "This turns all five interrupt animation switches back on. Custom animation files, timings, hitbox settings, and sounds will not be changed.",
+      animMapResetConfirmCancel: "Cancel",
+      animMapResetConfirmAction: "Reset switches",
       animMapAttentionLabel: "Task complete (happy)",
       animMapAttentionDesc: "The happy bounce when the agent finishes a turn (Stop).",
       animMapErrorLabel: "Error flash",
@@ -1756,9 +1793,15 @@
       animMapNotificationDesc: "The bell animation for permission requests and elicitations.",
       animMapCarryingLabel: "Worktree carry",
       animMapCarryingDesc: "The carrying animation when a worktree is created.",
+      toastAnimMapSwitchesResetOk: "Interrupt animation switches reset.",
+      toastAnimMapSwitchesResetFailed: "Could not reset interrupt switches: {message}",
       toastAnimMapResetOk: "Animation and sound overrides cleared.",
-      toastAnimMapResetFailed: "Failed to reset overrides.",
-      animMapResetConfirmTitle: "Reset visibility toggles?",
+      animOverridesResetConfirmTitle: "Restore all theme defaults?",
+      animOverridesResetConfirmDetail:
+        "This permanently clears custom animations, timings, idle pools, reactions, hitbox overrides, and sound effects for {theme}. This action cannot be undone.",
+      animOverridesResetConfirmCancel: "Cancel",
+      animOverridesResetConfirmAction: "Restore defaults",
+      toastAnimOverridesResetFailed: "Could not restore theme defaults: {message}",
       animSessionRangePlus: "{min}+ sessions",
       animSessionRangeSingle: "{min} session",
       animSessionRangeExact: "{min} sessions",
@@ -1767,13 +1810,6 @@
       animSubagentRangeSingle: "{min} subagent",
       animSubagentRangeExact: "{min} subagents",
       animSubagentRangeSpan: "{min}-{max} subagents",
-      animMapResetConfirmDetail:
-        "Turn all five interrupt animations back on for this theme. Custom animations, sounds, and timings will be kept.",
-      animMapResetConfirmAction: "Reset visibility",
-      animOverridesResetAllConfirmTitle: "Restore theme defaults?",
-      animOverridesResetAllConfirmDetail:
-        "Remove all custom animations, sounds, timings, hitboxes, and visibility overrides for this theme.",
-      animOverridesResetAllConfirmAction: "Restore defaults",
       animOverridesTitle: "Animation & Sound",
       animOverridesSubtitle:
         "Swap per-card animation files, adjust fade / return timing, and replace the theme's sound effects.",
@@ -2302,7 +2338,12 @@
       ntfyNotifyEventError: "回合中断时通知",
       ntfyNotifyEventErrorDesc: "回合出错或被中断时发送 ntfy 推送通知。",
       ntfyNotifyOutputMode: "包含助手输出",
-      ntfyNotifyOutputModeDesc: "关闭（默认）仅发送智能体与项目名；开启后附加已脱敏的输出。",
+      ntfyNotifyOutputModeDesc:
+        "关闭（默认）仅发送智能体与项目名；开启后会附加已脱敏的助手输出，可能包含代码、文件内容、路径或其他敏感信息。公共 ntfy.sh 主题只要知道主题名即可读取。",
+      ntfyNotifyOutputModeFullConfirmTitle: "将助手输出发送到 ntfy？",
+      ntfyNotifyOutputModeFullConfirm:
+        "Clawd 会在 ntfy 通知中附带助手的最后一段输出。回复可能包含代码、文件内容、路径或其他敏感信息，且公共 ntfy.sh 主题只要知道主题名即可读取。",
+      ntfyNotifyOutputModeFullConfirmAction: "发送完整回复",
       ntfyNotifySendTest: "发送测试",
       ntfyNotifyTesting: "发送中…",
       ntfyNotifyTestSent: "已发送 ntfy 测试通知。",
@@ -2315,7 +2356,12 @@
       slackNotifyEventPermissionDesc:
         "工具要审批时发一条只读提醒；Slack 里点不了，还是在桌面上决定。",
       slackNotifyOutputMode: "完成通知带上最后一段回复",
-      slackNotifyOutputModeDesc: "在完成通知中附带 Assistant 的最后输出。",
+      slackNotifyOutputModeDesc:
+        "在完成通知中附带 Assistant 的最后输出，可能包含代码、文件内容、路径或其他敏感信息。",
+      slackNotifyOutputModeFullConfirmTitle: "将完整回复发送到 Slack？",
+      slackNotifyOutputModeFullConfirm:
+        "Clawd 会在 Slack 完成通知中附带助手的最后一段回复。回复可能包含代码、文件内容、路径或其他敏感信息。",
+      slackNotifyOutputModeFullConfirmAction: "发送完整回复",
       slackNotifySendTest: "发送测试消息",
       slackNotifyTesting: "发送中…",
       slackNotifyTestSent: "测试消息已发送。",
@@ -2764,6 +2810,7 @@
       doctorFix: "修复",
       doctorFixing: "修复中",
       doctorFixApplied: "修复已完成。",
+      doctorFixRefreshFailed: "修复已成功，但诊断检查刷新失败。请点击“重新运行检查”验证结果。",
       doctorFixFailed: "无法修复该问题。",
       doctorFixConfirmCodex: "Clawd 会把 Codex 配置里的 [features].hooks 设为 true。继续吗？",
       doctorFixConfirmCodexTitle: "启用 Codex hooks？",
@@ -2953,7 +3000,7 @@
       agentGroupAdvanced: "高级",
       agentGroupInfo: "信息",
       rowDescToggle: "说明",
-      rowDescToggleFor: "{label} — 说明",
+      rowDescToggleFor: "{label}说明",
       agentDisconnectLink: "断开 {agent}…",
       agentDisconnectDetail:
         "把 Clawd 写进 {agent} 配置里的 hooks / 插件删掉，这张卡回到「发现并添加」。",
@@ -3338,6 +3385,25 @@
       claudeConfigDirLabelAria: "{dir} 的标签",
       toastClaudeConfigDirAdded: "已在 Claude 配置目录中安装 hooks",
       toastClaudeConfigDirListed: "已添加配置目录，打开 Claude Code 集成后会安装 hooks",
+      claudeConfigDirRemoveAria: "移除 Claude 配置目录 {dir}",
+      claudeConfigDirRemoveConfirmTitle: "移除 Claude 配置目录？",
+      claudeConfigDirRemoveConfirmDetail:
+        "从 Clawd 移除 {dir}？Clawd 也会卸载该目录 settings.json 中已安装的 hooks。",
+      claudeConfigDirRemoveConfirmAction: "移除目录",
+      claudeConfigDirRemoveCancel: "取消",
+      toastClaudeConfigDirRemoved: "已移除 Claude 配置目录",
+      customToolRemovePathAria: "移除扫描路径 {path}",
+      customToolRemovePathConfirmTitle: "移除扫描路径？",
+      customToolRemovePathConfirmDetail: "从自定义工具扫描中移除 {path}？Clawd 将不再扫描此路径。",
+      customToolRemovePathConfirmAction: "移除路径",
+      customToolRemovePathCancel: "取消",
+      toastCustomToolPathRemoved: "已移除扫描路径",
+      customToolRemoveAria: "移除自定义应用 {name}",
+      customToolRemoveConfirmTitle: "移除自定义应用？",
+      customToolRemoveConfirmDetail: "从 Clawd 移除 {name}？之后仍可在“发现”中重新添加。",
+      customToolRemoveConfirmAction: "移除应用",
+      customToolRemoveCancel: "取消",
+      toastCustomToolRemoved: "已移除 {name}",
       claudeHooksDisableConfirmTitle: "关闭 Claude hooks 自动管理？",
       claudeHooksDisableConfirmDetail:
         "如果只关闭自动管理，`~/.claude/settings.json` 里当前已安装的 Claude hooks 会继续保留。`随 Claude Code 启动` 的偏好也会保留，方便以后重新启用。",
@@ -3578,7 +3644,12 @@
       animMapTitle: "动画映射",
       animMapSubtitle: "关掉不想看的打扰动画。事件照样会触发——Clawd 只是不再播放对应的动画和音效。",
       animMapSemanticsNote: "关闭 = 不播动画 + 不响音效。权限气泡、会话记录、终端聚焦照常工作。",
-      animMapResetAll: "全部恢复",
+      animMapResetAll: "恢复开关",
+      animMapResetConfirmTitle: "恢复中断动画开关？",
+      animMapResetConfirmDetail:
+        "这会重新打开全部 5 个中断动画开关。自定义动画文件、时长、点击区域和音效不会被改动。",
+      animMapResetConfirmCancel: "取消",
+      animMapResetConfirmAction: "恢复开关",
       animMapAttentionLabel: "完成提示（happy）",
       animMapAttentionDesc: "Agent 结束一轮时的开心跳动（Stop）。",
       animMapErrorLabel: "错误提示",
@@ -3589,9 +3660,15 @@
       animMapNotificationDesc: "权限请求、消息询问时的铃铛动画。",
       animMapCarryingLabel: "Worktree 搬运",
       animMapCarryingDesc: "创建 worktree 时的搬运动画。",
+      toastAnimMapSwitchesResetOk: "已恢复全部中断动画开关。",
+      toastAnimMapSwitchesResetFailed: "无法恢复中断动画开关：{message}",
       toastAnimMapResetOk: "动画和音效覆盖已清空。",
-      toastAnimMapResetFailed: "重置覆盖失败。",
-      animMapResetConfirmTitle: "重置动画开关？",
+      animOverridesResetConfirmTitle: "恢复全部主题默认设置？",
+      animOverridesResetConfirmDetail:
+        "这将永久清除“{theme}”的自定义动画、时长、待机动画池、互动反应、点击区域覆盖和音效。此操作无法撤销。",
+      animOverridesResetConfirmCancel: "取消",
+      animOverridesResetConfirmAction: "恢复默认",
+      toastAnimOverridesResetFailed: "无法恢复主题默认设置：{message}",
       animSessionRangePlus: "{min}+ 会话",
       animSessionRangeSingle: "{min} 会话",
       animSessionRangeExact: "{min} 会话",
@@ -3600,13 +3677,6 @@
       animSubagentRangeSingle: "{min} 个子代理",
       animSubagentRangeExact: "{min} 个子代理",
       animSubagentRangeSpan: "{min}-{max} 个子代理",
-      animMapResetConfirmDetail:
-        "将当前主题的五个中断动画全部重新开启，不会清除自定义动画、音效和时长。",
-      animMapResetConfirmAction: "重置开关",
-      animOverridesResetAllConfirmTitle: "恢复主题默认设置？",
-      animOverridesResetAllConfirmDetail:
-        "清除当前主题的所有自定义动画、音效、时长、点击区域和开关覆盖。",
-      animOverridesResetAllConfirmAction: "恢复默认",
       animOverridesTitle: "动画 / 音效",
       animOverridesSubtitle:
         "按卡片换动画文件、调整当前主题的淡入淡出与返回时机，以及替换主题音效。",
@@ -4126,7 +4196,12 @@
       ntfyNotifyEventError: "回合中斷時通知",
       ntfyNotifyEventErrorDesc: "回合發生錯誤或被中斷時傳送 ntfy 推播通知。",
       ntfyNotifyOutputMode: "包含助理輸出",
-      ntfyNotifyOutputModeDesc: "關閉（預設）僅傳送代理與專案名稱；開啟後附加已遮罩的輸出。",
+      ntfyNotifyOutputModeDesc:
+        "關閉（預設）僅傳送代理與專案名稱；開啟後會附加已遮罩的助理輸出，可能包含程式碼、檔案內容、路徑或其他敏感資訊。公開 ntfy.sh 主題只要知道主題名稱即可讀取。",
+      ntfyNotifyOutputModeFullConfirmTitle: "將助理輸出傳送到 ntfy？",
+      ntfyNotifyOutputModeFullConfirm:
+        "Clawd 會在 ntfy 通知中附帶助理的最後一段輸出。回覆可能包含程式碼、檔案內容、路徑或其他敏感資訊，且公開 ntfy.sh 主題只要知道主題名稱即可讀取。",
+      ntfyNotifyOutputModeFullConfirmAction: "傳送完整回覆",
       ntfyNotifySendTest: "傳送測試",
       ntfyNotifyTesting: "傳送中…",
       ntfyNotifyTestSent: "已傳送 ntfy 測試通知。",
@@ -4139,7 +4214,12 @@
       slackNotifyEventPermissionDesc:
         "工具需要審批時傳送唯讀提醒；Slack 裡點不了，還是在桌面上決定。",
       slackNotifyOutputMode: "完成通知帶上最後一段回覆",
-      slackNotifyOutputModeDesc: "在完成通知中附帶 Assistant 的最後輸出。",
+      slackNotifyOutputModeDesc:
+        "在完成通知中附帶 Assistant 的最後輸出，可能包含程式碼、檔案內容、路徑或其他敏感資訊。",
+      slackNotifyOutputModeFullConfirmTitle: "將完整回覆傳送到 Slack？",
+      slackNotifyOutputModeFullConfirm:
+        "Clawd 會在 Slack 完成通知中附帶助理的最後一段回覆。回覆可能包含程式碼、檔案內容、路徑或其他敏感資訊。",
+      slackNotifyOutputModeFullConfirmAction: "傳送完整回覆",
       slackNotifySendTest: "傳送測試訊息",
       slackNotifyTesting: "傳送中…",
       slackNotifyTestSent: "測試訊息已傳送。",
@@ -4591,6 +4671,8 @@
       doctorFix: "修復",
       doctorFixing: "修復中",
       doctorFixApplied: "修復完成。",
+      doctorFixRefreshFailed:
+        "修復已成功，但診斷檢查重新整理失敗。請點擊「重新執行檢查」驗證結果。",
       doctorFixFailed: "無法修復這個問題。",
       doctorFixConfirmCodex: "Clawd 會把 Codex 設定裡的 [features].hooks 改成 true。要繼續嗎？",
       doctorFixConfirmCodexTitle: "啟用 Codex hooks？",
@@ -4780,7 +4862,7 @@
       agentGroupAdvanced: "進階",
       agentGroupInfo: "資訊",
       rowDescToggle: "說明",
-      rowDescToggleFor: "{label} — 說明",
+      rowDescToggleFor: "{label}說明",
       agentDisconnectLink: "中斷 {agent}…",
       agentDisconnectDetail:
         "把 Clawd 寫進 {agent} 設定裡的 hooks / 外掛刪掉，這張卡回到「探索並新增」。",
@@ -5165,6 +5247,25 @@
       claudeConfigDirLabelAria: "{dir} 的標籤",
       toastClaudeConfigDirAdded: "已在 Claude 設定資料夾安裝 hooks",
       toastClaudeConfigDirListed: "已新增設定資料夾，啟用 Claude Code 整合後會安裝 hooks",
+      claudeConfigDirRemoveAria: "移除 Claude 設定資料夾 {dir}",
+      claudeConfigDirRemoveConfirmTitle: "移除 Claude 設定資料夾？",
+      claudeConfigDirRemoveConfirmDetail:
+        "從 Clawd 移除 {dir}？Clawd 也會解除安裝該資料夾 settings.json 中的 hooks。",
+      claudeConfigDirRemoveConfirmAction: "移除資料夾",
+      claudeConfigDirRemoveCancel: "取消",
+      toastClaudeConfigDirRemoved: "已移除 Claude 設定資料夾",
+      customToolRemovePathAria: "移除探索路徑 {path}",
+      customToolRemovePathConfirmTitle: "移除探索路徑？",
+      customToolRemovePathConfirmDetail: "從自訂工具探索中移除 {path}？Clawd 將不再掃描此路徑。",
+      customToolRemovePathConfirmAction: "移除路徑",
+      customToolRemovePathCancel: "取消",
+      toastCustomToolPathRemoved: "已移除探索路徑",
+      customToolRemoveAria: "移除自訂應用程式 {name}",
+      customToolRemoveConfirmTitle: "移除自訂應用程式？",
+      customToolRemoveConfirmDetail: "從 Clawd 移除 {name}？之後仍可在「探索」中重新加入。",
+      customToolRemoveConfirmAction: "移除應用程式",
+      customToolRemoveCancel: "取消",
+      toastCustomToolRemoved: "已移除 {name}",
       claudeHooksDisableConfirmTitle: "關掉 Claude hooks 自動管理？",
       claudeHooksDisableConfirmDetail:
         "只關掉自動管理的話，`~/.claude/settings.json` 裡目前的 Claude hooks 還會留著。「隨 Claude Code 啟動」的偏好也會保留，方便之後再開啟。",
@@ -5406,7 +5507,12 @@
       animMapSubtitle: "關掉不想看的打擾動畫。事件還是會觸發——Clawd 只是不再播對應的動畫和音效。",
       animMapSemanticsNote:
         "關掉 = 不播動畫 + 不發音效。權限對話框、工作階段記錄、終端機焦點都照常運作。",
-      animMapResetAll: "全部還原",
+      animMapResetAll: "還原開關",
+      animMapResetConfirmTitle: "還原中斷動畫開關？",
+      animMapResetConfirmDetail:
+        "這會重新開啟全部 5 個中斷動畫開關。自訂動畫檔案、時間、點擊區域與音效不會被變更。",
+      animMapResetConfirmCancel: "取消",
+      animMapResetConfirmAction: "還原開關",
       animMapAttentionLabel: "完成提示（happy）",
       animMapAttentionDesc: "Agent 結束一輪時的開心跳動（Stop）。",
       animMapErrorLabel: "錯誤提示",
@@ -5417,9 +5523,15 @@
       animMapNotificationDesc: "權限請求、訊息詢問時的鈴鐺動畫。",
       animMapCarryingLabel: "Worktree 搬運",
       animMapCarryingDesc: "建 worktree 時的搬運動畫。",
+      toastAnimMapSwitchesResetOk: "已還原全部中斷動畫開關。",
+      toastAnimMapSwitchesResetFailed: "無法還原中斷動畫開關：{message}",
       toastAnimMapResetOk: "動畫和音效自訂設定已清除。",
-      toastAnimMapResetFailed: "重設自訂設定失敗。",
-      animMapResetConfirmTitle: "重設動畫開關？",
+      animOverridesResetConfirmTitle: "還原全部主題預設值？",
+      animOverridesResetConfirmDetail:
+        "這將永久清除「{theme}」的自訂動畫、時間、待機動畫池、互動反應、點擊區域覆蓋與音效。此操作無法復原。",
+      animOverridesResetConfirmCancel: "取消",
+      animOverridesResetConfirmAction: "還原預設值",
+      toastAnimOverridesResetFailed: "無法還原主題預設值：{message}",
       animSessionRangePlus: "{min}+ 工作階段",
       animSessionRangeSingle: "{min} 工作階段",
       animSessionRangeExact: "{min} 工作階段",
@@ -5428,13 +5540,6 @@
       animSubagentRangeSingle: "{min} 個子代理",
       animSubagentRangeExact: "{min} 個子代理",
       animSubagentRangeSpan: "{min}-{max} 個子代理",
-      animMapResetConfirmDetail:
-        "將目前主題的五個中斷動畫全部重新開啟，不會清除自訂動畫、音效與時長。",
-      animMapResetConfirmAction: "重設開關",
-      animOverridesResetAllConfirmTitle: "還原主題預設值？",
-      animOverridesResetAllConfirmDetail:
-        "清除目前主題的所有自訂動畫、音效、時長、點擊區域與開關覆寫。",
-      animOverridesResetAllConfirmAction: "還原預設",
       animOverridesTitle: "動畫與音效",
       animOverridesSubtitle:
         "依卡片變更動畫檔，調整目前主題的淡化與自動回復時間，也能自訂主題音效。",
@@ -5980,7 +6085,11 @@
       ntfyNotifyEventErrorDesc: "턴이 오류로 끝나거나 중단되면 ntfy 푸시 알림을 보냅니다.",
       ntfyNotifyOutputMode: "어시스턴트 출력 포함",
       ntfyNotifyOutputModeDesc:
-        "끄기(기본값)는 에이전트와 프로젝트 이름만 보냅니다. 켜면 마스킹된 출력을 함께 보냅니다.",
+        "끄기(기본값)는 에이전트와 프로젝트 이름만 보냅니다. 켜면 마스킹된 출력을 함께 보내며, 코드, 파일 내용, 경로 또는 기타 민감한 정보가 포함될 수 있습니다. 공개 ntfy.sh 토픽은 토픽 이름을 아는 누구나 읽을 수 있습니다.",
+      ntfyNotifyOutputModeFullConfirmTitle: "어시스턴트 출력을 ntfy로 보낼까요?",
+      ntfyNotifyOutputModeFullConfirm:
+        "Clawd가 ntfy 알림에 어시스턴트의 마지막 출력을 포함합니다. 답변에는 코드, 파일 내용, 경로 또는 기타 민감한 정보가 포함될 수 있으며, 공개 ntfy.sh 토픽은 토픽 이름을 아는 누구나 읽을 수 있습니다.",
+      ntfyNotifyOutputModeFullConfirmAction: "전체 답변 보내기",
       ntfyNotifySendTest: "테스트 보내기",
       ntfyNotifyTesting: "보내는 중…",
       ntfyNotifyTestSent: "ntfy 테스트 알림을 보냈습니다.",
@@ -5993,7 +6102,12 @@
       slackNotifyEventPermissionDesc:
         "도구에 승인이 필요할 때 읽기 전용 알림을 보냅니다. Slack에서는 응답할 수 없으므로 데스크톱에서 결정합니다.",
       slackNotifyOutputMode: "완료 알림에 마지막 답변 포함",
-      slackNotifyOutputModeDesc: "완료 알림에 어시스턴트의 마지막 출력을 추가합니다.",
+      slackNotifyOutputModeDesc:
+        "완료 알림에 어시스턴트의 마지막 출력을 추가합니다. 답변에는 코드, 파일 내용, 경로 또는 기타 민감한 정보가 포함될 수 있습니다.",
+      slackNotifyOutputModeFullConfirmTitle: "전체 답변을 Slack으로 보낼까요?",
+      slackNotifyOutputModeFullConfirm:
+        "Clawd가 Slack 완료 알림에 어시스턴트의 마지막 답변을 포함합니다. 답변에는 코드, 파일 내용, 경로 또는 기타 민감한 정보가 포함될 수 있습니다.",
+      slackNotifyOutputModeFullConfirmAction: "전체 답변 보내기",
       slackNotifySendTest: "테스트 메시지 보내기",
       slackNotifyTesting: "보내는 중…",
       slackNotifyTestSent: "테스트 메시지를 보냈습니다.",
@@ -6475,6 +6589,8 @@
       doctorFix: "수정",
       doctorFixing: "수정 중",
       doctorFixApplied: "수리를 완료했습니다.",
+      doctorFixRefreshFailed:
+        "수리는 완료되었지만 진단 검사를 새로 고치지 못했습니다. '검사 다시 실행'을 클릭해 확인하세요.",
       doctorFixFailed: "이 문제를 수정할 수 없습니다.",
       doctorFixConfirmCodex:
         "Clawd가 Codex 설정의 [features].hooks를 true로 변경합니다. 계속할까요?",
@@ -6680,7 +6796,7 @@
       agentGroupAdvanced: "고급",
       agentGroupInfo: "정보",
       rowDescToggle: "설명",
-      rowDescToggleFor: "{label} — 설명",
+      rowDescToggleFor: "{label} 설명",
       agentDisconnectLink: "{agent} 연결 해제…",
       agentDisconnectDetail:
         "{agent} 설정에 Clawd가 기록한 hooks / 플러그인을 삭제하며, 카드는 '검색 및 추가'로 돌아갑니다.",
@@ -7091,6 +7207,27 @@
       toastClaudeConfigDirAdded: "Claude 설정 폴더에 hooks를 설치했습니다",
       toastClaudeConfigDirListed:
         "설정 폴더를 추가했습니다. Claude Code 연동을 켜면 hooks가 설치됩니다",
+      claudeConfigDirRemoveAria: "Claude 설정 폴더 {dir} 제거",
+      claudeConfigDirRemoveConfirmTitle: "Claude 설정 폴더를 제거할까요?",
+      claudeConfigDirRemoveConfirmDetail:
+        "Clawd에서 {dir} 폴더를 제거할까요? 해당 폴더의 settings.json에 설치된 hooks도 함께 제거됩니다.",
+      claudeConfigDirRemoveConfirmAction: "폴더 제거",
+      claudeConfigDirRemoveCancel: "취소",
+      toastClaudeConfigDirRemoved: "Claude 설정 폴더를 제거했습니다",
+      customToolRemovePathAria: "탐색 경로 {path} 제거",
+      customToolRemovePathConfirmTitle: "탐색 경로를 제거할까요?",
+      customToolRemovePathConfirmDetail:
+        "사용자 지정 도구 탐색에서 {path} 경로를 제거할까요? Clawd가 더 이상 이 경로를 스캔하지 않습니다.",
+      customToolRemovePathConfirmAction: "경로 제거",
+      customToolRemovePathCancel: "취소",
+      toastCustomToolPathRemoved: "탐색 경로를 제거했습니다",
+      customToolRemoveAria: "사용자 지정 앱 {name} 제거",
+      customToolRemoveConfirmTitle: "사용자 지정 앱을 제거할까요?",
+      customToolRemoveConfirmDetail:
+        "Clawd에서 {name}을(를) 제거할까요? 나중에 탐색에서 다시 추가할 수 있습니다.",
+      customToolRemoveConfirmAction: "앱 제거",
+      customToolRemoveCancel: "취소",
+      toastCustomToolRemoved: "{name}을(를) 제거했습니다",
       claudeHooksDisableConfirmTitle: "Claude hooks 자동 관리를 끌까요?",
       claudeHooksDisableConfirmDetail:
         "자동 관리만 끄면 `~/.claude/settings.json`에 이미 설치된 Claude hooks는 그대로 유지됩니다. `Claude Code와 함께 시작` 설정도 나중에 다시 켤 수 있도록 유지됩니다.",
@@ -7352,7 +7489,12 @@
         "개별 인터럽트 애니메이션을 끕니다. 이벤트는 계속 발생하지만 Clawd는 선택한 상태의 화면과 소리만 건너뜁니다.",
       animMapSemanticsNote:
         "비활성화 = 화면 없음 + 소리 없음. 권한 말풍선, 세션, 터미널 포커스는 그대로 작동합니다.",
-      animMapResetAll: "모두 초기화",
+      animMapResetAll: "스위치 초기화",
+      animMapResetConfirmTitle: "인터럽트 스위치를 초기화할까요?",
+      animMapResetConfirmDetail:
+        "다섯 개의 인터럽트 애니메이션 스위치를 모두 다시 켭니다. 사용자 지정 애니메이션 파일, 타이밍, 히트박스 설정 및 사운드는 변경되지 않습니다.",
+      animMapResetConfirmCancel: "취소",
+      animMapResetConfirmAction: "스위치 초기화",
       animMapAttentionLabel: "작업 완료 (happy)",
       animMapAttentionDesc:
         "에이전트가 한 턴을 마쳤을 때 재생되는 즐거운 바운스 애니메이션입니다. (Stop)",
@@ -7364,9 +7506,15 @@
       animMapNotificationDesc: "권한 요청과 입력 요청 시 재생되는 종 애니메이션입니다.",
       animMapCarryingLabel: "워크트리 운반",
       animMapCarryingDesc: "worktree가 생성될 때 재생되는 운반 애니메이션입니다.",
+      toastAnimMapSwitchesResetOk: "인터럽트 애니메이션 스위치를 초기화했습니다.",
+      toastAnimMapSwitchesResetFailed: "인터럽트 스위치를 초기화하지 못했습니다: {message}",
       toastAnimMapResetOk: "애니메이션과 음향 덮어쓰기를 초기화했습니다.",
-      toastAnimMapResetFailed: "덮어쓰기를 초기화하지 못했습니다.",
-      animMapResetConfirmTitle: "표시 스위치를 초기화할까요?",
+      animOverridesResetConfirmTitle: "모든 테마 기본값을 복원할까요?",
+      animOverridesResetConfirmDetail:
+        "{theme} 테마의 사용자 지정 애니메이션, 타이밍, 대기 풀, 반응, 히트박스 덮어쓰기 및 효과음을 영구적으로 초기화합니다. 이 작업은 되돌릴 수 없습니다.",
+      animOverridesResetConfirmCancel: "취소",
+      animOverridesResetConfirmAction: "기본값 복원",
+      toastAnimOverridesResetFailed: "테마 기본값을 복원하지 못했습니다: {message}",
       animSessionRangePlus: "{min}+ 세션",
       animSessionRangeSingle: "{min} 세션",
       animSessionRangeExact: "{min} 세션",
@@ -7375,13 +7523,6 @@
       animSubagentRangeSingle: "하위 에이전트 {min}개",
       animSubagentRangeExact: "하위 에이전트 {min}개",
       animSubagentRangeSpan: "하위 에이전트 {min}-{max}개",
-      animMapResetConfirmDetail:
-        "이 테마의 5가지 인터럽트 애니메이션을 모두 다시 켭니다. 사용자 지정 애니메이션, 음향, 타이밍은 유지됩니다.",
-      animMapResetConfirmAction: "표시 초기화",
-      animOverridesResetAllConfirmTitle: "테마 기본값으로 복원할까요?",
-      animOverridesResetAllConfirmDetail:
-        "이 테마의 모든 사용자 지정 애니메이션, 음향, 타이밍, 히트박스 및 표시 덮어쓰기를 제거합니다.",
-      animOverridesResetAllConfirmAction: "기본값 복원",
       animOverridesTitle: "애니메이션 · 음향",
       animOverridesSubtitle:
         "현재 테마의 카드별 애니메이션 파일을 바꾸고, 페이드/복귀 타이밍을 조정하며, 테마 음향을 교체합니다.",
@@ -7945,7 +8086,11 @@
         "ターンがエラーで終了または中断されたときに ntfy プッシュ通知を送信します。",
       ntfyNotifyOutputMode: "アシスタント出力を含める",
       ntfyNotifyOutputModeDesc:
-        "オフ（既定）はエージェント名とプロジェクト名のみ送信します。オンでマスク済み出力を追加します。",
+        "オフ（既定）はエージェント名とプロジェクト名のみ送信します。オンでマスク済み出力を追加しますが、コード・ファイル内容・パスなどの機密情報が含まれる場合があります。公開 ntfy.sh トピックはトピック名を知る誰でも閲覧できます。",
+      ntfyNotifyOutputModeFullConfirmTitle: "アシスタント出力を ntfy に送信しますか？",
+      ntfyNotifyOutputModeFullConfirm:
+        "Clawd は ntfy 通知にアシスタントの最後の出力を含めます。回答にはコード、ファイル内容、パス、その他の機密情報が含まれる場合があり、公開 ntfy.sh トピックはトピック名を知る誰でも閲覧できます。",
+      ntfyNotifyOutputModeFullConfirmAction: "回答全文を送信",
       ntfyNotifySendTest: "テスト送信",
       ntfyNotifyTesting: "送信中…",
       ntfyNotifyTestSent: "ntfy テスト通知を送信しました。",
@@ -7958,7 +8103,12 @@
       slackNotifyEventPermissionDesc:
         "ツールが承認を必要とするときに読み取り専用の通知を送ります。Slack では応答できないため、デスクトップで決定します。",
       slackNotifyOutputMode: "完了通知に最後の回答を含める",
-      slackNotifyOutputModeDesc: "完了通知にアシスタントの最後の出力を追加します。",
+      slackNotifyOutputModeDesc:
+        "完了通知にアシスタントの最後の出力を追加します。回答にはコード、ファイル内容、パス、その他の機密情報が含まれる場合があります。",
+      slackNotifyOutputModeFullConfirmTitle: "回答全文を Slack に送信しますか？",
+      slackNotifyOutputModeFullConfirm:
+        "Clawd は Slack の完了通知にアシスタントの最後の回答を含めます。回答にはコード、ファイル内容、パス、その他の機密情報が含まれる場合があります。",
+      slackNotifyOutputModeFullConfirmAction: "回答全文を送信",
       slackNotifySendTest: "テストメッセージを送信",
       slackNotifyTesting: "送信中…",
       slackNotifyTestSent: "テストメッセージを送信しました。",
@@ -8457,6 +8607,8 @@
       doctorFix: "修復",
       doctorFixing: "修復中",
       doctorFixApplied: "修復が完了しました。",
+      doctorFixRefreshFailed:
+        "修復は完了しましたが、診断チェックを更新できませんでした。「チェックを再実行」をクリックして確認してください。",
       doctorFixFailed: "この問題を修復できませんでした。",
       doctorFixConfirmCodex:
         "Clawd が Codex 設定の [features].hooks を true にします。続行しますか？",
@@ -8671,7 +8823,7 @@
       agentGroupAdvanced: "詳細設定",
       agentGroupInfo: "情報",
       rowDescToggle: "詳細",
-      rowDescToggleFor: "{label} — 詳細",
+      rowDescToggleFor: "{label}の詳細",
       agentDisconnectLink: "{agent} を切断…",
       agentDisconnectDetail:
         "{agent} の設定に Clawd が書き込んだ hooks / プラグインを削除します。カードは「検出して追加」に戻ります。",
@@ -9091,6 +9243,27 @@
       toastClaudeConfigDirAdded: "Claude 設定フォルダーに hooks をインストールしました",
       toastClaudeConfigDirListed:
         "設定フォルダーを追加しました。Claude Code 連携を有効にすると hooks がインストールされます",
+      claudeConfigDirRemoveAria: "Claude 設定フォルダー {dir} を削除",
+      claudeConfigDirRemoveConfirmTitle: "Claude 設定フォルダーを削除しますか？",
+      claudeConfigDirRemoveConfirmDetail:
+        "Clawd から {dir} を削除しますか？このフォルダーの settings.json にある hooks もアンインストールされます。",
+      claudeConfigDirRemoveConfirmAction: "フォルダーを削除",
+      claudeConfigDirRemoveCancel: "キャンセル",
+      toastClaudeConfigDirRemoved: "Claude 設定フォルダーを削除しました",
+      customToolRemovePathAria: "検出パス {path} を削除",
+      customToolRemovePathConfirmTitle: "検出パスを削除しますか？",
+      customToolRemovePathConfirmDetail:
+        "カスタムツール検出から {path} を削除しますか？Clawd はこのパスのスキャンを停止します。",
+      customToolRemovePathConfirmAction: "パスを削除",
+      customToolRemovePathCancel: "キャンセル",
+      toastCustomToolPathRemoved: "検出パスを削除しました",
+      customToolRemoveAria: "カスタムアプリ {name} を削除",
+      customToolRemoveConfirmTitle: "カスタムアプリを削除しますか？",
+      customToolRemoveConfirmDetail:
+        "Clawd から {name} を削除しますか？後で「検出」から再度追加できます。",
+      customToolRemoveConfirmAction: "アプリを削除",
+      customToolRemoveCancel: "キャンセル",
+      toastCustomToolRemoved: "{name} を削除しました",
       claudeHooksDisableConfirmTitle: "Claude hooks の自動管理をオフにしますか？",
       claudeHooksDisableConfirmDetail:
         "自動管理だけをオフにする場合、`~/.claude/settings.json` 内に既にインストール済みの Claude hooks はそのまま残ります。`Claude Code と同時に起動` 設定も後で再有効化できるよう保持されます。",
@@ -9358,7 +9531,12 @@
         "個別の割り込みアニメーションをオフにできます。イベント自体は発火しますが、Clawd は選択した状態の表示と効果音をスキップします。",
       animMapSemanticsNote:
         "オフ = 表示なし + 効果音なし。権限の吹き出し・セッション・ターミナルフォーカスは引き続き動きます。",
-      animMapResetAll: "すべてリセット",
+      animMapResetAll: "スイッチをリセット",
+      animMapResetConfirmTitle: "割り込みスイッチをリセットしますか？",
+      animMapResetConfirmDetail:
+        "5つの割り込みアニメーションスイッチをすべてオンに戻します。カスタムアニメーションファイル、タイミング、ヒットボックス設定、効果音は変更されません。",
+      animMapResetConfirmCancel: "キャンセル",
+      animMapResetConfirmAction: "スイッチをリセット",
       animMapAttentionLabel: "タスク完了 (happy)",
       animMapAttentionDesc: "エージェントのターン終了時の喜びバウンス (Stop)。",
       animMapErrorLabel: "エラー演出",
@@ -9369,9 +9547,15 @@
       animMapNotificationDesc: "権限要求や質問時のベルアニメーション。",
       animMapCarryingLabel: "Worktree 運搬",
       animMapCarryingDesc: "worktree 作成時の運搬アニメーション。",
+      toastAnimMapSwitchesResetOk: "割り込みアニメーションスイッチをリセットしました。",
+      toastAnimMapSwitchesResetFailed: "割り込みスイッチをリセットできませんでした: {message}",
       toastAnimMapResetOk: "アニメーションと効果音の差し替えをリセットしました。",
-      toastAnimMapResetFailed: "オーバーライドのリセットに失敗しました。",
-      animMapResetConfirmTitle: "表示トグルをリセットしますか？",
+      animOverridesResetConfirmTitle: "テーマのデフォルトをすべて復元しますか？",
+      animOverridesResetConfirmDetail:
+        "{theme} のカスタムアニメーション、タイミング、待機プール、リアクション、ヒットボックス設定、効果音を完全に消去します。この操作は元に戻せません。",
+      animOverridesResetConfirmCancel: "キャンセル",
+      animOverridesResetConfirmAction: "デフォルトを復元",
+      toastAnimOverridesResetFailed: "テーマのデフォルトを復元できませんでした: {message}",
       animSessionRangePlus: "{min}+ セッション",
       animSessionRangeSingle: "{min} セッション",
       animSessionRangeExact: "{min} セッション",
@@ -9380,13 +9564,6 @@
       animSubagentRangeSingle: "サブエージェント {min}",
       animSubagentRangeExact: "サブエージェント {min}",
       animSubagentRangeSpan: "サブエージェント {min}-{max}",
-      animMapResetConfirmDetail:
-        "このテーマの 5 つの割り込みアニメーションをすべてオンに戻します。カスタムアニメーション・効果音・タイミングは保持されます。",
-      animMapResetConfirmAction: "表示をリセット",
-      animOverridesResetAllConfirmTitle: "テーマのデフォルトに戻しますか？",
-      animOverridesResetAllConfirmDetail:
-        "このテーマのカスタムアニメーション、効果音、タイミング、ヒットボックス、表示オーバーライドをすべて削除します。",
-      animOverridesResetAllConfirmAction: "デフォルトに戻す",
       animOverridesTitle: "アニメーション・サウンド",
       animOverridesSubtitle:
         "現在のテーマのカード別アニメ差し替え、フェード/復帰タイミング調整、サウンド差し替えを行います。",
@@ -9952,7 +10129,11 @@
         "Envia uma notificação push ntfy quando um turno terminar com erro ou for interrompido.",
       ntfyNotifyOutputMode: "Incluir saída do assistente",
       ntfyNotifyOutputModeDesc:
-        "Desligado (padrão) envia só o agente e o projeto. Ligado acrescenta a saída redigida.",
+        "Desligado (padrão) envia só o agente e o projeto. Ligado acrescenta a saída redigida, que pode conter código, conteúdo de arquivos, caminhos ou outras informações sensíveis. Tópicos públicos no ntfy.sh podem ser lidos por qualquer pessoa que saiba o nome do tópico.",
+      ntfyNotifyOutputModeFullConfirmTitle: "Enviar saída do assistente ao ntfy?",
+      ntfyNotifyOutputModeFullConfirm:
+        "O Clawd incluirá a última saída do assistente nas notificações do ntfy. As respostas podem conter código, conteúdo de arquivos, caminhos ou outras informações sensíveis, e tópicos públicos no ntfy.sh podem ser lidos por qualquer pessoa que saiba o nome do tópico.",
+      ntfyNotifyOutputModeFullConfirmAction: "Enviar resposta completa",
       ntfyNotifySendTest: "Enviar teste",
       ntfyNotifyTesting: "Enviando…",
       ntfyNotifyTestSent: "Notificação de teste ntfy enviada.",
@@ -9966,7 +10147,12 @@
       slackNotifyEventPermissionDesc:
         "Envia um aviso somente leitura quando uma ferramenta precisa de aprovação; o Slack não pode respondê-lo, então decida no desktop.",
       slackNotifyOutputMode: "Incluir a última resposta nas notificações de conclusão",
-      slackNotifyOutputModeDesc: "Anexa a última saída do assistente às mensagens de conclusão.",
+      slackNotifyOutputModeDesc:
+        "Anexa a última saída do assistente às mensagens de conclusão. As respostas podem conter código, conteúdo de arquivos, caminhos ou outras informações sensíveis.",
+      slackNotifyOutputModeFullConfirmTitle: "Enviar a resposta completa ao Slack?",
+      slackNotifyOutputModeFullConfirm:
+        "O Clawd incluirá a última resposta do assistente nas notificações de conclusão do Slack. As respostas podem conter código, conteúdo de arquivos, caminhos ou outras informações sensíveis.",
+      slackNotifyOutputModeFullConfirmAction: "Enviar resposta completa",
       slackNotifySendTest: "Enviar mensagem de teste",
       slackNotifyTesting: "Enviando…",
       slackNotifyTestSent: "Mensagem de teste enviada.",
@@ -10467,6 +10653,8 @@
       doctorFix: "Corrigir",
       doctorFixing: "Corrigindo",
       doctorFixApplied: "Reparo concluído.",
+      doctorFixRefreshFailed:
+        "O reparo foi concluído, mas não foi possível atualizar as verificações. Clique em Executar verificações novamente para conferir.",
       doctorFixFailed: "Não foi possível reparar este problema.",
       doctorFixConfirmCodex:
         "O Clawd vai definir [features].hooks = true na sua configuração do Codex. Continuar?",
@@ -10685,7 +10873,7 @@
       agentGroupAdvanced: "Avançado",
       agentGroupInfo: "Informações",
       rowDescToggle: "Detalhes",
-      rowDescToggleFor: "{label} — Detalhes",
+      rowDescToggleFor: "Detalhes de {label}",
       agentDisconnectLink: "Desconectar {agent}…",
       agentDisconnectDetail:
         "Remove os hooks / plugin que o Clawd gravou na configuração de {agent}; o cartão volta para Descobrir e adicionar.",
@@ -11113,6 +11301,27 @@
       toastClaudeConfigDirAdded: "Hooks instalados na pasta de configuração do Claude",
       toastClaudeConfigDirListed:
         "Pasta de configuração adicionada; os hooks serão instalados ao ativar a integração com o Claude Code",
+      claudeConfigDirRemoveAria: "Remover pasta de configuração do Claude {dir}",
+      claudeConfigDirRemoveConfirmTitle: "Remover pasta de configuração do Claude?",
+      claudeConfigDirRemoveConfirmDetail:
+        "Remover {dir} do Clawd? O Clawd também removerá seus hooks do settings.json nessa pasta.",
+      claudeConfigDirRemoveConfirmAction: "Remover pasta",
+      claudeConfigDirRemoveCancel: "Cancelar",
+      toastClaudeConfigDirRemoved: "Pasta de configuração do Claude removida",
+      customToolRemovePathAria: "Remover caminho de descoberta {path}",
+      customToolRemovePathConfirmTitle: "Remover caminho de descoberta?",
+      customToolRemovePathConfirmDetail:
+        "Remover {path} da descoberta de ferramentas personalizadas? O Clawd deixará de escanear este caminho.",
+      customToolRemovePathConfirmAction: "Remover caminho",
+      customToolRemovePathCancel: "Cancelar",
+      toastCustomToolPathRemoved: "Caminho de descoberta removido",
+      customToolRemoveAria: "Remover aplicativo personalizado {name}",
+      customToolRemoveConfirmTitle: "Remover aplicativo personalizado?",
+      customToolRemoveConfirmDetail:
+        "Remover {name} do Clawd? Você pode adicioná-lo novamente depois em Descobrir.",
+      customToolRemoveConfirmAction: "Remover aplicativo",
+      customToolRemoveCancel: "Cancelar",
+      toastCustomToolRemoved: "{name} removido",
       claudeHooksDisableConfirmTitle: "Desligar o gerenciamento automático dos hooks do Claude?",
       claudeHooksDisableConfirmDetail:
         "Se você apenas desligar o gerenciamento, os hooks do Claude já instalados no ~/.claude/settings.json continuam no lugar. A opção Iniciar com o Claude Code será mantida para você reativar depois.",
@@ -11383,7 +11592,12 @@
         "Silencie animações de interrupção individuais. Os eventos continuam disparando — o Clawd só pula o visual e o som dos estados selecionados.",
       animMapSemanticsNote:
         "Desativar = sem visual e sem som. Os balões de permissão, as sessões e o foco do terminal continuam funcionando.",
-      animMapResetAll: "Redefinir tudo",
+      animMapResetAll: "Redefinir interruptores",
+      animMapResetConfirmTitle: "Redefinir interruptores de interrupção?",
+      animMapResetConfirmDetail:
+        "Isso ativa novamente todos os cinco interruptores de animação de interrupção. Arquivos de animação personalizados, tempos, configurações de hitbox e sons não serão alterados.",
+      animMapResetConfirmCancel: "Cancelar",
+      animMapResetConfirmAction: "Redefinir interruptores",
       animMapAttentionLabel: "Tarefa concluída (feliz)",
       animMapAttentionDesc: "O pulinho feliz quando o agente termina um turno (Stop).",
       animMapErrorLabel: "Piscada de erro",
@@ -11394,9 +11608,15 @@
       animMapNotificationDesc: "A animação do sino para pedidos de permissão e perguntas.",
       animMapCarryingLabel: "Carregando worktree",
       animMapCarryingDesc: "A animação de carregar quando uma worktree é criada.",
+      toastAnimMapSwitchesResetOk: "Interruptores de animação de interrupção redefinidos.",
+      toastAnimMapSwitchesResetFailed: "Não foi possível redefinir os interruptores: {message}",
       toastAnimMapResetOk: "Personalizações de animação e som limpas.",
-      toastAnimMapResetFailed: "Falha ao redefinir personalizações.",
-      animMapResetConfirmTitle: "Redefinir visibilidade?",
+      animOverridesResetConfirmTitle: "Restaurar todos os padrões do tema?",
+      animOverridesResetConfirmDetail:
+        "Isso limpa permanentemente animações personalizadas, tempos, pools de espera, reações, substituições de hitbox e efeitos sonoros de {theme}. Esta ação não pode ser desfeita.",
+      animOverridesResetConfirmCancel: "Cancelar",
+      animOverridesResetConfirmAction: "Restaurar padrões",
+      toastAnimOverridesResetFailed: "Não foi possível restaurar os padrões do tema: {message}",
       animSessionRangePlus: "{min}+ sessões",
       animSessionRangeSingle: "{min} sessão",
       animSessionRangeExact: "{min} sessões",
@@ -11405,13 +11625,6 @@
       animSubagentRangeSingle: "{min} subagente",
       animSubagentRangeExact: "{min} subagentes",
       animSubagentRangeSpan: "{min}-{max} subagentes",
-      animMapResetConfirmDetail:
-        "Reativa todas as cinco animações de interrupção deste tema. Animações, sons e tempos personalizados serão mantidos.",
-      animMapResetConfirmAction: "Redefinir visibilidade",
-      animOverridesResetAllConfirmTitle: "Restaurar padrões do tema?",
-      animOverridesResetAllConfirmDetail:
-        "Remove todas as animações, sons, tempos, áreas de clique e substituições de visibilidade deste tema.",
-      animOverridesResetAllConfirmAction: "Restaurar padrões",
       animOverridesTitle: "Animação e som",
       animOverridesSubtitle:
         "Troque os arquivos de animação de cada card, ajuste os tempos de fade e retorno e substitua os efeitos sonoros do tema.",
@@ -11984,7 +12197,11 @@
         "Envía una notificación push de ntfy cuando un turno termina con error o se interrumpe.",
       ntfyNotifyOutputMode: "Incluir salida del asistente",
       ntfyNotifyOutputModeDesc:
-        "Desactivado (predeterminado) envía solo agente y proyecto. Activado añade la salida redactada.",
+        "Desactivado (predeterminado) envía solo agente y proyecto. Activado añade la salida redactada, que puede contener código, contenido de archivos, rutas u otra información confidencial. Cualquiera que conozca el nombre de un tema público en ntfy.sh puede leerlo.",
+      ntfyNotifyOutputModeFullConfirmTitle: "¿Enviar salida del asistente a ntfy?",
+      ntfyNotifyOutputModeFullConfirm:
+        "Clawd incluirá la última salida del asistente en las notificaciones de ntfy. Las respuestas pueden contener código, contenido de archivos, rutas u otra información confidencial, y los temas públicos en ntfy.sh los puede leer cualquiera que conozca su nombre.",
+      ntfyNotifyOutputModeFullConfirmAction: "Enviar la respuesta completa",
       ntfyNotifySendTest: "Enviar prueba",
       ntfyNotifyTesting: "Enviando…",
       ntfyNotifyTestSent: "Notificación de prueba ntfy enviada.",
@@ -11998,7 +12215,11 @@
         "Envía un aviso de solo lectura cuando una herramienta necesita aprobación; Slack no puede responderlo, así que decide en el escritorio.",
       slackNotifyOutputMode: "Incluir la última respuesta en las notificaciones de finalización",
       slackNotifyOutputModeDesc:
-        "Añade la última salida del asistente a los mensajes de finalización.",
+        "Añade la última salida del asistente a los mensajes de finalización. Las respuestas pueden contener código, contenido de archivos, rutas u otra información confidencial.",
+      slackNotifyOutputModeFullConfirmTitle: "¿Enviar la respuesta completa a Slack?",
+      slackNotifyOutputModeFullConfirm:
+        "Clawd incluirá la última respuesta del asistente en las notificaciones de finalización de Slack. Las respuestas pueden contener código, contenido de archivos, rutas u otra información confidencial.",
+      slackNotifyOutputModeFullConfirmAction: "Enviar la respuesta completa",
       slackNotifySendTest: "Enviar mensaje de prueba",
       slackNotifyTesting: "Enviando…",
       slackNotifyTestSent: "Mensaje de prueba enviado.",
@@ -12504,6 +12725,8 @@
       doctorFix: "Reparar",
       doctorFixing: "Reparando",
       doctorFixApplied: "Reparación finalizada.",
+      doctorFixRefreshFailed:
+        "La reparación se completó, pero no se pudieron actualizar las comprobaciones. Haz clic en Volver a ejecutar comprobaciones para verificar.",
       doctorFixFailed: "No se pudo reparar este problema.",
       doctorFixConfirmCodex:
         "Clawd pondrá [features].hooks = true en tu configuración de Codex. ¿Continuar?",
@@ -12723,7 +12946,7 @@
       agentGroupAdvanced: "Avanzado",
       agentGroupInfo: "Información",
       rowDescToggle: "Detalles",
-      rowDescToggleFor: "{label} — Detalles",
+      rowDescToggleFor: "Detalles de {label}",
       agentDisconnectLink: "Desconectar {agent}…",
       agentDisconnectDetail:
         "Elimina los hooks / plugin que Clawd escribió en la configuración de {agent}; la tarjeta vuelve a Descubrir y añadir.",
@@ -13151,6 +13374,27 @@
       toastClaudeConfigDirAdded: "Hooks instalados en la carpeta de configuración de Claude",
       toastClaudeConfigDirListed:
         "Carpeta de configuración añadida; los hooks se instalarán al activar la integración con Claude Code",
+      claudeConfigDirRemoveAria: "Quitar carpeta de configuración de Claude {dir}",
+      claudeConfigDirRemoveConfirmTitle: "¿Quitar carpeta de configuración de Claude?",
+      claudeConfigDirRemoveConfirmDetail:
+        "¿Quitar {dir} de Clawd? Clawd también desinstalará sus hooks de settings.json en esa carpeta.",
+      claudeConfigDirRemoveConfirmAction: "Quitar carpeta",
+      claudeConfigDirRemoveCancel: "Cancelar",
+      toastClaudeConfigDirRemoved: "Carpeta de configuración de Claude quitada",
+      customToolRemovePathAria: "Eliminar ruta de detección {path}",
+      customToolRemovePathConfirmTitle: "¿Eliminar ruta de detección?",
+      customToolRemovePathConfirmDetail:
+        "¿Eliminar {path} de la detección de herramientas personalizadas? Clawd dejará de escanear esta ruta.",
+      customToolRemovePathConfirmAction: "Eliminar ruta",
+      customToolRemovePathCancel: "Cancelar",
+      toastCustomToolPathRemoved: "Ruta de detección eliminada",
+      customToolRemoveAria: "Eliminar aplicación personalizada {name}",
+      customToolRemoveConfirmTitle: "¿Eliminar aplicación personalizada?",
+      customToolRemoveConfirmDetail:
+        "¿Eliminar {name} de Clawd? Puedes añadirla de nuevo más adelante desde Descubrir.",
+      customToolRemoveConfirmAction: "Eliminar aplicación",
+      customToolRemoveCancel: "Cancelar",
+      toastCustomToolRemoved: "Se eliminó {name}",
       claudeHooksDisableConfirmTitle: "¿Desactivar la gestión automática de hooks de Claude?",
       claudeHooksDisableConfirmDetail:
         "Si solo desactivas la gestión, los hooks de Claude ya instalados en ~/.claude/settings.json se quedan en su lugar. Se conservará 'Iniciar con Claude Code' para volver a activarlo después.",
@@ -13425,7 +13669,12 @@
         "Silencia animaciones de interrupción individuales. Los eventos siguen activándose; Clawd solo omite el efecto visual y el sonido en los estados seleccionados.",
       animMapSemanticsNote:
         "Desactivar = sin efecto visual ni sonido. Los globos de permiso, las sesiones y el foco de la terminal siguen funcionando.",
-      animMapResetAll: "Restablecer todo",
+      animMapResetAll: "Restablecer interruptores",
+      animMapResetConfirmTitle: "¿Restablecer los interruptores de interrupción?",
+      animMapResetConfirmDetail:
+        "Esto vuelve a activar los cinco interruptores de animación de interrupción. Los archivos de animación personalizados, los tiempos, los ajustes de hitbox y los sonidos no cambiarán.",
+      animMapResetConfirmCancel: "Cancelar",
+      animMapResetConfirmAction: "Restablecer interruptores",
       animMapAttentionLabel: "Tarea completada (feliz)",
       animMapAttentionDesc: "El brinco de alegría cuando el agente termina su turno (Stop).",
       animMapErrorLabel: "Destello de error",
@@ -13437,9 +13686,16 @@
         "La animación de la campana para solicitudes de permiso y elicitaciones.",
       animMapCarryingLabel: "Cargar worktree",
       animMapCarryingDesc: "La animación de carga cuando se crea un worktree.",
+      toastAnimMapSwitchesResetOk: "Interruptores de animación de interrupción restablecidos.",
+      toastAnimMapSwitchesResetFailed: "No se pudieron restablecer los interruptores: {message}",
       toastAnimMapResetOk: "Personalizaciones de animación y sonido borradas.",
-      toastAnimMapResetFailed: "No se pudieron restablecer las personalizaciones.",
-      animMapResetConfirmTitle: "¿Restablecer visibilidad?",
+      animOverridesResetConfirmTitle: "¿Restaurar todos los valores predeterminados del tema?",
+      animOverridesResetConfirmDetail:
+        "Esto borra permanentemente las animaciones personalizadas, los tiempos, los grupos de reposo, las reacciones, las anulaciones de hitbox y los efectos de sonido de {theme}. Esta acción no se puede deshacer.",
+      animOverridesResetConfirmCancel: "Cancelar",
+      animOverridesResetConfirmAction: "Restaurar valores",
+      toastAnimOverridesResetFailed:
+        "No se pudieron restaurar los valores predeterminados del tema: {message}",
       animSessionRangePlus: "{min}+ sesiones",
       animSessionRangeSingle: "{min} sesión",
       animSessionRangeExact: "{min} sesiones",
@@ -13448,13 +13704,6 @@
       animSubagentRangeSingle: "{min} subagente",
       animSubagentRangeExact: "{min} subagentes",
       animSubagentRangeSpan: "{min}-{max} subagentes",
-      animMapResetConfirmDetail:
-        "Vuelve a activar las cinco animaciones de interrupción de este tema. Se conservarán las animaciones, sonidos y tiempos personalizados.",
-      animMapResetConfirmAction: "Restablecer visibilidad",
-      animOverridesResetAllConfirmTitle: "¿Restaurar valores predeterminados del tema?",
-      animOverridesResetAllConfirmDetail:
-        "Elimina todas las animaciones, sonidos, tiempos, áreas de clic y anulaciones de visibilidad de este tema.",
-      animOverridesResetAllConfirmAction: "Restaurar valores",
       animOverridesTitle: "Animación y sonido",
       animOverridesSubtitle:
         "Cambia los archivos de animación de cada tarjeta, ajusta los tiempos de desvanecimiento / retorno y reemplaza los efectos de sonido del tema.",

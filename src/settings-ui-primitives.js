@@ -474,23 +474,27 @@
       const labelText = String(label.textContent || "")
         .replace(/\s+/g, " ")
         .trim();
+      const rawBaseToggleLabel = t("rowDescToggle");
+      const baseToggleLabel =
+        rawBaseToggleLabel && rawBaseToggleLabel !== "rowDescToggle"
+          ? rawBaseToggleLabel
+          : "Details";
+      const scopedTemplate = labelText ? t("rowDescToggleFor") : "";
+      const toggleLabel =
+        labelText &&
+        scopedTemplate &&
+        scopedTemplate !== "rowDescToggleFor" &&
+        scopedTemplate.includes("{label}")
+          ? scopedTemplate.replace("{label}", () => labelText)
+          : labelText
+            ? `${labelText} — ${baseToggleLabel}`
+            : baseToggleLabel;
       const toggle = document.createElement("button");
       toggle.type = "button";
       toggle.className = "row-desc-toggle a11y-target-hit";
       populateDescriptionDisclosureIcon(toggle);
       toggle.setAttribute("aria-expanded", "false");
       toggle.setAttribute("aria-controls", [desc.id, ...extras.map((extra) => extra.id)].join(" "));
-      const scopedTemplate = t("rowDescToggleFor");
-      const rawBaseToggleLabel = t("rowDescToggle");
-      const baseToggleLabel =
-        rawBaseToggleLabel && rawBaseToggleLabel !== "rowDescToggle"
-          ? rawBaseToggleLabel
-          : "Details";
-      const toggleLabel = labelText
-        ? scopedTemplate && scopedTemplate !== "rowDescToggleFor"
-          ? scopedTemplate.replace("{label}", labelText)
-          : `${labelText} — ${baseToggleLabel}`
-        : baseToggleLabel;
       toggle.setAttribute("aria-label", toggleLabel);
       // The hint only adds information while the description is folded away;
       // once it is expanded the same text is already on screen.

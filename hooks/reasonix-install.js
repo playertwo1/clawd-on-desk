@@ -6,7 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
-const { resolveNodeBin } = require("./server-config");
+const { resolveNodeBin, resolveNodeBinAsync } = require("./server-config");
 const {
   writeJsonAtomic,
   asarUnpackedPath,
@@ -257,6 +257,103 @@ function buildReasonixHookCommand(nodeBin, hookScript, options = {}) {
   return formatNodeHookCommand(nodeBin, hookScript, options);
 }
 
+async function resolveReasonixWindowsPathsAsync(nodeBin, hookScript, options = {}) {
+  const paths = [nodeBin, hookScript];
+  const accepts = [isDirectWindowsNodePath, isDirectWindowsHookPath];
+  const indexes = paths
+    .map((value, index) => (accepts[index](value) ? -1 : index))
+    .filter((index) => index >= 0);
+  if (indexes.length === 0) return paths;
+  if (process.platform !== "win32" && typeof options.execFile !== "function") return null;
+
+  const fsImpl = options.fs || fs;
+  const statAsync = (target) =>
+    fsImpl.promises && typeof fsImpl.promises.stat === "function"
+      ? fsImpl.promises.stat(target, { bigint: true })
+      : Promise.resolve(fsImpl.statSync(target, { bigint: true }));
+  try {
+    const originalStats = [];
+    for (const index of indexes) {
+      const value = paths[index];
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: pre-existing
+      if (typeof value !== "string" || !path.win32.isAbsolute(value) || /["\x00-\x1f]/.test(value))
+        throw new Error("Invalid Windows hook path");
+      const stat = await statAsync(value);
+      if (!stat.isFile() || stat.ino === 0n) throw new Error("Hook path has no file identity");
+      originalStats.push(stat);
+    }
+    const systemRoot = process.env.SystemRoot || "C:\\Windows";
+    const env = { SystemRoot: systemRoot };
+    const query = indexes
+      .map((index) => {
+        const name = `CLAWD_REASONIX_PATH_${index}`;
+        env[name] = paths[index];
+        return `for %I in ("%${name}%") do @echo "%~sI"`;
+      })
+      .join(" & ");
+    const execFile =
+      options.execFile ||
+      ((command, args, execOptions) =>
+        new Promise((resolve, reject) => {
+          require("child_process").execFile(command, args, execOptions, (err, stdout, stderr) => {
+            if (err) reject(err);
+            else resolve({ stdout, stderr });
+          });
+        }));
+    const rawOut = await execFile(
+      path.win32.join(systemRoot, "System32", "cmd.exe"),
+      ["/d", "/u", "/v:off", "/s", "/c", `"${query}"`],
+      {
+        env,
+        cwd: systemRoot,
+        encoding: "utf16le",
+        timeout: 3000,
+        maxBuffer: 32768,
+        windowsHide: true,
+        windowsVerbatimArguments: true,
+      }
+    );
+    const output =
+      typeof rawOut === "string"
+        ? rawOut
+        : rawOut && typeof rawOut.stdout === "string"
+          ? rawOut.stdout
+          : String(rawOut || "");
+    const lines = String(output)
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => line.trim());
+    if (lines.length !== indexes.length) return null;
+    for (let position = 0; position < indexes.length; position++) {
+      const index = indexes[position];
+      const line = lines[position];
+      if (!line.startsWith('"') || !line.endsWith('"')) return null;
+      const candidate = line.slice(1, -1);
+      if (!accepts[index](candidate)) return null;
+      const stat = await statAsync(candidate);
+      const original = originalStats[position];
+      if (!stat.isFile() || stat.dev !== original.dev || stat.ino !== original.ino) return null;
+      paths[index] = candidate;
+    }
+    return paths;
+  } catch {
+    return null;
+  }
+}
+
+async function buildReasonixHookCommandAsync(nodeBin, hookScript, options = {}) {
+  const platform = options.platform || process.platform;
+  if (platform === "win32") {
+    const direct = await resolveReasonixWindowsPathsAsync(nodeBin, hookScript, options);
+    if (direct) {
+      const script = direct[1].replace(/[\^&()]/g, "^$&");
+      return `${direct[0]} ${script} --clawd-reasonix-hook=${MARKER}`;
+    }
+    return formatNodeHookCommand(nodeBin, hookScript, { ...options, windowsWrapper: "encoded" });
+  }
+  return formatNodeHookCommand(nodeBin, hookScript, options);
+}
+
 /**
  * Register Clawd hooks into <Reasonix home>/settings.json
  * @param {object} [options]
@@ -300,7 +397,8 @@ function registerReasonixHooks(options = {}) {
   const resolved = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
   const nodeBin = resolved || extractExistingNodeBin(settings, MARKER) || "node";
 
-  const desiredCommand = buildReasonixHookCommand(nodeBin, hookScript, options);
+  const desiredCommand =
+    options.hookCommand || buildReasonixHookCommand(nodeBin, hookScript, options);
 
   let added = 0;
   let skipped = 0;
@@ -358,6 +456,24 @@ function registerReasonixHooks(options = {}) {
   }
 
   return { added, skipped, updated };
+}
+
+async function registerReasonixHooksAsync(options = {}) {
+  const settingsPath = selectReasonixSettingsPath(options);
+  if (!settingsPath || (!options.settingsPath && !fs.existsSync(path.dirname(settingsPath)))) {
+    return registerReasonixHooks(options);
+  }
+
+  const hookScript = asarUnpackedPath(
+    path.resolve(__dirname, "reasonix-hook.js").replace(/\\/g, "/")
+  );
+  // Finish every slow lookup first. The sync call then reads and writes the
+  // settings in one step, so an edit made meanwhile is never overwritten.
+  const resolved = options.nodeBin !== undefined ? options.nodeBin : await resolveNodeBinAsync();
+  const nodeBin =
+    resolved || extractExistingNodeBin(readSettingsJson(settingsPath), MARKER) || "node";
+  const hookCommand = await buildReasonixHookCommandAsync(nodeBin, hookScript, options);
+  return registerReasonixHooks({ ...options, nodeBin, hookCommand });
 }
 
 function unregisterReasonixHooksAtPath(settingsPath, options = {}) {
@@ -462,11 +578,14 @@ module.exports = {
   MARKER,
   REASONIX_HOOK_EVENTS,
   registerReasonixHooks,
+  registerReasonixHooksAsync,
   unregisterReasonixHooks,
   resolveReasonixConfigTargets,
   __test: {
     buildReasonixHookCommand,
+    buildReasonixHookCommandAsync,
     resolveReasonixWindowsPaths,
+    resolveReasonixWindowsPathsAsync,
     resolveLegacyReasonixHome,
     resolveReasonixHome,
     selectReasonixSettingsPath,
