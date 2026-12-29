@@ -44,7 +44,13 @@ describe("mimocode JSONC installer — register", () => {
   it("creates mimocode.jsonc when no candidate exists, stamped with MiMo's own $schema", () => {
     const { configPath } = tmpConfig(undefined);
     const res = registerMimocodePlugin({ silent: true, configPath, pluginDir: PLUGIN_DIR });
-    assert.deepStrictEqual(res, { added: true, skipped: false, created: true, configPath, pluginDir: PLUGIN_DIR });
+    assert.deepStrictEqual(res, {
+      added: true,
+      skipped: false,
+      created: true,
+      configPath,
+      pluginDir: PLUGIN_DIR,
+    });
     const text = fs.readFileSync(configPath, "utf8");
     const tree = parseJsonc(text);
     // MiMo v0.1.6 stamps this URL itself (config.ts:564-566) and rewrites
@@ -82,12 +88,24 @@ describe("mimocode JSONC installer — register", () => {
     registerMimocodePlugin({ silent: true, configPath, pluginDir: PLUGIN_DIR });
     const afterFirst = fs.readFileSync(configPath, "utf8");
     const res = registerMimocodePlugin({ silent: true, configPath, pluginDir: PLUGIN_DIR });
-    assert.deepStrictEqual(res, { added: false, skipped: true, created: false, configPath, pluginDir: PLUGIN_DIR });
-    assert.strictEqual(fs.readFileSync(configPath, "utf8"), afterFirst, "skipped register must not rewrite the file");
+    assert.deepStrictEqual(res, {
+      added: false,
+      skipped: true,
+      created: false,
+      configPath,
+      pluginDir: PLUGIN_DIR,
+    });
+    assert.strictEqual(
+      fs.readFileSync(configPath, "utf8"),
+      afterFirst,
+      "skipped register must not rewrite the file"
+    );
   });
 
   it("updates a stale absolute path in place (basename match), keeping comments", () => {
-    const { configPath } = tmpConfig('{\n  // stale install\n  "plugin": ["/old/place/hooks/mimocode-plugin"],\n}');
+    const { configPath } = tmpConfig(
+      '{\n  // stale install\n  "plugin": ["/old/place/hooks/mimocode-plugin"],\n}'
+    );
     const res = registerMimocodePlugin({ silent: true, configPath, pluginDir: PLUGIN_DIR });
     assert.strictEqual(res.added, true);
     const text = fs.readFileSync(configPath, "utf8");
@@ -126,7 +144,11 @@ describe("mimocode JSONC installer — register", () => {
       () => registerMimocodePlugin({ silent: true, configPath, pluginDir: PLUGIN_DIR }),
       /Failed to read/
     );
-    assert.strictEqual(fs.readFileSync(configPath, "utf8"), original, "corrupt config must be left untouched");
+    assert.strictEqual(
+      fs.readFileSync(configPath, "utf8"),
+      original,
+      "corrupt config must be left untouched"
+    );
   });
 });
 
@@ -151,26 +173,34 @@ describe("mimocode JSONC installer — unregister", () => {
     assert.strictEqual(res.skipped, false);
     const text = fs.readFileSync(configPath, "utf8");
     assert.ok(text.includes("// header"));
-    assert.ok(text.includes("// third-party, keep me"), "comments not adjacent-after a removed element must survive");
+    assert.ok(
+      text.includes("// third-party, keep me"),
+      "comments not adjacent-after a removed element must survive"
+    );
     assert.deepStrictEqual(parseJsonc(text).plugin, ["@vendor/other"]);
   });
 
   it("preserves trivia FOLLOWING a removed element — span surgery, not modify() (R8 P2)", () => {
     // jsonc-parser's own removal would swallow both comments below; the
     // module's span surgery removes only the element token + one comma.
-    const { configPath } = tmpConfig([
-      "{",
-      '  "plugin": [',
-      `    "${PLUGIN_DIR}",`,
-      "    // note below the removed entry",
-      '    "@vendor/other", // boundary comment',
-      "  ],",
-      "}",
-    ].join("\n"));
+    const { configPath } = tmpConfig(
+      [
+        "{",
+        '  "plugin": [',
+        `    "${PLUGIN_DIR}",`,
+        "    // note below the removed entry",
+        '    "@vendor/other", // boundary comment',
+        "  ],",
+        "}",
+      ].join("\n")
+    );
     const res = unregisterMimocodePlugin({ silent: true, configPath, pluginDir: PLUGIN_DIR });
     assert.strictEqual(res.removed, 1);
     const text = fs.readFileSync(configPath, "utf8");
-    assert.ok(text.includes("// note below the removed entry"), "full-line comment after removed element must survive");
+    assert.ok(
+      text.includes("// note below the removed entry"),
+      "full-line comment after removed element must survive"
+    );
     assert.ok(text.includes("// boundary comment"), "same-line trailing comment must survive");
     assert.deepStrictEqual(parseJsonc(text).plugin, ["@vendor/other"]);
   });
@@ -181,14 +211,24 @@ describe("mimocode JSONC installer — unregister", () => {
     // real preservation. 0664 (group-write) is the honest probe: a 022 umask
     // silently narrows it unless the writer chmods explicitly.
     for (const mode of [0o600, 0o664]) {
-      const { configPath } = tmpConfig(`{\n  // token inside\n  "plugin": ["${PLUGIN_DIR}", "@vendor/keep"],\n}`);
+      const { configPath } = tmpConfig(
+        `{\n  // token inside\n  "plugin": ["${PLUGIN_DIR}", "@vendor/keep"],\n}`
+      );
       fs.chmodSync(configPath, mode);
 
       unregisterMimocodePlugin({ silent: true, configPath, pluginDir: PLUGIN_DIR });
-      assert.strictEqual(fs.statSync(configPath).mode & 0o777, mode, `unregister must keep 0${mode.toString(8)}`);
+      assert.strictEqual(
+        fs.statSync(configPath).mode & 0o777,
+        mode,
+        `unregister must keep 0${mode.toString(8)}`
+      );
 
       registerMimocodePlugin({ silent: true, configPath, pluginDir: PLUGIN_DIR });
-      assert.strictEqual(fs.statSync(configPath).mode & 0o777, mode, `register must keep 0${mode.toString(8)}`);
+      assert.strictEqual(
+        fs.statSync(configPath).mode & 0o777,
+        mode,
+        `register must keep 0${mode.toString(8)}`
+      );
     }
   });
 
@@ -198,7 +238,11 @@ describe("mimocode JSONC installer — unregister", () => {
     const jsonPath = path.join(dir, "mimocode.json");
     fs.writeFileSync(jsoncPath, `{\n  "plugin": ["${PLUGIN_DIR}"],\n}`);
     fs.writeFileSync(jsonPath, '{\n  "plugin": ["/old/install/hooks/mimocode-plugin"]\n}');
-    const res = unregisterMimocodePlugin({ silent: true, configPath: jsoncPath, pluginDir: PLUGIN_DIR });
+    const res = unregisterMimocodePlugin({
+      silent: true,
+      configPath: jsoncPath,
+      pluginDir: PLUGIN_DIR,
+    });
     assert.strictEqual(res.removed, 2, "current entry + masked stale path");
     assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsonPath, "utf8")).plugin, []);
   });
@@ -214,20 +258,39 @@ describe("mimocode JSONC installer — unregister", () => {
   });
 
   it("never removes npm package specifiers, even scoped ones ending in mimocode-plugin", () => {
-    const { configPath } = tmpConfig(`{\n  "plugin": ["@vendor/mimocode-plugin", "mimocode-plugin"],\n}`);
+    const { configPath } = tmpConfig(
+      `{\n  "plugin": ["@vendor/mimocode-plugin", "mimocode-plugin"],\n}`
+    );
     const res = unregisterMimocodePlugin({ silent: true, configPath, pluginDir: PLUGIN_DIR });
     assert.strictEqual(res.removed, 0);
-    assert.deepStrictEqual(parseJsonc(fs.readFileSync(configPath, "utf8")).plugin, ["@vendor/mimocode-plugin", "mimocode-plugin"]);
+    assert.deepStrictEqual(parseJsonc(fs.readFileSync(configPath, "utf8")).plugin, [
+      "@vendor/mimocode-plugin",
+      "mimocode-plugin",
+    ]);
   });
 
   it("tolerates ENOENT and a missing plugin array", () => {
     const missing = tmpConfig(undefined);
     assert.deepStrictEqual(
-      unregisterMimocodePlugin({ silent: true, configPath: missing.configPath, pluginDir: PLUGIN_DIR }),
-      { removed: 0, changed: false, skipped: true, configPath: missing.configPath, pluginDir: PLUGIN_DIR }
+      unregisterMimocodePlugin({
+        silent: true,
+        configPath: missing.configPath,
+        pluginDir: PLUGIN_DIR,
+      }),
+      {
+        removed: 0,
+        changed: false,
+        skipped: true,
+        configPath: missing.configPath,
+        pluginDir: PLUGIN_DIR,
+      }
     );
     const noArray = tmpConfig('{\n  // nothing here\n  "model": "mimo/base",\n}');
-    const res = unregisterMimocodePlugin({ silent: true, configPath: noArray.configPath, pluginDir: PLUGIN_DIR });
+    const res = unregisterMimocodePlugin({
+      silent: true,
+      configPath: noArray.configPath,
+      pluginDir: PLUGIN_DIR,
+    });
     assert.strictEqual(res.removed, 0);
     assert.strictEqual(res.skipped, true);
   });
@@ -235,10 +298,19 @@ describe("mimocode JSONC installer — unregister", () => {
   it("writes a backup of the PRE-EDIT text when options.backup is set", () => {
     const original = `{\n  // precious\n  "plugin": ["${PLUGIN_DIR}"],\n}`;
     const { configPath } = tmpConfig(original);
-    const res = unregisterMimocodePlugin({ silent: true, configPath, pluginDir: PLUGIN_DIR, backup: true });
+    const res = unregisterMimocodePlugin({
+      silent: true,
+      configPath,
+      pluginDir: PLUGIN_DIR,
+      backup: true,
+    });
     assert.strictEqual(res.removed, 1);
     assert.ok(res.backupPath, "backupPath must be reported when backup: true");
-    assert.strictEqual(fs.readFileSync(res.backupPath, "utf8"), original, "backup must hold the pre-edit text");
+    assert.strictEqual(
+      fs.readFileSync(res.backupPath, "utf8"),
+      original,
+      "backup must hold the pre-edit text"
+    );
   });
 
   it("throws on corrupt JSONC instead of guessing", () => {
@@ -271,19 +343,40 @@ describe("mimocode JSONC installer — merged dual-file semantics", () => {
     const res = registerMimocodePlugin({ silent: true, configPath, pluginDir: PLUGIN_DIR });
     assert.strictEqual(res.added, true);
     assert.strictEqual(res.created, false);
-    assert.strictEqual(res.configPath, jsonPath, "must edit the live plugin owner, not the create-default");
-    assert.ok(!fs.existsSync(configPath), "creating .jsonc here would MASK the user's .json plugins");
-    assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsonPath, "utf8")).plugin, ["@vendor/keep", PLUGIN_DIR]);
+    assert.strictEqual(
+      res.configPath,
+      jsonPath,
+      "must edit the live plugin owner, not the create-default"
+    );
+    assert.ok(
+      !fs.existsSync(configPath),
+      "creating .jsonc here would MASK the user's .json plugins"
+    );
+    assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsonPath, "utf8")).plugin, [
+      "@vendor/keep",
+      PLUGIN_DIR,
+    ]);
   });
 
   it("edits .jsonc when BOTH declare plugin (priority), leaving .json byte-identical", () => {
     const dir = tmpDir();
     const jsonText = '{\n  "plugin": ["@vendor/in-json"]\n}';
     const jsonPath = inDir(dir, "mimocode.json", jsonText);
-    const jsoncPath = inDir(dir, "mimocode.jsonc", '{\n  // live file\n  "plugin": ["@vendor/in-jsonc"],\n}');
-    const res = registerMimocodePlugin({ silent: true, configPath: jsoncPath, pluginDir: PLUGIN_DIR });
+    const jsoncPath = inDir(
+      dir,
+      "mimocode.jsonc",
+      '{\n  // live file\n  "plugin": ["@vendor/in-jsonc"],\n}'
+    );
+    const res = registerMimocodePlugin({
+      silent: true,
+      configPath: jsoncPath,
+      pluginDir: PLUGIN_DIR,
+    });
     assert.strictEqual(res.configPath, jsoncPath);
-    assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsoncPath, "utf8")).plugin, ["@vendor/in-jsonc", PLUGIN_DIR]);
+    assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsoncPath, "utf8")).plugin, [
+      "@vendor/in-jsonc",
+      PLUGIN_DIR,
+    ]);
     assert.strictEqual(fs.readFileSync(jsonPath, "utf8"), jsonText, ".json must stay untouched");
   });
 
@@ -292,10 +385,21 @@ describe("mimocode JSONC installer — merged dual-file semantics", () => {
     const jsonPath = inDir(dir, "mimocode.json", '{\n  "plugin": ["@vendor/live"]\n}');
     const jsoncText = '{\n  // model prefs only\n  "model": "mimo/base",\n}';
     const jsoncPath = inDir(dir, "mimocode.jsonc", jsoncText);
-    const res = registerMimocodePlugin({ silent: true, configPath: jsoncPath, pluginDir: PLUGIN_DIR });
-    assert.strictEqual(res.configPath, jsonPath, "plugin lives in .json — writing .jsonc would mask it");
+    const res = registerMimocodePlugin({
+      silent: true,
+      configPath: jsoncPath,
+      pluginDir: PLUGIN_DIR,
+    });
+    assert.strictEqual(
+      res.configPath,
+      jsonPath,
+      "plugin lives in .json — writing .jsonc would mask it"
+    );
     assert.strictEqual(fs.readFileSync(jsoncPath, "utf8"), jsoncText, ".jsonc must stay untouched");
-    assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsonPath, "utf8")).plugin, ["@vendor/live", PLUGIN_DIR]);
+    assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsonPath, "utf8")).plugin, [
+      "@vendor/live",
+      PLUGIN_DIR,
+    ]);
   });
 
   it("supports the legacy config.json tier as the effective owner", () => {
@@ -304,14 +408,21 @@ describe("mimocode JSONC installer — merged dual-file semantics", () => {
     const configPath = path.join(dir, "mimocode.jsonc");
     const res = registerMimocodePlugin({ silent: true, configPath, pluginDir: PLUGIN_DIR });
     assert.strictEqual(res.configPath, legacyPath);
-    assert.deepStrictEqual(parseJsonc(fs.readFileSync(legacyPath, "utf8")).plugin, ["@vendor/legacy", PLUGIN_DIR]);
+    assert.deepStrictEqual(parseJsonc(fs.readFileSync(legacyPath, "utf8")).plugin, [
+      "@vendor/legacy",
+      PLUGIN_DIR,
+    ]);
   });
 
   it("prefers the existing highest-priority file when NO candidate declares plugin", () => {
     const dir = tmpDir();
     inDir(dir, "mimocode.json", '{\n  "model": "mimo/base"\n}');
     const jsoncPath = inDir(dir, "mimocode.jsonc", '{\n  // prefs\n  "theme": "dark",\n}');
-    const res = registerMimocodePlugin({ silent: true, configPath: jsoncPath, pluginDir: PLUGIN_DIR });
+    const res = registerMimocodePlugin({
+      silent: true,
+      configPath: jsoncPath,
+      pluginDir: PLUGIN_DIR,
+    });
     assert.strictEqual(res.configPath, jsoncPath);
     const tree = parseJsonc(fs.readFileSync(jsoncPath, "utf8"));
     assert.deepStrictEqual(tree.plugin, [PLUGIN_DIR]);
@@ -320,10 +431,23 @@ describe("mimocode JSONC installer — merged dual-file semantics", () => {
 
   it("unregister sweeps managed entries from ALL candidates (masked entries cannot resurrect)", () => {
     const dir = tmpDir();
-    const jsoncPath = inDir(dir, "mimocode.jsonc", `{\n  // live\n  "plugin": ["${PLUGIN_DIR}", "@vendor/keep"],\n}`);
-    const jsonPath = inDir(dir, "mimocode.json", `{\n  "plugin": ["${PLUGIN_DIR}", "${PLUGIN_DIR}"]\n}`);
+    const jsoncPath = inDir(
+      dir,
+      "mimocode.jsonc",
+      `{\n  // live\n  "plugin": ["${PLUGIN_DIR}", "@vendor/keep"],\n}`
+    );
+    const jsonPath = inDir(
+      dir,
+      "mimocode.json",
+      `{\n  "plugin": ["${PLUGIN_DIR}", "${PLUGIN_DIR}"]\n}`
+    );
     const legacyPath = inDir(dir, "config.json", `{\n  "plugin": ["${PLUGIN_DIR}"]\n}`);
-    const res = unregisterMimocodePlugin({ silent: true, configPath: jsoncPath, pluginDir: PLUGIN_DIR, backup: true });
+    const res = unregisterMimocodePlugin({
+      silent: true,
+      configPath: jsoncPath,
+      pluginDir: PLUGIN_DIR,
+      backup: true,
+    });
     assert.strictEqual(res.removed, 4, "1 live + 2 masked in .json + 1 masked in config.json");
     assert.strictEqual(res.changed, true);
     assert.strictEqual(res.backupPaths.length, 3, "each changed file gets a backup");
@@ -337,18 +461,33 @@ describe("mimocode JSONC installer — merged dual-file semantics", () => {
     // Upstream modify() drops a dangling quote when removing elements from a
     // one-line array — the module must fall back to whole-array replacement.
     const dir = tmpDir();
-    const jsoncPath = inDir(dir, "mimocode.jsonc", `{\n  "plugin": ["${PLUGIN_DIR}", "@vendor/keep", "${PLUGIN_DIR}"]\n}`);
-    const res = unregisterMimocodePlugin({ silent: true, configPath: jsoncPath, pluginDir: PLUGIN_DIR });
+    const jsoncPath = inDir(
+      dir,
+      "mimocode.jsonc",
+      `{\n  "plugin": ["${PLUGIN_DIR}", "@vendor/keep", "${PLUGIN_DIR}"]\n}`
+    );
+    const res = unregisterMimocodePlugin({
+      silent: true,
+      configPath: jsoncPath,
+      pluginDir: PLUGIN_DIR,
+    });
     assert.strictEqual(res.removed, 2);
     assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsoncPath, "utf8")).plugin, ["@vendor/keep"]);
   });
 
   it("matches the target file's TAB indentation when inserting (S-F4)", () => {
     const dir = tmpDir();
-    const jsoncPath = inDir(dir, "mimocode.jsonc", `{\n\t// tabs not spaces\n\t"plugin": [\n\t\t"@vendor/x"\n\t]\n}`);
+    const jsoncPath = inDir(
+      dir,
+      "mimocode.jsonc",
+      `{\n\t// tabs not spaces\n\t"plugin": [\n\t\t"@vendor/x"\n\t]\n}`
+    );
     registerMimocodePlugin({ silent: true, configPath: jsoncPath, pluginDir: PLUGIN_DIR });
     const text = fs.readFileSync(jsoncPath, "utf8");
-    assert.ok(text.includes(`\t"${PLUGIN_DIR}"`), `inserted element must be tab-indented: ${JSON.stringify(text)}`);
+    assert.ok(
+      text.includes(`\t"${PLUGIN_DIR}"`),
+      `inserted element must be tab-indented: ${JSON.stringify(text)}`
+    );
     assert.ok(!/\n {2}"/.test(text), "no space-indented lines may be introduced into a tab file");
     assert.deepStrictEqual(parseJsonc(text).plugin, ["@vendor/x", PLUGIN_DIR]);
   });
@@ -358,8 +497,16 @@ describe("mimocode JSONC installer — merged dual-file semantics", () => {
     // PRECEDING one — removing both claims the same comma. Without the span
     // union the second slice would use stale offsets and corrupt the file.
     const dir = tmpDir();
-    const jsoncPath = inDir(dir, "mimocode.jsonc", `{\n  "plugin": [\n    "@vendor/keep",\n    "${PLUGIN_DIR}",\n    "${PLUGIN_DIR}"\n  ]\n}`);
-    const res = unregisterMimocodePlugin({ silent: true, configPath: jsoncPath, pluginDir: PLUGIN_DIR });
+    const jsoncPath = inDir(
+      dir,
+      "mimocode.jsonc",
+      `{\n  "plugin": [\n    "@vendor/keep",\n    "${PLUGIN_DIR}",\n    "${PLUGIN_DIR}"\n  ]\n}`
+    );
+    const res = unregisterMimocodePlugin({
+      silent: true,
+      configPath: jsoncPath,
+      pluginDir: PLUGIN_DIR,
+    });
     assert.strictEqual(res.removed, 2);
     assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsoncPath, "utf8")).plugin, ["@vendor/keep"]);
   });
@@ -369,19 +516,38 @@ describe("mimocode JSONC installer — merged dual-file semantics", () => {
     // strand a dangling comma and corrupt the file. The comment annotates
     // the removed element and goes with it.
     const dir = tmpDir();
-    const jsoncPath = inDir(dir, "mimocode.jsonc", `{\n  "plugin": [\n    "${PLUGIN_DIR}" /* mid */,\n    "@vendor/keep"\n  ]\n}`);
-    const res = unregisterMimocodePlugin({ silent: true, configPath: jsoncPath, pluginDir: PLUGIN_DIR });
+    const jsoncPath = inDir(
+      dir,
+      "mimocode.jsonc",
+      `{\n  "plugin": [\n    "${PLUGIN_DIR}" /* mid */,\n    "@vendor/keep"\n  ]\n}`
+    );
+    const res = unregisterMimocodePlugin({
+      silent: true,
+      configPath: jsoncPath,
+      pluginDir: PLUGIN_DIR,
+    });
     assert.strictEqual(res.removed, 1);
     assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsoncPath, "utf8")).plugin, ["@vendor/keep"]);
   });
 
   it("leaves no blank line after removing a middle element from a CRLF file (R9 F2)", () => {
     const dir = tmpDir();
-    const jsoncPath = inDir(dir, "mimocode.jsonc", `{\r\n  "plugin": [\r\n    "@vendor/a",\r\n    "${PLUGIN_DIR}",\r\n    "@vendor/b"\r\n  ]\r\n}`);
-    const res = unregisterMimocodePlugin({ silent: true, configPath: jsoncPath, pluginDir: PLUGIN_DIR });
+    const jsoncPath = inDir(
+      dir,
+      "mimocode.jsonc",
+      `{\r\n  "plugin": [\r\n    "@vendor/a",\r\n    "${PLUGIN_DIR}",\r\n    "@vendor/b"\r\n  ]\r\n}`
+    );
+    const res = unregisterMimocodePlugin({
+      silent: true,
+      configPath: jsoncPath,
+      pluginDir: PLUGIN_DIR,
+    });
     assert.strictEqual(res.removed, 1);
     const text = fs.readFileSync(jsoncPath, "utf8");
-    assert.ok(!/\n[ \t]+\r?\n/.test(text), `no whitespace-only line may remain: ${JSON.stringify(text)}`);
+    assert.ok(
+      !/\n[ \t]+\r?\n/.test(text),
+      `no whitespace-only line may remain: ${JSON.stringify(text)}`
+    );
     assert.deepStrictEqual(parseJsonc(text).plugin, ["@vendor/a", "@vendor/b"]);
   });
 
@@ -393,15 +559,25 @@ describe("mimocode JSONC installer — merged dual-file semantics", () => {
     const regText = '{\n  "plugin": ["@vendor/user"],\n  "plugin": []\n}';
     const reg = tmpConfig(regText);
     assert.throws(
-      () => registerMimocodePlugin({ silent: true, configPath: reg.configPath, pluginDir: PLUGIN_DIR }),
+      () =>
+        registerMimocodePlugin({ silent: true, configPath: reg.configPath, pluginDir: PLUGIN_DIR }),
       /duplicate top-level "plugin" keys/
     );
-    assert.strictEqual(fs.readFileSync(reg.configPath, "utf8"), regText, "ambiguous config must be left untouched");
+    assert.strictEqual(
+      fs.readFileSync(reg.configPath, "utf8"),
+      regText,
+      "ambiguous config must be left untouched"
+    );
 
     const unregText = `{\n  "plugin": ["@vendor/user"],\n  "plugin": ["${PLUGIN_DIR}"]\n}`;
     const unreg = tmpConfig(unregText);
     assert.throws(
-      () => unregisterMimocodePlugin({ silent: true, configPath: unreg.configPath, pluginDir: PLUGIN_DIR }),
+      () =>
+        unregisterMimocodePlugin({
+          silent: true,
+          configPath: unreg.configPath,
+          pluginDir: PLUGIN_DIR,
+        }),
       /duplicate top-level "plugin" keys/
     );
     assert.strictEqual(fs.readFileSync(unreg.configPath, "utf8"), unregText);
@@ -421,9 +597,13 @@ describe("mimocode JSONC installer — merged dual-file semantics", () => {
 
   it("tolerates a UTF-8 BOM and CRLF line endings in the target file", () => {
     const dir = tmpDir();
-    const bomCrlf = "﻿{\r\n  // windows-authored\r\n  \"plugin\": [\"@vendor/keep\"],\r\n}";
+    const bomCrlf = '﻿{\r\n  // windows-authored\r\n  "plugin": ["@vendor/keep"],\r\n}';
     const jsoncPath = inDir(dir, "mimocode.jsonc", bomCrlf);
-    const res = registerMimocodePlugin({ silent: true, configPath: jsoncPath, pluginDir: PLUGIN_DIR });
+    const res = registerMimocodePlugin({
+      silent: true,
+      configPath: jsoncPath,
+      pluginDir: PLUGIN_DIR,
+    });
     assert.strictEqual(res.added, true);
     const text = fs.readFileSync(jsoncPath, "utf8");
     assert.ok(text.includes("// windows-authored"), "CRLF comments must survive");
@@ -456,7 +636,10 @@ describe("mimocode installer wrapper surface (plan §5 contract)", () => {
     // emits `${agentId}-not-found`, and integration-sync's mimocode branch
     // must consume exactly "mimocode-not-found". The real skip behavior runs
     // in the CLI polite-skip case below.
-    const familySrc = fs.readFileSync(require.resolve("../hooks/opencode-family-install.js"), "utf8");
+    const familySrc = fs.readFileSync(
+      require.resolve("../hooks/opencode-family-install.js"),
+      "utf8"
+    );
     assert.match(familySrc, /reason: `\$\{agentId\}-not-found`/);
     const syncSrc = fs.readFileSync(require.resolve("../src/integration-sync.js"), "utf8");
     assert.match(syncSrc, /"mimocode-not-found"/);
@@ -476,7 +659,10 @@ describe("mimocode installer CLI entry (node hooks/mimocode-install.js)", () => 
     const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-mimocode-cli-"));
     const configDir = path.join(homeDir, ".config", "mimocode");
     fs.mkdirSync(configDir, { recursive: true });
-    fs.writeFileSync(path.join(configDir, "mimocode.jsonc"), '{\n  // hand config\n  "plugin": [],\n}');
+    fs.writeFileSync(
+      path.join(configDir, "mimocode.jsonc"),
+      '{\n  // hand config\n  "plugin": [],\n}'
+    );
 
     const reg = spawnCli([], homeDir);
     assert.strictEqual(reg.status, 0, reg.stdout);
@@ -489,7 +675,10 @@ describe("mimocode installer CLI entry (node hooks/mimocode-install.js)", () => 
     const un = spawnCli(["--uninstall"], homeDir);
     assert.strictEqual(un.status, 0, un.stdout);
     assert.match(un.stdout, /Clawd mimocode plugin entries removed: 1/);
-    assert.deepStrictEqual(parseJsonc(fs.readFileSync(path.join(configDir, "mimocode.jsonc"), "utf8")).plugin, []);
+    assert.deepStrictEqual(
+      parseJsonc(fs.readFileSync(path.join(configDir, "mimocode.jsonc"), "utf8")).plugin,
+      []
+    );
   });
 
   it("skips politely when mimocode is not installed (exit 0, no config created)", () => {
@@ -551,30 +740,69 @@ describe("opencode JSONC installer — merged config semantics (#825)", () => {
 
   it("#825 repro: edits opencode.jsonc when BOTH declare plugin, leaving opencode.json untouched", () => {
     const dir = ocDir();
-    const jsonText = '{\n  "$schema": "https://opencode.ai/config.json",\n  "plugin": ["@vendor/in-json"]\n}';
+    const jsonText =
+      '{\n  "$schema": "https://opencode.ai/config.json",\n  "plugin": ["@vendor/in-json"]\n}';
     const jsonPath = inDir(dir, "opencode.json", jsonText);
-    const jsoncPath = inDir(dir, "opencode.jsonc", '{\n  // the file opencode actually runs\n  "plugin": ["@vendor/in-jsonc"],\n}');
+    const jsoncPath = inDir(
+      dir,
+      "opencode.jsonc",
+      '{\n  // the file opencode actually runs\n  "plugin": ["@vendor/in-jsonc"],\n}'
+    );
 
-    const res = registerOpencodePlugin({ silent: true, configPath: defaultConfigPath(dir), pluginDir: OC_PLUGIN_DIR });
+    const res = registerOpencodePlugin({
+      silent: true,
+      configPath: defaultConfigPath(dir),
+      pluginDir: OC_PLUGIN_DIR,
+    });
 
     assert.strictEqual(res.added, true);
-    assert.strictEqual(res.configPath, jsoncPath, "must edit the file whose plugin array wins, not the create-default");
-    assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsoncPath, "utf8")).plugin, ["@vendor/in-jsonc", OC_PLUGIN_DIR]);
-    assert.strictEqual(fs.readFileSync(jsonPath, "utf8"), jsonText, "opencode.json must stay byte-identical");
-    assert.ok(fs.readFileSync(jsoncPath, "utf8").includes("// the file opencode actually runs"), "comments preserved");
+    assert.strictEqual(
+      res.configPath,
+      jsoncPath,
+      "must edit the file whose plugin array wins, not the create-default"
+    );
+    assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsoncPath, "utf8")).plugin, [
+      "@vendor/in-jsonc",
+      OC_PLUGIN_DIR,
+    ]);
+    assert.strictEqual(
+      fs.readFileSync(jsonPath, "utf8"),
+      jsonText,
+      "opencode.json must stay byte-identical"
+    );
+    assert.ok(
+      fs.readFileSync(jsoncPath, "utf8").includes("// the file opencode actually runs"),
+      "comments preserved"
+    );
   });
 
   it("edits opencode.json when opencode.jsonc exists WITHOUT a plugin key (never masks live plugins)", () => {
     const dir = ocDir();
     const jsonPath = inDir(dir, "opencode.json", '{\n  "plugin": ["@vendor/live"]\n}');
-    const jsoncText = '{\n  // model prefs only — no plugin key, so .json still wins\n  "model": "anthropic/claude-sonnet-4-6",\n}';
+    const jsoncText =
+      '{\n  // model prefs only — no plugin key, so .json still wins\n  "model": "anthropic/claude-sonnet-4-6",\n}';
     const jsoncPath = inDir(dir, "opencode.jsonc", jsoncText);
 
-    const res = registerOpencodePlugin({ silent: true, configPath: defaultConfigPath(dir), pluginDir: OC_PLUGIN_DIR });
+    const res = registerOpencodePlugin({
+      silent: true,
+      configPath: defaultConfigPath(dir),
+      pluginDir: OC_PLUGIN_DIR,
+    });
 
-    assert.strictEqual(res.configPath, jsonPath, "adding a plugin key to .jsonc here would KILL the user's .json plugins");
-    assert.strictEqual(fs.readFileSync(jsoncPath, "utf8"), jsoncText, "opencode.jsonc must stay byte-identical");
-    assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsonPath, "utf8")).plugin, ["@vendor/live", OC_PLUGIN_DIR]);
+    assert.strictEqual(
+      res.configPath,
+      jsonPath,
+      "adding a plugin key to .jsonc here would KILL the user's .json plugins"
+    );
+    assert.strictEqual(
+      fs.readFileSync(jsoncPath, "utf8"),
+      jsoncText,
+      "opencode.jsonc must stay byte-identical"
+    );
+    assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsonPath, "utf8")).plugin, [
+      "@vendor/live",
+      OC_PLUGIN_DIR,
+    ]);
   });
 
   it("edits an existing opencode.jsonc instead of CREATING a masked opencode.json", () => {
@@ -586,16 +814,29 @@ describe("opencode JSONC installer — merged config semantics (#825)", () => {
 
     assert.strictEqual(res.configPath, jsoncPath);
     assert.strictEqual(res.created, false);
-    assert.ok(!fs.existsSync(configPath), "creating opencode.json here would be born dead — .jsonc outranks it");
-    assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsoncPath, "utf8")).plugin, ["@vendor/only", OC_PLUGIN_DIR]);
+    assert.ok(
+      !fs.existsSync(configPath),
+      "creating opencode.json here would be born dead — .jsonc outranks it"
+    );
+    assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsoncPath, "utf8")).plugin, [
+      "@vendor/only",
+      OC_PLUGIN_DIR,
+    ]);
   });
 
   it("supports the legacy config.json tier as the effective owner", () => {
     const dir = ocDir();
     const legacyPath = inDir(dir, "config.json", '{\n  "plugin": ["@vendor/legacy"]\n}');
-    const res = registerOpencodePlugin({ silent: true, configPath: defaultConfigPath(dir), pluginDir: OC_PLUGIN_DIR });
+    const res = registerOpencodePlugin({
+      silent: true,
+      configPath: defaultConfigPath(dir),
+      pluginDir: OC_PLUGIN_DIR,
+    });
     assert.strictEqual(res.configPath, legacyPath);
-    assert.deepStrictEqual(parseJsonc(fs.readFileSync(legacyPath, "utf8")).plugin, ["@vendor/legacy", OC_PLUGIN_DIR]);
+    assert.deepStrictEqual(parseJsonc(fs.readFileSync(legacyPath, "utf8")).plugin, [
+      "@vendor/legacy",
+      OC_PLUGIN_DIR,
+    ]);
   });
 
   it("still creates opencode.json fresh (with opencode's $schema) when no candidate exists", () => {
@@ -607,15 +848,30 @@ describe("opencode JSONC installer — merged config semantics (#825)", () => {
     const written = parseJsonc(fs.readFileSync(configPath, "utf8"));
     assert.strictEqual(written.$schema, "https://opencode.ai/config.json");
     assert.deepStrictEqual(written.plugin, [OC_PLUGIN_DIR]);
-    assert.ok(!fs.existsSync(path.join(dir, "opencode.jsonc")), "must not create a .jsonc users never asked for");
+    assert.ok(
+      !fs.existsSync(path.join(dir, "opencode.jsonc")),
+      "must not create a .jsonc users never asked for"
+    );
   });
 
   it("unregister sweeps ALL candidates so a masked entry cannot resurrect", () => {
     const dir = ocDir();
-    const jsonPath = inDir(dir, "opencode.json", `{\n  "plugin": ["${OC_PLUGIN_DIR}", "@vendor/keep"]\n}`);
-    const jsoncPath = inDir(dir, "opencode.jsonc", `{\n  // live\n  "plugin": ["${OC_PLUGIN_DIR}"],\n}`);
+    const jsonPath = inDir(
+      dir,
+      "opencode.json",
+      `{\n  "plugin": ["${OC_PLUGIN_DIR}", "@vendor/keep"]\n}`
+    );
+    const jsoncPath = inDir(
+      dir,
+      "opencode.jsonc",
+      `{\n  // live\n  "plugin": ["${OC_PLUGIN_DIR}"],\n}`
+    );
 
-    const res = unregisterOpencodePlugin({ silent: true, configPath: defaultConfigPath(dir), pluginDir: OC_PLUGIN_DIR });
+    const res = unregisterOpencodePlugin({
+      silent: true,
+      configPath: defaultConfigPath(dir),
+      pluginDir: OC_PLUGIN_DIR,
+    });
 
     assert.strictEqual(res.removed, 2, "both the live entry and the masked one must go");
     assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsoncPath, "utf8")).plugin, []);
@@ -629,7 +885,11 @@ describe("opencode JSONC installer — merged config semantics (#825)", () => {
       "opencode.json",
       `{\n  "plugin": ["${OC_PLUGIN_DIR}", "/old/install/opencode-plugin", "opencode-wakatime", "@scope/opencode-plugin"]\n}`
     );
-    const res = unregisterOpencodePlugin({ silent: true, configPath: defaultConfigPath(dir), pluginDir: OC_PLUGIN_DIR });
+    const res = unregisterOpencodePlugin({
+      silent: true,
+      configPath: defaultConfigPath(dir),
+      pluginDir: OC_PLUGIN_DIR,
+    });
     assert.strictEqual(res.removed, 1);
     assert.deepStrictEqual(
       parseJsonc(fs.readFileSync(jsonPath, "utf8")).plugin,
@@ -640,10 +900,21 @@ describe("opencode JSONC installer — merged config semantics (#825)", () => {
 
   it("a commented opencode.json is now editable instead of being read as corrupt", () => {
     const dir = ocDir();
-    const jsonPath = inDir(dir, "opencode.json", '{\n  // opencode parses .json with a JSONC reader too\n  "plugin": ["@vendor/keep"],\n}');
-    const res = registerOpencodePlugin({ silent: true, configPath: defaultConfigPath(dir), pluginDir: OC_PLUGIN_DIR });
+    const jsonPath = inDir(
+      dir,
+      "opencode.json",
+      '{\n  // opencode parses .json with a JSONC reader too\n  "plugin": ["@vendor/keep"],\n}'
+    );
+    const res = registerOpencodePlugin({
+      silent: true,
+      configPath: defaultConfigPath(dir),
+      pluginDir: OC_PLUGIN_DIR,
+    });
     assert.strictEqual(res.configPath, jsonPath);
-    assert.ok(fs.readFileSync(jsonPath, "utf8").includes("// opencode parses"), "comment survives the edit");
+    assert.ok(
+      fs.readFileSync(jsonPath, "utf8").includes("// opencode parses"),
+      "comment survives the edit"
+    );
   });
 
   it("refuses to edit (fail-closed) when ANY candidate is corrupt — behavior change from the JSON branch", () => {
@@ -652,11 +923,24 @@ describe("opencode JSONC installer — merged config semantics (#825)", () => {
     const jsoncPath = inDir(dir, "opencode.jsonc", jsoncText);
     const jsonPath = inDir(dir, "opencode.json", '{\n  "plugin": []\n}');
     assert.throws(
-      () => registerOpencodePlugin({ silent: true, configPath: defaultConfigPath(dir), pluginDir: OC_PLUGIN_DIR }),
+      () =>
+        registerOpencodePlugin({
+          silent: true,
+          configPath: defaultConfigPath(dir),
+          pluginDir: OC_PLUGIN_DIR,
+        }),
       /Failed to (read|parse)/
     );
-    assert.strictEqual(fs.readFileSync(jsoncPath, "utf8"), jsoncText, "corrupt file must not be clobbered");
-    assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsonPath, "utf8")).plugin, [], "and no partial edit elsewhere");
+    assert.strictEqual(
+      fs.readFileSync(jsoncPath, "utf8"),
+      jsoncText,
+      "corrupt file must not be clobbered"
+    );
+    assert.deepStrictEqual(
+      parseJsonc(fs.readFileSync(jsonPath, "utf8")).plugin,
+      [],
+      "and no partial edit elsewhere"
+    );
   });
 
   it("treats an EMPTY plugin array as a live declaration — it masks just like a full one", () => {
@@ -666,11 +950,23 @@ describe("opencode JSONC installer — merged config semantics (#825)", () => {
     // .json here would be born dead.
     const dir = ocDir();
     const jsonPath = inDir(dir, "opencode.json", '{\n  "plugin": ["@vendor/in-json"]\n}');
-    const jsoncPath = inDir(dir, "opencode.jsonc", '{\n  // empty but declared\n  "plugin": [],\n}');
+    const jsoncPath = inDir(
+      dir,
+      "opencode.jsonc",
+      '{\n  // empty but declared\n  "plugin": [],\n}'
+    );
 
-    const res = registerOpencodePlugin({ silent: true, configPath: defaultConfigPath(dir), pluginDir: OC_PLUGIN_DIR });
+    const res = registerOpencodePlugin({
+      silent: true,
+      configPath: defaultConfigPath(dir),
+      pluginDir: OC_PLUGIN_DIR,
+    });
 
-    assert.strictEqual(res.configPath, jsoncPath, "an empty array still owns the effective plugin list");
+    assert.strictEqual(
+      res.configPath,
+      jsoncPath,
+      "an empty array still owns the effective plugin list"
+    );
     assert.deepStrictEqual(parseJsonc(fs.readFileSync(jsoncPath, "utf8")).plugin, [OC_PLUGIN_DIR]);
     assert.deepStrictEqual(
       parseJsonc(fs.readFileSync(jsonPath, "utf8")).plugin,
@@ -688,7 +984,12 @@ describe("opencode JSONC installer — merged config semantics (#825)", () => {
     const jsonPath = inDir(dir, "opencode.json", '{\n  "plugin": ["@vendor/keep"]\n}');
 
     assert.throws(
-      () => registerOpencodePlugin({ silent: true, configPath: defaultConfigPath(dir), pluginDir: OC_PLUGIN_DIR }),
+      () =>
+        registerOpencodePlugin({
+          silent: true,
+          configPath: defaultConfigPath(dir),
+          pluginDir: OC_PLUGIN_DIR,
+        }),
       /Failed to read/
     );
     assert.deepStrictEqual(
@@ -710,7 +1011,11 @@ describe("opencode JSONC installer — merged config semantics (#825)", () => {
     assert.strictEqual(reg.configPath, expected, "register must resolve under the sandbox home");
     assert.deepStrictEqual(parseJsonc(fs.readFileSync(expected, "utf8")).plugin, [OC_PLUGIN_DIR]);
 
-    const unreg = unregisterOpencodePlugin({ silent: true, homeDir: home, pluginDir: OC_PLUGIN_DIR });
+    const unreg = unregisterOpencodePlugin({
+      silent: true,
+      homeDir: home,
+      pluginDir: OC_PLUGIN_DIR,
+    });
     assert.strictEqual(unreg.removed, 1);
     assert.deepStrictEqual(parseJsonc(fs.readFileSync(expected, "utf8")).plugin, []);
   });
@@ -719,8 +1024,98 @@ describe("opencode JSONC installer — merged config semantics (#825)", () => {
     const dir = ocDir();
     inDir(dir, "opencode.json", '{\n  "plugin": ["a"],\n  "plugin": ["b"]\n}');
     assert.throws(
-      () => registerOpencodePlugin({ silent: true, configPath: defaultConfigPath(dir), pluginDir: OC_PLUGIN_DIR }),
+      () =>
+        registerOpencodePlugin({
+          silent: true,
+          configPath: defaultConfigPath(dir),
+          pluginDir: OC_PLUGIN_DIR,
+        }),
       /duplicate top-level "plugin" keys/
     );
   });
+});
+
+describe("shared JSONC span-surgery helpers (removeEntriesFromText & skipTriviaForward)", () => {
+  const jsonc = require("../hooks/opencode-family-jsonc");
+  const v2Registry = require("../hooks/opencode-family-v2-registration");
+
+  it("exports removeEntriesFromText and skipTriviaForward alongside __test helpers", () => {
+    assert.strictEqual(typeof jsonc.removeEntriesFromText, "function");
+    assert.strictEqual(typeof jsonc.skipTriviaForward, "function");
+    assert.strictEqual(jsonc.__test.removeEntriesFromText, jsonc.removeEntriesFromText);
+    assert.strictEqual(typeof v2Registry.__test.removeV2EntriesFromText, "function");
+  });
+
+  it("skipTriviaForward skips whitespace, line comments, and block comments", () => {
+    const text = "  // line note\n\t/* block note */  ,";
+    const pos = jsonc.skipTriviaForward(text, 0);
+    assert.strictEqual(text[pos], ",");
+
+    // Unterminated block comment returns the start of the comment without looping.
+    const unterminated = "  /* never closed";
+    assert.strictEqual(jsonc.skipTriviaForward(unterminated, 0), 2);
+  });
+
+  for (const key of ["plugin", "plugins"]) {
+    const removeForKey = (text, indexes) =>
+      key === "plugin"
+        ? jsonc.removeEntriesFromText(text, indexes)
+        : v2Registry.__test.removeV2EntriesFromText(text, indexes);
+
+    it(`skips out-of-range indexes safely for "${key}"`, () => {
+      const original = `{\n  "${key}": ["@vendor/a", "/clawd/entry", "@vendor/b"]\n}\n`;
+      assert.strictEqual(removeForKey(original, [-1, 5, 99]), original);
+
+      const updated = removeForKey(original, [-1, 1, 99]);
+      assert.deepStrictEqual(parseJsonc(updated)[key], ["@vendor/a", "@vendor/b"]);
+    });
+
+    it(`preserves comments on single-line and multi-line "${key}" arrays`, () => {
+      const singleLine = `{\n  // header\n  "${key}": [/* first */ "/clawd/a", "@vendor/keep" /* tail */, "/clawd/b"]\n}\n`;
+      const singleOut = removeForKey(singleLine, [0, 2]);
+      assert.ok(singleOut.includes("// header"), "header comment survives");
+      assert.ok(singleOut.includes("/* first */"), "leading inline comment survives");
+      assert.ok(singleOut.includes("/* tail */"), "kept-element inline comment survives");
+      assert.deepStrictEqual(parseJsonc(singleOut)[key], ["@vendor/keep"]);
+
+      const multiLine = [
+        "{",
+        `  "${key}": [`,
+        "    // before removed",
+        '    "/clawd/a" /* annotated */,',
+        "    // between entries",
+        '    "@vendor/keep", // trailing note',
+        '    "/clawd/b",',
+        "    // footer note",
+        "  ],",
+        "}",
+      ].join("\n");
+      const multiOut = removeForKey(multiLine, [0, 2]);
+      for (const note of [
+        "// before removed",
+        "// between entries",
+        "// trailing note",
+        "// footer note",
+      ]) {
+        assert.ok(multiOut.includes(note), `${key}: lost ${note}`);
+      }
+      assert.deepStrictEqual(parseJsonc(multiOut)[key], ["@vendor/keep"]);
+    });
+
+    it(`removes blank lines cleanly in CRLF files for "${key}"`, () => {
+      const crlf = `{\r\n  "${key}": [\r\n    "@vendor/a",\r\n    "/clawd/mid",\r\n    "@vendor/b"\r\n  ]\r\n}\r\n`;
+      const out = removeForKey(crlf, [1]);
+      assert.ok(
+        !/\n[ \t]+\r?\n/.test(out),
+        `whitespace-only line remained: ${JSON.stringify(out)}`
+      );
+      assert.deepStrictEqual(parseJsonc(out)[key], ["@vendor/a", "@vendor/b"]);
+    });
+
+    it(`merges overlapping spans when adjacent trailing elements are removed for "${key}"`, () => {
+      const text = `{\n  "${key}": [\n    "@vendor/keep",\n    "/clawd/a",\n    "/clawd/b"\n  ]\n}\n`;
+      const out = removeForKey(text, [1, 2]);
+      assert.deepStrictEqual(parseJsonc(out)[key], ["@vendor/keep"]);
+    });
+  }
 });

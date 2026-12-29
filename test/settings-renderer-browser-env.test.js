@@ -26,7 +26,9 @@ function runSettingsUiCore(context) {
   }
 }
 function readAllSettingsUiCoreSource() {
-  return SETTINGS_UI_CORE_PATHS.map((p) => fs.readFileSync(p, "utf8")).join("\n");
+  return SETTINGS_UI_CORE_PATHS.filter((p) => path.basename(p) !== "document-lang.js")
+    .map((p) => fs.readFileSync(p, "utf8"))
+    .join("\n");
 }
 const {
   SETTINGS_TAB_AGENTS_SCRIPTS,
@@ -146,6 +148,7 @@ function loadSettingsCoreForTest(
     document: documentOverride = null,
     localStorage: localStorageOverride = null,
     matchMedia = null,
+    strings = null,
     requestAnimationFrame = (cb) => {
       cb();
       return 1;
@@ -181,7 +184,7 @@ function loadSettingsCoreForTest(
       createSizeSliderController: () => ({}),
     },
     ClawdSettingsI18n: {
-      STRINGS: { en: {} },
+      STRINGS: strings || { en: {} },
       CONTRIBUTORS: [],
       MAINTAINERS: [],
     },
@@ -4689,12 +4692,13 @@ describe("settings renderer browser environment", () => {
   it("loads browser scripts in dependency order and keeps CommonJS helpers out of settings.html", () => {
     const html = fs.readFileSync(SETTINGS_HTML, "utf8");
     const scriptOrder = [
+      "document-lang.js",
       "shortcut-actions.js",
       "settings-size-slider.js",
       "settings-i18n.js",
       "feishu-approval-recipient.js",
       "settings-anim-overrides-merge.js",
-      ...SETTINGS_UI_CORE_SCRIPTS,
+      ...SETTINGS_UI_CORE_SCRIPTS.filter((name) => name !== "document-lang.js"),
       "settings-agent-order.js",
       "settings-tab-general.js",
       "settings-tab-pet.js",
@@ -11092,6 +11096,147 @@ describe("settings renderer browser environment", () => {
     );
   });
 
+  it("gates Slack and ntfy full output behind showSettingsConfirmModal and saves off directly", async () => {
+    const updates = [];
+    const confirmCalls = [];
+    let nextModalAction = "cancel";
+    const harness = loadPushChannelsTabForTest({
+      snapshot: {
+        slackNotify: {
+          enabled: true,
+          channelId: "C0123",
+          notifyOnDone: true,
+          notifyOnError: true,
+          notifyOnPermission: false,
+          outputMode: "off",
+        },
+        ntfyNotify: {
+          enabled: true,
+          serverUrl: "https://ntfy.sh",
+          topic: "my-topic",
+          notifyOnDone: true,
+          notifyOnError: true,
+          outputMode: "off",
+        },
+      },
+      settingsAPI: {
+        update: (key, value) => {
+          updates.push({ key, value: { ...value } });
+          harness.core.state.snapshot = {
+            ...harness.core.state.snapshot,
+            [key]: { ...value },
+          };
+          return Promise.resolve({ status: "ok" });
+        },
+        command: (name) => {
+          if (name === "slackNotify.status") {
+            return Promise.resolve({
+              status: "ok",
+              state: {
+                enabled: true,
+                ready: true,
+                transportConfigured: true,
+                transport: "webhook",
+              },
+            });
+          }
+          if (name === "slackNotify.secretInfo") {
+            return Promise.resolve({
+              status: "ok",
+              configured: true,
+              webhookUrl: "hooks",
+              botToken: "",
+            });
+          }
+          if (name === "ntfyNotify.tokenInfo") {
+            return Promise.resolve({ status: "ok", configured: false, masked: "" });
+          }
+          if (name === "ntfyNotify.status") {
+            return Promise.resolve({ status: "ok", state: { insecureHttp: false } });
+          }
+          return Promise.resolve({ status: "ok" });
+        },
+      },
+    });
+    harness.core.helpers.showSettingsConfirmModal = (opts) => {
+      confirmCalls.push(opts);
+      return Promise.resolve(nextModalAction);
+    };
+    const subTabs = harness.content.querySelector(".settings-tabs").querySelectorAll("button");
+    if (subTabs[1]) subTabs[1].click();
+    await Promise.resolve();
+    await Promise.resolve();
+    harness.render();
+
+    const getOutputSwitch = (cardSelector) => {
+      const card = harness.content.querySelector(cardSelector);
+      const switches = card.querySelectorAll(".settings-detail-group-rows .row .switch");
+      return switches[switches.length - 1];
+    };
+
+    // 1. Slack: canceling modal does not save.
+    nextModalAction = "cancel";
+    getOutputSwitch(".slack-notify-channel-card").click();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(confirmCalls.length, 1);
+    assert.equal(confirmCalls[0].title, "slackNotifyOutputModeFullConfirmTitle");
+    assert.equal(confirmCalls[0].detail, "slackNotifyOutputModeFullConfirm");
+    assert.equal(confirmCalls[0].actions[0].defaultFocus, true);
+    assert.equal(confirmCalls[0].actions[1].tone, "danger");
+    assert.equal(updates.length, 0);
+
+    // 2. Slack: confirming modal saves outputMode: "full".
+    nextModalAction = "confirm";
+    getOutputSwitch(".slack-notify-channel-card").click();
+    await Promise.resolve();
+    await Promise.resolve();
+    harness.render();
+    assert.equal(confirmCalls.length, 2);
+    assert.equal(updates.length, 1);
+    assert.equal(updates[0].key, "slackNotify");
+    assert.equal(updates[0].value.outputMode, "full");
+
+    // 3. Slack: turning off saves immediately without modal.
+    getOutputSwitch(".slack-notify-channel-card").click();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(confirmCalls.length, 2);
+    assert.equal(updates.length, 2);
+    assert.equal(updates[1].value.outputMode, "off");
+
+    // 4. ntfy: dismissing modal (null) does not save.
+    nextModalAction = null;
+    getOutputSwitch(".ntfy-notify-channel-card").click();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(confirmCalls.length, 3);
+    assert.equal(confirmCalls[2].title, "ntfyNotifyOutputModeFullConfirmTitle");
+    assert.equal(confirmCalls[2].detail, "ntfyNotifyOutputModeFullConfirm");
+    assert.equal(confirmCalls[2].actions[0].defaultFocus, true);
+    assert.equal(confirmCalls[2].actions[1].tone, "danger");
+    assert.equal(updates.length, 2);
+
+    // 5. ntfy: confirming modal saves outputMode: "full".
+    nextModalAction = "confirm";
+    getOutputSwitch(".ntfy-notify-channel-card").click();
+    await Promise.resolve();
+    await Promise.resolve();
+    harness.render();
+    assert.equal(confirmCalls.length, 4);
+    assert.equal(updates.length, 3);
+    assert.equal(updates[2].key, "ntfyNotify");
+    assert.equal(updates[2].value.outputMode, "full");
+
+    // 6. ntfy: turning off saves immediately without modal.
+    getOutputSwitch(".ntfy-notify-channel-card").click();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(confirmCalls.length, 4);
+    assert.equal(updates.length, 4);
+    assert.equal(updates[3].value.outputMode, "off");
+  });
+
   it("folds grouped descriptions behind one disclosure and leaves setup rows open", async () => {
     const harness = loadPermissionsTabForTest({
       snapshot: {
@@ -11780,7 +11925,18 @@ describe("settings renderer browser environment", () => {
       createElement: (tagName) => new FakeElement(tagName),
       getElementById: () => null,
     };
-    const core = loadSettingsCoreForTest({}, { document });
+    const core = loadSettingsCoreForTest(
+      {},
+      {
+        document,
+        strings: {
+          en: {
+            rowDescToggle: "Details",
+            rowDescToggleFor: "{label} details",
+          },
+        },
+      }
+    );
     const row = buildFakeSettingRow(document, {
       label: "Label",
       description: "Folded description",
@@ -11790,11 +11946,11 @@ describe("settings renderer browser environment", () => {
     assert.ok(toggle);
     assert.equal(toggle.classList.contains("a11y-target-hit"), true);
     assert.equal(toggle.getAttribute("title"), undefined, "native OS tooltip must not be used");
-    assert.equal(toggle.getAttribute("aria-label"), "Label — Details");
+    assert.equal(toggle.getAttribute("aria-label"), "Label details");
     assert.equal(
       toggle.getAttribute("aria-describedby"),
       undefined,
-      "aria-describedby must only be attached when expanded"
+      "aria-describedby must be omitted while the description is collapsed"
     );
     const svg = toggle.querySelector("svg");
     assert.ok(svg, "the disclosure renders a vector SVG icon");
@@ -11812,15 +11968,35 @@ describe("settings renderer browser environment", () => {
     toggle.dispatchEvent({ type: "click" });
     assert.equal(tooltip.classList.contains("visible"), false);
     assert.equal(row.descriptionElement.classList.contains("row-desc-collapsed"), false);
-    assert.equal(toggle.getAttribute("aria-describedby"), row.descriptionElement.id);
+    assert.equal(toggle.getAttribute("aria-expanded"), "true");
+    assert.equal(
+      toggle.getAttribute("aria-describedby"),
+      row.descriptionElement.id,
+      "aria-describedby must reference the description while expanded"
+    );
     // Once the text is inline there is nothing left to hint.
     toggle.dispatchEvent({ type: "mouseenter" });
     assert.equal(tooltip.classList.contains("visible"), false);
     assert.equal(document.body.children.includes(tooltip), true, "a single tooltip node is reused");
-    // Collapsing again detaches aria-describedby.
     toggle.dispatchEvent({ type: "click" });
     assert.equal(row.descriptionElement.classList.contains("row-desc-collapsed"), true);
-    assert.equal(toggle.getAttribute("aria-describedby"), undefined);
+    assert.equal(toggle.getAttribute("aria-expanded"), "false");
+    assert.equal(
+      toggle.getAttribute("aria-describedby"),
+      undefined,
+      "aria-describedby must be removed when re-collapsed"
+    );
+
+    const blankLabelRow = buildFakeSettingRow(document, {
+      label: "   ",
+      description: "Fallback description",
+    });
+    core.helpers.attachDescriptionDisclosure(blankLabelRow.element);
+    assert.equal(
+      blankLabelRow.element.querySelector(".row-desc-toggle").getAttribute("aria-label"),
+      "Details",
+      "empty row labels must fall back to the generic rowDescToggle label"
+    );
   });
 
   it("keeps three-action confirmation button labels unsplit on a single line", () => {
@@ -12258,7 +12434,7 @@ describe("settings renderer browser environment", () => {
     assert.ok(!css.includes(".doctor-action-notice::after"));
     assert.ok(css.includes(".doctor-action-notice-icon"));
     assert.ok(
-      /@media \(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*\.doctor-action-notice\.ok[\s\S]*color:\s*#8ce99a;[\s\S]*\.doctor-action-notice\.error[\s\S]*color:\s*#fca5a5;/.test(
+      /@media \(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*\.doctor-action-notice\.ok[\s\S]*color:\s*var\(--doctor-pass-strong\);[\s\S]*\.doctor-action-notice\.error[\s\S]*color:\s*var\(--doctor-critical-strong\);/.test(
         css
       )
     );
@@ -12866,6 +13042,8 @@ describe("settings renderer browser environment", () => {
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     const dashboardHtml = fs.readFileSync(path.join(SRC_DIR, "dashboard.html"), "utf8");
     const resumeCss = fs.readFileSync(path.join(SRC_DIR, "resume-session-dialog.css"), "utf8");
+    const resumeHtml = fs.readFileSync(path.join(SRC_DIR, "resume-session-dialog.html"), "utf8");
+    const mainSource = fs.readFileSync(MAIN_PROCESS, "utf8");
     const bare = css.match(/\d+(?:\.\d+)?v[hw]\b(?!\s*\/\s*var\(--clawd-text-zoom)/g) || [];
     assert.deepStrictEqual(bare, [], "settings.css has uncompensated viewport units");
     assert.doesNotMatch(
@@ -12878,6 +13056,12 @@ describe("settings renderer browser environment", () => {
       /\d+(?:\.\d+)?v[hw]\b/,
       "resume-session-dialog.css must not use bare viewport units"
     );
+    assert.doesNotMatch(
+      resumeHtml,
+      /\d+(?:\.\d+)?v[hw]\b/,
+      "resume-session-dialog.html must not use viewport units"
+    );
+    assert.match(mainSource, /applyZoomToWindow\(inputWin,\s*resumeScale\)/);
   });
 
   it("keeps the text-scale slider in sync across display moves without fighting a live drag", () => {

@@ -27,6 +27,7 @@
     checksLoading: false,
     connectionRunId: 0,
     repairRunId: 0,
+    modalSessionId: 0,
     modalEntering: false,
     modalEnteringTimer: null,
     modalEl: null,
@@ -124,6 +125,7 @@
     state.actionNotice = {
       message: String(message || ""),
       error: !!(options && options.error),
+      warning: !!(options && options.warning),
     };
     clearActionNoticeTimer();
     if (state.modalOpen) refreshModal(core, { noticeOnly: true });
@@ -464,7 +466,7 @@
       `</div>` +
       `<div class="doctor-fix-confirm-actions">` +
       `<button type="button" class="soft-btn" data-action="cancel-fix-confirm">${escHtml(core, t(core, "doctorFixConfirmCancel"))}</button>` +
-      `<button type="button" class="soft-btn accent" data-action="confirm-fix">${escHtml(core, t(core, actionKey))}</button>` +
+      `<button type="button" class="soft-btn doctor-fix-confirm-danger" data-action="confirm-fix">${escHtml(core, t(core, actionKey))}</button>` +
       `</div>` +
       `</div>`
     );
@@ -773,10 +775,11 @@
   function renderActionNoticeInner(core) {
     const notice = state.actionNotice;
     if (!notice || !notice.message) return "";
-    const cls = notice.error ? "error" : "ok";
-    const iconPath = notice.error
-      ? "M10 5v6M10 15h.01M10 2a8 8 0 100 16 8 8 0 000-16z"
-      : "M5 10.5l3 3L15 7";
+    const cls = notice.error ? "error" : notice.warning ? "warning" : "ok";
+    const iconPath =
+      notice.error || notice.warning
+        ? "M10 5v6M10 15h.01M10 2a8 8 0 100 16 8 8 0 000-16z"
+        : "M5 10.5l3 3L15 7";
     return (
       `<div class="doctor-action-notice ${cls}" role="status">` +
       `<span class="doctor-action-notice-icon" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="${iconPath}"></path></svg></span>` +
@@ -840,6 +843,7 @@
   function closeModal() {
     disposeDoctorDisclosures();
     state.modalOpen = false;
+    state.modalSessionId += 1;
     state.connectionRunId += 1;
     state.repairRunId += 1;
     stopConnectionCountdown();
@@ -1037,8 +1041,8 @@
     setSlotHidden(slot, !html);
     wireFixConfirmControls(core, slot);
     if (options.focusConfirm && html) {
-      const confirmBtn = slot.querySelector('[data-action="confirm-fix"]');
-      if (confirmBtn) focusModalElement(modal, confirmBtn);
+      const cancelBtn = slot.querySelector('[data-action="cancel-fix-confirm"]');
+      if (cancelBtn) focusModalElement(modal, cancelBtn);
     } else if (focusWasInSlot || options.restoreFixKey) {
       const fixBtn = findFixButtonByKey(modal, options.restoreFixKey);
       const fallback =
@@ -1110,9 +1114,9 @@
     updateActionNoticeRegion(core, modal);
 
     if (options.focusConfirm) {
-      const confirmBtn = modal.querySelector('[data-action="confirm-fix"]');
-      if (confirmBtn) {
-        focusModalElement(modal, confirmBtn);
+      const cancelBtn = modal.querySelector('[data-action="cancel-fix-confirm"]');
+      if (cancelBtn) {
+        focusModalElement(modal, cancelBtn);
         return;
       }
     }
@@ -1284,7 +1288,12 @@
       // so re-running the checks would race the process exit and surface a
       // spurious error toast. The new process re-renders Doctor on launch.
       if (action && action.type === "restart-clawd") return;
-      await runChecks(core);
+      try {
+        await runChecks(core);
+      } catch (_refreshErr) {
+        if (runId !== state.repairRunId) return;
+        showToast(core, t(core, "doctorFixRefreshFailed"), { warning: true });
+      }
     } catch (err) {
       if (runId !== state.repairRunId) return;
       const message = (err && err.message) || t(core, "doctorFixFailed");
@@ -1363,12 +1372,17 @@
 
   async function runAndOpen(core) {
     mountModal(core, state.lastResult);
+    const sessionId = state.modalSessionId;
     try {
       const result = await runChecks(core);
-      mountModal(core, result);
+      if (state.modalOpen && state.modalSessionId === sessionId) {
+        patchModalRegions(core, result);
+      }
     } catch (err) {
       showToast(core, (err && err.message) || t(core, "doctorRunFailed"), { error: true });
-      mountModal(core, state.lastResult);
+      if (state.modalOpen && state.modalSessionId === sessionId) {
+        patchModalRegions(core, state.lastResult);
+      }
     }
   }
 

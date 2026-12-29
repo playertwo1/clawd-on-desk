@@ -3,6 +3,7 @@
 const { BrowserWindow, screen } = require("electron");
 const path = require("path");
 const { keepOutOfTaskbar } = require("./taskbar");
+const { deferMacFloatingVisibility } = require("./floating-window-runtime");
 const { hasTaggedFallbackRow } = require("./session-hud-tagged-fallback");
 const { clampTextScale, scaleHeight, applyZoomToWindow } = require("./text-scale");
 const ringGeom = require("./quota-ring-geometry");
@@ -36,7 +37,6 @@ const BUBBLE_GAP = 6;
 const EDGE_MARGIN = 8;
 const WIN_TOPMOST_LEVEL = "pop-up-menu";
 const LINUX_WINDOW_TYPE = "toolbar";
-const MAC_FLOATING_TOPMOST_DELAY_MS = 120;
 const HOT_ZONE_PAD = 24;
 const AUTO_HIDE_POLL_MS = 200;
 const HIDE_GRACE_MS = 500;
@@ -361,19 +361,6 @@ function getHudWidth(
   return hasTaggedFallback ? width + HUD_TAGGED_FALLBACK_WIDTH_BUMP : width;
 }
 
-function deferMacFloatingVisibility(ctx, win) {
-  if (!isMac || !win || win.isDestroyed()) return;
-  const deferUntil = Date.now() + MAC_FLOATING_TOPMOST_DELAY_MS;
-  win.__clawdMacDeferredVisibilityUntil = deferUntil;
-  setTimeout(() => {
-    if (!win || win.isDestroyed()) return;
-    if (win.__clawdMacDeferredVisibilityUntil === deferUntil) {
-      delete win.__clawdMacDeferredVisibilityUntil;
-    }
-    if (typeof ctx.reapplyMacVisibility === "function") ctx.reapplyMacVisibility();
-  }, MAC_FLOATING_TOPMOST_DELAY_MS);
-}
-
 function hudSnapshotSignature(payload) {
   if (!payload || typeof payload !== "object") return "";
   const sessions = Array.isArray(payload.sessions) ? payload.sessions : [];
@@ -442,6 +429,28 @@ function hudSnapshotSignature(payload) {
   });
 }
 
+function ringSnapshotSignature(payload) {
+  if (!payload || typeof payload !== "object") return "";
+  const icons =
+    payload.quotaAgentIcons && typeof payload.quotaAgentIcons === "object"
+      ? Object.keys(payload.quotaAgentIcons)
+          .sort()
+          .map((key) => [key, payload.quotaAgentIcons[key]])
+      : [];
+  return JSON.stringify({
+    accountQuota: Array.isArray(payload.accountQuota) ? payload.accountQuota : [],
+    quotaAgentIcons: icons,
+    displayMode: payload.displayMode === "remaining" ? "remaining" : "used",
+    hiddenQuotaProviders: Array.isArray(payload.hiddenQuotaProviders)
+      ? payload.hiddenQuotaProviders
+      : [],
+    shownQuotaProviders: Array.isArray(payload.shownQuotaProviders)
+      ? payload.shownQuotaProviders
+      : null,
+    side: payload.side === "right" ? "right" : "left",
+  });
+}
+
 module.exports = function initSessionHud(ctx) {
   let hudWindow = null;
   let didFinishLoad = false;
@@ -455,6 +464,7 @@ module.exports = function initSessionHud(ctx) {
   // shows sessions only; the ring shows account quota beside the pet.
   let ringWindow = null;
   let ringDidFinishLoad = false;
+  let lastSentRingSignature = null;
   let ringSide = "left";
 
   function getTextScale() {
@@ -826,7 +836,7 @@ module.exports = function initSessionHud(ctx) {
   function sendRingSnapshot(snapshot = latestSnapshot, side = ringSide) {
     if (!snapshot || !ringWindow || ringWindow.isDestroyed() || !ringDidFinishLoad) return;
     if (!ringWindow.webContents || ringWindow.webContents.isDestroyed()) return;
-    ringWindow.webContents.send("quota-ring:snapshot", {
+    const payload = {
       accountQuota: Array.isArray(snapshot.accountQuota) ? snapshot.accountQuota : [],
       quotaAgentIcons: snapshot.quotaAgentIcons || {},
       displayMode: ctx.quotaRingDisplayMode === "remaining" ? "remaining" : "used",
@@ -837,7 +847,11 @@ module.exports = function initSessionHud(ctx) {
       // biome-ignore format: keep single-line shownQuotaProviders contract
       shownQuotaProviders: Array.isArray(ctx.quotaRingShownProviders) ? ctx.quotaRingShownProviders : null,
       side,
-    });
+    };
+    const signature = ringSnapshotSignature(payload);
+    if (signature === lastSentRingSignature) return;
+    lastSentRingSignature = signature;
+    ringWindow.webContents.send("quota-ring:snapshot", payload);
   }
 
   // The quota ring window mirrors the HUD window's chrome (transparent,
@@ -883,6 +897,7 @@ module.exports = function initSessionHud(ctx) {
     ringWindow.loadFile(path.join(__dirname, "quota-ring.html"));
     ringWindow.webContents.once("did-finish-load", () => {
       ringDidFinishLoad = true;
+      lastSentRingSignature = null;
       applyZoomToWindow(ringWindow, getTextScale());
       sendI18n();
       // Correct the renderer's optimistic default before any snapshot lands:
@@ -895,6 +910,7 @@ module.exports = function initSessionHud(ctx) {
       cancelHiddenDestroy("ring");
       ringWindow = null;
       ringDidFinishLoad = false;
+      lastSentRingSignature = null;
     });
 
     return ringWindow;
@@ -1206,6 +1222,7 @@ module.exports = function initSessionHud(ctx) {
     if (ringWindow && !ringWindow.isDestroyed()) ringWindow.destroy();
     ringWindow = null;
     ringDidFinishLoad = false;
+    lastSentRingSignature = null;
     lastHudHeight = HUD_ROW_HEIGHT;
     lastHudLayout = null;
     notifyReservedOffsetIfChanged();
@@ -1238,6 +1255,7 @@ module.exports.__test = {
   computeHudReservedOffset,
   isHudSession,
   hudSnapshotSignature,
+  ringSnapshotSignature,
   layoutHasTaggedFallback,
   getHudWidth,
   getHudWidthScale,

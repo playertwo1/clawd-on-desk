@@ -2,6 +2,7 @@
 
 const defaultPath = require("path");
 const { pathToFileURL } = require("url");
+const { isLiveWindow } = require("./window-utils");
 
 const READY_CHANNEL = "roam-fence-picker:ready";
 const APPLIED_CHANNEL = "roam-fence-picker:state-applied";
@@ -12,21 +13,25 @@ const FALLBACK_WORK_AREA = { x: 0, y: 0, width: 1280, height: 800 };
 const SUPPORTED_LANGS = new Set(["en", "zh", "zh-TW", "ko", "ja", "pt-BR", "es"]);
 
 function isUsableRect(value) {
-  return !!value
-    && Number.isFinite(value.x)
-    && Number.isFinite(value.y)
-    && Number.isFinite(value.width)
-    && Number.isFinite(value.height)
-    && value.width > 0
-    && value.height > 0;
+  return (
+    !!value &&
+    Number.isFinite(value.x) &&
+    Number.isFinite(value.y) &&
+    Number.isFinite(value.width) &&
+    Number.isFinite(value.height) &&
+    value.width > 0 &&
+    value.height > 0
+  );
 }
 
 function isUsableSize(value) {
-  return !!value
-    && Number.isFinite(value.width)
-    && Number.isFinite(value.height)
-    && value.width > 0
-    && value.height > 0;
+  return (
+    !!value &&
+    Number.isFinite(value.width) &&
+    Number.isFinite(value.height) &&
+    value.width > 0 &&
+    value.height > 0
+  );
 }
 
 function normalizeLang(value) {
@@ -65,7 +70,8 @@ function createRoamFencePicker(options = {}) {
   const pickerUrl = pathToFileURL(htmlPath).href;
   const preloadPath = options.preloadPath || path.join(__dirname, "preload-roam-fence-picker.js");
   const scheduleLater = typeof options.setTimeout === "function" ? options.setTimeout : setTimeout;
-  const clearScheduled = typeof options.clearTimeout === "function" ? options.clearTimeout : clearTimeout;
+  const clearScheduled =
+    typeof options.clearTimeout === "function" ? options.clearTimeout : clearTimeout;
 
   let activeWindow = null;
   let activePromise = null;
@@ -80,10 +86,6 @@ function createRoamFencePicker(options = {}) {
   let startupTimer = null;
   let hiddenSettingsWindow = null;
   let displayListenersAttached = false;
-
-  function isLiveWindow(win) {
-    return !!win && (typeof win.isDestroyed !== "function" || !win.isDestroyed());
-  }
 
   function clearStartupTimer() {
     if (!startupTimer) return;
@@ -133,8 +135,12 @@ function createRoamFencePicker(options = {}) {
     detachDisplayListeners();
     if (typeof resolve === "function") resolve(result || { status: "cancel" });
     if (closeWindow && isLiveWindow(win)) {
-      try { win.close(); } catch {
-        try { win.destroy(); } catch {}
+      try {
+        win.close();
+      } catch {
+        try {
+          win.destroy();
+        } catch {}
       }
     }
     if (restoreSettings) restoreSettingsWindow();
@@ -144,15 +150,19 @@ function createRoamFencePicker(options = {}) {
   function maybeFinishStartup() {
     if (!isLiveWindow(activeWindow)) return;
     if (pageLoaded && rendererReady && activeContext && !stateSent) {
-      try { activeWindow.webContents.send(STATE_CHANNEL, activeContext); }
-      catch { settle({ status: "error", message: "area picker failed to initialize" }); return; }
+      try {
+        activeWindow.webContents.send(STATE_CHANNEL, activeContext);
+      } catch {
+        settle({ status: "error", message: "area picker failed to initialize" });
+        return;
+      }
       stateSent = true;
     }
-    if (!pageLoaded || !rendererReady || !stateSent || !rendererApplied || !windowReady || shown) return;
+    if (!pageLoaded || !rendererReady || !stateSent || !rendererApplied || !windowReady || shown)
+      return;
     try {
-      const settingsWindow = typeof options.getSettingsWindow === "function"
-        ? options.getSettingsWindow()
-        : null;
+      const settingsWindow =
+        typeof options.getSettingsWindow === "function" ? options.getSettingsWindow() : null;
       if (isLiveWindow(settingsWindow)) {
         hiddenSettingsWindow = settingsWindow;
         if (typeof settingsWindow.hide === "function") settingsWindow.hide();
@@ -170,10 +180,12 @@ function createRoamFencePicker(options = {}) {
     if (!isLiveWindow(activeWindow) || !event) return false;
     const contents = activeWindow.webContents;
     const frame = event.senderFrame;
-    return event.sender === contents
-      && !!frame
-      && frame === contents.mainFrame
-      && frame.url === pickerUrl;
+    return (
+      event.sender === contents &&
+      !!frame &&
+      frame === contents.mainFrame &&
+      frame.url === pickerUrl
+    );
   }
 
   function resolveDisplay() {
@@ -224,7 +236,8 @@ function createRoamFencePicker(options = {}) {
       return;
     }
     const context = activeWindow.__clawdRoamFenceContext;
-    const fence = context && selectionToFence(payload.selection, context.workArea, context.minimumSize);
+    const fence =
+      context && selectionToFence(payload.selection, context.workArea, context.minimumSize);
     if (!fence) {
       settle({ status: "error", message: "selected area is too small or outside the work area" });
       return;
@@ -251,7 +264,10 @@ function createRoamFencePicker(options = {}) {
   function selectArea(payload = {}) {
     if (isLiveWindow(activeWindow) && activePromise) {
       if (shown) {
-        try { activeWindow.show(); activeWindow.focus(); } catch {}
+        try {
+          activeWindow.show();
+          activeWindow.focus();
+        } catch {}
       }
       return activePromise;
     }
@@ -264,9 +280,10 @@ function createRoamFencePicker(options = {}) {
     };
     let minimumSize = { width: 1, height: 1 };
     try {
-      const effective = typeof options.getEffectivePetSize === "function"
-        ? options.getEffectivePetSize(workArea)
-        : null;
+      const effective =
+        typeof options.getEffectivePetSize === "function"
+          ? options.getEffectivePetSize(workArea)
+          : null;
       if (effective && Number.isFinite(effective.width) && Number.isFinite(effective.height)) {
         minimumSize = {
           width: Math.max(1, Math.ceil(effective.width)),
@@ -315,8 +332,9 @@ function createRoamFencePicker(options = {}) {
     };
     if (options.iconPath) windowOptions.icon = options.iconPath;
     let win;
-    try { win = new BrowserWindow(windowOptions); }
-    catch (err) {
+    try {
+      win = new BrowserWindow(windowOptions);
+    } catch (err) {
       return Promise.resolve({ status: "error", message: (err && err.message) || String(err) });
     }
     activeWindow = win;
@@ -329,7 +347,9 @@ function createRoamFencePicker(options = {}) {
     stateSent = false;
     windowReady = false;
     shown = false;
-    activePromise = new Promise((resolve) => { activeResolve = resolve; });
+    activePromise = new Promise((resolve) => {
+      activeResolve = resolve;
+    });
     const resultPromise = activePromise;
 
     try {
@@ -338,7 +358,9 @@ function createRoamFencePicker(options = {}) {
         if (typeof win.setAlwaysOnTop === "function") win.setAlwaysOnTop(true, "screen-saver");
       } catch {}
       if (typeof win.setVisibleOnAllWorkspaces === "function") {
-        try { win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {}
+        try {
+          win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+        } catch {}
       }
       if (typeof win.webContents.setWindowOpenHandler === "function") {
         win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -364,10 +386,12 @@ function createRoamFencePicker(options = {}) {
       });
       win.webContents.once("did-fail-load", (_event, _code, _description, _url, isMainFrame) => {
         if (isMainFrame === false) return;
-        if (activeWindow === win) settle({ status: "error", message: "area picker failed to load" });
+        if (activeWindow === win)
+          settle({ status: "error", message: "area picker failed to load" });
       });
       win.webContents.once("render-process-gone", () => {
-        if (activeWindow === win) settle({ status: "error", message: "area picker stopped unexpectedly" });
+        if (activeWindow === win)
+          settle({ status: "error", message: "area picker stopped unexpectedly" });
       });
       win.once("ready-to-show", () => {
         if (activeWindow !== win || !isLiveWindow(win)) return;
@@ -386,7 +410,8 @@ function createRoamFencePicker(options = {}) {
       const loadResult = win.loadFile(htmlPath);
       if (loadResult && typeof loadResult.catch === "function") {
         loadResult.catch(() => {
-          if (activeWindow === win) settle({ status: "error", message: "area picker failed to load" });
+          if (activeWindow === win)
+            settle({ status: "error", message: "area picker failed to load" });
         });
       }
     } catch (err) {
@@ -400,9 +425,12 @@ function createRoamFencePicker(options = {}) {
   }
 
   function dispose() {
-    if (typeof ipcMain.removeListener === "function") ipcMain.removeListener(READY_CHANNEL, handleReady);
-    if (typeof ipcMain.removeListener === "function") ipcMain.removeListener(APPLIED_CHANNEL, handleApplied);
-    if (typeof ipcMain.removeListener === "function") ipcMain.removeListener(RESULT_CHANNEL, handleResult);
+    if (typeof ipcMain.removeListener === "function")
+      ipcMain.removeListener(READY_CHANNEL, handleReady);
+    if (typeof ipcMain.removeListener === "function")
+      ipcMain.removeListener(APPLIED_CHANNEL, handleApplied);
+    if (typeof ipcMain.removeListener === "function")
+      ipcMain.removeListener(RESULT_CHANNEL, handleResult);
     detachDisplayListeners();
     if (isLiveWindow(activeWindow)) settle({ status: "cancel" }, true, false);
     else hiddenSettingsWindow = null;

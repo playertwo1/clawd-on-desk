@@ -92,7 +92,7 @@ function createHarness(overrides = {}) {
       overrides.focusSession ||
       ((sessionId, options) => {
         calls.push(["focusSession", sessionId, options]);
-        return { ok: true };
+        return { status: "ok" };
       }),
     hideSession:
       overrides.hideSession ||
@@ -325,10 +325,10 @@ test("session IPC delegates dashboard and HUD behavior", async () => {
     translations: { title: "Sessions" },
   });
   assert.deepStrictEqual(await ipcMain.invoke("dashboard:focus-session", "dash-session"), {
-    ok: true,
+    status: "ok",
   });
   assert.deepStrictEqual(await ipcMain.invoke("session-hud:focus-session", "hud-session"), {
-    ok: true,
+    status: "ok",
   });
   ipcMain.send("session-hud:set-pinned", true);
   ipcMain.send("session-hud:set-pinned", 0);
@@ -358,6 +358,52 @@ test("session IPC delegates dashboard and HUD behavior", async () => {
     ["openSessionFolder", "folder-session"],
     ["openSessionFolder", "hud-folder-session"],
   ]);
+});
+
+test("dashboard and HUD focus-session IPC validate sessionId and propagate async errors", async () => {
+  const { ipcMain, calls } = createHarness();
+  for (const channel of ["dashboard:focus-session", "session-hud:focus-session"]) {
+    for (const bad of [null, undefined, "", 42, { sessionId: "s1" }]) {
+      const result = await ipcMain.invoke(channel, bad);
+      assert.strictEqual(result.status, "error");
+      assert.strictEqual(result.reason, "invalid-session-id");
+    }
+  }
+  assert.deepStrictEqual(calls, []);
+
+  const failing = createHarness({
+    focusSession: async () => ({ status: "error", reason: "window-not-found" }),
+  });
+  assert.deepStrictEqual(await failing.ipcMain.invoke("dashboard:focus-session", "s1"), {
+    status: "error",
+    reason: "window-not-found",
+  });
+  assert.deepStrictEqual(await failing.ipcMain.invoke("session-hud:focus-session", "s1"), {
+    status: "error",
+    reason: "window-not-found",
+  });
+
+  const throwing = createHarness({
+    focusSession: async () => {
+      throw new Error("helper crashed");
+    },
+  });
+  assert.deepStrictEqual(await throwing.ipcMain.invoke("dashboard:focus-session", "s1"), {
+    status: "error",
+    reason: "focus-threw",
+    message: "helper crashed",
+  });
+
+  const dashPreload = fs.readFileSync(
+    path.join(__dirname, "..", "src", "preload-dashboard.js"),
+    "utf8"
+  );
+  const hudPreload = fs.readFileSync(
+    path.join(__dirname, "..", "src", "preload-session-hud.js"),
+    "utf8"
+  );
+  assert.match(dashPreload, /ipcRenderer\.invoke\("dashboard:focus-session"/);
+  assert.match(hudPreload, /ipcRenderer\.invoke\("session-hud:focus-session"/);
 });
 
 test("dashboard and HUD open-folder IPC accept only a sessionId string", async () => {

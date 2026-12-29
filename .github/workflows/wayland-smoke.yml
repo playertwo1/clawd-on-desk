@@ -45,6 +45,7 @@ on:
       - src/integration-sync.js
       - src/server.js
       - src/remote-ssh-deploy.js
+      - src/remote-ssh-deploy/**
       - test/**
 
 permissions:

@@ -121,6 +121,8 @@ const STRINGS = {
     repairVerifying: "Verifying pairing code...",
     repairFailedKept:
       "Could not verify the new pairing code. Your current connection is still active.",
+    repairTimeout:
+      "Verification timed out. Check that the desktop is reachable. Your current connection is still active.",
     repairSuccess: "Re-paired with desktop",
   },
 
@@ -232,6 +234,7 @@ const STRINGS = {
     repairCancel: "取消",
     repairVerifying: "正在验证配对码...",
     repairFailedKept: "无法验证新配对码，已保留当前连接。",
+    repairTimeout: "验证超时，请检查桌面端是否可达。已保留当前连接。",
     repairSuccess: "已重新配对桌面端",
   },
 
@@ -343,6 +346,7 @@ const STRINGS = {
     repairCancel: "取消",
     repairVerifying: "正在驗證配對碼...",
     repairFailedKept: "無法驗證新配對碼，已保留目前連線。",
+    repairTimeout: "驗證逾時，請檢查桌面端是否可連線。已保留目前連線。",
     repairSuccess: "已重新配對桌面端",
   },
 
@@ -460,6 +464,8 @@ const STRINGS = {
     repairCancel: "취소",
     repairVerifying: "페어링 코드 확인 중...",
     repairFailedKept: "새 페어링 코드를 확인하지 못했습니다. 현재 연결은 그대로 유지됩니다.",
+    repairTimeout:
+      "확인 시간이 초과되었습니다. 데스크톱에 연결할 수 있는지 확인하세요. 현재 연결은 그대로 유지됩니다.",
     repairSuccess: "데스크톱과 다시 페어링되었습니다",
   },
 
@@ -578,6 +584,8 @@ const STRINGS = {
     repairVerifying: "ペアリングコードを確認中...",
     repairFailedKept:
       "新しいペアリングコードを確認できませんでした。現在の接続は維持されています。",
+    repairTimeout:
+      "確認がタイムアウトしました。デスクトップに到達できるか確認してください。現在の接続は維持されています。",
     repairSuccess: "デスクトップと再ペアリングしました",
   },
 
@@ -697,6 +705,8 @@ const STRINGS = {
     repairCancel: "Cancelar",
     repairVerifying: "Verificando código de pareamento...",
     repairFailedKept: "Não foi possível verificar o novo código. Sua conexão atual continua ativa.",
+    repairTimeout:
+      "A verificação expirou. Verifique se o desktop está acessível. Sua conexão atual continua ativa.",
     repairSuccess: "Pareado novamente com o desktop",
   },
 
@@ -816,6 +826,8 @@ const STRINGS = {
     repairCancel: "Cancelar",
     repairVerifying: "Verificando código de vinculación...",
     repairFailedKept: "No se pudo verificar el nuevo código. Tu conexión actual sigue activa.",
+    repairTimeout:
+      "La verificación agotó el tiempo de espera. Comprueba si el escritorio está accesible. Tu conexión actual sigue activa.",
     repairSuccess: "Vinculado de nuevo con el escritorio",
   },
 };
