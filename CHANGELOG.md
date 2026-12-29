@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.11.0
+
+- Controle de movimento reduzido nas animações, foco visível e validação de pareamento no PWA.
+- Sessões e configurações do PWA não estouram mais a largura em telas estreitas.
+- Workflows do GitHub Actions fixados por commit, com Dependabot.
+
+[Notas completas da v1.11.0](docs/releases/release-v1.11.0.md)
+
 ## v1.10.0
 
 - 15 animações novas no tema Clawd, incluindo uma para subagentes.
