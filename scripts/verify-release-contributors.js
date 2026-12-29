@@ -3,6 +3,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { createHash } = require("node:crypto");
 const vm = require("node:vm");
 const { execFileSync } = require("node:child_process");
 
@@ -63,6 +64,12 @@ const IDENTITY_OVERRIDES = new Map(
   })
 );
 
+// Addresses that should not be written in the repository, keyed by the SHA-256
+// of the lowercase email.
+const HASHED_IDENTITY_OVERRIDES = new Map([
+  ["e4ea6d6ce775e8354a4db0237b966df1847913534ab44c1b46d41f0d34758e15", "playertwo1"],
+]);
+
 function parseVersion(value) {
   const match = String(value || "").match(/^v?(\d+)\.(\d+)\.(\d+)(?:-|$)/);
   return match ? match.slice(1).map(Number) : null;
@@ -90,6 +97,8 @@ function githubHandleForIdentity(name, email) {
   const rawEmail = String(email || "").trim();
   const normalizedEmail = rawEmail.toLowerCase();
   if (IDENTITY_OVERRIDES.has(normalizedEmail)) return IDENTITY_OVERRIDES.get(normalizedEmail);
+  const emailHash = createHash("sha256").update(normalizedEmail).digest("hex");
+  if (HASHED_IDENTITY_OVERRIDES.has(emailHash)) return HASHED_IDENTITY_OVERRIDES.get(emailHash);
   const noreply = rawEmail.match(/^(?:\d+\+)?([^@]+)@users\.noreply\.github\.com$/i);
   if (noreply) return noreply[1];
   return undefined;
