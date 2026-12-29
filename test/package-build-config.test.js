@@ -39,7 +39,7 @@ function sliceWorkflowJob(workflow, jobName) {
 
 describe("package build config", () => {
   describe("full-suite CI", () => {
-    it("runs npm test on pull requests and main pushes across all three platforms", () => {
+    it("runs npm test on pull requests and main pushes on Linux and Windows", () => {
       const workflow = loadWorkflow("test.yml");
       assert.strictEqual(workflow.name, "Test");
       assert.deepStrictEqual(Object.keys(workflow.on).sort(), [
@@ -62,11 +62,7 @@ describe("package build config", () => {
       assert.ok(job, "Test workflow should contain the test job");
       assert.strictEqual(job["runs-on"], "${{ matrix.os }}");
       assert.strictEqual(job.strategy["fail-fast"], false);
-      assert.deepStrictEqual(job.strategy.matrix.os, [
-        "ubuntu-latest",
-        "macos-latest",
-        "windows-latest",
-      ]);
+      assert.deepStrictEqual(job.strategy.matrix.os, ["ubuntu-latest", "windows-latest"]);
       const setupDeps = job.steps.find((step) => step.uses === "./.github/actions/setup-node-deps");
       assert.ok(setupDeps, "test job should use ./.github/actions/setup-node-deps");
       assert.deepStrictEqual(setupDeps.with, { "node-version-file": ".nvmrc" });
@@ -223,7 +219,7 @@ describe("package build config", () => {
       );
     });
 
-    it("uses reproducible installs in release and five-target package CI", () => {
+    it("uses reproducible installs in release and package-audit CI", () => {
       const release = fs.readFileSync(path.join(ROOT, ".github", "workflows", "build.yml"), "utf8");
       const packageAudit = fs.readFileSync(
         path.join(ROOT, ".github", "workflows", "telegram-retirement-package-audit.yml"),
@@ -758,27 +754,21 @@ describe("package build config", () => {
       }
     });
 
-    it("builds and uploads all five target artifacts in pull-request and release CI", () => {
+    it("builds and uploads the Windows and Linux artifacts in pull-request and release CI", () => {
       const workflowPath = path.join(
         ROOT,
         ".github",
         "workflows",
         "telegram-retirement-package-audit.yml"
       );
-      assert.ok(fs.existsSync(workflowPath), "five-target package audit workflow should exist");
+      assert.ok(fs.existsSync(workflowPath), "package audit workflow should exist");
       const workflow = fs.readFileSync(workflowPath, "utf8");
       assert.match(workflow, /workflow_call:/);
       assert.match(workflow, /pull_request:/);
       assert.match(workflow, /name: Assert installer exists/);
       assert.match(workflow, /Missing built artifact:/);
       assert.match(workflow, /if-no-files-found: error/);
-      for (const target of [
-        "windows-x64",
-        "windows-arm64",
-        "darwin-x64",
-        "darwin-arm64",
-        "linux-x64",
-      ]) {
+      for (const target of ["windows-x64", "windows-arm64", "linux-x64"]) {
         assert.match(workflow, new RegExp(`target: ${target}`));
       }
       assert.match(workflow, /name: package-audit-\$\{\{ matrix\.target \}\}/);
@@ -792,7 +782,7 @@ describe("package build config", () => {
       assert.match(workflow, /dist\/koffi-prune-manifests\/\*\.json/);
       assert.match(workflow, /dist\/native-package-manifests\/\*\.json/);
       assert.match(workflow, /runner: windows-11-arm/);
-      assert.match(workflow, /runner: macos-15-intel/);
+      assert.doesNotMatch(workflow, /runner: macos/);
       assert.match(workflow, /- "src\/recap-\*\.js"/);
       assert.match(workflow, /- "src\/settings-ui-core\.js"/);
       assert.match(workflow, /- "src\/settings-tab-recap\.js"/);
