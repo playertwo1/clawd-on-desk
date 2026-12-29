@@ -36,6 +36,69 @@ body {
 <script>
 (function initPreviewRenderer() {
   const preview = document.getElementById("preview");
+  const REDUCED_MOTION_STYLE_ID = "clawd-reduced-motion-pause-svg";
+  const reducedMotionQuery =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)")
+      : null;
+  let explicitReducedMotion = false;
+
+  function isReducedMotionActive() {
+    if (explicitReducedMotion) return true;
+    if (reducedMotionQuery && reducedMotionQuery.matches) return true;
+    try {
+      const style = window.getComputedStyle && window.getComputedStyle(document.documentElement);
+      if (style && style.animationName === "none" && style.transitionDuration === "0s") {
+        return true;
+      }
+    } catch {}
+    return false;
+  }
+
+  function applyReducedMotionToPreviewObject(objectEl) {
+    if (!objectEl) return false;
+    try {
+      const svgDoc = objectEl.contentDocument;
+      const root = svgDoc ? svgDoc.documentElement : null;
+      if (!root) return false;
+      const active = isReducedMotionActive();
+      const existing = svgDoc.getElementById(REDUCED_MOTION_STYLE_ID);
+      if (active) {
+        if (!existing) {
+          const style = svgDoc.createElementNS("http://www.w3.org/2000/svg", "style");
+          style.id = REDUCED_MOTION_STYLE_ID;
+          style.textContent =
+            "*, *::before, *::after { animation-play-state: paused !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-property: none !important; transition-duration: 0s !important; }";
+          root.appendChild(style);
+        }
+        if (typeof root.pauseAnimations === "function") root.pauseAnimations();
+      } else {
+        if (existing) existing.remove();
+        if (typeof root.unpauseAnimations === "function") root.unpauseAnimations();
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function syncPreviewReducedMotion() {
+    const obj = preview.querySelector("object");
+    if (obj) applyReducedMotionToPreviewObject(obj);
+  }
+
+  window.setAnimationPreviewReducedMotion = function setAnimationPreviewReducedMotion(enabled) {
+    explicitReducedMotion = !!enabled;
+    syncPreviewReducedMotion();
+  };
+
+  if (reducedMotionQuery) {
+    if (typeof reducedMotionQuery.addEventListener === "function") {
+      reducedMotionQuery.addEventListener("change", syncPreviewReducedMotion);
+    } else if (typeof reducedMotionQuery.addListener === "function") {
+      reducedMotionQuery.addListener(syncPreviewReducedMotion);
+    }
+  }
 
   window.renderAnimationPreviewPoster = function renderAnimationPreviewPoster(src) {
     return new Promise((resolve) => {
@@ -61,6 +124,7 @@ body {
       const settle = (ok) => {
         if (settled) return;
         settled = true;
+        if (ok) applyReducedMotionToPreviewObject(object);
         window.setTimeout(() => resolve(ok), 80);
       };
       object.addEventListener("load", () => settle(true), { once: true });

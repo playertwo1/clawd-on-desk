@@ -890,10 +890,12 @@
     return true;
   }
 
-  function openAssetPicker(card) {
+  function openAssetPicker(card, options = {}) {
     runtime.assetPicker.state = {
       cardId: card.id,
-      selectedFile: card.currentFile,
+      selectedFile: options.initialFile || card.currentFile,
+      poolMemberIndex: Number.isInteger(options.poolMemberIndex) ? options.poolMemberIndex : null,
+      pinSingle: !!options.pinSingle,
     };
     ops.requestRender({ modal: true });
     startAssetPickerPolling();
@@ -1625,19 +1627,196 @@
     return themeMeta;
   }
 
-  function triggerPreviewOnce(card) {
+  function triggerPreviewOnce(card, fileOverride = null) {
+    const targetFile = fileOverride || card.currentFile;
     if (card.slotType === "reaction") {
       window.settingsAPI.previewReaction({
-        file: card.currentFile,
+        file: targetFile,
         durationMs: getAnimationPreviewDuration(null, card),
       });
       return;
     }
     window.settingsAPI.previewAnimationOverride({
       stateKey: previewStateForCard(card),
-      file: card.currentFile,
+      file: targetFile,
       durationMs: getAnimationPreviewDuration(null, card),
     });
+  }
+
+  function getAnimOverrideSlotDescription(card) {
+    if (!card) return "";
+    if (card.isMultiFilePool && Array.isArray(card.poolFiles) && card.poolFiles.length > 1) {
+      if (card.poolMode === "pin") {
+        return t("animOverridesPoolPinDesc");
+      }
+      const activeCount = Array.isArray(card.activePoolFiles)
+        ? card.activePoolFiles.length
+        : card.poolFiles.filter((m) => m.enabled).length;
+      return t("animOverridesPoolRotateDesc")
+        .replace("{active}", String(activeCount))
+        .replace("{total}", String(card.poolFiles.length));
+    }
+    if (card.fallbackTargetState) {
+      return getAnimFallbackHint(card);
+    }
+    return t("animOverridesSingleSlotDesc");
+  }
+
+  function buildAnimPoolEditor(card) {
+    const panel = document.createElement("div");
+    panel.className = "anim-override-pool-panel";
+
+    const header = document.createElement("div");
+    header.className = "anim-override-pool-header";
+
+    const modeGroup = document.createElement("div");
+    modeGroup.className = "anim-override-pool-mode";
+    modeGroup.setAttribute("role", "group");
+    modeGroup.setAttribute("aria-label", t("animOverridesPoolModeLabel"));
+
+    const isPinned = card.poolMode === "pin";
+
+    const rotateBtn = document.createElement("button");
+    rotateBtn.type = "button";
+    rotateBtn.className = `anim-override-pool-mode-btn${!isPinned ? " active" : ""}`;
+    rotateBtn.dataset.poolMode = "rotate";
+    rotateBtn.setAttribute("aria-pressed", !isPinned ? "true" : "false");
+    rotateBtn.textContent = t("animOverridesPoolModeRotate");
+    helpers.attachActivation(rotateBtn, () => {
+      if (card.poolMode !== "pin") return { status: "ok", noop: true };
+      const restored =
+        Array.isArray(card.basePoolFiles) && card.basePoolFiles.length > 0
+          ? [...card.basePoolFiles]
+          : card.poolFiles.map((m) => m.baseFile || m.file).filter(Boolean);
+      return runAnimationOverrideCommand(card, {
+        file: restored[0] || card.currentFile,
+        files: restored,
+        pinSingle: false,
+      });
+    });
+    modeGroup.appendChild(rotateBtn);
+
+    const pinBtn = document.createElement("button");
+    pinBtn.type = "button";
+    pinBtn.className = `anim-override-pool-mode-btn${isPinned ? " active" : ""}`;
+    pinBtn.dataset.poolMode = "pin";
+    pinBtn.setAttribute("aria-pressed", isPinned ? "true" : "false");
+    pinBtn.textContent = t("animOverridesPoolModePin");
+    helpers.attachActivation(pinBtn, () => {
+      if (card.poolMode === "pin") return { status: "ok", noop: true };
+      const pinnedFile = card.currentFile;
+      return runAnimationOverrideCommand(card, {
+        file: pinnedFile,
+        files: [pinnedFile],
+        pinSingle: true,
+      });
+    });
+    modeGroup.appendChild(pinBtn);
+
+    header.appendChild(modeGroup);
+    panel.appendChild(header);
+
+    const list = document.createElement("div");
+    list.className = "anim-override-pool-members";
+    const enabledCount = card.poolFiles.filter((m) => m.enabled).length;
+
+    for (const member of card.poolFiles) {
+      const memberRow = document.createElement("div");
+      memberRow.className = `anim-override-pool-member${!member.enabled ? " disabled" : ""}`;
+      memberRow.dataset.poolIndex = String(member.index);
+
+      if (!isPinned) {
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "anim-override-pool-member-toggle";
+        checkbox.checked = !!member.enabled;
+        const isLastEnabled = member.enabled && enabledCount <= 1;
+        checkbox.disabled = isLastEnabled;
+        checkbox.setAttribute(
+          "aria-label",
+          t("animOverridesPoolIncludeAria").replace("{file}", member.file)
+        );
+        if (isLastEnabled) {
+          checkbox.title = t("animOverridesPoolKeepOneHint");
+        }
+        checkbox.addEventListener("change", () => {
+          const nextEnabledFiles = card.poolFiles
+            .filter((m) => (m.index === member.index ? checkbox.checked : m.enabled))
+            .map((m) => m.file)
+            .filter(Boolean);
+          if (nextEnabledFiles.length === 0) {
+            checkbox.checked = true;
+            return;
+          }
+          runAnimationOverrideCommand(card, {
+            file: nextEnabledFiles[0],
+            files: nextEnabledFiles,
+            pinSingle: false,
+          });
+        });
+        memberRow.appendChild(checkbox);
+      }
+
+      const thumb = document.createElement("button");
+      thumb.type = "button";
+      thumb.className = "anim-override-pool-member-thumb";
+      thumb.title = t("animOverridesPreview");
+      thumb.setAttribute("aria-label", `${t("animOverridesPreview")}: ${member.file}`);
+      const memberUrl = member.previewUrl || member.fileUrl;
+      if (
+        !appendAnimationPreviewMedia(thumb, memberUrl) &&
+        (member.previewPosterPending || member.needsScriptedPreviewPoster)
+      ) {
+        appendAnimationPreviewPending(thumb);
+      }
+      thumb.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        triggerPreviewOnce(card, member.file);
+      });
+      memberRow.appendChild(thumb);
+
+      const name = document.createElement("div");
+      name.className = "anim-override-pool-member-name";
+      name.textContent = member.file;
+      name.title = member.file;
+      memberRow.appendChild(name);
+
+      const actions = document.createElement("div");
+      actions.className = "anim-override-pool-member-actions";
+
+      const previewBtn = document.createElement("button");
+      previewBtn.type = "button";
+      previewBtn.className = "soft-btn anim-override-pool-member-preview";
+      previewBtn.textContent = t("animOverridesPreview");
+      previewBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        triggerPreviewOnce(card, member.file);
+      });
+      actions.appendChild(previewBtn);
+
+      const changeBtn = document.createElement("button");
+      changeBtn.type = "button";
+      changeBtn.className = "soft-btn anim-override-pool-member-change";
+      changeBtn.textContent = t("animOverridesChangeFile");
+      changeBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (isPinned) {
+          openAssetPicker(card, { pinSingle: true, initialFile: member.file });
+        } else {
+          openAssetPicker(card, { poolMemberIndex: member.index, initialFile: member.file });
+        }
+      });
+      actions.appendChild(changeBtn);
+
+      memberRow.appendChild(actions);
+      list.appendChild(memberRow);
+    }
+
+    panel.appendChild(list);
+    return panel;
   }
 
   function isCardOverridden(card) {
@@ -1769,11 +1948,26 @@
     trigger.className = "anim-override-trigger";
     trigger.textContent = getAnimOverrideTriggerLabel(card);
     text.appendChild(trigger);
+    const fileLine = document.createElement("div");
+    fileLine.className = "anim-override-file-line";
     const file = document.createElement("div");
     file.className = "anim-override-file";
     file.textContent = card.currentFile;
-    file.title = card.bindingLabel || "";
-    text.appendChild(file);
+    file.title = getAnimOverrideSlotDescription(card);
+    fileLine.appendChild(file);
+    if (card.isMultiFilePool && Array.isArray(card.poolFiles) && card.poolFiles.length > 1) {
+      const poolBadge = document.createElement("span");
+      const isPinned = card.poolMode === "pin";
+      poolBadge.className = `anim-override-pool-badge${isPinned ? " pinned" : ""}`;
+      const activeCount = Array.isArray(card.activePoolFiles)
+        ? card.activePoolFiles.length
+        : card.poolFiles.filter((m) => m.enabled).length;
+      poolBadge.textContent = isPinned
+        ? t("animOverridesPoolPinnedBadge")
+        : t("animOverridesPoolCount").replace("{count}", String(activeCount));
+      fileLine.appendChild(poolBadge);
+    }
+    text.appendChild(fileLine);
     if (card.fallbackTargetState) {
       const chip = document.createElement("div");
       chip.className = "anim-override-fallback-chip";
@@ -1824,7 +2018,7 @@
     changeBtn.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
-      openAssetPicker(card);
+      openAssetPicker(card, { pinSingle: !!card.isMultiFilePool });
     });
     summary.appendChild(changeBtn);
 
@@ -1908,6 +2102,7 @@
     syncMountedOverrideStatusControls();
     const patch = {
       file: null,
+      ...(card.slotType !== "idleAnimation" ? { files: null, pinSingle: null } : {}),
       transition: null,
       ...(card.supportsAutoReturn ? { autoReturnMs: null } : {}),
       ...(card.supportsDuration ? { durationMs: null } : {}),
@@ -2045,7 +2240,7 @@
     info.className = "anim-override-drawer-info";
     const binding = document.createElement("div");
     binding.className = "anim-override-binding";
-    binding.textContent = card.bindingLabel;
+    binding.textContent = getAnimOverrideSlotDescription(card);
     info.appendChild(binding);
     info.appendChild(
       buildAnimTimingHint(t("animOverridesAssetCycle"), card.assetCycleMs, card.assetCycleStatus)
@@ -2073,6 +2268,10 @@
     }
     head.appendChild(info);
     drawer.appendChild(head);
+
+    if (card.isMultiFilePool && Array.isArray(card.poolFiles) && card.poolFiles.length > 1) {
+      drawer.appendChild(buildAnimPoolEditor(card));
+    }
 
     const sliders = document.createElement("div");
     sliders.className = "anim-override-sliders";
@@ -2585,7 +2784,26 @@
     helpers.attachActivation(useBtn, () => {
       const currentSelected = getSelectedAnimationAsset();
       if (!currentSelected) return { status: "error", message: "no asset selected" };
-      return runAnimationOverrideCommand(card, { file: currentSelected.name }).then((result) => {
+      const pickerState = runtime.assetPicker.state || {};
+      let overridePatch = { file: currentSelected.name };
+      if (card.isMultiFilePool && Number.isInteger(pickerState.poolMemberIndex)) {
+        const nextFiles = (card.poolFiles || [])
+          .filter((m) => m.index === pickerState.poolMemberIndex || m.enabled)
+          .map((m) => (m.index === pickerState.poolMemberIndex ? currentSelected.name : m.file))
+          .filter(Boolean);
+        overridePatch = {
+          file: nextFiles[0] || currentSelected.name,
+          files: nextFiles.length > 0 ? nextFiles : [currentSelected.name],
+          pinSingle: false,
+        };
+      } else if (card.isMultiFilePool && pickerState.pinSingle) {
+        overridePatch = {
+          file: currentSelected.name,
+          files: [currentSelected.name],
+          pinSingle: true,
+        };
+      }
+      return runAnimationOverrideCommand(card, overridePatch).then((result) => {
         if (result && result.status === "ok") {
           ops.closeAssetPicker();
           const changed = !result.noop;
