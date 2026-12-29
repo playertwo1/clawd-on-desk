@@ -337,21 +337,9 @@ function announceStatus(text, priority) {
   }
 }
 
-function syncDocumentLang(lang) {
-  const helper = globalThis.ClawdDocumentLang;
-  if (helper && typeof helper.syncDocumentLang === "function") {
-    return helper.syncDocumentLang(lang, document);
-  }
-  const next = typeof lang === "string" && lang.trim() ? lang.trim() : "en";
-  if (document.documentElement && document.documentElement.lang !== next) {
-    document.documentElement.lang = next;
-  }
-  return next;
-}
-
 function show(payload) {
   const mode = payload.mode || "checking";
-  syncDocumentLang(payload.lang || "en");
+  globalThis.ClawdDocumentLang.syncDocumentLang(payload.lang || "en", document);
   const pillText = resolvePillText(payload, mode);
 
   titleEl.textContent = payload.title || "Software Update";

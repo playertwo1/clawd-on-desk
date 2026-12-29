@@ -121,6 +121,10 @@ function loadRenderer() {
   context.globalThis = context;
   vm.createContext(context);
   vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "src", "document-lang.js"), "utf8"),
+    context
+  );
+  vm.runInContext(
     fs.readFileSync(path.join(__dirname, "..", "src", "quota-balance.js"), "utf8"),
     context
   );

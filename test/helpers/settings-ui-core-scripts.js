@@ -3,6 +3,7 @@
 const path = require("node:path");
 
 const SETTINGS_UI_CORE_SCRIPTS = [
+  "document-lang.js",
   "settings-ui-primitives.js",
   "settings-ui-navigation.js",
   "settings-ui-sync.js",

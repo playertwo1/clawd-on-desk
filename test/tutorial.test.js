@@ -719,6 +719,11 @@ function createRendererHarness(initialState, apiOverrides = {}) {
   context.window = context;
   context.globalThis = context;
   vm.createContext(context);
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "src", "document-lang.js"), "utf8"),
+    context,
+    { filename: "src/document-lang.js" }
+  );
   vm.runInContext(rendererSource, context, { filename: "src/tutorial-renderer.js" });
 
   const steps = roots.get("steps");
