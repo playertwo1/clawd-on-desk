@@ -1853,7 +1853,7 @@ body {
   color: var(--accent-text);
 }
 .agent-scan-status.failed {
-  color: var(--toast-error);
+  color: var(--danger-text);
 }
 .custom-tool-result-row {
   gap: 16px;
@@ -1987,9 +1987,9 @@ body {
   color: var(--accent-text);
 }
 .custom-tool-result-missing .custom-tool-result-status {
-  border-color: color-mix(in srgb, var(--toast-error) 35%, transparent);
+  border-color: color-mix(in srgb, var(--control-border-danger) 35%, transparent);
   background: color-mix(in srgb, var(--toast-error) 10%, var(--panel-bg));
-  color: var(--toast-error);
+  color: var(--danger-text);
 }
 .agent-text-input-control input {
   width: 100%;
@@ -2069,10 +2069,10 @@ body {
   background: var(--text-tertiary);
 }
 .settings-status.bad {
-  color: var(--toast-error);
+  color: var(--danger-text);
 }
 .settings-status.bad .settings-status-dot {
-  background: var(--toast-error);
+  background: var(--danger-text);
 }
 .agent-status-fix {
   padding: 0;
@@ -3040,7 +3040,7 @@ body {
   font-family: inherit;
 }
 .theme-delete-btn:hover:not(:disabled) {
-  color: var(--toast-error);
+  color: var(--danger-text);
   background: rgba(185, 28, 28, 0.1);
 }
 .theme-delete-btn:disabled {
@@ -3048,13 +3048,13 @@ body {
   cursor: wait;
 }
 .theme-delete-btn:focus-visible {
-  outline: 2px solid var(--toast-error);
+  outline: 2px solid var(--control-border-danger);
   outline-offset: 2px;
 }
 .theme-uninstall-btn {
   border: 1px solid var(--control-border-danger);
   background: transparent;
-  color: var(--toast-error);
+  color: var(--danger-text);
   border-radius: 6px;
   min-height: 26px;
   padding: 3px 7px;
@@ -3073,7 +3073,7 @@ body {
   cursor: wait;
 }
 .theme-uninstall-btn:focus-visible {
-  outline: 2px solid var(--toast-error);
+  outline: 2px solid var(--control-border-danger);
   outline-offset: 2px;
 }
 
@@ -3177,11 +3177,11 @@ body {
 }
 .settings-text-input.invalid,
 .settings-text-input[aria-invalid="true"] {
-  border-color: var(--toast-error);
+  border-color: var(--control-border-danger);
 }
 .settings-text-input.invalid:focus,
 .settings-text-input[aria-invalid="true"]:focus {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--toast-error) 22%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--control-border-danger) 22%, transparent);
 }
 .settings-text-input:disabled {
   opacity: 0.55;
@@ -3202,7 +3202,7 @@ body {
   border: 0;
 }
 .soft-btn.danger {
-  color: var(--toast-error);
+  color: var(--danger-text);
   border-color: var(--control-border-danger);
   background: color-mix(in srgb, var(--panel-bg) 92%, var(--toast-error) 8%);
 }
@@ -5058,7 +5058,7 @@ body {
 .about-update-error-card {
   margin: 4px 0 14px;
   padding: 14px;
-  border: 1px solid color-mix(in srgb, var(--toast-error) 58%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--control-border-danger) 58%, var(--border));
   border-left-width: 4px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--panel-bg) 90%, var(--toast-error) 10%);
@@ -5072,7 +5072,7 @@ body {
   gap: 12px;
 }
 .about-update-error-title {
-  color: var(--toast-error);
+  color: var(--danger-text);
   font-size: 14px;
   font-weight: 700;
 }
@@ -5369,14 +5369,13 @@ body {
   border-color: rgba(16, 185, 129, 0.28);
 }
 .remote-ssh-status-failed {
-  color: var(--toast-error);
+  color: var(--danger-text);
   background: rgba(185, 28, 28, 0.08);
   border-color: rgba(185, 28, 28, 0.24);
 }
 @media (prefers-color-scheme: dark) {
   .remote-ssh-status-connecting { color: #fbbf24; }
   .remote-ssh-status-connected { color: #34d399; }
-  .remote-ssh-status-failed { color: #f87171; }
 }
 .remote-ssh-actions {
   display: flex;
@@ -5385,10 +5384,10 @@ body {
   margin-bottom: 12px;
 }
 .remote-ssh-btn-danger {
-  color: var(--toast-error);
+  color: var(--danger-text);
 }
 .remote-ssh-btn-danger:hover:not(:disabled) {
-  border-color: var(--toast-error);
+  border-color: var(--control-border-danger);
   background: rgba(185, 28, 28, 0.08);
 }
 .remote-ssh-progress-log {
@@ -5411,7 +5410,7 @@ body {
   color: var(--text-primary);
 }
 .remote-ssh-progress-line.remote-ssh-progress-fail {
-  color: var(--toast-error);
+  color: var(--danger-text);
 }
 .remote-ssh-progress-line.remote-ssh-progress-start {
   color: var(--text-tertiary);
@@ -5534,7 +5533,7 @@ body {
   color: var(--text-primary);
 }
 .remote-ssh-hooks-value.remote-ssh-hooks-never {
-  color: var(--toast-error);
+  color: var(--danger-text);
   font-weight: 600;
 }
 .remote-ssh-hooks-value.remote-ssh-hooks-deployed {
@@ -5542,7 +5541,7 @@ body {
 }
 .remote-ssh-deploy-warn {
   font-size: 13px;
-  color: var(--toast-error);
+  color: var(--danger-text);
   cursor: help;
 }
 
@@ -5725,7 +5724,7 @@ body {
   line-height: 1.55;
 }
 .tg-native-migration-gate-result {
-  color: var(--toast-error);
+  color: var(--danger-text);
 }
 .tg-native-migration-gate-actions {
   display: flex;
@@ -5885,7 +5884,7 @@ body {
   padding: 20px 0;
 }
 .mobile-info-error {
-  color: var(--toast-error);
+  color: var(--danger-text);
   font-size: 13px;
   padding: 10px 0;
 }
