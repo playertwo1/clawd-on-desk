@@ -1774,6 +1774,47 @@ function openFolderFailureText(result) {
   return t("sessionOpenFolderUnavailable");
 }
 
+function focusFailureText(result) {
+  const reason = result && typeof result.reason === "string" ? result.reason : "";
+  if (reason === "session-not-found" || reason === "invalid-session-id") {
+    return t("sessionFocusSessionNotFound");
+  }
+  if (
+    reason === "window-not-found" ||
+    reason === "no-window" ||
+    reason === "no-source-pid" ||
+    reason === "no-process-window" ||
+    reason === "no-gui-process" ||
+    reason === "process-changed" ||
+    reason === "unverified-codex-process" ||
+    reason === "codex-thread-fallback-no-source-pid" ||
+    reason === "codebuddy-terminal-fallback-no-source-pid"
+  ) {
+    return t("sessionFocusWindowNotFound");
+  }
+  if (
+    reason === "open-failed" ||
+    reason === "external-open-unavailable" ||
+    reason === "desktop-not-found" ||
+    reason === "desktop-ambiguous" ||
+    reason === "desktop-unconfirmed" ||
+    reason === "launch-failed" ||
+    reason === "launch-unconfirmed" ||
+    reason === "process-focus-failed" ||
+    reason === "process-focus-unconfirmed" ||
+    reason === "process-query-failed" ||
+    reason === "unsupported-platform" ||
+    reason === "codex-thread-fallback-failed" ||
+    reason === "codebuddy-terminal-fallback-failed" ||
+    reason === "codebuddy-app-not-found" ||
+    reason === "codebuddy-app-activation-failed" ||
+    reason === "codebuddy-app-activation-unavailable"
+  ) {
+    return t("sessionFocusExternalAppFailed");
+  }
+  return t("sessionFocusFailed");
+}
+
 function pruneSessionActionState(sessions, now) {
   const currentIds = new Set(sessions.map((session) => session && session.id).filter(Boolean));
   for (const [sessionId, state] of sessionActionState) {
@@ -1895,6 +1936,8 @@ function createCard(session, now) {
     session.canFocus !== true &&
     focusUnavailableReasonKey(session) === "sessionFocusUnavailableRemote";
   if (!hideRemoteFocusButton) {
+    const actionState = sessionActionState.get(session.id) || null;
+    const isFocusPending = !!(actionState && actionState.pendingAction === "focus");
     const button = document.createElement("button");
     button.type = "button";
     button.setAttribute("data-focus-key", `focus:${session.id}`);
@@ -1909,35 +1952,38 @@ function createCard(session, now) {
             : focusTargetType === "dsh-desktop"
               ? t("dashboardOpenDshDesktop")
               : t("dashboardJumpTerminal");
-    button.disabled = session.canFocus !== true;
-    if (button.disabled) {
+    button.disabled = session.canFocus !== true || isFocusPending;
+    if (session.canFocus !== true) {
       button.title = focusUnavailableText(session);
     }
     button.addEventListener("click", async () => {
+      if (session.canFocus !== true) return;
       if (!beginSessionAction(session.id, "focus")) return;
       button.disabled = true;
-      let focusOk = false;
+      render();
+      let succeeded = false;
+      let failureMessage = "";
       try {
         const result = await window.dashboardAPI.focusSession(session.id);
-        focusOk = !!(result && result.ok === true);
-        if (!focusOk) {
-          const message = t("sessionFocusFailed");
-          finishSessionAction(session.id, "focus", message);
-          announceDashboard(message, "assertive");
-        } else {
+        if (result && result.status === "ok") {
+          succeeded = true;
           finishSessionAction(session.id, "focus");
+        } else {
+          failureMessage = focusFailureText(result);
+          finishSessionAction(session.id, "focus", failureMessage);
+          announceDashboard(failureMessage, "assertive");
         }
       } catch (err) {
-        const message = t("sessionFocusFailed");
-        finishSessionAction(session.id, "focus", message);
-        announceDashboard(message, "assertive");
+        failureMessage = focusFailureText(null);
+        finishSessionAction(session.id, "focus", failureMessage);
+        announceDashboard(failureMessage, "assertive");
         console.warn("focus session threw:", err);
       }
       render();
-      // Only acknowledge completion when focus actually succeeded, so failed
-      // focus attempts never silently clear the unread/done state.
+      // Only acknowledge completion after focus actually succeeds; on failure
+      // keep the unread state / Mark-read button intact so the user can retry.
       if (
-        focusOk &&
+        succeeded &&
         window.dashboardAPI &&
         typeof window.dashboardAPI.ackCompletion === "function"
       ) {
