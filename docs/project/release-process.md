@@ -102,6 +102,15 @@ gh attestation verify <installer-file> --repo playertwo1/clawd-on-desk
 gh attestation verify SHA256SUMS.txt --repo playertwo1/clawd-on-desk
 ```
 
+### v1.11.0 Draft Smoke Checklist
+
+Record platform, architecture, package hash and result for each check. Use NOT_RUN when the real host, account or published update is unavailable.
+
+- [ ] On each Windows target, verify the packaged app shows `1.11.0` metadata and About shows `v1.11.0`. Check updater metadata and verify installer SHA-256 against the release assets.
+- [ ] Upgrade from fork v1.10.0 on an existing profile and check that preferences, the pet and the HUD survive.
+- [ ] Turn on the system reduced-motion setting and check that the pet animations pause.
+- [ ] Install or repair the Hermes hooks and check that the plugin loads with its new modules.
+
 ### v1.10.0 Draft Smoke Checklist
 
 Record platform, architecture, package hash and result for each check. Use NOT_RUN when the real host, account or published update is unavailable.
