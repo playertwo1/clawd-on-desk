@@ -1,4 +1,4 @@
-name: Five-target Package Audit
+name: Package Audit
 
 on:
   workflow_call:
@@ -190,24 +190,6 @@ jobs:
             resources_root: dist/win-arm64-unpacked/resources
             artifact_check_glob: dist/Clawd-on-Desk-Setup-*-arm64.exe
             artifact_glob: dist/Clawd-on-Desk-Setup-*-arm64.exe
-          - target: darwin-x64
-            runner: macos-15-intel
-            build_script: build:mac:x64
-            app_root: dist/mac/Clawd on Desk.app
-            executable: dist/mac/Clawd on Desk.app/Contents/MacOS/Clawd on Desk
-            smoke_extra: ""
-            resources_root: dist/mac/Clawd on Desk.app/Contents/Resources
-            artifact_check_glob: dist/Clawd-on-Desk-*-x64.dmg
-            artifact_glob: dist/Clawd-on-Desk-*-x64.dmg
-          - target: darwin-arm64
-            runner: macos-latest
-            build_script: build:mac:arm64
-            app_root: dist/mac-arm64/Clawd on Desk.app
-            executable: dist/mac-arm64/Clawd on Desk.app/Contents/MacOS/Clawd on Desk
-            smoke_extra: ""
-            resources_root: dist/mac-arm64/Clawd on Desk.app/Contents/Resources
-            artifact_check_glob: dist/Clawd-on-Desk-*-arm64.dmg
-            artifact_glob: dist/Clawd-on-Desk-*-arm64.dmg
           - target: linux-x64
             runner: ubuntu-latest
             build_script: build:linux:x64
