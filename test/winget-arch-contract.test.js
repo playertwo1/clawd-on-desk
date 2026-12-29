@@ -19,8 +19,7 @@ const {
   runCli,
 } = require("../scripts/verify-winget-arch-contract.js");
 
-const RELEASE_BASE =
-  "https://github.com/rullerzhou-afk/clawd-on-desk/releases/download/v0.14.0";
+const RELEASE_BASE = "https://github.com/rullerzhou-afk/clawd-on-desk/releases/download/v0.14.0";
 
 const WORKFLOW_PATH = path.join(__dirname, "..", ".github", "workflows", "winget.yml");
 const WORKFLOW_RAW = fs.readFileSync(WORKFLOW_PATH, "utf8");
@@ -28,8 +27,8 @@ const WORKFLOW_RAW = fs.readFileSync(WORKFLOW_PATH, "utf8");
 // Assertions below run against the workflow with comments removed. Grepping the
 // raw text lets any assertion be satisfied by a comment that merely mentions the
 // right token while the executable YAML says something else.
-function stripComments(yaml) {
-  return yaml
+function stripComments(yamlText) {
+  return yamlText
     .split("\n")
     .map((line) => line.replace(/\s+#.*$/, ""))
     .filter((line) => !/^\s*#/.test(line))
@@ -40,10 +39,10 @@ const WORKFLOW = stripComments(WORKFLOW_RAW);
 const WORKFLOW_DOCUMENT = yaml.load(WORKFLOW_RAW, { schema: yaml.JSON_SCHEMA });
 
 // Returns the body of a named step, up to the next step at the same indent.
-function stepBody(yaml, name) {
-  const start = yaml.indexOf(`- name: ${name}`);
+function stepBody(yamlText, name) {
+  const start = yamlText.indexOf(`- name: ${name}`);
   if (start === -1) return null;
-  const rest = yaml.slice(start + 1);
+  const rest = yamlText.slice(start + 1);
   const next = rest.indexOf("\n      - ");
   return next === -1 ? rest : rest.slice(0, next);
 }
@@ -85,18 +84,16 @@ describe("winget architecture resolver (ported from winget-types from_url)", () 
   it("resolves our shipped installer names to distinct architectures", () => {
     assert.equal(
       resolveArchitecture(`${RELEASE_BASE}/Clawd-on-Desk-Setup-0.14.0-x64.exe`).architecture,
-      "x64",
+      "x64"
     );
     assert.equal(
       resolveArchitecture(`${RELEASE_BASE}/Clawd-on-Desk-Setup-0.14.0-arm64.exe`).architecture,
-      "arm64",
+      "arm64"
     );
   });
 
   it("prefers arm64 over the shorter arm token", () => {
-    const resolved = resolveArchitecture(
-      `${RELEASE_BASE}/Clawd-on-Desk-Setup-0.14.0-arm64.exe`,
-    );
+    const resolved = resolveArchitecture(`${RELEASE_BASE}/Clawd-on-Desk-Setup-0.14.0-arm64.exe`);
     assert.equal(resolved.matched, "arm64");
   });
 
@@ -109,7 +106,7 @@ describe("winget architecture resolver (ported from winget-types from_url)", () 
   it("prefers the rightmost delimited token", () => {
     assert.equal(
       resolveArchitecture(`${RELEASE_BASE}/x64-tools/app-arm64.exe`).architecture,
-      "arm64",
+      "arm64"
     );
   });
 
@@ -146,7 +143,7 @@ describe("winget architecture contract", () => {
       assert.equal(
         installer.resolvedArchitecture,
         installer.expectedArchitecture,
-        `${installer.filename} must resolve to ${installer.expectedArchitecture}`,
+        `${installer.filename} must resolve to ${installer.expectedArchitecture}`
       );
     }
   });
@@ -174,7 +171,7 @@ describe("winget architecture contract", () => {
     const report = verifyWingetArchContract({ config });
     assert.ok(
       report.errors.some((error) => error.includes("${arch} token")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
   });
 
@@ -184,7 +181,7 @@ describe("winget architecture contract", () => {
     const report = verifyWingetArchContract({ config });
     assert.ok(
       report.errors.some((error) => error.includes("No delimited architecture token")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
   });
 
@@ -194,7 +191,7 @@ describe("winget architecture contract", () => {
     const report = verifyWingetArchContract({ config });
     assert.ok(
       report.errors.some((error) => error.includes("artifactName is missing")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
   });
 
@@ -204,7 +201,7 @@ describe("winget architecture contract", () => {
     const report = verifyWingetArchContract({ config });
     assert.ok(
       report.errors.some((error) => error.includes("leaves arch implicit")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
   });
 
@@ -214,7 +211,7 @@ describe("winget architecture contract", () => {
     const report = verifyWingetArchContract({ config });
     assert.ok(
       report.errors.some((error) => error.includes("declares no architectures")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
   });
 
@@ -224,7 +221,7 @@ describe("winget architecture contract", () => {
     const report = verifyWingetArchContract({ config });
     assert.ok(
       report.errors.some((error) => error.includes("BUILDER_ARCH_TO_WINGET")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
   });
 
@@ -234,7 +231,7 @@ describe("winget architecture contract", () => {
     const report = verifyWingetArchContract({ config });
     assert.ok(
       report.errors.some((error) => error.includes("TARGET_EXTENSION")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
   });
 
@@ -244,7 +241,7 @@ describe("winget architecture contract", () => {
     const report = verifyWingetArchContract({ config });
     assert.ok(
       report.errors.some((error) => error.includes("build.publish")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
   });
 
@@ -271,7 +268,7 @@ describe("winget contract required-architecture set", () => {
     });
     assert.ok(
       report.errors.some((error) => error.includes("Published architectures must be exactly")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
     assert.deepEqual(report.komacUrls, []);
   });
@@ -285,7 +282,7 @@ describe("winget contract required-architecture set", () => {
     });
     assert.ok(
       report.errors.some((error) => error.includes("Published architectures must be exactly")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
   });
 
@@ -306,7 +303,7 @@ describe("winget contract release-tag binding", () => {
     const report = verifyWingetArchContract({ config: configWith(), releaseTag: "v0.15.0" });
     assert.ok(
       report.errors.some((error) => error.includes("does not match package.json version")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
     assert.deepEqual(report.komacUrls, []);
   });
@@ -347,7 +344,7 @@ describe("winget contract komac arguments", () => {
         version: "1.2.3",
         filename: "x.exe",
       }),
-      "https://github.com/rullerzhou-afk/clawd-on-desk/releases/download/v1.2.3/x.exe",
+      "https://github.com/rullerzhou-afk/clawd-on-desk/releases/download/v1.2.3/x.exe"
     );
   });
 });
@@ -376,7 +373,7 @@ describe("winget contract release-asset cross-check", () => {
     const report = verifyWingetArchContract({ config: configWith(), assets: [X64_ASSET] });
     assert.ok(
       report.errors.some((error) => error.includes("missing the expected installer")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
   });
 
@@ -391,7 +388,7 @@ describe("winget contract release-asset cross-check", () => {
     });
     assert.ok(
       report.errors.some((error) => error.includes("Unexpected asset")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
   });
 
@@ -404,7 +401,7 @@ describe("winget contract release-asset cross-check", () => {
     });
     assert.ok(
       report.errors.some((error) => error.includes("share a digest")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
     assert.deepEqual(report.komacUrls, []);
   });
@@ -416,7 +413,7 @@ describe("winget contract release-asset cross-check", () => {
     });
     assert.ok(
       report.errors.some((error) => error.includes("no digest to pin")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
   });
 
@@ -433,7 +430,7 @@ describe("winget contract release-asset cross-check", () => {
     assert.equal(
       report.errors.filter((error) => error.includes("unrecognized digest")).length,
       2,
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
     assert.deepEqual(report.komacUrls, []);
   });
@@ -445,7 +442,7 @@ describe("winget contract release-asset cross-check", () => {
     });
     assert.ok(
       report.errors.some((error) => error.includes("duplicate asset names")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
   });
 
@@ -478,13 +475,13 @@ describe("winget contract installers-regex cross-check", () => {
   it("selects both architectures, never a single one", () => {
     const matcher = new RegExp(workflowRegex);
     const matched = verifyWingetArchContract().installers.filter((installer) =>
-      matcher.test(installer.filename),
+      matcher.test(installer.filename)
     );
     assert.equal(matched.length, 2, "a regex matching one installer republishes the bug");
-    assert.deepEqual(
-      matched.map((installer) => installer.resolvedArchitecture).sort(),
-      ["arm64", "x64"],
-    );
+    assert.deepEqual(matched.map((installer) => installer.resolvedArchitecture).sort(), [
+      "arm64",
+      "x64",
+    ]);
   });
 
   it("fails when the regex misses an expected installer", () => {
@@ -493,7 +490,7 @@ describe("winget contract installers-regex cross-check", () => {
     });
     assert.ok(
       report.errors.some((error) => error.includes("does not match the WinGet installers-regex")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
   });
 
@@ -509,7 +506,7 @@ describe("winget contract installers-regex cross-check", () => {
     });
     assert.ok(
       report.errors.some((error) => error.includes("Unexpected asset")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
   });
 
@@ -517,14 +514,20 @@ describe("winget contract installers-regex cross-check", () => {
     const report = verifyWingetArchContract({ installersRegex: "([" });
     assert.ok(
       report.errors.some((error) => error.includes("not a valid regular expression")),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
   });
 
   it("declares the same required architectures the workflow does", () => {
     const match = WORKFLOW.match(/^\s*REQUIRED_ARCHITECTURES:\s*"(.+)"\s*$/m);
     assert.ok(match, "workflow must define REQUIRED_ARCHITECTURES");
-    assert.deepEqual(match[1].split(",").map((v) => v.trim()).sort(), ["arm64", "x64"]);
+    assert.deepEqual(
+      match[1]
+        .split(",")
+        .map((v) => v.trim())
+        .sort(),
+      ["arm64", "x64"]
+    );
   });
 });
 
@@ -543,7 +546,7 @@ describe("winget contract helpers", () => {
         arch: "arm64",
         ext: "exe",
       }),
-      "Clawd-on-Desk-Setup-1.2.3-arm64.exe",
+      "Clawd-on-Desk-Setup-1.2.3-arm64.exe"
     );
   });
 
@@ -567,12 +570,18 @@ describe("winget contract helpers", () => {
   it("parses every supported CLI argument", () => {
     assert.deepEqual(
       parseArgs([
-        "--assets-file", "a.json",
-        "--output", "b.json",
-        "--installers-regex", "^x$",
-        "--require-architectures", "x64,arm64",
-        "--release-tag", "v1.0.0",
-        "--package-json", "tagged.json",
+        "--assets-file",
+        "a.json",
+        "--output",
+        "b.json",
+        "--installers-regex",
+        "^x$",
+        "--require-architectures",
+        "x64,arm64",
+        "--release-tag",
+        "v1.0.0",
+        "--package-json",
+        "tagged.json",
       ]),
       {
         assetsFile: "a.json",
@@ -581,7 +590,7 @@ describe("winget contract helpers", () => {
         requireArchitectures: "x64,arm64",
         releaseTag: "v1.0.0",
         packageJson: "tagged.json",
-      },
+      }
     );
   });
 });
@@ -598,9 +607,12 @@ describe("winget contract tagged build configuration", () => {
     fs.writeFileSync(configPath, JSON.stringify(tagged), "utf8");
 
     const code = runCli([
-      "--package-json", configPath,
-      "--release-tag", "v0.9.9",
-      "--output", output,
+      "--package-json",
+      configPath,
+      "--release-tag",
+      "v0.9.9",
+      "--output",
+      output,
     ]);
     assert.equal(code, 0, "the tagged config must be the one that is checked");
 
@@ -608,7 +620,7 @@ describe("winget contract tagged build configuration", () => {
     assert.equal(report.version, "0.9.9");
     assert.ok(
       report.installers.every((installer) => installer.url.includes("/v0.9.9/")),
-      "installer URLs must come from the tagged version",
+      "installer URLs must come from the tagged version"
     );
     fs.rmSync(dir, { recursive: true, force: true });
   });
@@ -620,9 +632,12 @@ describe("winget contract tagged build configuration", () => {
     fs.writeFileSync(configPath, JSON.stringify(configWith()), "utf8");
 
     const code = runCli([
-      "--package-json", configPath,
-      "--release-tag", "v0.9.9",
-      "--output", output,
+      "--package-json",
+      configPath,
+      "--release-tag",
+      "v0.9.9",
+      "--output",
+      output,
     ]);
     assert.equal(code, 1);
     fs.rmSync(dir, { recursive: true, force: true });
@@ -657,7 +672,7 @@ describe("winget contract CLI", () => {
         { name: `Clawd-on-Desk-Setup-${version}-x64.exe`, digest: "sha256:aa", size: 1 },
         { name: "latest.yml", digest: "sha256:bb", size: 2 },
       ]),
-      "utf8",
+      "utf8"
     );
 
     assert.equal(runCli(["--assets-file", assetsFile, "--output", output]), 1);
@@ -666,7 +681,7 @@ describe("winget contract CLI", () => {
     assert.equal(report.assetsChecked, 2);
     assert.ok(
       report.errors.some((error) => error.includes(`Setup-${version}-arm64.exe`)),
-      report.errors.join("\n"),
+      report.errors.join("\n")
     );
     assert.deepEqual(report.komacUrls, []);
     fs.rmSync(dir, { recursive: true, force: true });
@@ -676,10 +691,14 @@ describe("winget contract CLI", () => {
     const dir = scratch();
     const output = path.join(dir, "winget-arch.json");
     const code = runCli([
-      "--installers-regex", "^nope$",
-      "--require-architectures", "x64",
-      "--release-tag", "v9.9.9",
-      "--output", output,
+      "--installers-regex",
+      "^nope$",
+      "--require-architectures",
+      "x64",
+      "--release-tag",
+      "v9.9.9",
+      "--output",
+      output,
     ]);
     assert.equal(code, 1);
     const report = JSON.parse(fs.readFileSync(output, "utf8"));
@@ -713,16 +732,20 @@ describe("winget publish workflow", () => {
     assert.doesNotMatch(JSON.stringify(prepare), /WINGET_TOKEN/);
     const steps = WORKFLOW_DOCUMENT.jobs.submit.steps;
     const tokenStepIndex = steps.findIndex((step) =>
-      JSON.stringify(step).includes("secrets.WINGET_TOKEN"),
+      JSON.stringify(step).includes("secrets.WINGET_TOKEN")
     );
-    assert.equal(tokenStepIndex, steps.length - 1, "only the final submit step may receive the PAT");
+    assert.equal(
+      tokenStepIndex,
+      steps.length - 1,
+      "only the final submit step may receive the PAT"
+    );
     assert.equal(steps[tokenStepIndex].env.GH_TOKEN, "${{ secrets.WINGET_TOKEN }}");
   });
 
   it("gates submission on an explicit repository variable", () => {
     assert.equal(
       WORKFLOW_DOCUMENT.jobs.submit.if,
-      "needs.prepare.result == 'success' && vars.WINGET_AUTO_SUBMIT == 'true'",
+      "needs.prepare.result == 'success' && vars.WINGET_AUTO_SUBMIT == 'true'"
     );
     assert.deepEqual(WORKFLOW_DOCUMENT.jobs.submit.needs, "prepare");
     assert.equal(WORKFLOW_DOCUMENT.jobs.submit.environment, "winget-submit");
@@ -739,10 +762,14 @@ describe("winget publish workflow", () => {
     for (const use of actionUses) {
       assert.match(use, /^[^@]+@[0-9a-f]{40}$/, `${use} must be commit-pinned`);
     }
-    assert.ok(actionUses.includes("actions/checkout@11d5960a326750d5838078e36cf38b85af677262"));
-    assert.ok(actionUses.includes("actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020"));
-    assert.ok(actionUses.includes("actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"));
-    assert.ok(actionUses.includes("actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093"));
+    assert.ok(actionUses.includes("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"));
+    assert.ok(actionUses.includes("actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce"));
+    assert.ok(
+      actionUses.includes("actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9")
+    );
+    assert.ok(
+      actionUses.includes("actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333")
+    );
   });
 
   it("runs komac in dry-run as a standalone flag", () => {
@@ -798,14 +825,14 @@ describe("winget publish workflow", () => {
     assert.match(submit.run, /--expected-digests winget-downloaded-manifest-report\.json/);
     assert.ok(
       steps.indexOf(reverify) < steps.indexOf(submit),
-      "downloaded manifest must be reverified before submission",
+      "downloaded manifest must be reverified before submission"
     );
     assert.equal(reverify.if, undefined, "reverification must not be conditional");
     assert.equal(reverify["continue-on-error"], undefined, "reverification must fail the job");
     assert.equal(
       submit.env.WINGET_FORK_OWNER,
       "${{ vars.WINGET_FORK_OWNER }}",
-      "fork owner must be configured explicitly",
+      "fork owner must be configured explicitly"
     );
     assert.doesNotMatch(WORKFLOW, /komac submit/);
     assert.doesNotMatch(WORKFLOW, /--submit\b/);
@@ -879,13 +906,13 @@ describe("winget publish workflow", () => {
     const output = generate.match(/--output\s+(\S+)/);
     assert.ok(output, "generate step must pass --output");
     const upload = WORKFLOW_DOCUMENT.jobs.prepare.steps.find(
-      (step) => step.with?.name === "winget-generated-manifest",
+      (step) => step.with?.name === "winget-generated-manifest"
     );
     assert.ok(upload, "generated-manifest upload step must exist");
     assert.deepEqual(
       upload.with.path.split(/\r?\n/).filter(Boolean),
       [`${output[1]}/`, "winget-generated-manifest-report.json"],
-      "artifact layout must preserve the generated/ directory on download",
+      "artifact layout must preserve the generated/ directory on download"
     );
   });
 
@@ -911,7 +938,7 @@ describe("winget publish workflow", () => {
     assert.match(WORKFLOW, /KOMAC_VERSION:\s*"2\.16\.0"/);
     assert.match(
       WORKFLOW,
-      /KOMAC_SHA256:\s*"7d2707fa6210f2789a3702de49fbd150b736dbf426ee0b9bc8e098736f9fd82d"/,
+      /KOMAC_SHA256:\s*"7d2707fa6210f2789a3702de49fbd150b736dbf426ee0b9bc8e098736f9fd82d"/
     );
     const body = stepBody(WORKFLOW, "Install komac");
     assert.ok(body, "install step must exist");
@@ -948,7 +975,7 @@ describe("winget publish workflow", () => {
     assert.equal(pkg.scripts["verify:winget-arch"], "node scripts/verify-winget-arch-contract.js");
     assert.equal(
       pkg.scripts["verify:winget-manifest"],
-      "node scripts/verify-winget-generated-manifest.js",
+      "node scripts/verify-winget-generated-manifest.js"
     );
   });
 });
