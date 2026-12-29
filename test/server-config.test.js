@@ -1509,3 +1509,51 @@ it("issue #1316: remote flag overwrites inherited paths and derives the log from
   assert.strictEqual(serverConfig.isSshSecureMode({ env }), true);
   assert.deepStrictEqual(serverConfig.getPortCandidates(23333, { env }), []);
 });
+
+describe("resolveNodeBin caching", () => {
+  it("caches default-option resolveNodeBinAsync results and bypasses cache for custom options", async () => {
+    serverConfig.resetResolveNodeBinCache();
+    try {
+      const first = await serverConfig.resolveNodeBinAsync();
+      assert.ok(typeof first === "string" && first.length > 0);
+      const second = await serverConfig.resolveNodeBinAsync();
+      assert.strictEqual(second, first);
+      const syncCached = serverConfig.resolveNodeBin();
+      assert.strictEqual(syncCached, first);
+
+      // Custom options bypass cache and never pollute default cache
+      const customMissing = await serverConfig.resolveNodeBinAsync({
+        isElectron: true,
+        platform: "linux",
+        access: async () => {
+          throw new Error("ENOENT");
+        },
+        execFile: async () => {
+          throw new Error("ENOENT");
+        },
+      });
+      assert.strictEqual(customMissing, null);
+      assert.strictEqual(await serverConfig.resolveNodeBinAsync(), first);
+    } finally {
+      serverConfig.resetResolveNodeBinCache();
+    }
+  });
+
+  it("deduplicates concurrent default resolveNodeBinAsync calls and supports reset", async () => {
+    serverConfig.resetResolveNodeBinCache();
+    try {
+      const [a, b, c] = await Promise.all([
+        serverConfig.resolveNodeBinAsync(),
+        serverConfig.resolveNodeBinAsync(),
+        serverConfig.resolveNodeBinAsync(),
+      ]);
+      assert.strictEqual(a, b);
+      assert.strictEqual(b, c);
+      serverConfig.resetResolveNodeBinCache();
+      const afterReset = await serverConfig.resolveNodeBinAsync();
+      assert.ok(typeof afterReset === "string" && afterReset.length > 0);
+    } finally {
+      serverConfig.resetResolveNodeBinCache();
+    }
+  });
+});

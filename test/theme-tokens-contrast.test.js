@@ -795,4 +795,51 @@ describe("shared desktop theme tokens and WCAG AA contrast", () => {
     assert.match(settingsCss, /\.remote-ssh-status-failed\s*\{[^}]*color:\s*var\(--danger-text\);/);
     assert.doesNotMatch(settingsCss, /\.remote-ssh-status-failed\s*\{\s*color:\s*#f87171;\s*\}/);
   });
+
+
+  it("enforces WCAG AA (>= 4.5:1) for dashboard .quota-refresh-button in light, dark, and forced-colors modes", () => {
+    const dashboardHtml = fs.readFileSync(path.join(SRC_DIR, "dashboard.html"), "utf8");
+    const lightDash = parseTokenBlock(dashboardHtml, /:root\s*\{([\s\S]*?)\}/);
+    const darkDash = parseTokenBlock(
+      dashboardHtml,
+      /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([\s\S]*?)\}/
+    );
+
+    const lightFg = resolveColor(lightDash, "--quota-refresh-fg");
+    const lightBg = resolveColor(lightDash, "--quota-refresh-bg");
+    const lightHoverBg = resolveColor(lightDash, "--quota-refresh-hover-bg");
+    assert.ok(
+      contrastRatio(lightFg, lightBg) >= 4.5,
+      `Light .quota-refresh-button default contrast must be >= 4.5:1 (got ${contrastRatio(lightFg, lightBg).toFixed(2)}:1)`
+    );
+    assert.ok(
+      contrastRatio(lightFg, lightHoverBg) >= 4.5,
+      `Light .quota-refresh-button hover contrast must be >= 4.5:1 (got ${contrastRatio(lightFg, lightHoverBg).toFixed(2)}:1)`
+    );
+
+    const darkFg = resolveColor(darkDash, "--quota-refresh-fg");
+    const darkBg = resolveColor(darkDash, "--quota-refresh-bg");
+    const darkHoverBg = resolveColor(darkDash, "--quota-refresh-hover-bg");
+    assert.ok(
+      contrastRatio(darkFg, darkBg) >= 4.5,
+      `Dark .quota-refresh-button default contrast must be >= 4.5:1 (got ${contrastRatio(darkFg, darkBg).toFixed(2)}:1)`
+    );
+    assert.ok(
+      contrastRatio(darkFg, darkHoverBg) >= 4.5,
+      `Dark .quota-refresh-button hover contrast must be >= 4.5:1 (got ${contrastRatio(darkFg, darkHoverBg).toFixed(2)}:1)`
+    );
+
+    assert.match(
+      dashboardHtml,
+      /\.quota-refresh-button\s*\{[^}]*color:\s*var\(--quota-refresh-fg\);[^}]*background:\s*var\(--quota-refresh-bg\);/
+    );
+    assert.match(
+      dashboardHtml,
+      /\.quota-refresh-button:hover:not\(:disabled\)\s*\{[^}]*background:\s*var\(--quota-refresh-hover-bg\);/
+    );
+    assert.match(
+      dashboardHtml,
+      /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--quota-refresh-fg:\s*ButtonText;[\s\S]*--quota-refresh-bg:\s*ButtonFace;[\s\S]*--quota-refresh-hover-bg:\s*ButtonFace;[\s\S]*\.quota-refresh-button\s*\{[^}]*outline:\s*1px solid ButtonBorder;/
+    );
+  });
 });

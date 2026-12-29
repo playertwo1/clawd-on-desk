@@ -27,6 +27,9 @@
   --idle: #52525b;
   --scroll-thumb: rgba(0, 0, 0, 0.15);
   --scroll-thumb-hover: rgba(0, 0, 0, 0.25);
+  --quota-refresh-fg: #1557b0;
+  --quota-refresh-bg: #e7f2fe;
+  --quota-refresh-hover-bg: #d4e7fd;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -45,6 +48,9 @@
     --idle: #a1a1aa;
     --scroll-thumb: rgba(255, 255, 255, 0.1);
     --scroll-thumb-hover: rgba(255, 255, 255, 0.2);
+    --quota-refresh-fg: #93c5fd;
+    --quota-refresh-bg: #283c55;
+    --quota-refresh-hover-bg: #2b496e;
   }
 }
 
@@ -143,8 +149,8 @@ h1 {
   padding: 0 8px;
   border: none;
   border-radius: 6px;
-  color: var(--id-kimi-outer);
-  background: color-mix(in srgb, var(--id-kimi-outer) 12%, transparent);
+  color: var(--quota-refresh-fg);
+  background: var(--quota-refresh-bg);
   font: inherit;
   font-size: 10px;
   font-weight: 600;
@@ -153,16 +159,18 @@ h1 {
 }
 
 .quota-refresh-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--id-kimi-outer) 22%, transparent);
+  background: var(--quota-refresh-hover-bg);
 }
 
-@media (prefers-color-scheme: dark) {
-  .quota-refresh-button {
-    background: color-mix(in srgb, var(--id-kimi-outer) 22%, transparent);
+@media (forced-colors: active) {
+  :root {
+    --quota-refresh-fg: ButtonText;
+    --quota-refresh-bg: ButtonFace;
+    --quota-refresh-hover-bg: ButtonFace;
   }
 
-  .quota-refresh-button:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--id-kimi-outer) 34%, transparent);
+  .quota-refresh-button {
+    outline: 1px solid ButtonBorder;
   }
 }
 
@@ -317,28 +325,65 @@ h1 {
   overflow: hidden;
 }
 
-/* Provider identity + severity are mirrored from quota-ring.html so a bar and
-   an Orbit coin answer "which provider / which window / which state" with the
-   same color. The hue follows the LOGICAL window: the 5h half wears the
-   provider's outer/rolling hue, the Weekly half the inner/weekly hue — the
-   same assignment the coins use. test/quota-palette.test.js pins the mirror,
-   so these values are not editable here alone — quota-ring.html carries the
-   reasoning for each hue and is where a change starts. Watch out for --done
-   above: it is a similar blue, but it means "session finished", not a quota
-   window, and a palette sweep must leave it alone. */
+/* Provider identity + severity follow quota-ring.html's hue assignments so a
+   bar and an Orbit coin answer "which provider / which window / which state"
+   with the same hue family. The hue follows the LOGICAL window: the 5h half
+   wears the provider's outer/rolling hue, the Weekly half the inner/weekly
+   hue. Light mode calibrates lightness for >= 3:1 WCAG 2.2 SC 1.4.11 contrast
+   against --surface-alt (#ececef) and --surface (#ffffff) while staying within
+   2 degrees of each Orbit coin hue; dark mode mirrors quota-ring.html verbatim.
+   test/quota-palette.test.js pins both tables. Watch out for --done above: it
+   is a similar blue, but it means "session finished", not a quota window, and
+   a palette sweep must leave it alone. */
 :root {
-  --id-claude-outer: #2dd4bf;
-  --id-claude-inner: #6489f7;
-  --id-codex-outer: #a78bfa;
-  --id-codex-inner: #22d3ee;
-  --id-antigravity-outer: #38bdf8;
+  --id-claude-outer: #1e9082;
+  --id-claude-inner: #4e78f6;
+  --id-codex-outer: #8b66f8;
+  --id-codex-inner: #0c8da1;
+  --id-antigravity-outer: #0789c3;
   --id-antigravity-inner: #6366f1;
-  --id-kimi-outer: #3b93f7;
-  --id-kimi-inner: #e27aeb;
+  --id-kimi-outer: #167ff5;
+  --id-kimi-inner: #d336e1;
   /* DeepSeek balance has only an outer ring; see quota-ring.html for the palette rationale. */
-  --id-deepseek-outer: #7aa0e8;
-  --sev-warn: #fbbf24;
-  --sev-hot: #f87171;
+  --id-deepseek-outer: #4b7ee0;
+  --sev-warn: #a27503;
+  --sev-hot: #dc2626;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --id-claude-outer: #2dd4bf;
+    --id-claude-inner: #6489f7;
+    --id-codex-outer: #a78bfa;
+    --id-codex-inner: #22d3ee;
+    --id-antigravity-outer: #38bdf8;
+    --id-antigravity-inner: #6366f1;
+    --id-kimi-outer: #3b93f7;
+    --id-kimi-inner: #e27aeb;
+    --id-deepseek-outer: #7aa0e8;
+    --sev-warn: #fbbf24;
+    --sev-hot: #f87171;
+  }
+}
+
+@media (forced-colors: active) {
+  .quota-bar-track {
+    border: 1px solid CanvasText;
+  }
+
+  .quota-bar-fill,
+  .quota-bar-fill[class*="pv-"] {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .quota-severity-glyph.sev-warn {
+    color: CanvasText;
+  }
+
+  .quota-severity-glyph.sev-hot {
+    color: Highlight;
+  }
 }
 
 .quota-bar-fill {

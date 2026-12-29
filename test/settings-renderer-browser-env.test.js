@@ -31,6 +31,19 @@ function readAllSettingsUiCoreSource() {
     .join("\n");
 }
 const {
+  SETTINGS_TAB_AGENTS_SCRIPTS,
+  getSettingsTabAgentsScriptPaths,
+} = require("./helpers/settings-tab-agents-scripts");
+const SETTINGS_TAB_AGENTS_PATHS = getSettingsTabAgentsScriptPaths(SRC_DIR);
+function runSettingsTabAgents(context) {
+  for (const scriptPath of SETTINGS_TAB_AGENTS_PATHS) {
+    vm.runInContext(fs.readFileSync(scriptPath, "utf8"), context);
+  }
+}
+function readAllSettingsTabAgentsSource() {
+  return SETTINGS_TAB_AGENTS_PATHS.map((p) => fs.readFileSync(p, "utf8")).join("\n");
+}
+const {
   SETTINGS_CHANNEL_SCRIPTS,
   getSettingsChannelScriptPaths,
 } = require("./helpers/settings-channel-scripts");
@@ -59,7 +72,7 @@ const TAB_MODULES = [
   path.join(SRC_DIR, "settings-tab-notifications.js"),
   path.join(SRC_DIR, "settings-tab-sessions.js"),
   path.join(SRC_DIR, "settings-tab-permissions.js"),
-  path.join(SRC_DIR, "settings-tab-agents.js"),
+  ...SETTINGS_TAB_AGENTS_PATHS,
   path.join(SRC_DIR, "settings-tab-theme.js"),
   path.join(SRC_DIR, "settings-tab-anim-map.js"),
   path.join(SRC_DIR, "settings-tab-anim-overrides.js"),
@@ -1890,6 +1903,27 @@ function loadAgentsTabForTest({
           claudeConfigDirLabelPlaceholder: "Label",
           claudeConfigDirLabelAria: "Label for {dir}",
           toastClaudeConfigDirAdded: "Hooks installed in the Claude config folder",
+          claudeConfigDirRemoveAria: "Remove Claude config folder {dir}",
+          claudeConfigDirRemoveConfirmTitle: "Remove Claude config folder?",
+          claudeConfigDirRemoveConfirmDetail:
+            "Remove {dir} from Clawd? Clawd will also uninstall its hooks from settings.json in that folder.",
+          claudeConfigDirRemoveConfirmAction: "Remove folder",
+          claudeConfigDirRemoveCancel: "Cancel",
+          toastClaudeConfigDirRemoved: "Removed Claude config folder",
+          customToolRemovePathAria: "Remove discovery path {path}",
+          customToolRemovePathConfirmTitle: "Remove discovery path?",
+          customToolRemovePathConfirmDetail:
+            "Remove {path} from custom tool discovery? Clawd will stop scanning this path for custom tools.",
+          customToolRemovePathConfirmAction: "Remove path",
+          customToolRemovePathCancel: "Cancel",
+          toastCustomToolPathRemoved: "Removed discovery path",
+          customToolRemoveAria: "Remove custom app {name}",
+          customToolRemoveConfirmTitle: "Remove custom application?",
+          customToolRemoveConfirmDetail:
+            "Remove {name} from Clawd? You can add it again later from Discover.",
+          customToolRemoveConfirmAction: "Remove app",
+          customToolRemoveCancel: "Cancel",
+          toastCustomToolRemoved: "Removed {name}",
           rowClaudeQuotaCollection: "Read local Claude quota and context usage",
           rowClaudeQuotaCollectionDesc: "Claude quota desc",
           rowCodexHookHealthNotify: "Warn me when the approval hook stops working",
@@ -2034,7 +2068,7 @@ function loadAgentsTabForTest({
   vm.runInContext(fs.readFileSync(SETTINGS_ANIM_OVERRIDES_MERGE, "utf8"), context);
   runSettingsUiCore(context);
   vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-agent-order.js"), "utf8"), context);
-  vm.runInContext(fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8"), context);
+  runSettingsTabAgents(context);
   vm.runInContext(
     fs.readFileSync(path.join(SRC_DIR, "settings-tab-permissions.js"), "utf8"),
     context
@@ -4671,7 +4705,7 @@ describe("settings renderer browser environment", () => {
       "settings-tab-notifications.js",
       "settings-tab-sessions.js",
       "settings-tab-permissions.js",
-      "settings-tab-agents.js",
+      ...SETTINGS_TAB_AGENTS_SCRIPTS,
       "settings-tab-theme.js",
       "settings-tab-anim-map.js",
       "settings-tab-anim-overrides.js",
@@ -11854,7 +11888,7 @@ describe("settings renderer browser environment", () => {
   it("removes the legacy channel markup from source and CSS", () => {
     const telegram = readAllSettingsChannelSource();
     const mobile = fs.readFileSync(path.join(SRC_DIR, "settings-tab-mobile.js"), "utf8");
-    const agents = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
+    const agents = readAllSettingsTabAgentsSource();
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     for (const token of [
       "buildChannelStatusRow",
@@ -14130,7 +14164,6 @@ describe("settings renderer browser environment", () => {
 
   it("routes every Settings single-line text surface through the shared primitive", () => {
     const files = [
-      "settings-tab-agents.js",
       "settings-tab-discord-presence.js",
       "settings-tab-notifications.js",
       "settings-tab-remote-ssh.js",
@@ -14139,16 +14172,18 @@ describe("settings renderer browser environment", () => {
       "settings-channel-slack.js",
       "settings-channel-ntfy.js",
     ];
-    for (const file of files) {
-      const source = fs.readFileSync(path.join(SRC_DIR, file), "utf8");
+    for (const [label, source] of [
+      ["settings-tab-agents", readAllSettingsTabAgentsSource()],
+      ...files.map((file) => [file, fs.readFileSync(path.join(SRC_DIR, file), "utf8")]),
+    ]) {
       assert.ok(
         source.includes("buildTextInput({"),
-        `${file} should use the compatibility adapter`
+        `${label} should use the compatibility adapter`
       );
       assert.doesNotMatch(
         source,
         /document\.createElement\("input"\)/,
-        `${file} should not create raw inputs`
+        `${label} should not create raw inputs`
       );
     }
     const coreSource = readAllSettingsUiCoreSource();
@@ -14160,18 +14195,19 @@ describe("settings renderer browser environment", () => {
     );
     assert.ok(coreSource.includes("state.mountedControls.formFields.add(control)"));
     assert.ok(coreSource.includes("state.mountedControls.formFields.delete(control)"));
-    for (const file of [
-      "settings-tab-agents.js",
-      "settings-tab-discord-presence.js",
-      "settings-channel-telegram.js",
-      "settings-channel-feishu.js",
-      "settings-channel-slack.js",
-      "settings-channel-ntfy.js",
+    for (const [label, source] of [
+      ["settings-tab-agents", readAllSettingsTabAgentsSource()],
+      ...[
+        "settings-tab-discord-presence.js",
+        "settings-channel-telegram.js",
+        "settings-channel-feishu.js",
+        "settings-channel-slack.js",
+        "settings-channel-ntfy.js",
+      ].map((file) => [file, fs.readFileSync(path.join(SRC_DIR, file), "utf8")]),
     ]) {
-      const source = fs.readFileSync(path.join(SRC_DIR, file), "utf8");
       assert.ok(
         source.includes("buildSettingRow({"),
-        `${file} should compose standard fields with Setting Row`
+        `${label} should compose standard fields with Setting Row`
       );
     }
     const animSource = fs.readFileSync(
@@ -15815,7 +15851,7 @@ describe("settings renderer browser environment", () => {
     const mainSource = fs.readFileSync(MAIN_PROCESS, "utf8");
     const i18nSource = fs.readFileSync(SETTINGS_I18N, "utf8");
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
-    const agentsSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
+    const agentsSource = readAllSettingsTabAgentsSource();
     const uiCoreSource = readAllSettingsUiCoreSource();
     assert.ok(agentsSource.includes("confirmDisableClaudeHookManagement"));
     assert.ok(agentsSource.includes("showClaudeHooksDisableConfirmModal"));
@@ -18248,7 +18284,7 @@ describe("settings renderer browser environment", () => {
       "settings-tab-sessions.js",
       "settings-tab-permissions.js",
     ].map((file) => fs.readFileSync(path.join(SRC_DIR, file), "utf8"));
-    const agentsSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
+    const agentsSource = readAllSettingsTabAgentsSource();
     // No longer rendered or patched by any of the five general-area tabs.
     for (const generalSource of tabSources) {
       assert.ok(!generalSource.includes('key: "manageClaudeHooksAutomatically"'));
@@ -18310,7 +18346,7 @@ describe("settings renderer browser environment", () => {
       "settings-tab-permissions.js",
     ].map((file) => fs.readFileSync(path.join(SRC_DIR, file), "utf8"));
     const sessionsSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-sessions.js"), "utf8");
-    const agentsSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
+    const agentsSource = readAllSettingsTabAgentsSource();
     // Claude's collection switch used to live in the quota-ring group while
     // Kimi's equivalent lived on its agent card, so turning collection off
     // meant a different tab depending on the provider and no page could
@@ -20186,7 +20222,7 @@ describe("settings renderer browser environment", () => {
   });
 
   it("renders Agent management as collapsed per-agent groups with master switches always visible", () => {
-    const agentsSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
+    const agentsSource = readAllSettingsTabAgentsSource();
     assert.ok(agentsSource.includes("function buildAgentGroup(agent)"));
     assert.ok(agentsSource.includes("const masterRow = buildAgentMasterRow(agent);"));
     assert.ok(agentsSource.includes("buildAgentDetailRows(agent)"));
@@ -20660,13 +20696,13 @@ describe("settings renderer browser environment", () => {
     await flush();
     assert.strictEqual(reconnects, 1, "Reconnect revives the stored key via dedicated IPC");
 
-    const source = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
+    const source = readAllSettingsTabAgentsSource();
     assert.ok(source.includes("Manual-only") || source.includes("kimiQuotaManualOnly"));
     assert.ok(!source.includes("setInterval("));
   });
 
   it("uses a dedicated Settings agent ordering helper before rendering Agent management groups", () => {
-    const agentsSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
+    const agentsSource = readAllSettingsTabAgentsSource();
     const agentOrderSource = fs.readFileSync(path.join(SRC_DIR, "settings-agent-order.js"), "utf8");
     assert.ok(agentOrderSource.includes("function isAgentCollapsible("));
     assert.ok(agentOrderSource.includes("function sortAgentMetadataForSettings("));
@@ -20680,7 +20716,7 @@ describe("settings renderer browser environment", () => {
   });
 
   it("lists agents flat, with no Coding AI / Office AI grouping layer", () => {
-    const agentsSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
+    const agentsSource = readAllSettingsTabAgentsSource();
     const orderSource = fs.readFileSync(path.join(SRC_DIR, "settings-agent-order.js"), "utf8");
     const i18nSource = fs.readFileSync(path.join(SRC_DIR, "settings-i18n.js"), "utf8");
     const css = fs.readFileSync(path.join(SRC_DIR, "settings.css"), "utf8");
@@ -20789,7 +20825,7 @@ describe("settings renderer browser environment", () => {
   });
 
   it("renders Custom AI detection under one manual folder picker", () => {
-    const agentsSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
+    const agentsSource = readAllSettingsTabAgentsSource();
     const coreSource = fs.readFileSync(path.join(SRC_DIR, "settings-ui-core.js"), "utf8");
     const preloadSource = fs.readFileSync(PRELOAD_SETTINGS, "utf8");
     const css = fs.readFileSync(path.join(SRC_DIR, "settings.css"), "utf8");
@@ -21188,8 +21224,19 @@ describe("settings renderer browser environment", () => {
     assert.ok(harness.content.querySelector(".custom-tool-result-found"));
     const removePath = harness.content.querySelector(".custom-tool-remove-path");
     assert.ok(removePath);
+    assert.strictEqual(
+      removePath.getAttribute("aria-label"),
+      `Remove discovery path ${pickedPath}`
+    );
+    const modalRequests = [];
+    harness.core.helpers.showSettingsConfirmModal = (opts) => {
+      modalRequests.push(opts);
+      return Promise.resolve("remove");
+    };
     removePath.dispatchEvent({ type: "click", bubbles: false });
     for (let i = 0; i < 8; i++) await Promise.resolve();
+    assert.strictEqual(modalRequests.length, 1);
+    assert.strictEqual(modalRequests[0].actions[0].defaultFocus, true);
     assert.strictEqual(calls[3][0], "command");
     assert.strictEqual(calls[3][1], "setAgentCustomDiscoveryPaths");
     assert.deepStrictEqual(calls[3][2].value, []);
@@ -21290,7 +21337,7 @@ describe("settings renderer browser environment", () => {
   });
 
   it("keeps Agent management capability-driven for Gemini wait-for-input alerts", () => {
-    const agentsSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
+    const agentsSource = readAllSettingsTabAgentsSource();
     assert.ok(agentsSource.includes("if (caps.notificationHook) {"));
     assert.ok(agentsSource.includes('flag: "notificationHookEnabled"'));
     assert.ok(!agentsSource.includes('agent.id === "gemini-cli"'));
@@ -21301,7 +21348,7 @@ describe("settings renderer browser environment", () => {
   });
 
   it("confirms before uninstalling an agent integration", () => {
-    const agentsSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
+    const agentsSource = readAllSettingsTabAgentsSource();
     const i18nSource = fs.readFileSync(path.join(SRC_DIR, "settings-i18n.js"), "utf8");
     assert.ok(agentsSource.includes('detail: t("agentIntegrationUninstallConfirm")'));
     assert.ok(agentsSource.includes("helpers.showSettingsConfirmModal({"));
@@ -26216,12 +26263,105 @@ describe("settings renderer browser environment", () => {
     assert.strictEqual(primaryRow.querySelector(".claude-config-dir-remove"), null);
     assert.match(collectText(workRow), /Folder not found/);
 
-    workRow.querySelector(".claude-config-dir-remove").click();
+    const workRemoveBtn = workRow.querySelector(".claude-config-dir-remove");
+    assert.ok(workRemoveBtn);
+    assert.strictEqual(
+      workRemoveBtn.getAttribute("aria-label"),
+      "Remove Claude config folder /home/u/.claude-work"
+    );
+    // Cancelling the confirmation modal must not invoke removeClaudeConfigDir
+    const modalRequests = [];
+    harness.core.helpers.showSettingsConfirmModal = (opts) => {
+      modalRequests.push(opts);
+      return Promise.resolve("cancel");
+    };
+    workRemoveBtn.click();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(modalRequests.length, 1);
+    assert.strictEqual(modalRequests[0].actions[0].defaultFocus, true);
+    assert.match(modalRequests[0].detail, /\/home\/u\/\.claude-work/);
+    assert.match(modalRequests[0].detail, /settings\.json/);
+    assert.strictEqual(calls.length, 0);
+
+    // Confirming the modal executes removal and shows a toast
+    const toasts = [];
+    harness.core.ops.showToast = (msg, opts) => toasts.push({ msg, opts });
+    harness.core.helpers.showSettingsConfirmModal = () => Promise.resolve("remove");
+    workRemoveBtn.click();
     await new Promise((resolve) => setImmediate(resolve));
     assert.strictEqual(
       JSON.stringify(calls[0]),
       JSON.stringify(["removeClaudeConfigDir", { dir: "/home/u/.claude-work" }])
     );
+    assert.ok(toasts.some((item) => item.msg === "Removed Claude config folder"));
+  });
+
+  it("gates custom discovery path and custom application removals behind confirm modals with Cancel defaultFocus, row aria-labels, and toasts", async () => {
+    const customId = "custom-nova-0123456789ab";
+    const calls = [];
+    const toasts = [];
+    const modalRequests = [];
+    let nextModalAnswer = "cancel";
+    const harness = loadAgentsTabForTest({
+      snapshot: {
+        agents: {
+          [customId]: { enabled: true, integrationInstalled: true },
+        },
+      },
+      agentMetadata: [
+        {
+          id: customId,
+          name: "Nova AI",
+          eventSource: "custom-http",
+          custom: true,
+          executablePath: "/opt/nova/bin/nova",
+          capabilities: {},
+        },
+      ],
+      settingsAPI: {
+        command: async (action, payload) => {
+          calls.push([action, payload]);
+          return { status: "ok" };
+        },
+        listAgents: async () => [],
+      },
+    });
+    harness.core.ops.showToast = (msg, opts) => toasts.push({ msg, opts });
+    harness.core.helpers.showSettingsConfirmModal = (opts) => {
+      modalRequests.push(opts);
+      return Promise.resolve(nextModalAnswer);
+    };
+    harness.core.ops.requestRender({ content: true });
+    harness.raf.flush();
+
+    const removeBtn = harness.content.querySelector(".custom-agent-remove");
+    assert.ok(removeBtn, "custom app remove button should render");
+    assert.strictEqual(removeBtn.getAttribute("aria-label"), "Remove custom app Nova AI");
+
+    // Cancel must not call removeCustomApplication
+    nextModalAnswer = "cancel";
+    removeBtn.click();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(modalRequests.length, 1);
+    assert.strictEqual(modalRequests[0].actions[0].defaultFocus, true);
+    assert.match(modalRequests[0].detail, /Nova AI/);
+    assert.strictEqual(calls.length, 0);
+
+    // Escape / backdrop dismiss (null) must not call removeCustomApplication
+    nextModalAnswer = null;
+    removeBtn.click();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(calls.length, 0);
+
+    // Confirming executes removeCustomApplication and emits success toast
+    nextModalAnswer = "remove";
+    removeBtn.click();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(
+      JSON.stringify(calls),
+      JSON.stringify([["removeCustomApplication", { id: customId }]])
+    );
+    assert.ok(toasts.some((item) => item.msg === "Removed Nova AI"));
   });
 
   it("renders the five status-line cases from local state", async () => {
@@ -27200,7 +27340,7 @@ describe("settings renderer browser environment", () => {
   });
 
   it("removes the legacy badges, banners and disconnect button from the source", () => {
-    const agentsSource = fs.readFileSync(path.join(SRC_DIR, "settings-tab-agents.js"), "utf8");
+    const agentsSource = readAllSettingsTabAgentsSource();
     const css = fs.readFileSync(SETTINGS_CSS, "utf8");
     assert.ok(!agentsSource.includes("actionButton:"));
     assert.ok(!agentsSource.includes("agent-badge"));
