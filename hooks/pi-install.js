@@ -21,7 +21,10 @@ const DEFAULT_EXTENSIONS_DIR = path.join(DEFAULT_PARENT_DIR, "extensions");
 const DEFAULT_EXTENSION_DIR = path.join(DEFAULT_EXTENSIONS_DIR, EXTENSION_DIR_NAME);
 
 function resolveExtensionDir(options = {}) {
-  return options.extensionDir || path.join(options.parentDir || DEFAULT_PARENT_DIR, "extensions", EXTENSION_DIR_NAME);
+  return (
+    options.extensionDir ||
+    path.join(options.parentDir || DEFAULT_PARENT_DIR, "extensions", EXTENSION_DIR_NAME)
+  );
 }
 
 const installer = makePiFamilyInstaller({
@@ -49,8 +52,10 @@ module.exports = {
   SHARED_FILES,
   buildMarker: installer.buildMarker,
   hasPiCommand: installer.hasCommand,
+  hasPiCommandAsync: installer.hasCommandAsync,
   isManagedMarker: installer.isManagedMarker,
   registerPiExtension: installer.registerExtension,
+  registerPiExtensionAsync: installer.registerExtensionAsync,
   resolveExtensionDir,
   resolveSourcePath,
   unregisterPiExtension: installer.unregisterExtension,

@@ -287,16 +287,13 @@ describe("Wave 2 Batch B: About native buttons, anim-map scoped reset, and mobil
     assert.equal(modals.length, 1);
     assert.equal(commands.length, 0);
 
-    // Confirm modal: only setThemeOverrideDisabled called for disabled visibility keys (never resetThemeOverrides)
+    // Confirm modal: only resetThemeVisibilityOverrides called for the active theme (never resetThemeOverrides)
     confirmResult = "confirm";
     resetBtn.dispatchEvent({ type: "click" });
     await resetBtn._lastPromise;
     assert.deepEqual(
-      commands.map((c) => [c.name, c.payload.stateKey, c.payload.disabled]),
-      [
-        ["setThemeOverrideDisabled", "error", false],
-        ["setThemeOverrideDisabled", "attention", false],
-      ]
+      commands.map((c) => [c.name, c.payload && c.payload.themeId]),
+      [["resetThemeVisibilityOverrides", "clawd"]]
     );
 
     // Failure shows error toast
@@ -304,7 +301,7 @@ describe("Wave 2 Batch B: About native buttons, anim-map scoped reset, and mobil
     resetBtn.dispatchEvent({ type: "click" });
     await resetBtn._lastPromise;
     const lastToast = toasts[toasts.length - 1];
-    assert.equal(lastToast.msg, "boom");
+    assert.equal(lastToast.msg, "toastAnimMapSwitchesResetFailed");
     assert.equal(lastToast.opts && lastToast.opts.error, true);
   });
 

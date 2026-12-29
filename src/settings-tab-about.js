@@ -418,6 +418,11 @@
 
       if (safe.heroSvgContent) {
         crabWrap.innerHTML = safe.heroSvgContent;
+        const heroSvg =
+          typeof crabWrap.querySelector === "function" ? crabWrap.querySelector("svg") : null;
+        if (heroSvg) {
+          heroSvg.setAttribute("aria-hidden", "true");
+        }
       }
       crabWrap.addEventListener("click", () => handleAboutCrabClick(crabWrap));
 
@@ -448,6 +453,7 @@
         hint.textContent = "· " + hintText;
         hint.setAttribute("aria-label", `${hintText} — ${t("aboutCheckForUpdates")}`);
         hint.addEventListener("click", () => {
+          if (hint.disabled) return;
           void runUpdateCheck();
         });
         updateHintBtn = hint;

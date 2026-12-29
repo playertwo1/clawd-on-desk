@@ -688,6 +688,8 @@ describe("surface 3: tutorial live-region announcements", () => {
     );
     assert.notEqual(polite.parentNode, bodyEl);
 
+    const docLangSource = fs.readFileSync(path.join(ROOT, "src", "document-lang.js"), "utf8");
+    vm.runInContext(docLangSource, context, { filename: "src/document-lang.js" });
     const rendererSource = fs.readFileSync(path.join(ROOT, "src", "tutorial-renderer.js"), "utf8");
     vm.runInContext(rendererSource, context, { filename: "src/tutorial-renderer.js" });
     await new Promise((r) => setImmediate(r));
@@ -788,6 +790,8 @@ describe("surface 4: update bubble live-region announcements", () => {
     assert.equal(polite.textContent, "");
     assert.equal(assertive.textContent, "");
 
+    const docLangSource = fs.readFileSync(path.join(ROOT, "src", "document-lang.js"), "utf8");
+    vm.runInContext(docLangSource, context, { filename: "src/document-lang.js" });
     vm.runInContext(inlineScript, context, { filename: "src/update-bubble.html" });
     assert.equal(typeof onShowCb, "function");
     assert.equal(typeof onCopyResultCb, "function");
@@ -826,5 +830,58 @@ describe("surface 4: update bubble live-region announcements", () => {
     onCopyResultCb({ status: "error", label: "Copy failed" });
     assert.equal(assertive.textContent, "Copy failed");
     assert.equal(doc.activeElement, focusedButton, "announcements never steal focus");
+  });
+
+  it("uses localized payload.modeLabel without an inline dictMap in src/update-bubble.html", () => {
+    const html = fs.readFileSync(path.join(ROOT, "src", "update-bubble.html"), "utf8");
+    assert.ok(
+      !html.includes("dictMap"),
+      "src/update-bubble.html must not contain an inline dictMap"
+    );
+
+    const scriptMatches = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    assert.equal(scriptMatches.length, 1);
+    const inlineScript = scriptMatches[0][1];
+
+    const { doc, makeElement } = createFakeDom();
+    const scheduler = createManualScheduler();
+    const card = makeElement("div", "card");
+    for (const id of ["title", "modePill", "summary", "message", "version", "detail", "actions"]) {
+      card.appendChild(makeElement("div", id));
+    }
+    doc.body.appendChild(card);
+
+    let onShowCb = null;
+    const sandbox = {
+      document: doc,
+      requestAnimationFrame: scheduler.schedule,
+      cancelAnimationFrame: scheduler.cancelSchedule,
+      updateBubbleAPI: {
+        onShow(cb) {
+          onShowCb = cb;
+        },
+        onHide() {},
+        onCopyResult() {},
+        reportHeight() {},
+        choose() {},
+      },
+    };
+    sandbox.window = sandbox;
+    sandbox.globalThis = sandbox;
+    const context = vm.createContext(sandbox);
+    vm.runInContext(ANNOUNCER_SOURCE, context, { filename: "src/live-announcer.js" });
+    const { polite } = sandbox.ClawdLiveAnnouncer.getRegions();
+    vm.runInContext(fs.readFileSync(path.join(ROOT, "src", "document-lang.js"), "utf8"), context);
+    vm.runInContext(inlineScript, context, { filename: "src/update-bubble.html" });
+
+    onShowCb({
+      mode: "available",
+      modeLabel: "更新あり",
+      lang: "ja",
+      title: "アップデートがあります",
+      message: "v1.9.0 をダウンロードしますか？",
+    });
+    assert.equal(doc.getElementById("modePill").textContent, "更新あり");
+    assert.equal(polite.textContent, "更新あり: v1.9.0 をダウンロードしますか？");
   });
 });

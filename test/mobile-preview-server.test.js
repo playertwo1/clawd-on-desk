@@ -548,6 +548,46 @@ describe("Mobile Preview Server", () => {
     }
   });
 
+  it("localizes <title> and #bottom-nav aria-label for all seven supported languages", async () => {
+    const { SUPPORTED_LANGS } = require("../src/i18n");
+    const { resolveStrings } = require("../src/network/mobile-pwa-i18n");
+    const allLangsTokenDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-i18n-all-"));
+    fs.writeFileSync(
+      path.join(allLangsTokenDir, "mobile-token.json"),
+      JSON.stringify({ token: "b".repeat(32) }),
+      { mode: 0o600 }
+    );
+    let activeLang = "en";
+    const localized = initMobilePreviewServer({
+      sessions: new Map(),
+      getPendingPermissions: () => [],
+      tokenPath: path.join(allLangsTokenDir, "mobile-token.json"),
+      getLang: () => activeLang,
+    });
+    try {
+      const localizedPort = await localized.start();
+      for (const lang of SUPPORTED_LANGS) {
+        activeLang = lang;
+        const strings = resolveStrings(lang);
+        const res = await httpGet(localizedPort, "/mobile/");
+        assert.strictEqual(res.status, 200, lang);
+        assert.ok(res.body.includes(`<title>${strings.navAppTitle}</title>`), `${lang} <title>`);
+        assert.ok(
+          res.body.includes(
+            `<nav id="bottom-nav" role="tablist" aria-label="${strings.navPrimaryLabel}">`
+          ),
+          `${lang} #bottom-nav aria-label`
+        );
+      }
+    } finally {
+      localized.cleanup();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      try {
+        fs.rmSync(allLangsTokenDir, { recursive: true });
+      } catch {}
+    }
+  });
+
   it("redirects the bare root to the PWA instead of a blank 404 (#1299)", async () => {
     const res = await httpGet(port, "/");
     assert.strictEqual(res.status, 302);

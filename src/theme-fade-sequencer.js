@@ -4,10 +4,7 @@ const {
   animateWindowOpacity: defaultAnimateWindowOpacity,
   setWindowOpacity: defaultSetWindowOpacity,
 } = require("./window-opacity-transition");
-
-function isLiveWindow(win) {
-  return !!(win && (typeof win.isDestroyed !== "function" || !win.isDestroyed()));
-}
+const { isLiveWindow } = require("./window-utils");
 
 function createThemeFadeSequencer(options = {}) {
   const getRenderWindow = options.getRenderWindow || (() => null);
@@ -36,7 +33,11 @@ function createThemeFadeSequencer(options = {}) {
 
   function restoreOpacity() {
     let value = 1;
-    try { value = Number(getRestoreOpacity()); } catch { value = 1; }
+    try {
+      value = Number(getRestoreOpacity());
+    } catch {
+      value = 1;
+    }
     return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 1;
   }
 
@@ -79,10 +80,12 @@ function createThemeFadeSequencer(options = {}) {
     cancelOpacityAnimation();
     const cancelSignal = { cancelled: false };
     opacityCancelSignal = cancelSignal;
-    return Promise.resolve(animateWindowOpacity(getRenderWindow(), targetOpacity, {
-      durationMs,
-      cancelSignal,
-    })).finally(() => {
+    return Promise.resolve(
+      animateWindowOpacity(getRenderWindow(), targetOpacity, {
+        durationMs,
+        cancelSignal,
+      })
+    ).finally(() => {
       if (opacityCancelSignal === cancelSignal) {
         opacityCancelSignal = null;
       }
@@ -151,9 +154,10 @@ function createThemeFadeSequencer(options = {}) {
       settled = true;
       clearFadeFallback();
       clearReloadListeners();
-      const callback = reason === "fallback" && typeof callbacks.onFallback === "function"
-        ? callbacks.onFallback
-        : callbacks.onReloadFinished;
+      const callback =
+        reason === "fallback" && typeof callbacks.onFallback === "function"
+          ? callbacks.onFallback
+          : callbacks.onReloadFinished;
       if (typeof callback === "function") callback({ sequenceId: seq, reason });
       fadeIn(seq);
       return true;

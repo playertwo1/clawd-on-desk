@@ -4,8 +4,18 @@ const { isOpencodeFamily } = require("../agents/opencode-family");
 const { getAgent } = require("../agents/registry");
 const { isCodexCliOriginator, isCodexDesktopOriginator } = require("../hooks/codex-originator");
 const { CLAWD_SERVER_HEADER, CLAWD_SERVER_ID } = require("../hooks/server-config");
+const {
+  normalizeOrcaPaneKey,
+  normalizeTmuxClientTarget: normalizeTmuxClient,
+  normalizeTmuxSocket,
+} = require("../hooks/shared-process");
 const { shouldScanIrreversibleCommand } = require("./bubble-format");
-const { isNonlocalCodexRequest, resolveCodexApprovalRoute } = require("./codex-approval-routing");
+const {
+  canInspectCodexTranscript,
+  isNonlocalCodexRequest,
+  resolveCodexApprovalRoute,
+  resolveCodexApprovalRouteAsync,
+} = require("./codex-approval-routing");
 const { codexProfileIdentity, resolveExtraCodexHookProfile } = require("./codex-profiles");
 const {
   isCodexClaimableMcpTool,
@@ -149,6 +159,24 @@ function shouldInterceptCodexPermission(ctx, data, codexProfile) {
   );
 }
 
+function shouldInterceptCodexPermissionAsync(ctx, data, codexProfile) {
+  if (typeof ctx.getCodexPermissionMode === "function") {
+    const mode = ctx.getCodexPermissionMode();
+    if (mode === "intercept") return true;
+    if (mode !== "auto") return false;
+    const options =
+      codexProfile && !codexProfile.isDefault ? { codexHome: codexProfile.home } : undefined;
+    if (!canInspectCodexTranscript(data, options)) return false;
+    return resolveCodexApprovalRouteAsync(data, options).then((route) => route.owner === "clawd");
+  }
+  // Old callers can still supply the explicit interception gate. With no
+  // authoritative settings reader, preserve Codex ownership.
+  return (
+    typeof ctx.isCodexPermissionInterceptEnabled === "function" &&
+    ctx.isCodexPermissionInterceptEnabled()
+  );
+}
+
 // Auto hands remote and WSL requests back to Codex because their transcript is
 // not readable here. When the user's global automation would allow such a
 // request on the spot, Clawd answers it instead, as Intercept did before Auto
@@ -245,28 +273,6 @@ function arePermissionBubblesEnabled(ctx) {
   return !ctx.hideBubbles;
 }
 
-function normalizeTmuxSocket(value) {
-  if (typeof value !== "string") return null;
-  const text = value.trim();
-  if (!text || text.length > 4096 || /[\0\r\n]/.test(text)) return null;
-  if (text.startsWith("/")) return text;
-  return text !== "default" && /^[\w.-]{1,64}$/.test(text) ? text : null;
-}
-
-function normalizeTmuxClient(value) {
-  if (typeof value !== "string") return null;
-  const text = value.trim();
-  if (!text || text.length > 256 || text.startsWith("-")) return null;
-  return /^[\w./:-]+$/.test(text) ? text : null;
-}
-
-function normalizeOrcaPaneKey(value) {
-  if (typeof value !== "string") return null;
-  const text = value.trim();
-  if (!text || text.length > 256) return null;
-  return /^[\w-]+:[\w-]+$/.test(text) ? text : null;
-}
-
 function applyTerminalSessionOptions(options, data) {
   const tmuxSocket = normalizeTmuxSocket(data.tmux_socket);
   const tmuxClient = normalizeTmuxClient(data.tmux_client);
@@ -341,6 +347,7 @@ const ROUTE_DEPS = Object.freeze({
   shouldBypassQwenCodeBubble,
   shouldClaimCodexPermissionForAutomation,
   shouldInterceptCodexPermission,
+  shouldInterceptCodexPermissionAsync,
   shouldMuteCodexNativeNotificationSound,
 });
 
@@ -599,6 +606,7 @@ module.exports = {
   shouldBypassFamilyBubble,
   arePermissionBubblesEnabled,
   shouldInterceptCodexPermission,
+  shouldInterceptCodexPermissionAsync,
   shouldMuteCodexNativeNotificationSound,
   shouldBypassDshBubble,
   shouldBypassHermesBubble,

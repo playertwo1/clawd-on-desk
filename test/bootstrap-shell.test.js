@@ -391,6 +391,7 @@ describe("dashboard renderer bootstrap recovery", () => {
     context.globalThis = context;
 
     for (const file of [
+      "document-lang.js",
       "session-focus-unavailable.js",
       "language-picker.js",
       "quota-balance.js",
@@ -561,7 +562,7 @@ describe("tutorial renderer bootstrap recovery", () => {
     context.window = context;
     context.globalThis = context;
 
-    for (const file of ["bootstrap-shell.js", "tutorial-renderer.js"]) {
+    for (const file of ["document-lang.js", "bootstrap-shell.js", "tutorial-renderer.js"]) {
       vm.runInContext(fs.readFileSync(path.join(SRC, file), "utf8"), context, {
         filename: `src/${file}`,
       });

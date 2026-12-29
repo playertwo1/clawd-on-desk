@@ -1,6 +1,7 @@
 /* Shared WCAG 2.2 AA semantic color tokens for Electron desktop windows (SC 1.4.3, G18, F24).
  * Verified >= 4.5:1 text contrast across light and dark desktop surfaces, with
- * system keyword fallbacks under @media (forced-colors: active). */
+ * system keyword fallbacks under @media (forced-colors: active).
+ * Keep inline mirrors of stale-surface tokens in pwa/style.css in sync. */
 :root {
   --text-secondary: #52525b;
   --text-tertiary: #63636b;

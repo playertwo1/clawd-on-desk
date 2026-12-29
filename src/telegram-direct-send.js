@@ -3,6 +3,7 @@
 const { getEntryDisplaySessionTag } = require("./state-session-snapshot");
 
 const { execFile: defaultExecFile } = require("child_process");
+const { normalizeHwndString } = require("../hooks/shared-process");
 const { getDirectSendFocusTarget, isFocusableLocalHudSession } = require("./session-focus");
 const { createTranslator } = require("./i18n");
 const { isPassiveNotifyEntry } = require("./passive-notify-entry");
@@ -62,17 +63,6 @@ function mappingKey(messageId, chatId = "") {
   if (!message) return "";
   const chat = normalizeChatId(chatId);
   return chat ? `${chat}\u0000${message}` : message;
-}
-
-function normalizeHwndString(value) {
-  if (value == null) return null;
-  const text = String(value).trim();
-  if (!/^[1-9]\d{0,18}$/.test(text)) return null;
-  try {
-    return BigInt(text) <= 9223372036854775807n ? text : null;
-  } catch {
-    return null;
-  }
 }
 
 function normalizeSessionId(value) {

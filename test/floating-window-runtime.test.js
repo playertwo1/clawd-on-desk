@@ -1,11 +1,13 @@
 "use strict";
 
-const { describe, it } = require("node:test");
+const { describe, it, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const createFloatingWindowRuntime = require("../src/floating-window-runtime");
+const { MAC_FLOATING_TOPMOST_DELAY_MS, deferMacFloatingVisibility } = createFloatingWindowRuntime;
+const permissionState = require("../src/permission/state");
 
 const SRC_DIR = path.join(__dirname, "..", "src");
 
@@ -102,10 +104,7 @@ describe("floating-window-runtime", () => {
 
     runtime.hideFloatingSurfacesForPet();
 
-    assert.deepStrictEqual(calls, [
-      ["hide", "live"],
-      ["suspendUpdate"],
-    ]);
+    assert.deepStrictEqual(calls, [["hide", "live"], ["suspendUpdate"]]);
   });
 
   it("delegates pet hide/show to the permission presentation owner when provided", () => {
@@ -170,9 +169,150 @@ describe("#1275: fullscreen suppression scope", () => {
       resumeUpdateBubbleFromFullscreen: () => calls.push(["update", "resume"]),
     });
     runtime.setFullscreenSuppressedForPet(true);
-    assert.deepStrictEqual(calls, [["permission", true], ["update", "suspend"]]);
+    assert.deepStrictEqual(calls, [
+      ["permission", true],
+      ["update", "suspend"],
+    ]);
     calls.length = 0;
     runtime.setFullscreenSuppressedForPet(false, { includePermissionSurfaces: false });
-    assert.deepStrictEqual(calls, [["permission", false], ["update", "resume"]]);
+    assert.deepStrictEqual(calls, [
+      ["permission", false],
+      ["update", "resume"],
+    ]);
+  });
+});
+
+describe("deferMacFloatingVisibility", () => {
+  const originalPlatform = Object.getOwnPropertyDescriptor(process, "platform");
+  const originalSetTimeout = global.setTimeout;
+
+  function setPlatform(value) {
+    Object.defineProperty(process, "platform", {
+      ...originalPlatform,
+      value,
+    });
+  }
+
+  afterEach(() => {
+    Object.defineProperty(process, "platform", originalPlatform);
+    global.setTimeout = originalSetTimeout;
+  });
+
+  it("exports MAC_FLOATING_TOPMOST_DELAY_MS and re-exports consistently from permission/state", () => {
+    assert.equal(MAC_FLOATING_TOPMOST_DELAY_MS, 120);
+    assert.equal(permissionState.PERMISSION_CONSTANTS.MAC_FLOATING_TOPMOST_DELAY_MS, 120);
+    assert.equal(permissionState.deferMacFloatingVisibility, deferMacFloatingVisibility);
+  });
+
+  it("is a no-op on non-macOS platforms", () => {
+    setPlatform("linux");
+    const scheduled = [];
+    global.setTimeout = (fn, delay) => {
+      scheduled.push({ fn, delay });
+      return 1;
+    };
+
+    const win = { isDestroyed: () => false };
+    let reapplied = 0;
+    deferMacFloatingVisibility(
+      {
+        reapplyMacVisibility: () => {
+          reapplied += 1;
+        },
+      },
+      win
+    );
+
+    assert.equal("__clawdMacDeferredVisibilityUntil" in win, false);
+    assert.equal(scheduled.length, 0);
+    assert.equal(reapplied, 0);
+  });
+
+  it("is a no-op for null or destroyed windows on macOS", () => {
+    setPlatform("darwin");
+    const scheduled = [];
+    global.setTimeout = (fn, delay) => {
+      scheduled.push({ fn, delay });
+      return 1;
+    };
+
+    const destroyedWin = { isDestroyed: () => true };
+    let reapplied = 0;
+    const ctx = {
+      reapplyMacVisibility: () => {
+        reapplied += 1;
+      },
+    };
+
+    deferMacFloatingVisibility(ctx, null);
+    deferMacFloatingVisibility(ctx, destroyedWin);
+
+    assert.equal("__clawdMacDeferredVisibilityUntil" in destroyedWin, false);
+    assert.equal(scheduled.length, 0);
+    assert.equal(reapplied, 0);
+  });
+
+  it("sets deferred timestamp, clears it after 120ms, and calls ctx.reapplyMacVisibility()", () => {
+    setPlatform("darwin");
+    const scheduled = [];
+    global.setTimeout = (fn, delay) => {
+      scheduled.push({ fn, delay });
+      return 1;
+    };
+
+    const win = { isDestroyed: () => false };
+    let reapplied = 0;
+    const before = Date.now();
+    deferMacFloatingVisibility(
+      {
+        reapplyMacVisibility: () => {
+          reapplied += 1;
+        },
+      },
+      win
+    );
+    const after = Date.now();
+
+    assert.equal(scheduled.length, 1);
+    assert.equal(scheduled[0].delay, MAC_FLOATING_TOPMOST_DELAY_MS);
+    assert.ok(win.__clawdMacDeferredVisibilityUntil >= before + MAC_FLOATING_TOPMOST_DELAY_MS);
+    assert.ok(win.__clawdMacDeferredVisibilityUntil <= after + MAC_FLOATING_TOPMOST_DELAY_MS);
+    assert.equal(reapplied, 0);
+
+    scheduled[0].fn();
+
+    assert.equal("__clawdMacDeferredVisibilityUntil" in win, false);
+    assert.equal(reapplied, 1);
+  });
+
+  it("does not clear a newer deferred timestamp and skips destroyed windows when timer fires", () => {
+    setPlatform("darwin");
+    const scheduled = [];
+    global.setTimeout = (fn, delay) => {
+      scheduled.push({ fn, delay });
+      return scheduled.length;
+    };
+
+    let destroyed = false;
+    const win = { isDestroyed: () => destroyed };
+    let reapplied = 0;
+    const ctx = {
+      reapplyMacVisibility: () => {
+        reapplied += 1;
+      },
+    };
+
+    deferMacFloatingVisibility(ctx, win);
+    const newerTimestamp = win.__clawdMacDeferredVisibilityUntil + 500;
+    win.__clawdMacDeferredVisibilityUntil = newerTimestamp;
+
+    scheduled[0].fn();
+    assert.equal(win.__clawdMacDeferredVisibilityUntil, newerTimestamp);
+    assert.equal(reapplied, 1);
+
+    deferMacFloatingVisibility(ctx, win);
+    destroyed = true;
+    scheduled[1].fn();
+    assert.equal(reapplied, 1);
   });
 });

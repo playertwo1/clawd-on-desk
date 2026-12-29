@@ -359,4 +359,5 @@ function sanitizeNode(node) {
 module.exports = {
   sanitizeSvg,
   collectSafeRasterRefs,
+  normalizeRasterReference,
 };

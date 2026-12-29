@@ -42,6 +42,17 @@ function withPatchedExport(modulePath, exportName, replacement, run) {
   }
 }
 
+async function withPatchedExportAsync(modulePath, exportName, replacement, run) {
+  const moduleExports = require(modulePath);
+  const original = moduleExports[exportName];
+  moduleExports[exportName] = replacement;
+  try {
+    return await run();
+  } finally {
+    moduleExports[exportName] = original;
+  }
+}
+
 function makeRuntime(overrides = {}) {
   const calls = [];
   const repairOptions = [];
@@ -93,6 +104,7 @@ function makeRuntime(overrides = {}) {
       syncTraeCodeHooksImpl: () => calls.push({ name: "traecode" }),
       syncQwenWorkHooksImpl: () => calls.push({ name: "qwenwork" }),
       syncMinimaxHooksImpl: () => calls.push({ name: "minimax" }),
+      resolveNodeBinAsyncImpl: async () => undefined,
       ...ctxOverrides,
     },
     calls
@@ -147,7 +159,7 @@ describe("integration sync runtime", () => {
     );
   });
 
-  it("test ctx guard records missing sync/repair fakes and blocks real fallbacks", () => {
+  it("test ctx guard records missing sync/repair fakes and blocks real fallbacks", async () => {
     const calls = [];
     const ctx = createGuardedIntegrationCtx({}, calls);
     const runtime = createIntegrationSyncRuntime({ ctx });
@@ -155,7 +167,7 @@ describe("integration sync runtime", () => {
       /^Clawd:\s+failed to sync Reasonix hooks:\s+Missing integration test fake: syncReasonixHooksImpl$/
     );
 
-    const result = runtime.syncReasonixHooks();
+    const result = await runtime.syncReasonixHooks();
     assert.throws(
       () => ctx.repairFuturePluginImpl(),
       /Missing integration test fake: repairFuturePluginImpl/
@@ -323,13 +335,13 @@ describe("integration sync runtime", () => {
     );
   });
 
-  it("startup syncs enabled integrations in the server order and starts the Claude watcher after Claude sync", () => {
+  it("startup syncs enabled integrations in the server order and starts the Claude watcher after Claude sync", async () => {
     const disabled = new Set(["cursor-agent", "opencode"]);
     const { runtime, calls } = makeRuntime({
       isAgentEnabled: (agentId) => !disabled.has(agentId),
     });
 
-    runtime.syncEnabledStartupIntegrations();
+    await runtime.syncEnabledStartupIntegrations();
 
     assert.deepStrictEqual(
       calls.map((entry) => entry.name),
@@ -381,8 +393,7 @@ describe("integration sync runtime", () => {
       },
     });
 
-    runtime.syncEnabledStartupIntegrations();
-    await new Promise((resolve) => setImmediate(resolve));
+    await runtime.syncEnabledStartupIntegrations();
     assert.deepStrictEqual(preheatCalls, ["preheat"]);
     release();
   });
@@ -398,19 +409,18 @@ describe("integration sync runtime", () => {
       },
     });
 
-    runtime.syncEnabledStartupIntegrations();
-    await new Promise((resolve) => setImmediate(resolve));
+    await runtime.syncEnabledStartupIntegrations();
     assert.deepStrictEqual(preheatCalls, []);
   });
 
-  it("startup sync uses installed-and-enabled intent instead of enabled alone", () => {
+  it("startup sync uses installed-and-enabled intent instead of enabled alone", async () => {
     const uninstalled = new Set(["claude-code", "copilot-cli", "pi"]);
     const { runtime, calls } = makeRuntime({
       isAgentEnabled: () => true,
       shouldSyncAgentIntegration: (agentId) => !uninstalled.has(agentId),
     });
 
-    runtime.syncEnabledStartupIntegrations();
+    await runtime.syncEnabledStartupIntegrations();
 
     assert.deepStrictEqual(
       calls.map((entry) => entry.name),
@@ -478,7 +488,7 @@ describe("integration sync runtime", () => {
     );
   });
 
-  it("keeps KiroCrew hooks disabled during startup but reopens them for explicit sync and repair", () => {
+  it("keeps KiroCrew hooks disabled during startup but reopens them for explicit sync and repair", async () => {
     const kiroCrewOptions = [];
     const { runtime } = makeRuntime({
       ctx: {
@@ -491,7 +501,7 @@ describe("integration sync runtime", () => {
       getAgentIntegrationOptions: () => ({}),
     });
 
-    runtime.syncEnabledStartupIntegrations();
+    await runtime.syncEnabledStartupIntegrations();
     runtime.syncIntegrationForAgent("kirocrew", {
       source: "settings-agent-install",
       automatic: false,
@@ -610,7 +620,7 @@ describe("integration sync runtime", () => {
     ]);
   });
 
-  it("reads saved custom integration options during startup sync", () => {
+  it("reads saved custom integration options during startup sync", async () => {
     const { runtime, calls } = makeRuntime({
       shouldSyncAgentIntegration: (agentId) => agentId === "codebuddy",
       getAgentIntegrationOptions: (agentId) =>
@@ -621,7 +631,7 @@ describe("integration sync runtime", () => {
           : {},
     });
 
-    runtime.syncEnabledStartupIntegrations();
+    await runtime.syncEnabledStartupIntegrations();
 
     assert.deepStrictEqual(calls, [
       {
@@ -659,7 +669,7 @@ describe("integration sync runtime", () => {
     );
   });
 
-  it("syncIntegrationForAgent treats count-style zero writes as a missing local integration", () => {
+  it("syncIntegrationForAgent treats count-style zero writes as a missing local integration", async () => {
     const cases = [
       {
         agentId: "gemini-cli",
@@ -756,13 +766,13 @@ describe("integration sync runtime", () => {
         agentId: "reasonix",
         ctxKey: "syncReasonixHooksImpl",
         modulePath: "../hooks/reasonix-install.js",
-        exportName: "registerReasonixHooks",
+        exportName: "registerReasonixHooksAsync",
         reason: "reasonix-not-installed",
       },
     ];
 
     for (const entry of cases) {
-      const missing = withPatchedExport(
+      const missing = await withPatchedExportAsync(
         entry.modulePath,
         entry.exportName,
         () => ({ added: 0, updated: 0, skipped: 0 }),
@@ -774,7 +784,7 @@ describe("integration sync runtime", () => {
       assert.strictEqual(missing.status, "skipped", entry.agentId);
       assert.strictEqual(missing.reason, entry.reason, entry.agentId);
 
-      const alreadyCurrent = withPatchedExport(
+      const alreadyCurrent = await withPatchedExportAsync(
         entry.modulePath,
         entry.exportName,
         () => ({ added: 0, updated: 0, skipped: 1 }),
@@ -812,57 +822,57 @@ describe("integration sync runtime", () => {
     assert.strictEqual(result.reason, "cursor-not-installed");
   });
 
-  it("syncIntegrationForAgent treats installed:false results as skipped", () => {
+  it("syncIntegrationForAgent treats installed:false results as skipped", async () => {
     const cases = [
       {
         agentId: "antigravity-cli",
         ctxKey: "syncAntigravityHooksImpl",
         modulePath: "../hooks/antigravity-install.js",
-        exportName: "registerAntigravityHooks",
+        exportName: "registerAntigravityHooksAsync",
         reason: "antigravity-not-installed",
       },
       {
         agentId: "pi",
         ctxKey: "syncPiExtensionImpl",
         modulePath: "../hooks/pi-install.js",
-        exportName: "registerPiExtension",
+        exportName: "registerPiExtensionAsync",
         reason: "pi-not-found",
       },
       {
         agentId: "omp",
         ctxKey: "syncOmpExtensionImpl",
         modulePath: "../hooks/omp-install.js",
-        exportName: "registerOmpExtension",
+        exportName: "registerOmpExtensionAsync",
         reason: "omp-not-found",
       },
       {
         agentId: "openclaw",
         ctxKey: "syncOpenClawPluginImpl",
         modulePath: "../hooks/openclaw-install.js",
-        exportName: "registerOpenClawPlugin",
+        exportName: "registerOpenClawPluginAsync",
         reason: "openclaw-not-found",
       },
     ];
 
     // antigravity-cli's real syncAntigravityHooks() also calls
-    // registerAntigravityStatusline as a side effect. Patch it to a no-op
+    // registerAntigravityStatuslineAsync as a side effect. Patch it to a no-op
     // stub too, or this test would hit the real ~/.gemini/antigravity-cli
     // on any machine that has Antigravity CLI installed.
     const runEntry = (entry, run) =>
       entry.agentId === "antigravity-cli"
-        ? withPatchedExport(
+        ? withPatchedExportAsync(
             "../hooks/antigravity-install.js",
-            "registerAntigravityStatusline",
-            () => ({ installed: false, changed: false, skippedExisting: false }),
+            "registerAntigravityStatuslineAsync",
+            async () => ({ installed: false, changed: false, skippedExisting: false }),
             run
           )
         : run();
 
     for (const entry of cases) {
-      const missing = withPatchedExport(
+      const missing = await withPatchedExportAsync(
         entry.modulePath,
         entry.exportName,
-        () => ({ installed: false, skipped: true, updated: false, reason: entry.reason }),
+        async () => ({ installed: false, skipped: true, updated: false, reason: entry.reason }),
         () =>
           runEntry(entry, () => {
             const { runtime } = makeRuntime({ ctx: { [entry.ctxKey]: undefined } });
@@ -872,10 +882,10 @@ describe("integration sync runtime", () => {
       assert.strictEqual(missing.status, "skipped", entry.agentId);
       assert.strictEqual(missing.reason, entry.reason, entry.agentId);
 
-      const alreadyCurrent = withPatchedExport(
+      const alreadyCurrent = await withPatchedExportAsync(
         entry.modulePath,
         entry.exportName,
-        () => ({ installed: true, skipped: true, updated: false }),
+        async () => ({ installed: true, skipped: true, updated: false }),
         () =>
           runEntry(entry, () => {
             const { runtime } = makeRuntime({ ctx: { [entry.ctxKey]: undefined } });
@@ -886,10 +896,10 @@ describe("integration sync runtime", () => {
       assert.strictEqual(alreadyCurrent.installed, true, entry.agentId);
     }
 
-    const unmanagedPi = withPatchedExport(
+    const unmanagedPi = await withPatchedExportAsync(
       "../hooks/pi-install.js",
-      "registerPiExtension",
-      () => ({
+      "registerPiExtensionAsync",
+      async () => ({
         installed: false,
         skipped: true,
         updated: false,
@@ -1094,10 +1104,10 @@ describe("integration sync runtime", () => {
     assert.deepStrictEqual(repairOptions, [{ forceCodexHooksFeature: true }]);
   });
 
-  it("repairIntegrationForAgent uses OpenClaw repair", () => {
+  it("repairIntegrationForAgent uses OpenClaw repair", async () => {
     const { runtime, calls } = makeRuntime();
 
-    const result = runtime.repairIntegrationForAgent("openclaw");
+    const result = await runtime.repairIntegrationForAgent("openclaw");
 
     assert.deepStrictEqual(result, { status: "ok", message: "done" });
     assert.deepStrictEqual(
@@ -1117,12 +1127,12 @@ describe("integration sync runtime", () => {
     );
   });
 
-  it("does not log Pi extension sync when the managed files are already current", () => {
+  it("does not log Pi extension sync when the managed files are already current", async () => {
     const piInstall = require("../hooks/pi-install");
-    const originalRegister = piInstall.registerPiExtension;
+    const originalRegister = piInstall.registerPiExtensionAsync;
     const originalLog = console.log;
     const logs = [];
-    piInstall.registerPiExtension = () => ({
+    piInstall.registerPiExtensionAsync = async () => ({
       installed: true,
       skipped: false,
       updated: false,
@@ -1132,13 +1142,13 @@ describe("integration sync runtime", () => {
 
     try {
       const { runtime } = makeRuntime({ ctx: { syncPiExtensionImpl: undefined } });
-      const result = runtime.syncPiExtension();
+      const result = await runtime.syncPiExtension();
 
       assert.strictEqual(result.status, "ok");
       assert.strictEqual(result.installed, true);
       assert.deepStrictEqual(logs, []);
     } finally {
-      piInstall.registerPiExtension = originalRegister;
+      piInstall.registerPiExtensionAsync = originalRegister;
       console.log = originalLog;
     }
   });
@@ -1167,6 +1177,174 @@ describe("integration sync runtime", () => {
     } finally {
       codewhaleInstall.registerCodewhaleHooks = originalRegister;
       console.log = originalLog;
+    }
+  });
+
+  it("resolves nodeBin at most once during startup sync and forwards it to syncers", async () => {
+    let resolveCount = 0;
+    const seenNodeBins = {};
+    await withPatchedExportAsync(
+      "../hooks/gemini-install.js",
+      "registerGeminiHooks",
+      (options) => {
+        seenNodeBins.gemini = options && options.nodeBin;
+        return { added: 0, updated: 0, skipped: 1 };
+      },
+      () =>
+        withPatchedExportAsync(
+          "../hooks/antigravity-install.js",
+          "registerAntigravityHooksAsync",
+          async (options) => {
+            seenNodeBins.antigravity = options && options.nodeBin;
+            return { installed: true, skipped: true, updated: false };
+          },
+          () =>
+            withPatchedExportAsync(
+              "../hooks/antigravity-install.js",
+              "registerAntigravityStatuslineAsync",
+              async (options) => {
+                seenNodeBins.antigravityStatusline = options && options.nodeBin;
+                return { installed: false, changed: false, skippedExisting: false };
+              },
+              () =>
+                withPatchedExportAsync(
+                  "../hooks/reasonix-install.js",
+                  "registerReasonixHooksAsync",
+                  async (options) => {
+                    seenNodeBins.reasonix = options && options.nodeBin;
+                    return { added: 0, updated: 0, skipped: 1 };
+                  },
+                  async () => {
+                    const { runtime } = makeRuntime({
+                      ctx: {
+                        resolveNodeBinAsyncImpl: async () => {
+                          resolveCount += 1;
+                          return "/custom/node";
+                        },
+                        syncGeminiHooksImpl: undefined,
+                        syncAntigravityHooksImpl: undefined,
+                        syncReasonixHooksImpl: undefined,
+                        syncCodeBuddyHooksImpl: (options) => {
+                          seenNodeBins.codebuddy = options && options.nodeBin;
+                          return { status: "ok" };
+                        },
+                      },
+                      shouldSyncAgentIntegration: (agentId) =>
+                        ["gemini-cli", "codebuddy", "antigravity-cli", "reasonix"].includes(
+                          agentId
+                        ),
+                    });
+
+                    await runtime.syncEnabledStartupIntegrations();
+                  }
+                )
+            )
+        )
+    );
+
+    assert.strictEqual(resolveCount, 1);
+    assert.deepStrictEqual(seenNodeBins, {
+      gemini: "/custom/node",
+      codebuddy: "/custom/node",
+      antigravity: "/custom/node",
+      antigravityStatusline: "/custom/node",
+      reasonix: "/custom/node",
+    });
+  });
+
+  it("isolates per-agent sync errors and yields to the event loop during startup sync", async () => {
+    allowedIntegrationFailureWarningPatterns.push(/^Clawd:\s+failed to sync Gemini hooks:\s+boom$/);
+    const events = [];
+    let timerFiredBeforeLastAgent = false;
+    const { runtime } = makeRuntime({
+      ctx: {
+        syncGeminiHooksImpl: () => {
+          events.push("gemini");
+          setImmediate(() => {
+            events.push("event-loop-tick");
+          });
+          throw new Error("boom");
+        },
+        syncCursorHooksImpl: () => {
+          events.push("cursor");
+          return { status: "ok" };
+        },
+        syncPiExtensionImpl: async () => {
+          if (events.includes("event-loop-tick")) {
+            timerFiredBeforeLastAgent = true;
+          }
+          events.push("pi");
+          return { status: "ok" };
+        },
+      },
+      shouldSyncAgentIntegration: (agentId) =>
+        ["gemini-cli", "cursor-agent", "pi"].includes(agentId),
+    });
+
+    await runtime.syncEnabledStartupIntegrations();
+
+    assert.ok(events.includes("gemini"));
+    assert.ok(events.includes("cursor"));
+    assert.ok(events.includes("pi"));
+    assert.strictEqual(
+      timerFiredBeforeLastAgent,
+      true,
+      "startup sync must yield between agents so pending event-loop callbacks can run"
+    );
+  });
+
+  it("makes zero synchronous child_process calls during startup sync of async installers", async () => {
+    const childProcess = require("node:child_process");
+    const syncCalls = [];
+    const originals = {
+      execFileSync: childProcess.execFileSync,
+      execSync: childProcess.execSync,
+      spawnSync: childProcess.spawnSync,
+    };
+    const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-async-startup-"));
+
+    childProcess.execFileSync = (...args) => {
+      syncCalls.push({ fn: "execFileSync", args });
+      return originals.execFileSync.apply(childProcess, args);
+    };
+    childProcess.execSync = (...args) => {
+      syncCalls.push({ fn: "execSync", args });
+      return originals.execSync.apply(childProcess, args);
+    };
+    childProcess.spawnSync = (...args) => {
+      syncCalls.push({ fn: "spawnSync", args });
+      return originals.spawnSync.apply(childProcess, args);
+    };
+
+    try {
+      const { runtime } = makeRuntime({
+        ctx: {
+          resolveNodeBinAsyncImpl: async () => process.execPath,
+          syncAntigravityHooksImpl: undefined,
+          syncPiExtensionImpl: undefined,
+          syncOmpExtensionImpl: undefined,
+          syncOpenClawPluginImpl: undefined,
+          syncReasonixHooksImpl: undefined,
+        },
+        shouldSyncAgentIntegration: (agentId) =>
+          ["antigravity-cli", "pi", "omp", "openclaw", "reasonix"].includes(agentId),
+        getAgentIntegrationOptions: () => ({ homeDir }),
+      });
+
+      await runtime.syncEnabledStartupIntegrations();
+
+      assert.deepStrictEqual(
+        syncCalls,
+        [],
+        `expected zero sync child_process calls during startup sync, got: ${JSON.stringify(
+          syncCalls.map((c) => c.fn)
+        )}`
+      );
+    } finally {
+      childProcess.execFileSync = originals.execFileSync;
+      childProcess.execSync = originals.execSync;
+      childProcess.spawnSync = originals.spawnSync;
+      fs.rmSync(homeDir, { recursive: true, force: true });
     }
   });
 });
