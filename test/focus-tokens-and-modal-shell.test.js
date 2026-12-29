@@ -1247,7 +1247,7 @@ describe("settings-doctor-modal persistent shell and focus safety", () => {
     assert.strictEqual(document.activeElement, trigger);
   });
 
-  it("moves focus to the confirmation action when startFixAction requires confirmation and safely recovers focus on confirm", async () => {
+  it("moves focus to Cancel by default when startFixAction requires confirmation, restores focus on Cancel, and safely recovers focus on confirm", async () => {
     const repairDeferred = createDeferred();
     const result = sampleDoctorResult();
     const harness = loadSettingsCoreAndDoctor({
@@ -1271,17 +1271,34 @@ describe("settings-doctor-modal persistent shell and focus safety", () => {
     fixBtn.focus();
     fixBtn.click();
 
+    const cancelBtn = dialog.querySelector('[data-action="cancel-fix-confirm"]');
     const confirmBtn = dialog.querySelector('[data-action="confirm-fix"]');
+    assert.ok(cancelBtn, "cancel confirmation action should render in place");
     assert.ok(confirmBtn, "confirmation action should render in place");
     assert.strictEqual(
       modalRoot.querySelector(".doctor-modal"),
       dialog,
       "showing confirm must not replace dialog root"
     );
-    assert.strictEqual(document.activeElement, confirmBtn, "focus moves to confirmation action");
+    assert.strictEqual(
+      document.activeElement,
+      cancelBtn,
+      "focus moves to neutral Cancel action by default"
+    );
 
-    // Clicking confirm starts repair (confirm slot hides, fix buttons become disabled) -> focus stays safely inside modal
-    confirmBtn.click();
+    // Clicking Cancel clears confirmation and restores focus to triggering Fix button
+    cancelBtn.click();
+    assert.strictEqual(dialog.querySelector('[data-action="confirm-fix"]'), null);
+    assert.strictEqual(
+      document.activeElement,
+      fixBtn,
+      "canceling confirmation restores focus to triggering Fix button"
+    );
+
+    // Trigger again and confirm
+    fixBtn.click();
+    const confirmBtn2 = dialog.querySelector('[data-action="confirm-fix"]');
+    confirmBtn2.click();
     assert.strictEqual(dialog.querySelector('[data-action="confirm-fix"]'), null);
     assert.ok(
       dialog.contains(document.activeElement),
@@ -1296,6 +1313,109 @@ describe("settings-doctor-modal persistent shell and focus safety", () => {
 
     document.dispatchKeyDown("Escape");
     assert.strictEqual(document.activeElement, trigger);
+  });
+
+  it("never remounts Doctor modal if dismissed before an in-flight scan resolves or rejects", async () => {
+    const scanDeferred = createDeferred();
+    let runChecksImpl = () => scanDeferred.promise;
+    const harness = loadSettingsCoreAndDoctor({
+      doctorApi: {
+        runChecks: () => runChecksImpl(),
+      },
+    });
+    const { document, modalRoot, core, doctorModal } = harness;
+
+    const openPromise = doctorModal.open(core);
+    assert.ok(modalRoot.querySelector(".doctor-modal"), "modal opens immediately");
+
+    // Dismiss via Escape while scan is still pending
+    document.dispatchKeyDown("Escape");
+    assert.strictEqual(modalRoot.querySelector(".doctor-modal"), null);
+
+    // Scan resolves after dismissal -> modal must remain closed
+    scanDeferred.resolve(sampleDoctorResult());
+    await openPromise;
+    assert.strictEqual(
+      modalRoot.querySelector(".doctor-modal"),
+      null,
+      "resolving scan must not remount dismissed modal"
+    );
+
+    // Repeat for a failing scan
+    const failDeferred = createDeferred();
+    runChecksImpl = () => failDeferred.promise;
+    const openFailPromise = doctorModal.open(core);
+    assert.ok(modalRoot.querySelector(".doctor-modal"));
+    document.dispatchKeyDown("Escape");
+    assert.strictEqual(modalRoot.querySelector(".doctor-modal"), null);
+
+    failDeferred.reject(new Error("scan timeout"));
+    await openFailPromise;
+    assert.strictEqual(
+      modalRoot.querySelector(".doctor-modal"),
+      null,
+      "rejecting scan must not remount dismissed modal"
+    );
+  });
+
+  it("preserves repair success feedback and shows a separate warning notice when post-repair runChecks fails", async () => {
+    const result = sampleDoctorResult();
+    let checkCalls = 0;
+    const harness = loadSettingsCoreAndDoctor({
+      doctorApi: {
+        runChecks: async () => {
+          checkCalls += 1;
+          if (checkCalls === 1) return result;
+          throw new Error("refresh failed");
+        },
+      },
+      commandImpl: async () => ({ status: "ok", message: "Repaired cleanly" }),
+    });
+    const { modalRoot, core, doctorModal } = harness;
+
+    await doctorModal.open(core);
+    const dialog = modalRoot.querySelector(".doctor-modal");
+    dialog.querySelector('[data-action="fix"]').click();
+    dialog.querySelector('[data-action="confirm-fix"]').click();
+
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+
+    const summaryOk = dialog.querySelector(".doctor-repair-summary.ok");
+    const feedbackOk = dialog.querySelector(".doctor-repair-feedback.ok");
+    const warnNotice = dialog.querySelector(".doctor-action-notice.warning");
+    assert.ok(summaryOk, "repair summary stays in ok state");
+    assert.ok(feedbackOk, "inline repair feedback stays in ok state");
+    assert.strictEqual(dialog.querySelector(".doctor-repair-summary.error"), null);
+    assert.ok(warnNotice, "separate warning notice renders for refresh failure");
+    assert.match(warnNotice.textContent, /Repair succeeded/i);
+  });
+
+  it("enforces Animation Overrides pool drawer contrast, target size, and :focus-visible contracts", () => {
+    const settingsCss = fs.readFileSync(path.join(__dirname, "..", "src", "settings.css"), "utf8");
+    assert.match(settingsCss, /\.anim-override-pool-badge\s*\{[^}]*background:\s*var\(--bg\);/);
+    assert.match(
+      settingsCss,
+      /\.anim-override-pool-badge\.pinned\s*\{[^}]*color:\s*var\(--accent-text\);[^}]*border-color:\s*var\(--accent-text\);/
+    );
+    assert.doesNotMatch(settingsCss, /\.anim-override-pool-member\.disabled\s*\{[^}]*opacity\s*:/);
+    assert.match(
+      settingsCss,
+      /\.anim-override-pool-member\.disabled\s*\{[^}]*background:\s*var\(--surface-stale\);[^}]*border-style:\s*dashed;/
+    );
+    assert.match(
+      settingsCss,
+      /\.anim-override-pool-mode-btn\s*\{[^}]*min-height:\s*var\(--a11y-target-min,\s*24px\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.anim-override-pool-mode-btn:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);[^}]*box-shadow:\s*0\s+0\s+0\s+var\(--focus-ring-offset\)\s+var\(--focus-ring-inner\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.anim-override-pool-member-thumb:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);[^}]*box-shadow:\s*0\s+0\s+0\s+var\(--focus-ring-offset\)\s+var\(--focus-ring-inner\);/
+    );
   });
 });
 

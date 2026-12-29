@@ -215,9 +215,15 @@
     }
   }
 
+  function clearPersistentToasts() {
+    var persisted = document.querySelectorAll(".toast-persist");
+    for (var i = 0; i < persisted.length; i++) persisted[i].remove();
+  }
+
   function showToast(message, type, persist) {
     type = type || "info";
     announceStatus(message, type === "error" ? "assertive" : "polite");
+    if (persist) clearPersistentToasts();
     var container = document.getElementById("toast-container");
     var toast = document.createElement("div");
     toast.className = "toast " + type + (persist ? " toast-persist" : "");
@@ -636,6 +642,7 @@
     reconnectNow() {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
+      clearPersistentToasts();
       this.retryCount = 0;
       this.reconnectDelay = 1000;
       this.authBlocked = false;
@@ -710,7 +717,12 @@
       }
       var self = this;
       var settled = false;
+      var probeTimer = null;
       var cleanup = function () {
+        if (probeTimer !== null) {
+          clearTimeout(probeTimer);
+          probeTimer = null;
+        }
         if (!probeWs) return;
         probeWs.onopen = null;
         probeWs.onmessage = null;
@@ -721,6 +733,12 @@
         } catch {}
         probeWs = null;
       };
+      probeTimer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        onError(t("repairTimeout"));
+      }, 10000);
       probeWs.onmessage = function (event) {
         if (settled) return;
         try {
@@ -803,6 +821,11 @@
       this.backupPair = null;
       this.latestSwitches = 0;
       this.prevTried = false;
+      var hint = document.getElementById("pair-hint");
+      if (hint) {
+        if (hint.classList) hint.classList.remove("error");
+        hint.textContent = t("connConnecting");
+      }
       this._setPairSubmitDisabled(true);
       this.connect({
         host: this.config.host,
@@ -1008,8 +1031,7 @@
         this._setState("connected");
         log("Connected");
         showToast(t("toastConnected"), "success");
-        var persisted = document.querySelectorAll(".toast-persist");
-        for (var i = 0; i < persisted.length; i++) persisted[i].remove();
+        clearPersistentToasts();
       }
       var saved = this._readCredential();
       if (
@@ -1084,12 +1106,16 @@
     }
 
     _showPairing(message) {
+      clearPersistentToasts();
       var form = document.getElementById("pair-form");
       var hint = document.getElementById("pair-hint");
       var list = document.getElementById("session-list");
       if (form) form.classList.remove("hidden");
       if (list && list.classList) list.classList.add("hidden");
-      if (hint) hint.textContent = message;
+      if (hint) {
+        if (hint.classList) hint.classList.remove("error");
+        hint.textContent = message;
+      }
       this._setPairSubmitDisabled(false);
       if (this.onShowPairing) this.onShowPairing(message);
     }
@@ -2308,8 +2334,9 @@
       if (input && typeof input.removeAttribute === "function") {
         input.removeAttribute("aria-invalid");
       }
-      if (statusEl && statusEl.classList) {
+      if (statusEl && statusEl.classList && statusEl.classList.contains("error")) {
         statusEl.classList.remove("error");
+        statusEl.textContent = "";
       }
     }
 

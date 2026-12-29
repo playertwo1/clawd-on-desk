@@ -26,7 +26,7 @@
     <!-- Page: Sessions -->
     <section id="page-sessions" class="page" role="tabpanel" aria-labelledby="tab-sessions">
       <h1 class="sr-only">__CLAWD_T_NAV_SESSIONS__</h1>
-      <form id="pair-form" class="hidden">
+      <form id="pair-form" class="hidden" novalidate>
         <label for="pair-code">__CLAWD_T_PAIR_LABEL__</label>
         <div class="pair-input-row">
           <input id="pair-code" name="pair-code" type="text" placeholder="K7Q2-9MXA" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="pair-hint" required>
@@ -62,7 +62,7 @@
 
   <!-- Transactional Re-pair Modal -->
   <div id="repair-modal" class="repair-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="repair-modal-title" aria-describedby="repair-modal-desc" tabindex="-1">
-    <form id="repair-modal-form" class="repair-modal-card">
+    <form id="repair-modal-form" class="repair-modal-card" novalidate>
       <h2 id="repair-modal-title" class="repair-modal-title"></h2>
       <p id="repair-modal-desc" class="repair-modal-desc"></p>
       <label id="repair-code-label" for="repair-code-input" class="repair-modal-label">__CLAWD_T_PAIR_LABEL__</label>
