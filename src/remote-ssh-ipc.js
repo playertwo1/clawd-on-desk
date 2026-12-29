@@ -2142,25 +2142,35 @@ function registerRemoteSshIpc(options = {}) {
     };
   }
 
-  handle("remoteSsh:authenticate", async (_event, payload) => {
-    const id = typeof payload === "string" ? payload : payload && payload.profileId;
-    const profile = id ? findProfile(settingsController, id) : null;
-    if (!profile) return { status: "error", message: "profile not found" };
-    const availability = await checkInteractiveTransport(profile);
-    if (!availability.ok) return coordinatorFailure(availability);
-    const r = await spawnSystemTerminalWithSsh(profile);
-    return r.ok ? { status: "ok", terminal: r.terminal } : { status: "error", message: r.message };
-  });
+  const terminalLaunchInFlight = new Set();
 
-  handle("remoteSsh:open-terminal", async (_event, payload) => {
+  async function launchInteractiveTerminalForProfile(payload) {
     const id = typeof payload === "string" ? payload : payload && payload.profileId;
     const profile = id ? findProfile(settingsController, id) : null;
     if (!profile) return { status: "error", message: "profile not found" };
-    const availability = await checkInteractiveTransport(profile);
-    if (!availability.ok) return coordinatorFailure(availability);
-    const r = await spawnSystemTerminalWithSsh(profile);
-    return r.ok ? { status: "ok", terminal: r.terminal } : { status: "error", message: r.message };
-  });
+    if (terminalLaunchInFlight.has(profile.id)) {
+      return { status: "error", message: "terminal launch already in progress" };
+    }
+    terminalLaunchInFlight.add(profile.id);
+    try {
+      const availability = await checkInteractiveTransport(profile);
+      if (!availability.ok) return coordinatorFailure(availability);
+      const r = await spawnSystemTerminalWithSsh(profile);
+      return r.ok
+        ? { status: "ok", terminal: r.terminal }
+        : { status: "error", message: r.message };
+    } finally {
+      terminalLaunchInFlight.delete(profile.id);
+    }
+  }
+
+  handle("remoteSsh:authenticate", async (_event, payload) =>
+    launchInteractiveTerminalForProfile(payload)
+  );
+
+  handle("remoteSsh:open-terminal", async (_event, payload) =>
+    launchInteractiveTerminalForProfile(payload)
+  );
 
   const LAUNCH_CONNECT_CONCURRENCY = 4;
 
