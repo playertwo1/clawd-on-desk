@@ -115,11 +115,11 @@ class AptRepository(unittest.TestCase):
         (directory / "manifest.json").write_text(json.dumps(items))
 
     @classmethod
-    def stage(cls, output, previous=None, inputs=None, config=None):
+    def stage(cls, output, previous=None, inputs=None, config=None, repo_slug="playertwo1/clawd-on-desk"):
         with contextlib.redirect_stdout(None):
             repo.build(types.SimpleNamespace(config=config or cls.config, input=inputs or cls.inputs,
                 output=output, public_key=cls.public, signing_key=cls.fingerprint,
-                previous_url=previous, allow_initial=False))
+                previous_url=previous, allow_initial=False, repo=repo_slug))
 
     def setUp(self):
         self.work = Path(tempfile.mkdtemp(dir=self.base, prefix="case-"))
@@ -304,7 +304,7 @@ class AptRepository(unittest.TestCase):
         config = {**self.cfg, "bootstrap_version": "1.0.1"}
         stage = self.work / "upgrade"
         stage.mkdir()
-        upgrade, _ = repo.bootstrap(config, self.public, stage, stage)
+        upgrade, _ = repo.bootstrap(config, self.public, stage, stage, repo_slug="playertwo1/clawd-on-desk")
         installed = command(*dpkg, "--install", str(upgrade))
         self.assertNotIn("Configuration file", installed.stdout.decode())
         self.assertIn("Enabled: no", source.read_text())
@@ -315,6 +315,136 @@ class AptRepository(unittest.TestCase):
         command(*dpkg, "--purge", "clawd-apt-source")
         for name in names:
             self.assertFalse((root / name).exists())
+
+    def test_index_html_and_bootstrap_render_resolved_repo(self):
+        custom_repo = "example-org/custom-clawd"
+        staged = self.work / "custom-repo"
+        self.stage(staged, repo_slug=custom_repo)
+        rendered = (staged / "apt/index.html").read_text()
+        self.assertNotIn("{{", rendered)
+        self.assertNotIn("rullerzhou-afk/clawd-on-desk", rendered)
+        self.assertIn(f'href="https://github.com/{custom_repo}"', rendered)
+        self.assertEqual(rendered.count(f"https://github.com/{custom_repo}/blob/main/docs/guides/apt-maintenance.md"), 3)
+        self.assertEqual(rendered.count(f"https://github.com/{custom_repo}/releases/latest"), 2)
+        control = command(
+            "dpkg-deb", "--field",
+            str(staged / f"apt/pool/main/clawd-apt-source_{self.cfg['bootstrap_version']}_all.deb"),
+            "Maintainer",
+        ).stdout.decode().strip()
+        self.assertEqual(control, "Clawd on Desk <example-org@users.noreply.github.com>")
+
+
+class RepositoryParameterization(unittest.TestCase):
+    def test_resolve_repo_from_argument_and_env(self):
+        with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "playertwo1/clawd-on-desk"}, clear=True):
+            self.assertEqual(repo.resolve_repo(), "playertwo1/clawd-on-desk")
+            self.assertEqual(repo.resolve_repo("other-org/clawd.app"), "other-org/clawd.app")
+        with mock.patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(ValueError, "Missing GitHub repository slug"):
+                repo.resolve_repo()
+
+    def test_resolve_repo_rejects_malformed_slugs(self):
+        invalid = [
+            "",
+            "noslash",
+            "owner/repo/extra",
+            "-owner/repo",
+            "owner-/repo",
+            "owner/.",
+            "owner/..",
+            "owner/repo?foo=bar",
+            "owner/repo#frag",
+            "owner/repo\ninjected",
+            " owner/repo",
+            "owner/repo ",
+            "https://github.com/owner/repo",
+            "owner/repo name",
+        ]
+        for bad in invalid:
+            with self.subTest(slug=bad):
+                with self.assertRaises(ValueError):
+                    repo.resolve_repo(bad)
+
+    def test_cli_accepts_repo_before_or_after_subcommand(self):
+        parser = repo.build_parser()
+        before = parser.parse_args(["--repo", "playertwo1/clawd-on-desk", "count-deb-releases"])
+        after = parser.parse_args(["count-deb-releases", "--repo", "playertwo1/clawd-on-desk"])
+        self.assertEqual(before.repo, "playertwo1/clawd-on-desk")
+        self.assertEqual(after.repo, "playertwo1/clawd-on-desk")
+
+    def test_releases_filter_for_amd64_deb_assets_and_count(self):
+        slug = "playertwo1/clawd-on-desk"
+        api_payload = [
+            {"tag_name": "v1.9.0", "draft": True, "prerelease": False,
+             "assets": [{"name": "Clawd-on-Desk-1.9.0-amd64.deb"}]},
+            {"tag_name": "v1.8.1", "draft": False, "prerelease": True,
+             "assets": [{"name": "Clawd-on-Desk-1.8.1-amd64.deb"}]},
+            {"tag_name": "v1.8.0", "draft": False, "prerelease": False,
+             "assets": [{"name": "Clawd-on-Desk-Setup-1.8.0-x64.exe"}]},
+            {"tag_name": "v1.7.0", "draft": False, "prerelease": False,
+             "assets": [{"name": "Clawd-on-Desk-1.7.0-amd64.deb"}]},
+            {"tag_name": "v1.6.0", "draft": False, "prerelease": False,
+             "assets": [{"name": "Clawd-on-Desk-1.6.0-amd64.deb"}]},
+        ]
+        requested = []
+
+        def fake_fetch(url, limit, *, api=False):
+            requested.append((url, api))
+            return json.dumps(api_payload).encode()
+
+        with mock.patch.object(repo, "fetch", fake_fetch):
+            found = repo.releases(slug)
+            count = repo.count_deb_releases(slug)
+        self.assertEqual([r["tag_name"] for r in found], ["v1.7.0", "v1.6.0"])
+        self.assertEqual(count, 2)
+        self.assertEqual(requested[0], (f"https://api.github.com/repos/{slug}/releases?per_page=100&page=1", True))
+
+    def test_zero_deb_releases_reports_zero_and_fails_download_closed(self):
+        slug = "playertwo1/clawd-on-desk"
+        api_payload = [
+            {"tag_name": "v1.8.0", "draft": False, "prerelease": False,
+             "assets": [{"name": "Clawd-on-Desk-Setup-1.8.0-x64.exe"}]},
+            {"tag_name": "v1.7.1", "draft": False, "prerelease": False, "assets": []},
+        ]
+        with mock.patch.object(repo, "fetch", return_value=json.dumps(api_payload).encode()):
+            self.assertEqual(repo.count_deb_releases(slug), 0)
+            with self.assertRaisesRegex(ValueError, "No stable releases with amd64 .deb assets"):
+                repo.releases(slug)
+            with tempfile.TemporaryDirectory() as temp:
+                dest = Path(temp) / "out"
+                with self.assertRaisesRegex(ValueError, "No stable releases with amd64 .deb assets"):
+                    repo.download_releases(dest, slug)
+                self.assertFalse(dest.exists())
+
+    def test_download_releases_uses_resolved_repo_urls(self):
+        slug = "playertwo1/clawd-on-desk"
+        deb_bytes = b"fake-deb-payload"
+        deb_sha = repo.digest(deb_bytes)
+        deb_url = f"https://github.com/{slug}/releases/download/v1.7.0/Clawd-on-Desk-1.7.0-amd64.deb"
+        api_payload = [
+            {"tag_name": "v1.8.0", "draft": False, "prerelease": False,
+             "assets": [{"name": "Clawd-on-Desk-Setup-1.8.0-x64.exe"}]},
+            {"tag_name": "v1.7.0", "draft": False, "prerelease": False,
+             "assets": [{
+                 "name": "Clawd-on-Desk-1.7.0-amd64.deb",
+                 "browser_download_url": deb_url,
+                 "size": len(deb_bytes),
+                 "digest": f"sha256:{deb_sha}",
+             }]},
+        ]
+
+        def fake_fetch(url, limit, *, api=False):
+            if api:
+                return json.dumps(api_payload).encode()
+            self.assertEqual(url, deb_url)
+            return deb_bytes
+
+        with mock.patch.object(repo, "fetch", fake_fetch), tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp) / "downloads"
+            repo.download_releases(dest, slug)
+            manifest = json.loads((dest / "manifest.json").read_text())
+            self.assertEqual(manifest, [{"version": "1.7.0", "file": "Clawd-on-Desk-1.7.0-amd64.deb", "sha256": deb_sha}])
+            self.assertEqual((dest / "Clawd-on-Desk-1.7.0-amd64.deb").read_bytes(), deb_bytes)
 
 
 class RedirectedResponse(io.BytesIO):

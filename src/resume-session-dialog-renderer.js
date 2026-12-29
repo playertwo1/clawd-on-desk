@@ -12,9 +12,9 @@
     if (!config || typeof config !== "object") return;
     if (
       window.ClawdDocumentLang &&
-      typeof window.ClawdDocumentLang.setDocumentLang === "function"
+      typeof window.ClawdDocumentLang.syncDocumentLang === "function"
     ) {
-      window.ClawdDocumentLang.setDocumentLang(config.lang);
+      window.ClawdDocumentLang.syncDocumentLang(config.lang);
     }
     if (typeof config.title === "string" && config.title) {
       document.title = config.title;
