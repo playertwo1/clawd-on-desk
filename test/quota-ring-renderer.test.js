@@ -1478,6 +1478,10 @@ describe("quota ring renderer — single-pass patching and visibility-gated time
       "function collectCoins(now) {",
       "function collectCoins(now) { __onCollectCoins();"
     );
+    vm.runInContext(
+      fs.readFileSync(path.join(__dirname, "..", "src", "document-lang.js"), "utf8"),
+      context
+    );
     vm.runInContext(instrumentedSource, context);
     return context;
   }

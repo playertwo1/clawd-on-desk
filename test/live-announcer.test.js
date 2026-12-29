@@ -871,6 +871,7 @@ describe("surface 4: update bubble live-region announcements", () => {
     const context = vm.createContext(sandbox);
     vm.runInContext(ANNOUNCER_SOURCE, context, { filename: "src/live-announcer.js" });
     const { polite } = sandbox.ClawdLiveAnnouncer.getRegions();
+    vm.runInContext(fs.readFileSync(path.join(ROOT, "src", "document-lang.js"), "utf8"), context);
     vm.runInContext(inlineScript, context, { filename: "src/update-bubble.html" });
 
     onShowCb({

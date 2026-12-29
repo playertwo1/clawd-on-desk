@@ -443,6 +443,7 @@ describe("Dashboard focus result feedback and unread preservation", () => {
         canOfferLocalFolder: () => false,
         focusUnavailableReasonKey: () => "sessionFocusUnavailableRemote",
       },
+      ClawdDocumentLang: require("../src/document-lang"),
       ClawdLanguagePicker: { createLanguagePicker: () => ({ element: new Element("div") }) },
       ClawdLiveAnnouncer: {
         announceAssertive: (msg) => announcements.push({ priority: "assertive", msg }),

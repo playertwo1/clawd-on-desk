@@ -2371,6 +2371,7 @@ describe("dashboard window", () => {
     const sandbox = {
       window: win,
       document: doc,
+      ClawdDocumentLang: require("../src/document-lang"),
       ClawdLanguagePicker: { createLanguagePicker: () => ({ dispose() {}, isOpen: () => false }) },
       console,
       Date: FakeDate,

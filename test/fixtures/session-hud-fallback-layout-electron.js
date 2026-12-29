@@ -91,6 +91,7 @@ async function main() {
       focusSession() {}, setPinned() {}, openDashboard() {}, ackCompletion: async () => {},
     }; window.settleLayout = () => new Promise(resolve => setTimeout(resolve, 75)); void 0;`);
     for (const file of [
+      "document-lang.js",
       "session-focus-unavailable.js",
       "session-hud-tagged-fallback.js",
       "status-indicator.js",

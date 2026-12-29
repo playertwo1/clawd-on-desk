@@ -1316,7 +1316,6 @@ describe("Playwright + axe-core accessibility audit", () => {
     }
   });
 
-
   it("ensures resume-session-dialog.html satisfies dialog ARIA, contrast, focus-visible, text scaling, and document-level Escape", async (t) => {
     if (!browser) return t.skip("No Chromium/Chrome executable found");
 

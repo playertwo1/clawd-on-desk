@@ -522,7 +522,6 @@ describe("shared desktop theme tokens and WCAG AA contrast", () => {
     assert.match(tombstoneBadgeRule[1], /border:\s*1px\s+solid\s+var\(--border-stale\)/);
   });
 
-
   it("meets WCAG 2.2 SC 1.4.11 (>= 3.0:1) for all four --control-border* tokens across light, dark, and forced-colors modes and binds all 15 audited desktop selectors", () => {
     const focusTokensCss = fs.readFileSync(path.join(SRC_DIR, "focus-tokens.css"), "utf8");
     const tutorialHtml = fs.readFileSync(path.join(SRC_DIR, "tutorial.html"), "utf8");
@@ -671,7 +670,6 @@ describe("shared desktop theme tokens and WCAG AA contrast", () => {
     );
   });
 
-
   it("uses shared danger tokens with AA contrast across Settings error states and guards --toast-error usage", () => {
     function blendHex(fgHex, bgHex, alpha) {
       const fg = hexToRgb(fgHex);
@@ -806,7 +804,6 @@ describe("shared desktop theme tokens and WCAG AA contrast", () => {
     assert.doesNotMatch(settingsCss, /\.remote-ssh-status-failed\s*\{\s*color:\s*#f87171;\s*\}/);
   });
 
-
   it("enforces WCAG AA (>= 4.5:1) for dashboard .quota-refresh-button in light, dark, and forced-colors modes", () => {
     const dashboardHtml = fs.readFileSync(path.join(SRC_DIR, "dashboard.html"), "utf8");
     const lightDash = parseTokenBlock(dashboardHtml, /:root\s*\{([\s\S]*?)\}/);
@@ -852,7 +849,6 @@ describe("shared desktop theme tokens and WCAG AA contrast", () => {
       /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--quota-refresh-fg:\s*ButtonText;[\s\S]*--quota-refresh-bg:\s*ButtonFace;[\s\S]*--quota-refresh-hover-bg:\s*ButtonFace;[\s\S]*\.quota-refresh-button\s*\{[^}]*outline:\s*1px solid ButtonBorder;/
     );
   });
-
 
   it("enforces WCAG AA contrast and shared warning/success/status tokens in Settings and Doctor", () => {
     function blendRgbOverHex(rgb, bgHex, alpha) {
