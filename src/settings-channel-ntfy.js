@@ -29,6 +29,7 @@
     testPending: false,
     formDraft: null,
     formDirty: { serverUrl: false, topic: false },
+    tokenDraft: "",
   };
 
   function currentNtfyConfig() {
@@ -100,7 +101,7 @@
       });
   }
 
-  function saveNtfyConfig(next) {
+  function saveNtfyConfig(next, options = {}) {
     if (!window.settingsAPI || typeof window.settingsAPI.update !== "function") {
       ops.showToast(`${t("toastSaveFailed")}settings API unavailable`, { error: true });
       return Promise.resolve(false);
@@ -116,8 +117,10 @@
           requestBodyRender();
           return false;
         }
-        ntfyView.formDirty.serverUrl = false;
-        ntfyView.formDirty.topic = false;
+        if (options.resetDraft !== false) {
+          ntfyView.formDirty.serverUrl = false;
+          ntfyView.formDirty.topic = false;
+        }
         ops.showToast(t("ntfyNotifyConfigSaved"));
         refreshNtfyStatus({ forceRender: true });
         return true;
@@ -154,7 +157,7 @@
       ariaLabel: t("ntfyNotifyToggle"),
       ariaDescribedBy: header.statusTextId,
       stopPropagation: true,
-      onToggle: () => saveNtfyConfig({ ...cfg, enabled: !cfg.enabled }),
+      onToggle: () => saveNtfyConfig({ ...cfg, enabled: !cfg.enabled }, { resetDraft: false }),
     });
 
     const serverUrlParts = helpers.buildSettingRow({
@@ -171,8 +174,8 @@
       className: "tg-approval-input",
       ariaLabel: t("ntfyNotifyServerUrlLabel"),
       pending: ntfyView.configPending,
-      onInput: (value) => {
-        ntfyView.formDraft.serverUrl = value;
+      onInput: () => {
+        ntfyView.formDraft.serverUrl = serverInput.value;
         ntfyView.formDirty.serverUrl = true;
       },
       onEnter: () =>
@@ -198,8 +201,8 @@
       className: "tg-approval-input",
       ariaLabel: t("ntfyNotifyTopicLabel"),
       pending: ntfyView.configPending,
-      onInput: (value) => {
-        ntfyView.formDraft.topic = value;
+      onInput: () => {
+        ntfyView.formDraft.topic = topicInput.value;
         ntfyView.formDirty.topic = true;
       },
       onEnter: () =>
@@ -238,27 +241,38 @@
       }
       ntfyView.tokenPending = true;
       requestBodyRender();
-      callCommand("ntfyNotify.setToken", { token }).then((res) => {
-        ntfyView.tokenPending = false;
-        if (res && res.status === "ok") {
-          tokenInput.value = "";
-          ops.showToast(t("ntfyNotifyTokenSaved"));
-          refreshNtfyTokenInfo({ forceRender: true });
-        } else {
-          ops.showToast((res && res.message) || t("ntfyNotifyTokenSaveFailed"), { error: true });
+      callCommand("ntfyNotify.setToken", { token })
+        .then((res) => {
+          ntfyView.tokenPending = false;
+          if (res && res.status === "ok") {
+            ntfyView.tokenDraft = "";
+            tokenInput.value = "";
+            ops.showToast(t("ntfyNotifyTokenSaved"));
+            refreshNtfyTokenInfo({ forceRender: true });
+          } else {
+            ops.showToast((res && res.message) || t("ntfyNotifyTokenSaveFailed"), { error: true });
+            requestBodyRender();
+          }
+        })
+        .catch((err) => {
+          ntfyView.tokenPending = false;
+          ops.showToast((err && err.message) || t("ntfyNotifyTokenSaveFailed"), { error: true });
           requestBodyRender();
-        }
-      });
+        });
     };
     const tokenInput = helpers.buildTextInput({
       type: "password",
       autocomplete: "off",
       spellcheck: false,
+      value: ntfyView.tokenDraft,
       placeholder: t("ntfyNotifyTokenPlaceholder"),
       className: "tg-approval-input",
       ariaLabel: t("ntfyNotifyTokenLabel"),
       pending: ntfyView.tokenPending,
-      onInput: () => helpers.setTextInputState(tokenInput, { invalid: false }),
+      onInput: () => {
+        ntfyView.tokenDraft = tokenInput.value;
+        helpers.setTextInputState(tokenInput, { invalid: false });
+      },
       onEnter: submitToken,
     });
     const saveTokenBtn = helpers.buildButton({
@@ -314,7 +328,7 @@
           descKey: "ntfyNotifyEventDoneDesc",
           value: cfg.notifyOnDone,
           pending: ntfyView.configPending,
-          onToggle: (v) => saveNtfyConfig({ ...cfg, notifyOnDone: v }),
+          onToggle: (v) => saveNtfyConfig({ ...cfg, notifyOnDone: v }, { resetDraft: false }),
         }),
         buildChannelSwitchRow({
           channelPrefix: "ntfy",
@@ -322,7 +336,7 @@
           descKey: "ntfyNotifyEventErrorDesc",
           value: cfg.notifyOnError,
           pending: ntfyView.configPending,
-          onToggle: (v) => saveNtfyConfig({ ...cfg, notifyOnError: v }),
+          onToggle: (v) => saveNtfyConfig({ ...cfg, notifyOnError: v }, { resetDraft: false }),
         }),
         buildChannelSwitchRow({
           channelPrefix: "ntfy",
@@ -330,7 +344,39 @@
           descKey: "ntfyNotifyOutputModeDesc",
           value: cfg.outputMode === "full",
           pending: ntfyView.configPending,
-          onToggle: (v) => saveNtfyConfig({ ...cfg, outputMode: v ? "full" : "off" }),
+          onToggle: (v) => {
+            if (v) {
+              return helpers
+                .showSettingsConfirmModal({
+                  title: t("ntfyNotifyOutputModeFullConfirmTitle"),
+                  detail: t("ntfyNotifyOutputModeFullConfirm"),
+                  actions: [
+                    {
+                      id: "cancel",
+                      label: t("telegramApprovalCancel"),
+                      tone: "neutral",
+                      defaultFocus: true,
+                    },
+                    {
+                      id: "confirm",
+                      label: t("ntfyNotifyOutputModeFullConfirmAction"),
+                      tone: "danger",
+                    },
+                  ],
+                })
+                .then((actionId) => {
+                  if (actionId !== "confirm") return false;
+                  return saveNtfyConfig(
+                    { ...currentNtfyConfig(), outputMode: "full" },
+                    { resetDraft: false }
+                  );
+                });
+            }
+            return saveNtfyConfig(
+              { ...currentNtfyConfig(), outputMode: "off" },
+              { resetDraft: false }
+            );
+          },
         }),
       ]),
       buildChannelTestFooter({

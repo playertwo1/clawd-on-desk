@@ -1940,6 +1940,134 @@ describe("settings tab split", () => {
     assert.strictEqual(controls.clearBtn.disabled, false);
   });
 
+  it("extracts string values from ntfy Server URL and Topic inputs and preserves drafts across switch toggles and failed token saves", async () => {
+    const updates = [];
+    let tokenSaveMode = "error";
+    const harness = createHarness({
+      tab: "notifications",
+      snapshot: makeSnapshot({
+        ntfyNotify: {
+          enabled: false,
+          serverUrl: "https://ntfy.sh",
+          topic: "initial-topic",
+          notifyOnDone: true,
+          notifyOnError: true,
+          outputMode: "off",
+        },
+      }),
+      settingsAPI: {
+        update: (key, value) => {
+          updates.push({ key, value: { ...value } });
+          if (key === "ntfyNotify") {
+            harness.core.state.snapshot = {
+              ...harness.core.state.snapshot,
+              ntfyNotify: { ...value },
+            };
+          }
+          return Promise.resolve({ status: "ok" });
+        },
+        command: (action, payload) => {
+          if (action === "ntfyNotify.tokenInfo") {
+            return Promise.resolve({ status: "ok", configured: false, masked: "" });
+          }
+          if (action === "ntfyNotify.status") {
+            return Promise.resolve({ status: "ok", state: { insecureHttp: false } });
+          }
+          if (action === "ntfyNotify.setToken") {
+            if (tokenSaveMode === "error") {
+              return Promise.resolve({ status: "error", message: "Keychain locked" });
+            }
+            if (tokenSaveMode === "reject") {
+              return Promise.reject(new Error("IPC rejected"));
+            }
+            return Promise.resolve({ status: "ok", token: payload.token });
+          }
+          return Promise.resolve({ status: "ok" });
+        },
+      },
+    });
+    const toasts = [];
+    harness.core.ops.showToast = (message, options) => toasts.push({ message, options });
+
+    harness.content.querySelector(".settings-tabs").querySelectorAll("button")[1].click();
+    await harness.settle();
+
+    const getNtfyControls = () => {
+      const card = harness.content.querySelector(".ntfy-notify-channel-card");
+      const inputs = card.querySelectorAll("input");
+      const textInputs = inputs.filter((el) => el.type === "text");
+      const tokenInput = inputs.find((el) => el.type === "password");
+      const topicRow = textInputs[1].parentNode;
+      const saveCfgBtn = topicRow.querySelector("button");
+      const tokenRow = tokenInput.parentNode;
+      const saveTokenBtn = tokenRow.querySelector("button");
+      const bodySwitches = card.querySelectorAll(".settings-detail-group-rows .switch");
+      return {
+        serverInput: textInputs[0],
+        topicInput: textInputs[1],
+        saveCfgBtn,
+        tokenInput,
+        saveTokenBtn,
+        notifyOnDoneSwitch: bodySwitches[0],
+      };
+    };
+
+    // 1. Typing in Server URL and Topic stores plain strings (not InputEvent objects).
+    let controls = getNtfyControls();
+    controls.serverInput.value = "https://ntfy.example.com";
+    controls.serverInput.dispatchEvent({ type: "input" });
+    controls.topicInput.value = "custom-topic-42";
+    controls.topicInput.dispatchEvent({ type: "input" });
+
+    // 2. Toggling a switch preserves unsaved Server URL and Topic drafts.
+    controls.notifyOnDoneSwitch.click();
+    await harness.settle();
+    assert.strictEqual(updates.length, 1);
+    assert.strictEqual(updates[0].value.notifyOnDone, false);
+    assert.strictEqual(updates[0].value.serverUrl, "https://ntfy.sh");
+    assert.strictEqual(updates[0].value.topic, "initial-topic");
+
+    controls = getNtfyControls();
+    assert.strictEqual(controls.serverInput.value, "https://ntfy.example.com");
+    assert.strictEqual(controls.topicInput.value, "custom-topic-42");
+
+    // 3. Clicking Save sends plain string values for serverUrl and topic.
+    controls.saveCfgBtn.click();
+    await harness.settle();
+    assert.strictEqual(updates.length, 2);
+    assert.strictEqual(typeof updates[1].value.serverUrl, "string");
+    assert.strictEqual(typeof updates[1].value.topic, "string");
+    assert.strictEqual(updates[1].value.serverUrl, "https://ntfy.example.com");
+    assert.strictEqual(updates[1].value.topic, "custom-topic-42");
+
+    // 4. Failed or rejected bearer token save preserves token draft and clears pending lock.
+    controls = getNtfyControls();
+    controls.tokenInput.value = "  tk_draft_secret  ";
+    controls.tokenInput.dispatchEvent({ type: "input" });
+    controls.saveTokenBtn.click();
+    await harness.settle();
+
+    controls = getNtfyControls();
+    assert.strictEqual(controls.tokenInput.value, "  tk_draft_secret  ");
+    assert.strictEqual(controls.saveTokenBtn.disabled, false);
+
+    tokenSaveMode = "reject";
+    controls.saveTokenBtn.click();
+    await harness.settle();
+
+    controls = getNtfyControls();
+    assert.strictEqual(controls.tokenInput.value, "  tk_draft_secret  ");
+    assert.strictEqual(controls.saveTokenBtn.disabled, false);
+
+    // 5. Successful token save clears the token draft.
+    tokenSaveMode = "ok";
+    controls.saveTokenBtn.click();
+    await harness.settle();
+
+    controls = getNtfyControls();
+    assert.strictEqual(controls.tokenInput.value, "");
+  });
+
   it("keeps the LAN card scroll position and switch focus across its toggles", async () => {
     const harness = createHarness({
       tab: "permissions",

@@ -553,6 +553,7 @@ a:focus-visible,
 #pair-form button { flex: 0 0 auto; padding: 10px 18px; border: 0; border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
 #pair-form button:disabled { opacity: 0.6; cursor: not-allowed; }
 #pair-hint { margin-top: 12px; color: var(--muted); font-size: 13px; }
+#pair-hint.error { color: var(--red); }
 
 /* === Settings Notifications Row === */
 .settings-notif-row {

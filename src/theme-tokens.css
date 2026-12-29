@@ -10,6 +10,11 @@
   --on-accent: #111318;
   --accent-text: #ad4321;
   --danger-text: #b91c1c;
+  --warning-text: #854d0e;
+  --success-text: #166534;
+  --status-pass-text: #1f6b32;
+  --status-warning-text: #924c00;
+  --status-critical-text: #b91c1c;
   --pill-text: #ffffff;
   --pill-orange: #b04623;
   --pill-blue: #2e62b5;
@@ -29,6 +34,11 @@
     --text-tertiary: #94949e;
     --accent-text: #d97757;
     --danger-text: #f87171;
+    --warning-text: #f6c343;
+    --success-text: #4ade80;
+    --status-pass-text: #8ce99a;
+    --status-warning-text: #fbbf24;
+    --status-critical-text: #fca5a5;
     --surface-stale: #202024;
     --border-stale: #7e7e88;
   }
@@ -43,6 +53,11 @@
     --on-accent: HighlightText;
     --accent-text: Highlight;
     --danger-text: CanvasText;
+    --warning-text: CanvasText;
+    --success-text: CanvasText;
+    --status-pass-text: CanvasText;
+    --status-warning-text: CanvasText;
+    --status-critical-text: CanvasText;
     --pill-text: ButtonText;
     --pill-orange: ButtonFace;
     --pill-blue: ButtonFace;

@@ -74,7 +74,7 @@ describe("shared desktop theme tokens and WCAG AA contrast", () => {
   const darkBubble = { ...lightBubble, ...darkBubbleOverrides };
 
   it("meets WCAG AA (>= 4.5:1) for all light theme text, pill, and accent pairs", () => {
-    const lightSurfaces = ["#ffffff", "#f5f4f1", "#f5f5f5"];
+    const lightSurfaces = ["#ffffff", "#f5f5f7", "#f5f4f1", "#f5f5f5", "#f4f4f6"];
     const accent = resolveColor(lightTheme, "--accent");
     const accentHover = resolveColor(lightTheme, "--accent-hover");
     const onAccent = resolveColor(lightTheme, "--on-accent");
@@ -86,6 +86,11 @@ describe("shared desktop theme tokens and WCAG AA contrast", () => {
         "--text-tertiary",
         "--accent-text",
         "--danger-text",
+        "--warning-text",
+        "--success-text",
+        "--status-pass-text",
+        "--status-warning-text",
+        "--status-critical-text",
       ]) {
         const fg = resolveColor(lightTheme, fgKey);
         const ratio = contrastRatio(fg, surface);
@@ -121,7 +126,7 @@ describe("shared desktop theme tokens and WCAG AA contrast", () => {
   });
 
   it("meets WCAG AA (>= 4.5:1) for all dark theme text and accent pairs", () => {
-    const darkSurfaces = ["#18181b", "#1c1c1e", "#242322"];
+    const darkSurfaces = ["#18181b", "#1c1c1e", "#1c1c1f", "#232327", "#242322"];
     const accent = resolveColor(darkTheme, "--accent");
     const accentHover = resolveColor(darkTheme, "--accent-hover");
     const onAccent = resolveColor(darkTheme, "--on-accent");
@@ -132,6 +137,11 @@ describe("shared desktop theme tokens and WCAG AA contrast", () => {
         "--text-tertiary",
         "--accent-text",
         "--danger-text",
+        "--warning-text",
+        "--success-text",
+        "--status-pass-text",
+        "--status-warning-text",
+        "--status-critical-text",
       ]) {
         const fg = resolveColor(darkTheme, fgKey);
         const ratio = contrastRatio(fg, surface);
@@ -841,5 +851,220 @@ describe("shared desktop theme tokens and WCAG AA contrast", () => {
       dashboardHtml,
       /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--quota-refresh-fg:\s*ButtonText;[\s\S]*--quota-refresh-bg:\s*ButtonFace;[\s\S]*--quota-refresh-hover-bg:\s*ButtonFace;[\s\S]*\.quota-refresh-button\s*\{[^}]*outline:\s*1px solid ButtonBorder;/
     );
+  });
+
+
+  it("enforces WCAG AA contrast and shared warning/success/status tokens in Settings and Doctor", () => {
+    function blendRgbOverHex(rgb, bgHex, alpha) {
+      const bg = hexToRgb(bgHex);
+      const mixed = rgb.map((c, i) => Math.round(c * alpha + bg[i] * (1 - alpha)));
+      return `#${mixed.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+    }
+
+    const settingsCss = fs.readFileSync(path.join(SRC_DIR, "settings.css"), "utf8");
+    const forcedColors = parseTokenBlock(
+      themeCss,
+      /@media\s*\(forced-colors:\s*active\)\s*\{\s*:root\s*\{([\s\S]*?)\}/
+    );
+
+    // Forced-colors mappings for new semantic tokens
+    for (const token of [
+      "--warning-text",
+      "--success-text",
+      "--status-pass-text",
+      "--status-warning-text",
+      "--status-critical-text",
+    ]) {
+      assert.strictEqual(
+        forcedColors[token],
+        "CanvasText",
+        `Expected ${token}: CanvasText in forced-colors: active`
+      );
+    }
+
+    // Settings tinted badge contrasts for --warning-text and --success-text
+    const lightSuccessBadgeBg = blendRgbOverHex([76, 166, 79], "#f5f5f7", 0.15);
+    const darkSuccessBadgeBg = blendRgbOverHex([76, 166, 79], "#232327", 0.15);
+    assert.ok(
+      contrastRatio(resolveColor(lightTheme, "--success-text"), lightSuccessBadgeBg) >= 4.5,
+      "Light --success-text on .agent-instance-deployed badge must meet >= 4.5:1"
+    );
+    assert.ok(
+      contrastRatio(resolveColor(darkTheme, "--success-text"), darkSuccessBadgeBg) >= 4.5,
+      "Dark --success-text on .agent-instance-deployed badge must meet >= 4.5:1"
+    );
+
+    const lightWarnBadgeBg = blendRgbOverHex([245, 158, 11], "#f5f5f7", 0.1);
+    const darkWarnBadgeBg = blendRgbOverHex([245, 158, 11], "#1c1c1f", 0.1);
+    assert.ok(
+      contrastRatio(resolveColor(lightTheme, "--warning-text"), lightWarnBadgeBg) >= 4.5,
+      "Light --warning-text on .remote-ssh-status-connecting badge must meet >= 4.5:1"
+    );
+    assert.ok(
+      contrastRatio(resolveColor(darkTheme, "--warning-text"), darkWarnBadgeBg) >= 4.5,
+      "Dark --warning-text on .remote-ssh-status-connecting badge must meet >= 4.5:1"
+    );
+
+    // All 9 migrated Settings selectors reference shared tokens
+    assert.match(settingsCss, /\.kimi-quota-revoke-note\s*\{[^}]*color:\s*var\(--warning-text\);/);
+    assert.match(settingsCss, /\.agent-instance-deployed\s*\{[^}]*color:\s*var\(--success-text\);/);
+    assert.match(
+      settingsCss,
+      /\.agent-dsh-notice\[data-kind="restart-required"\],\s*\.agent-dsh-notice\[data-kind="failed-target"\]\s*\{[^}]*color:\s*var\(--warning-text\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.agent-dsh-notice\[data-kind="skipped-install"\]\s*\{[^}]*color:\s*var\(--warning-text\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.agent-status\.warn,\s*\.settings-status\.warn\s*\{[^}]*color:\s*var\(--warning-text\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.agent-status\.warn\s+\.agent-status-dot,\s*\.settings-status\.warn\s+\.settings-status-dot\s*\{[^}]*background:\s*var\(--warning-text\);/
+    );
+    assert.match(settingsCss, /\.channel-foot-warning\s*\{[^}]*color:\s*var\(--warning-text\);/);
+    assert.match(
+      settingsCss,
+      /\.remote-ssh-status-connecting\s*\{[^}]*color:\s*var\(--warning-text\);/
+    );
+    assert.doesNotMatch(settingsCss, /var\(--warning,\s*#d99a32\)/);
+
+    // Doctor status token aliases and rules
+    assert.match(settingsCss, /--doctor-pass-strong:\s*var\(--status-pass-text\);/);
+    assert.match(settingsCss, /--doctor-warning-strong:\s*var\(--status-warning-text\);/);
+    assert.match(settingsCss, /--doctor-critical-strong:\s*var\(--status-critical-text\);/);
+    assert.match(
+      settingsCss,
+      /\.doctor-repair-feedback\.ok\s*\{[^}]*color:\s*var\(--doctor-pass-strong\);/
+    );
+    assert.doesNotMatch(settingsCss, /\.doctor-action-notice\.ok\s*\{[^}]*color:\s*#8ce99a;/);
+    assert.doesNotMatch(settingsCss, /\.doctor-action-notice\.error\s*\{[^}]*color:\s*#fca5a5;/);
+
+    // All 12 alpha-blended Doctor status states + 2 action notices in light and dark modes
+    const passRgb = [47, 158, 68];
+    const warnRgb = [217, 119, 6];
+    const critRgb = [220, 38, 38];
+    const doctorStates = [
+      // Check pills on --bg
+      {
+        name: "check-status.pass",
+        token: "--status-pass-text",
+        rgb: passRgb,
+        alpha: 0.1,
+        surface: "bg",
+      },
+      {
+        name: "check-status.warning",
+        token: "--status-warning-text",
+        rgb: warnRgb,
+        alpha: 0.12,
+        surface: "bg",
+      },
+      {
+        name: "check-status.critical",
+        token: "--status-critical-text",
+        rgb: critRgb,
+        alpha: 0.1,
+        surface: "bg",
+      },
+      // Agent pills on --bg
+      {
+        name: "agent-status.pass",
+        token: "--status-pass-text",
+        rgb: passRgb,
+        alpha: 0.12,
+        surface: "bg",
+      },
+      {
+        name: "agent-status.warning",
+        token: "--status-warning-text",
+        rgb: warnRgb,
+        alpha: 0.14,
+        surface: "bg",
+      },
+      {
+        name: "agent-status.critical",
+        token: "--status-critical-text",
+        rgb: critRgb,
+        alpha: 0.12,
+        surface: "bg",
+      },
+      // Recovery banners on --bg
+      {
+        name: "recovery-banner.warning",
+        token: "--status-warning-text",
+        rgb: warnRgb,
+        alpha: 0.09,
+        surface: "bg",
+      },
+      {
+        name: "recovery-banner.critical",
+        token: "--status-critical-text",
+        rgb: critRgb,
+        alpha: 0.08,
+        surface: "bg",
+      },
+      // Repair feedback on --bg
+      {
+        name: "repair-feedback.ok",
+        token: "--status-pass-text",
+        rgb: passRgb,
+        alpha: 0,
+        surface: "bg",
+      },
+      {
+        name: "repair-feedback.error",
+        token: "--status-critical-text",
+        rgb: critRgb,
+        alpha: 0,
+        surface: "bg",
+      },
+      // Repair summaries on --panel-bg
+      {
+        name: "repair-summary.ok",
+        token: "--status-pass-text",
+        rgb: passRgb,
+        alpha: 0.08,
+        surface: "panel",
+      },
+      {
+        name: "repair-summary.error",
+        token: "--status-critical-text",
+        rgb: critRgb,
+        alpha: 0.08,
+        surface: "panel",
+      },
+    ];
+
+    for (const mode of [
+      { label: "Light", theme: lightTheme, bg: "#f5f5f7", panel: "#ffffff", noticeAlpha: 0.12 },
+      { label: "Dark", theme: darkTheme, bg: "#1c1c1f", panel: "#232327", noticeAlpha: 0.24 },
+    ]) {
+      for (const state of doctorStates) {
+        const base = state.surface === "panel" ? mode.panel : mode.bg;
+        const bgHex = state.alpha > 0 ? blendRgbOverHex(state.rgb, base, state.alpha) : base;
+        const fgHex = resolveColor(mode.theme, state.token);
+        const ratio = contrastRatio(fgHex, bgHex);
+        assert.ok(
+          ratio >= 4.5,
+          `${mode.label} Doctor ${state.name} (${fgHex} on ${bgHex}) contrast ${ratio.toFixed(2)} < 4.5`
+        );
+      }
+
+      // .doctor-action-notice.ok and .error
+      const noticeOkBg = blendRgbOverHex(passRgb, mode.panel, mode.noticeAlpha);
+      const noticeErrRgb = mode.label === "Light" ? [185, 28, 28] : critRgb;
+      const noticeErrBg = blendRgbOverHex(noticeErrRgb, mode.panel, mode.noticeAlpha);
+      assert.ok(
+        contrastRatio(resolveColor(mode.theme, "--status-pass-text"), noticeOkBg) >= 4.5,
+        `${mode.label} .doctor-action-notice.ok must meet >= 4.5:1`
+      );
+      assert.ok(
+        contrastRatio(resolveColor(mode.theme, "--status-critical-text"), noticeErrBg) >= 4.5,
+        `${mode.label} .doctor-action-notice.error must meet >= 4.5:1`
+      );
+    }
   });
 });

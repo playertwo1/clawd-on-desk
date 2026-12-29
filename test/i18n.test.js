@@ -252,14 +252,28 @@ describe("i18n locales", () => {
     const strings = loadSettingsI18nStrings();
     const srcDir = path.join(ROOT, "src");
     const steps = new Set();
-    for (const file of fs.readdirSync(srcDir).filter((name) => /^remote-ssh-.*\.js$/.test(name))) {
+    const deployDir = path.join(srcDir, "remote-ssh-deploy");
+    const deployFiles = fs.existsSync(deployDir)
+      ? fs
+          .readdirSync(deployDir)
+          .filter((name) => name.endsWith(".js"))
+          .map((name) => ({ file: path.join("remote-ssh-deploy", name), isDeploy: true }))
+      : [];
+    const scanFiles = [
+      ...fs
+        .readdirSync(srcDir)
+        .filter((name) => /^remote-ssh-.*\.js$/.test(name))
+        .map((file) => ({ file, isDeploy: file === "remote-ssh-deploy.js" })),
+      ...deployFiles,
+    ];
+    for (const { file, isDeploy } of scanFiles) {
       const source = fs.readFileSync(path.join(srcDir, file), "utf8");
       // Cover literal progress("step", ...) calls and step: "step" fields.
       // Dynamic names (including tuple-driven steps) are not covered.
       const patterns = [/\b(?:progress\s*\(\s*|step\s*:\s*)["']([^"'\r\n]+)["']/g];
-      // Only the deploy module's fail(step, ...) emits progress; transport's
+      // Only deploy modules' fail(step, ...) emit progress; transport's
       // fail(reason, ...) reports inspection error codes, not step names.
-      if (file === "remote-ssh-deploy.js") patterns.push(/\bfail\s*\(\s*["']([^"'\r\n]+)["']/g);
+      if (isDeploy) patterns.push(/\bfail\s*\(\s*["']([^"'\r\n]+)["']/g);
       for (const pattern of patterns) {
         for (const match of source.matchAll(pattern)) steps.add(match[1]);
       }

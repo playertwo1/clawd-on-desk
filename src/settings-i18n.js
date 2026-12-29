@@ -357,7 +357,11 @@
         "Send an ntfy push notification when a turn ends with an error or is interrupted.",
       ntfyNotifyOutputMode: "Include assistant output",
       ntfyNotifyOutputModeDesc:
-        "Off (default) sends only agent and project name. Full appends redacted assistant output.",
+        "Off (default) sends only agent and project name. Full appends redacted assistant output, which may contain code, file contents, paths, or other sensitive content. Public ntfy.sh topics are readable by anyone who knows the topic name.",
+      ntfyNotifyOutputModeFullConfirmTitle: "Send assistant output to ntfy?",
+      ntfyNotifyOutputModeFullConfirm:
+        "Clawd will include the assistant's last output in ntfy notifications. Responses may contain code, file contents, paths, or other sensitive information, and public ntfy.sh topics are readable by anyone who knows the topic name.",
+      ntfyNotifyOutputModeFullConfirmAction: "Send full response",
       ntfyNotifySendTest: "Send test",
       ntfyNotifyTesting: "Sending…",
       ntfyNotifyTestSent: "Test ntfy notification sent.",
@@ -370,7 +374,12 @@
       slackNotifyEventPermissionDesc:
         "Post a read-only heads-up when a tool needs approval; Slack cannot answer it, so decide on the desktop.",
       slackNotifyOutputMode: "Include the last reply in completion notifications",
-      slackNotifyOutputModeDesc: "Append the assistant’s last output to completion messages.",
+      slackNotifyOutputModeDesc:
+        "Append the assistant’s last output to completion messages. Responses may contain code, file contents, paths, or other sensitive content.",
+      slackNotifyOutputModeFullConfirmTitle: "Send full responses to Slack?",
+      slackNotifyOutputModeFullConfirm:
+        "Clawd will include the assistant's last response in Slack completion notifications. Responses may contain code, file contents, paths, or other sensitive information.",
+      slackNotifyOutputModeFullConfirmAction: "Send full response",
       slackNotifySendTest: "Send test message",
       slackNotifyTesting: "Sending…",
       slackNotifyTestSent: "Test message sent.",
@@ -859,6 +868,8 @@
       doctorFix: "Fix",
       doctorFixing: "Fixing",
       doctorFixApplied: "Repair finished.",
+      doctorFixRefreshFailed:
+        "Repair succeeded, but diagnostic checks could not refresh. Click Re-run checks to verify.",
       doctorFixFailed: "Could not repair this issue.",
       doctorFixConfirmCodex:
         "Clawd will set [features].hooks = true in your Codex config. Continue?",
@@ -2327,7 +2338,12 @@
       ntfyNotifyEventError: "回合中断时通知",
       ntfyNotifyEventErrorDesc: "回合出错或被中断时发送 ntfy 推送通知。",
       ntfyNotifyOutputMode: "包含助手输出",
-      ntfyNotifyOutputModeDesc: "关闭（默认）仅发送智能体与项目名；开启后附加已脱敏的输出。",
+      ntfyNotifyOutputModeDesc:
+        "关闭（默认）仅发送智能体与项目名；开启后会附加已脱敏的助手输出，可能包含代码、文件内容、路径或其他敏感信息。公共 ntfy.sh 主题只要知道主题名即可读取。",
+      ntfyNotifyOutputModeFullConfirmTitle: "将助手输出发送到 ntfy？",
+      ntfyNotifyOutputModeFullConfirm:
+        "Clawd 会在 ntfy 通知中附带助手的最后一段输出。回复可能包含代码、文件内容、路径或其他敏感信息，且公共 ntfy.sh 主题只要知道主题名即可读取。",
+      ntfyNotifyOutputModeFullConfirmAction: "发送完整回复",
       ntfyNotifySendTest: "发送测试",
       ntfyNotifyTesting: "发送中…",
       ntfyNotifyTestSent: "已发送 ntfy 测试通知。",
@@ -2340,7 +2356,12 @@
       slackNotifyEventPermissionDesc:
         "工具要审批时发一条只读提醒；Slack 里点不了，还是在桌面上决定。",
       slackNotifyOutputMode: "完成通知带上最后一段回复",
-      slackNotifyOutputModeDesc: "在完成通知中附带 Assistant 的最后输出。",
+      slackNotifyOutputModeDesc:
+        "在完成通知中附带 Assistant 的最后输出，可能包含代码、文件内容、路径或其他敏感信息。",
+      slackNotifyOutputModeFullConfirmTitle: "将完整回复发送到 Slack？",
+      slackNotifyOutputModeFullConfirm:
+        "Clawd 会在 Slack 完成通知中附带助手的最后一段回复。回复可能包含代码、文件内容、路径或其他敏感信息。",
+      slackNotifyOutputModeFullConfirmAction: "发送完整回复",
       slackNotifySendTest: "发送测试消息",
       slackNotifyTesting: "发送中…",
       slackNotifyTestSent: "测试消息已发送。",
@@ -2789,6 +2810,7 @@
       doctorFix: "修复",
       doctorFixing: "修复中",
       doctorFixApplied: "修复已完成。",
+      doctorFixRefreshFailed: "修复已成功，但诊断检查刷新失败。请点击“重新运行检查”验证结果。",
       doctorFixFailed: "无法修复该问题。",
       doctorFixConfirmCodex: "Clawd 会把 Codex 配置里的 [features].hooks 设为 true。继续吗？",
       doctorFixConfirmCodexTitle: "启用 Codex hooks？",
@@ -4174,7 +4196,12 @@
       ntfyNotifyEventError: "回合中斷時通知",
       ntfyNotifyEventErrorDesc: "回合發生錯誤或被中斷時傳送 ntfy 推播通知。",
       ntfyNotifyOutputMode: "包含助理輸出",
-      ntfyNotifyOutputModeDesc: "關閉（預設）僅傳送代理與專案名稱；開啟後附加已遮罩的輸出。",
+      ntfyNotifyOutputModeDesc:
+        "關閉（預設）僅傳送代理與專案名稱；開啟後會附加已遮罩的助理輸出，可能包含程式碼、檔案內容、路徑或其他敏感資訊。公開 ntfy.sh 主題只要知道主題名稱即可讀取。",
+      ntfyNotifyOutputModeFullConfirmTitle: "將助理輸出傳送到 ntfy？",
+      ntfyNotifyOutputModeFullConfirm:
+        "Clawd 會在 ntfy 通知中附帶助理的最後一段輸出。回覆可能包含程式碼、檔案內容、路徑或其他敏感資訊，且公開 ntfy.sh 主題只要知道主題名稱即可讀取。",
+      ntfyNotifyOutputModeFullConfirmAction: "傳送完整回覆",
       ntfyNotifySendTest: "傳送測試",
       ntfyNotifyTesting: "傳送中…",
       ntfyNotifyTestSent: "已傳送 ntfy 測試通知。",
@@ -4187,7 +4214,12 @@
       slackNotifyEventPermissionDesc:
         "工具需要審批時傳送唯讀提醒；Slack 裡點不了，還是在桌面上決定。",
       slackNotifyOutputMode: "完成通知帶上最後一段回覆",
-      slackNotifyOutputModeDesc: "在完成通知中附帶 Assistant 的最後輸出。",
+      slackNotifyOutputModeDesc:
+        "在完成通知中附帶 Assistant 的最後輸出，可能包含程式碼、檔案內容、路徑或其他敏感資訊。",
+      slackNotifyOutputModeFullConfirmTitle: "將完整回覆傳送到 Slack？",
+      slackNotifyOutputModeFullConfirm:
+        "Clawd 會在 Slack 完成通知中附帶助理的最後一段回覆。回覆可能包含程式碼、檔案內容、路徑或其他敏感資訊。",
+      slackNotifyOutputModeFullConfirmAction: "傳送完整回覆",
       slackNotifySendTest: "傳送測試訊息",
       slackNotifyTesting: "傳送中…",
       slackNotifyTestSent: "測試訊息已傳送。",
@@ -4639,6 +4671,8 @@
       doctorFix: "修復",
       doctorFixing: "修復中",
       doctorFixApplied: "修復完成。",
+      doctorFixRefreshFailed:
+        "修復已成功，但診斷檢查重新整理失敗。請點擊「重新執行檢查」驗證結果。",
       doctorFixFailed: "無法修復這個問題。",
       doctorFixConfirmCodex: "Clawd 會把 Codex 設定裡的 [features].hooks 改成 true。要繼續嗎？",
       doctorFixConfirmCodexTitle: "啟用 Codex hooks？",
@@ -6051,7 +6085,11 @@
       ntfyNotifyEventErrorDesc: "턴이 오류로 끝나거나 중단되면 ntfy 푸시 알림을 보냅니다.",
       ntfyNotifyOutputMode: "어시스턴트 출력 포함",
       ntfyNotifyOutputModeDesc:
-        "끄기(기본값)는 에이전트와 프로젝트 이름만 보냅니다. 켜면 마스킹된 출력을 함께 보냅니다.",
+        "끄기(기본값)는 에이전트와 프로젝트 이름만 보냅니다. 켜면 마스킹된 출력을 함께 보내며, 코드, 파일 내용, 경로 또는 기타 민감한 정보가 포함될 수 있습니다. 공개 ntfy.sh 토픽은 토픽 이름을 아는 누구나 읽을 수 있습니다.",
+      ntfyNotifyOutputModeFullConfirmTitle: "어시스턴트 출력을 ntfy로 보낼까요?",
+      ntfyNotifyOutputModeFullConfirm:
+        "Clawd가 ntfy 알림에 어시스턴트의 마지막 출력을 포함합니다. 답변에는 코드, 파일 내용, 경로 또는 기타 민감한 정보가 포함될 수 있으며, 공개 ntfy.sh 토픽은 토픽 이름을 아는 누구나 읽을 수 있습니다.",
+      ntfyNotifyOutputModeFullConfirmAction: "전체 답변 보내기",
       ntfyNotifySendTest: "테스트 보내기",
       ntfyNotifyTesting: "보내는 중…",
       ntfyNotifyTestSent: "ntfy 테스트 알림을 보냈습니다.",
@@ -6064,7 +6102,12 @@
       slackNotifyEventPermissionDesc:
         "도구에 승인이 필요할 때 읽기 전용 알림을 보냅니다. Slack에서는 응답할 수 없으므로 데스크톱에서 결정합니다.",
       slackNotifyOutputMode: "완료 알림에 마지막 답변 포함",
-      slackNotifyOutputModeDesc: "완료 알림에 어시스턴트의 마지막 출력을 추가합니다.",
+      slackNotifyOutputModeDesc:
+        "완료 알림에 어시스턴트의 마지막 출력을 추가합니다. 답변에는 코드, 파일 내용, 경로 또는 기타 민감한 정보가 포함될 수 있습니다.",
+      slackNotifyOutputModeFullConfirmTitle: "전체 답변을 Slack으로 보낼까요?",
+      slackNotifyOutputModeFullConfirm:
+        "Clawd가 Slack 완료 알림에 어시스턴트의 마지막 답변을 포함합니다. 답변에는 코드, 파일 내용, 경로 또는 기타 민감한 정보가 포함될 수 있습니다.",
+      slackNotifyOutputModeFullConfirmAction: "전체 답변 보내기",
       slackNotifySendTest: "테스트 메시지 보내기",
       slackNotifyTesting: "보내는 중…",
       slackNotifyTestSent: "테스트 메시지를 보냈습니다.",
@@ -6546,6 +6589,8 @@
       doctorFix: "수정",
       doctorFixing: "수정 중",
       doctorFixApplied: "수리를 완료했습니다.",
+      doctorFixRefreshFailed:
+        "수리는 완료되었지만 진단 검사를 새로 고치지 못했습니다. '검사 다시 실행'을 클릭해 확인하세요.",
       doctorFixFailed: "이 문제를 수정할 수 없습니다.",
       doctorFixConfirmCodex:
         "Clawd가 Codex 설정의 [features].hooks를 true로 변경합니다. 계속할까요?",
@@ -8041,7 +8086,11 @@
         "ターンがエラーで終了または中断されたときに ntfy プッシュ通知を送信します。",
       ntfyNotifyOutputMode: "アシスタント出力を含める",
       ntfyNotifyOutputModeDesc:
-        "オフ（既定）はエージェント名とプロジェクト名のみ送信します。オンでマスク済み出力を追加します。",
+        "オフ（既定）はエージェント名とプロジェクト名のみ送信します。オンでマスク済み出力を追加しますが、コード・ファイル内容・パスなどの機密情報が含まれる場合があります。公開 ntfy.sh トピックはトピック名を知る誰でも閲覧できます。",
+      ntfyNotifyOutputModeFullConfirmTitle: "アシスタント出力を ntfy に送信しますか？",
+      ntfyNotifyOutputModeFullConfirm:
+        "Clawd は ntfy 通知にアシスタントの最後の出力を含めます。回答にはコード、ファイル内容、パス、その他の機密情報が含まれる場合があり、公開 ntfy.sh トピックはトピック名を知る誰でも閲覧できます。",
+      ntfyNotifyOutputModeFullConfirmAction: "回答全文を送信",
       ntfyNotifySendTest: "テスト送信",
       ntfyNotifyTesting: "送信中…",
       ntfyNotifyTestSent: "ntfy テスト通知を送信しました。",
@@ -8054,7 +8103,12 @@
       slackNotifyEventPermissionDesc:
         "ツールが承認を必要とするときに読み取り専用の通知を送ります。Slack では応答できないため、デスクトップで決定します。",
       slackNotifyOutputMode: "完了通知に最後の回答を含める",
-      slackNotifyOutputModeDesc: "完了通知にアシスタントの最後の出力を追加します。",
+      slackNotifyOutputModeDesc:
+        "完了通知にアシスタントの最後の出力を追加します。回答にはコード、ファイル内容、パス、その他の機密情報が含まれる場合があります。",
+      slackNotifyOutputModeFullConfirmTitle: "回答全文を Slack に送信しますか？",
+      slackNotifyOutputModeFullConfirm:
+        "Clawd は Slack の完了通知にアシスタントの最後の回答を含めます。回答にはコード、ファイル内容、パス、その他の機密情報が含まれる場合があります。",
+      slackNotifyOutputModeFullConfirmAction: "回答全文を送信",
       slackNotifySendTest: "テストメッセージを送信",
       slackNotifyTesting: "送信中…",
       slackNotifyTestSent: "テストメッセージを送信しました。",
@@ -8553,6 +8607,8 @@
       doctorFix: "修復",
       doctorFixing: "修復中",
       doctorFixApplied: "修復が完了しました。",
+      doctorFixRefreshFailed:
+        "修復は完了しましたが、診断チェックを更新できませんでした。「チェックを再実行」をクリックして確認してください。",
       doctorFixFailed: "この問題を修復できませんでした。",
       doctorFixConfirmCodex:
         "Clawd が Codex 設定の [features].hooks を true にします。続行しますか？",
@@ -10073,7 +10129,11 @@
         "Envia uma notificação push ntfy quando um turno terminar com erro ou for interrompido.",
       ntfyNotifyOutputMode: "Incluir saída do assistente",
       ntfyNotifyOutputModeDesc:
-        "Desligado (padrão) envia só o agente e o projeto. Ligado acrescenta a saída redigida.",
+        "Desligado (padrão) envia só o agente e o projeto. Ligado acrescenta a saída redigida, que pode conter código, conteúdo de arquivos, caminhos ou outras informações sensíveis. Tópicos públicos no ntfy.sh podem ser lidos por qualquer pessoa que saiba o nome do tópico.",
+      ntfyNotifyOutputModeFullConfirmTitle: "Enviar saída do assistente ao ntfy?",
+      ntfyNotifyOutputModeFullConfirm:
+        "O Clawd incluirá a última saída do assistente nas notificações do ntfy. As respostas podem conter código, conteúdo de arquivos, caminhos ou outras informações sensíveis, e tópicos públicos no ntfy.sh podem ser lidos por qualquer pessoa que saiba o nome do tópico.",
+      ntfyNotifyOutputModeFullConfirmAction: "Enviar resposta completa",
       ntfyNotifySendTest: "Enviar teste",
       ntfyNotifyTesting: "Enviando…",
       ntfyNotifyTestSent: "Notificação de teste ntfy enviada.",
@@ -10087,7 +10147,12 @@
       slackNotifyEventPermissionDesc:
         "Envia um aviso somente leitura quando uma ferramenta precisa de aprovação; o Slack não pode respondê-lo, então decida no desktop.",
       slackNotifyOutputMode: "Incluir a última resposta nas notificações de conclusão",
-      slackNotifyOutputModeDesc: "Anexa a última saída do assistente às mensagens de conclusão.",
+      slackNotifyOutputModeDesc:
+        "Anexa a última saída do assistente às mensagens de conclusão. As respostas podem conter código, conteúdo de arquivos, caminhos ou outras informações sensíveis.",
+      slackNotifyOutputModeFullConfirmTitle: "Enviar a resposta completa ao Slack?",
+      slackNotifyOutputModeFullConfirm:
+        "O Clawd incluirá a última resposta do assistente nas notificações de conclusão do Slack. As respostas podem conter código, conteúdo de arquivos, caminhos ou outras informações sensíveis.",
+      slackNotifyOutputModeFullConfirmAction: "Enviar resposta completa",
       slackNotifySendTest: "Enviar mensagem de teste",
       slackNotifyTesting: "Enviando…",
       slackNotifyTestSent: "Mensagem de teste enviada.",
@@ -10588,6 +10653,8 @@
       doctorFix: "Corrigir",
       doctorFixing: "Corrigindo",
       doctorFixApplied: "Reparo concluído.",
+      doctorFixRefreshFailed:
+        "O reparo foi concluído, mas não foi possível atualizar as verificações. Clique em Executar verificações novamente para conferir.",
       doctorFixFailed: "Não foi possível reparar este problema.",
       doctorFixConfirmCodex:
         "O Clawd vai definir [features].hooks = true na sua configuração do Codex. Continuar?",
@@ -12130,7 +12197,11 @@
         "Envía una notificación push de ntfy cuando un turno termina con error o se interrumpe.",
       ntfyNotifyOutputMode: "Incluir salida del asistente",
       ntfyNotifyOutputModeDesc:
-        "Desactivado (predeterminado) envía solo agente y proyecto. Activado añade la salida redactada.",
+        "Desactivado (predeterminado) envía solo agente y proyecto. Activado añade la salida redactada, que puede contener código, contenido de archivos, rutas u otra información confidencial. Cualquiera que conozca el nombre de un tema público en ntfy.sh puede leerlo.",
+      ntfyNotifyOutputModeFullConfirmTitle: "¿Enviar salida del asistente a ntfy?",
+      ntfyNotifyOutputModeFullConfirm:
+        "Clawd incluirá la última salida del asistente en las notificaciones de ntfy. Las respuestas pueden contener código, contenido de archivos, rutas u otra información confidencial, y los temas públicos en ntfy.sh los puede leer cualquiera que conozca su nombre.",
+      ntfyNotifyOutputModeFullConfirmAction: "Enviar la respuesta completa",
       ntfyNotifySendTest: "Enviar prueba",
       ntfyNotifyTesting: "Enviando…",
       ntfyNotifyTestSent: "Notificación de prueba ntfy enviada.",
@@ -12144,7 +12215,11 @@
         "Envía un aviso de solo lectura cuando una herramienta necesita aprobación; Slack no puede responderlo, así que decide en el escritorio.",
       slackNotifyOutputMode: "Incluir la última respuesta en las notificaciones de finalización",
       slackNotifyOutputModeDesc:
-        "Añade la última salida del asistente a los mensajes de finalización.",
+        "Añade la última salida del asistente a los mensajes de finalización. Las respuestas pueden contener código, contenido de archivos, rutas u otra información confidencial.",
+      slackNotifyOutputModeFullConfirmTitle: "¿Enviar la respuesta completa a Slack?",
+      slackNotifyOutputModeFullConfirm:
+        "Clawd incluirá la última respuesta del asistente en las notificaciones de finalización de Slack. Las respuestas pueden contener código, contenido de archivos, rutas u otra información confidencial.",
+      slackNotifyOutputModeFullConfirmAction: "Enviar la respuesta completa",
       slackNotifySendTest: "Enviar mensaje de prueba",
       slackNotifyTesting: "Enviando…",
       slackNotifyTestSent: "Mensaje de prueba enviado.",
@@ -12650,6 +12725,8 @@
       doctorFix: "Reparar",
       doctorFixing: "Reparando",
       doctorFixApplied: "Reparación finalizada.",
+      doctorFixRefreshFailed:
+        "La reparación se completó, pero no se pudieron actualizar las comprobaciones. Haz clic en Volver a ejecutar comprobaciones para verificar.",
       doctorFixFailed: "No se pudo reparar este problema.",
       doctorFixConfirmCodex:
         "Clawd pondrá [features].hooks = true en tu configuración de Codex. ¿Continuar?",
