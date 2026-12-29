@@ -300,6 +300,10 @@ function assertNetworkCommandsUseSudoTimeout(log) {
   assert.ok(!log.some((line) => line.startsWith("sudo dpkg --configure")));
 }
 
+// Workflows pin actions to a full commit SHA.
+const CACHE_RESTORE = /^actions\/cache\/restore@[0-9a-f]{40}$/;
+const CACHE_SAVE = /^actions\/cache\/save@[0-9a-f]{40}$/;
+
 function addCachedDeb(harness, name = "cached.deb") {
   fs.mkdirSync(harness.cacheDir, { recursive: true });
   fs.writeFileSync(path.join(harness.cacheDir, name), "");
@@ -325,7 +329,7 @@ test("Wayland smoke jobs restore the cache and install from the script", () => {
 
   for (const jobName of jobNames) {
     const steps = smoke.jobs[jobName].steps;
-    const restore = steps.find((step) => step.uses === "actions/cache/restore@v4");
+    const restore = steps.find((step) => CACHE_RESTORE.test(step.uses));
     const install = steps.find((step) => step.name === "Install isolated headless Wayland stack");
     assert.ok(restore, `${jobName} must restore the apt package cache`);
     assert.equal(restore.with.path, CACHE_PATH);
@@ -334,7 +338,7 @@ test("Wayland smoke jobs restore the cache and install from the script", () => {
     assert.ok(install, `${jobName} must install the Wayland stack`);
     assert.equal(install["timeout-minutes"], 10);
     assert.match(install.run, /ci\/install-wayland-deps\.sh install "\$HOME\/\.cache\/wayland-apt-debs"/);
-    assert.ok(!steps.some((step) => step.uses === "actions/cache/save@v4"));
+    assert.ok(!steps.some((step) => CACHE_SAVE.test(step.uses)));
   }
 });
 
@@ -344,10 +348,10 @@ test("Wayland cache warm-up only saves after a successful publish", () => {
   const steps = cache.jobs["warm-cache"].steps;
   const lookup = steps.find((step) => step.id === "cache");
   const publish = steps.find((step) => step.name === "Publish apt packages into the cache");
-  const save = steps.find((step) => step.uses === "actions/cache/save@v4");
+  const save = steps.find((step) => CACHE_SAVE.test(step.uses));
 
   assert.equal(cache.jobs["warm-cache"].if, "github.ref == 'refs/heads/main'");
-  assert.equal(lookup.uses, "actions/cache/restore@v4");
+  assert.match(lookup.uses, CACHE_RESTORE);
   assert.equal(lookup.with["lookup-only"], true);
   assert.match(publish.run, /install-wayland-deps\.sh publish/);
   assert.equal(save["continue-on-error"], true);

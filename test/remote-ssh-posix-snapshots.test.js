@@ -58,12 +58,13 @@ async function snapshots() {
 
 // SHA-256 snapshots of exact UTF-8 command bytes from the unchanged POSIX
 // implementation at 41d40d22. A whitespace or quoting change changes the hash.
+// ownership and hermes were refreshed after #90 split the Hermes plugin into modules.
 const EXPECTED = {
   "lockAcquire": "8fddc8f384d181bbf91358a7d4b5a8a8052934bf2730962343e2912dedfd5ab8",
   "lockRelease": "d1f99578917cc9adab5edde7f5baa0719060590833d2b7f1c39545417efd17bb",
   "fence": "5f265bd0af1d4ed344dc1ab5addc8cd18f5b406276e592630254c332008e5896",
-  "ownership": "06b9742df5e23c153a55316cdb03b4ef5173795a2adddc1ce8e060c97eb6ebf8",
-  "hermes": "d70dcb36e35aa29d7c21a88911eacdf98cf86363d6575f765ba1969577202196",
+  "ownership": "2ce62a7c9996b1b650eaf95bfedd4587f2b2f700801869ff13215b55288209ed",
+  "hermes": "b560c72dc3f2349faa0026056bbe78dcb2ea96c7e1c71b3dbcd6f2ee2cb693b0",
   "legacyMonitor": "9e9d278606a28384a9e5a5b672727c32ae69bfe345ed805b8b04c6855b4a6960",
   "monitorVerification": "bcedd815050926bca09622c439f0ed2d91e05e8e2dd8eca1733b3d422ab86490",
   "installerEnvironment": "5abe60be79aa56b53f43f74b48cde46181fe2a96ff92a5a826eadcb5db27d30c",
