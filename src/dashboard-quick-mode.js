@@ -470,6 +470,11 @@ function createDashboardQuickMode(ctx = {}) {
     pendingRevision = revision;
     mappedEntries = [];
     submitted = false;
+    if (typeof ctx.flushSnapshot === "function") {
+      try {
+        ctx.flushSnapshot();
+      } catch {}
+    }
     send("dashboard:quick-intent", { revision: pendingRevision });
     return { status: "ok", revision: pendingRevision };
   }

@@ -1984,4 +1984,455 @@ describe("dashboard window", () => {
       );
     }
   });
+
+  it("gates dashboard:session-snapshot while hidden or minimized and flushes on reveal or quick.show", () => {
+    let currentSnapshot = {
+      sessions: [{ id: "s1", displayTitle: "Initial", state: "idle", updatedAt: 100 }],
+      groups: [{ host: "local", ids: ["s1"] }],
+      orderedIds: ["s1"],
+    };
+    const { dashboard, getCreatedWindow, getCreatedView } = createWindowHarness({
+      getSessionSnapshot: () => currentSnapshot,
+    });
+
+    // Quick-mode prewarm creates a hidden host (autoShow: false)
+    dashboard.quick.show();
+    const win = getCreatedWindow();
+    const view = getCreatedView();
+    win.emitReadyToShow();
+    // Dismiss quick round so host is hidden and inactive
+    dashboard.quick.invalidateRound("test-end");
+    view.webContents.sent.length = 0;
+
+    // Hidden host receives zero snapshot broadcasts
+    currentSnapshot = {
+      sessions: [{ id: "s1", displayTitle: "While Hidden", state: "working", updatedAt: 200 }],
+      groups: [{ host: "local", ids: ["s1"] }],
+      orderedIds: ["s1"],
+    };
+    dashboard.broadcastSessionSnapshot(currentSnapshot);
+    assert.strictEqual(
+      view.webContents.sent.filter((m) => m.channel === "dashboard:session-snapshot").length,
+      0
+    );
+
+    // quick.show flushes fresh snapshot immediately before dashboard:quick-intent
+    dashboard.quick.show();
+    const quickChannels = view.webContents.sent.map((m) => m.channel);
+    const snapIdx = quickChannels.indexOf("dashboard:session-snapshot");
+    const intentIdx = quickChannels.indexOf("dashboard:quick-intent");
+    assert.ok(snapIdx !== -1 && intentIdx !== -1 && snapIdx < intentIdx);
+    assert.strictEqual(
+      view.webContents.sent[snapIdx].payload.sessions[0].displayTitle,
+      "While Hidden"
+    );
+
+    // End quick round, show ordinary window, then minimize it
+    dashboard.quick.invalidateRound("test-end-2");
+    dashboard.showDashboard();
+    let minimized = true;
+    win.isMinimized = () => minimized;
+    view.webContents.sent.length = 0;
+
+    currentSnapshot = {
+      sessions: [{ id: "s1", displayTitle: "While Minimized", state: "working", updatedAt: 300 }],
+      groups: [{ host: "local", ids: ["s1"] }],
+      orderedIds: ["s1"],
+    };
+    dashboard.broadcastSessionSnapshot(currentSnapshot);
+    assert.strictEqual(
+      view.webContents.sent.filter((m) => m.channel === "dashboard:session-snapshot").length,
+      0
+    );
+
+    // Restoring emits one fresh snapshot
+    minimized = false;
+    win.emit("restore");
+    const restoredSnaps = view.webContents.sent.filter(
+      (m) => m.channel === "dashboard:session-snapshot"
+    );
+    assert.strictEqual(restoredSnaps.length, 1);
+    assert.strictEqual(restoredSnaps[0].payload.sessions[0].displayTitle, "While Minimized");
+
+    // Hiding then showing emits one fresh snapshot on "show"
+    win.hide();
+    view.webContents.sent.length = 0;
+    currentSnapshot = {
+      sessions: [{ id: "s1", displayTitle: "After Hide", state: "idle", updatedAt: 400 }],
+      groups: [{ host: "local", ids: ["s1"] }],
+      orderedIds: ["s1"],
+    };
+    dashboard.broadcastSessionSnapshot(currentSnapshot);
+    assert.strictEqual(view.webContents.sent.length, 0);
+
+    win.show();
+    win.emit("show");
+    const shownSnaps = view.webContents.sent.filter(
+      (m) => m.channel === "dashboard:session-snapshot"
+    );
+    assert.strictEqual(shownSnaps.length, 1);
+    assert.strictEqual(shownSnaps[0].payload.sessions[0].displayTitle, "After Hide");
+  });
+
+  it("deduplicates identical visible snapshots and sends immediately on field or showStateElapsed changes", () => {
+    const ctxState = { sessionHudShowStateElapsed: false };
+    const snapA = {
+      sessions: [{ id: "s1", displayTitle: "Alpha", state: "working", updatedAt: 100 }],
+      groups: [{ host: "local", ids: ["s1"] }],
+      orderedIds: ["s1"],
+    };
+    const { dashboard, getCreatedWindow, getCreatedView } = createWindowHarness({
+      getSessionSnapshot: () => snapA,
+      sessionHudShowStateElapsed: false,
+    });
+    // Expose dynamic getter via a fresh harness using ctx object directly
+    const win = getCreatedWindow();
+    const view = getCreatedView();
+    dashboard.showDashboard();
+    const liveWin = getCreatedWindow();
+    const liveView = getCreatedView();
+    liveWin.emitReadyToShow();
+    assert.ok(win === null && view === null);
+
+    liveView.webContents.sent.length = 0;
+    // First broadcast of snapA sends once; consecutive identical snapshot sends zero
+    dashboard.broadcastSessionSnapshot({
+      sessions: [{ id: "s1", displayTitle: "Alpha", state: "working", updatedAt: 100 }],
+      groups: [{ host: "local", ids: ["s1"] }],
+      orderedIds: ["s1"],
+    });
+    dashboard.broadcastSessionSnapshot({
+      sessions: [{ id: "s1", displayTitle: "Alpha", state: "working", updatedAt: 100 }],
+      groups: [{ host: "local", ids: ["s1"] }],
+      orderedIds: ["s1"],
+    });
+    assert.strictEqual(
+      liveView.webContents.sent.filter((m) => m.channel === "dashboard:session-snapshot").length,
+      1
+    );
+
+    // Changed field sends immediately
+    liveView.webContents.sent.length = 0;
+    dashboard.broadcastSessionSnapshot({
+      sessions: [{ id: "s1", displayTitle: "Beta", state: "working", updatedAt: 100 }],
+      groups: [{ host: "local", ids: ["s1"] }],
+      orderedIds: ["s1"],
+    });
+    assert.strictEqual(
+      liveView.webContents.sent.filter((m) => m.channel === "dashboard:session-snapshot").length,
+      1
+    );
+
+    // Separate harness verifying showStateElapsed toggle invalidates signature
+    const nativeTheme = new EventEmitter();
+    nativeTheme.shouldUseDarkColors = false;
+    let fakeView = null;
+    class MinWebContents {
+      constructor() {
+        this.sent = [];
+        this.onceMap = new Map();
+      }
+      isDestroyed() {
+        return false;
+      }
+      send(channel, payload) {
+        this.sent.push({ channel, payload });
+      }
+      loadFile() {
+        return Promise.resolve();
+      }
+      setZoomFactor() {}
+      focus() {}
+      close() {}
+      once(ev, cb) {
+        const l = this.onceMap.get(ev) || [];
+        l.push(cb);
+        this.onceMap.set(ev, l);
+      }
+      on() {}
+      emitOnce(ev) {
+        for (const cb of this.onceMap.get(ev) || []) cb();
+        this.onceMap.delete(ev);
+      }
+    }
+    class MinBaseWindow {
+      constructor() {
+        this.visible = false;
+        this.contentView = { addChildView() {}, removeChildView() {} };
+      }
+      isDestroyed() {
+        return false;
+      }
+      isVisible() {
+        return this.visible;
+      }
+      isMinimized() {
+        return false;
+      }
+      isFocused() {
+        return false;
+      }
+      show() {
+        this.visible = true;
+      }
+      focus() {}
+      setMenuBarVisibility() {}
+      setBackgroundColor() {}
+      setMinimumSize() {}
+      getBounds() {
+        return { x: 0, y: 0, width: 480, height: 600 };
+      }
+      getNormalBounds() {
+        return { x: 0, y: 0, width: 480, height: 600 };
+      }
+      getContentSize() {
+        return [480, 600];
+      }
+      on() {}
+    }
+    const fakeElectron = {
+      BaseWindow: MinBaseWindow,
+      WebContentsView: function FakeView() {
+        fakeView = { webContents: new MinWebContents(), setBounds() {} };
+        return fakeView;
+      },
+      nativeTheme,
+    };
+    const initDashboard = loadDashboardWithElectron(fakeElectron);
+    const dynamicCtx = {
+      platform: "darwin",
+      electron: fakeElectron,
+      getSessionSnapshot: () => snapA,
+      get sessionHudShowStateElapsed() {
+        return ctxState.sessionHudShowStateElapsed;
+      },
+    };
+    const dynamicDashboard = initDashboard(dynamicCtx);
+    dynamicDashboard.showDashboard();
+    fakeView.webContents.emitOnce("did-finish-load");
+    fakeView.webContents.sent.length = 0;
+
+    dynamicDashboard.broadcastSessionSnapshot(snapA);
+    assert.strictEqual(fakeView.webContents.sent.length, 0);
+
+    ctxState.sessionHudShowStateElapsed = true;
+    dynamicDashboard.broadcastSessionSnapshot(snapA);
+    assert.strictEqual(fakeView.webContents.sent.length, 1);
+    assert.strictEqual(fakeView.webContents.sent[0].payload.showStateElapsed, true);
+  });
+
+  it("pauses elapsedTickTimer and defers hidden snapshot renders until visibilitychange", async () => {
+    const { i18n } = require("../src/i18n");
+    const rendererSource = fs.readFileSync(
+      path.join(__dirname, "..", "src", "dashboard-renderer.js"),
+      "utf8"
+    );
+    const focusUnavailableSource = fs.readFileSync(
+      path.join(__dirname, "..", "src", "session-focus-unavailable.js"),
+      "utf8"
+    );
+
+    class FakeClassList {
+      constructor() {
+        this.items = new Set();
+      }
+      add(...names) {
+        for (const n of names) this.items.add(n);
+      }
+      remove(...names) {
+        for (const n of names) this.items.delete(n);
+      }
+      toggle(name, force) {
+        const on = force === undefined ? !this.items.has(name) : !!force;
+        if (on) this.items.add(name);
+        else this.items.delete(name);
+      }
+      contains(name) {
+        return this.items.has(name);
+      }
+    }
+    class FakeEl {
+      constructor(tag = "div") {
+        this.tagName = String(tag).toUpperCase();
+        this.children = [];
+        this.attributes = {};
+        this.hidden = false;
+        this.textContent = "";
+        this.style = {};
+        this.className = "";
+        this.classList = new FakeClassList();
+      }
+      setAttribute(k, v) {
+        this.attributes[k] = v;
+      }
+      getAttribute(k) {
+        return this.attributes[k] ?? null;
+      }
+      removeAttribute(k) {
+        delete this.attributes[k];
+      }
+      appendChild(c) {
+        this.children.push(c);
+        return c;
+      }
+      replaceChildren(c) {
+        this.children = c ? [...c.children] : [];
+      }
+      addEventListener() {}
+      removeEventListener() {}
+      contains() {
+        return false;
+      }
+      querySelector() {
+        return null;
+      }
+      focus() {}
+    }
+
+    const elements = new Map();
+    let replaceChildrenCount = 0;
+    const contentEl = new FakeEl("div");
+    const origReplace = contentEl.replaceChildren.bind(contentEl);
+    contentEl.replaceChildren = (c) => {
+      replaceChildrenCount += 1;
+      origReplace(c);
+    };
+    elements.set("content", contentEl);
+
+    const docListeners = new Map();
+    let snapshotCb = null;
+    let intervalCb = null;
+    let setIntervalCalls = 0;
+    let clearIntervalCalls = 0;
+    let nowMs = 1_700_000_000_000;
+
+    const doc = {
+      title: "",
+      hidden: false,
+      documentElement: {},
+      activeElement: null,
+      createElement: (t) => new FakeEl(t),
+      createTextNode: (t) => ({ textContent: String(t) }),
+      createDocumentFragment: () => new FakeEl("fragment"),
+      getElementById: (id) => {
+        if (!elements.has(id)) elements.set(id, new FakeEl("div"));
+        return elements.get(id);
+      },
+      addEventListener: (ev, fn) => {
+        const list = docListeners.get(ev) || [];
+        list.push(fn);
+        docListeners.set(ev, list);
+      },
+      removeEventListener: () => {},
+    };
+    const emitVisibilityChange = () => {
+      for (const fn of docListeners.get("visibilitychange") || []) fn();
+    };
+
+    const initialSnapshot = {
+      sessions: [
+        {
+          id: "s1",
+          displayTitle: "Visible Title",
+          agentId: "codex",
+          agentName: "Codex",
+          badge: "working",
+          state: "working",
+          effectiveState: "working",
+          canFocus: true,
+          updatedAt: nowMs - 5000,
+          cwd: "/tmp/p1",
+        },
+      ],
+      groups: [{ host: "local", ids: ["s1"] }],
+      orderedIds: ["s1"],
+    };
+
+    const win = {
+      document: doc,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dashboardAPI: {
+        getI18n: async () => ({ lang: "en", strings: i18n.en }),
+        getSnapshot: async () => initialSnapshot,
+        getSessionHistory: async () => ({ entries: [] }),
+        getKimiQuotaStatus: async () => null,
+        onLangChange: () => {},
+        onSessionSnapshot: (cb) => {
+          snapshotCb = cb;
+        },
+      },
+    };
+    const FakeDate = class extends Date {
+      static now() {
+        return nowMs;
+      }
+    };
+    const sandbox = {
+      window: win,
+      document: doc,
+      ClawdLanguagePicker: { createLanguagePicker: () => ({ dispose() {}, isOpen: () => false }) },
+      console,
+      Date: FakeDate,
+      Math,
+      Set,
+      Map,
+      Array,
+      Object,
+      JSON,
+      Promise,
+      Number,
+      String,
+      Boolean,
+      setTimeout: () => 1,
+      clearTimeout: () => {},
+      setInterval: (fn) => {
+        setIntervalCalls += 1;
+        intervalCb = fn;
+        return setIntervalCalls;
+      },
+      clearInterval: () => {
+        clearIntervalCalls += 1;
+        intervalCb = null;
+      },
+      requestAnimationFrame: () => 1,
+      cancelAnimationFrame: () => {},
+    };
+    sandbox.globalThis = sandbox;
+    const context = vm.createContext(sandbox);
+    vm.runInContext(focusUnavailableSource, context, { filename: "session-focus-unavailable.js" });
+    vm.runInContext(rendererSource, context, { filename: "dashboard-renderer.js" });
+    for (let i = 0; i < 6; i += 1) await new Promise((r) => setImmediate(r));
+
+    assert.strictEqual(setIntervalCalls, 1);
+    assert.strictEqual(typeof intervalCb, "function");
+
+    // Hide document: timer stops
+    doc.hidden = true;
+    emitVisibilityChange();
+    assert.strictEqual(clearIntervalCalls, 1);
+    assert.strictEqual(intervalCb, null);
+
+    // Snapshot arriving while hidden updates state without calling render()
+    replaceChildrenCount = 0;
+    snapshotCb({
+      sessions: [
+        {
+          ...initialSnapshot.sessions[0],
+          displayTitle: "Deferred Title",
+        },
+      ],
+      groups: [{ host: "local", ids: ["s1"] }],
+      orderedIds: ["s1"],
+    });
+    assert.strictEqual(replaceChildrenCount, 0);
+
+    // Reveal document: flushes deferred render, refreshes elapsed immediately, and restarts timer
+    nowMs += 65_000;
+    doc.hidden = false;
+    emitVisibilityChange();
+    assert.strictEqual(replaceChildrenCount, 1);
+    assert.strictEqual(setIntervalCalls, 2);
+    assert.strictEqual(typeof intervalCb, "function");
+  });
 });

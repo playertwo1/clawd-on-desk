@@ -53,8 +53,14 @@ describe("theme-assets-cache path helpers", () => {
   it("detects paths outside the intended directory", () => {
     const fixture = makeFixture("paths", {});
 
-    assert.strictEqual(isPathInsideDir(fixture.assetsDir, path.join(fixture.assetsDir, "idle.svg")), true);
-    assert.strictEqual(isPathInsideDir(fixture.assetsDir, path.join(fixture.tmp, "outside.svg")), false);
+    assert.strictEqual(
+      isPathInsideDir(fixture.assetsDir, path.join(fixture.assetsDir, "idle.svg")),
+      true
+    );
+    assert.strictEqual(
+      isPathInsideDir(fixture.assetsDir, path.join(fixture.tmp, "outside.svg")),
+      false
+    );
   });
 });
 
@@ -64,10 +70,10 @@ describe("theme-assets-cache SVG and raster sync", () => {
       "spritesheet.webp": "fake-webp",
       "nested/sheet.png": "fake-png",
       "idle.svg": [
-        "<svg xmlns=\"http://www.w3.org/2000/svg\">",
+        '<svg xmlns="http://www.w3.org/2000/svg">',
         "  <script>alert(1)</script>",
         "  <style>.bg { fill: url(#local); background: url('./nested/sheet.png'); }</style>",
-        "  <image href=\"spritesheet.webp?cache=1#frame\"/>",
+        '  <image href="spritesheet.webp?cache=1#frame"/>',
         "</svg>",
       ].join(""),
     });
@@ -81,8 +87,14 @@ describe("theme-assets-cache SVG and raster sync", () => {
 
     assert.ok(sanitized.includes("<image"), "safe local image element should survive sanitization");
     assert.ok(!sanitized.includes("<script"));
-    assert.strictEqual(fs.readFileSync(path.join(cacheDir, "spritesheet.webp"), "utf8"), "fake-webp");
-    assert.strictEqual(fs.readFileSync(path.join(cacheDir, "nested", "sheet.png"), "utf8"), "fake-png");
+    assert.strictEqual(
+      fs.readFileSync(path.join(cacheDir, "spritesheet.webp"), "utf8"),
+      "fake-webp"
+    );
+    assert.strictEqual(
+      fs.readFileSync(path.join(cacheDir, "nested", "sheet.png"), "utf8"),
+      "fake-png"
+    );
     assert.strictEqual(cacheMeta.version, 4);
     assert.ok(cacheMeta.svgs["idle.svg"]);
     assert.ok(cacheMeta.rasters["spritesheet.webp"]);
@@ -92,21 +104,36 @@ describe("theme-assets-cache SVG and raster sync", () => {
 
   it("rewrites SVGs cached under the v2 meta, which lost the XML declaration's closing ?", () => {
     const fixture = makeFixture("v2-cache", {
-      "idle.svg": '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg"/>',
+      "idle.svg":
+        '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg"/>',
     });
     const stat = fs.statSync(path.join(fixture.assetsDir, "idle.svg"));
     const cacheDir = path.join(fixture.themeCacheDir, fixture.themeId, "assets");
     fs.mkdirSync(cacheDir, { recursive: true });
-    fs.writeFileSync(path.join(cacheDir, "idle.svg"), '<?xml version="1.0" encoding="UTF-8">\n<svg/>', "utf8");
-    fs.writeFileSync(path.join(fixture.themeCacheDir, fixture.themeId, ".cache-meta.json"), JSON.stringify({
-      version: 2,
-      svgs: { "idle.svg": { mtime: stat.mtimeMs, size: stat.size } },
-      rasters: {},
-    }), "utf8");
+    fs.writeFileSync(
+      path.join(cacheDir, "idle.svg"),
+      '<?xml version="1.0" encoding="UTF-8">\n<svg/>',
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(fixture.themeCacheDir, fixture.themeId, ".cache-meta.json"),
+      JSON.stringify({
+        version: 2,
+        svgs: { "idle.svg": { mtime: stat.mtimeMs, size: stat.size } },
+        rasters: {},
+      }),
+      "utf8"
+    );
 
-    resolveExternalAssetsDir(fixture.themeId, fixture.themeDir, { themeCacheDir: fixture.themeCacheDir });
+    resolveExternalAssetsDir(fixture.themeId, fixture.themeDir, {
+      themeCacheDir: fixture.themeCacheDir,
+    });
 
-    assert.ok(fs.readFileSync(path.join(cacheDir, "idle.svg"), "utf8").startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
+    assert.ok(
+      fs
+        .readFileSync(path.join(cacheDir, "idle.svg"), "utf8")
+        .startsWith('<?xml version="1.0" encoding="UTF-8"?>')
+    );
     assert.strictEqual(readCacheMeta(fixture.themeCacheDir, fixture.themeId).version, 4);
   });
 
@@ -126,13 +153,19 @@ describe("theme-assets-cache SVG and raster sync", () => {
       '<?xml version="1.0" encoding="UTF-8"?>\n<?xml-stylesheet href="https://bad.example/theme.css"?>\n<svg/>',
       "utf8"
     );
-    fs.writeFileSync(path.join(fixture.themeCacheDir, fixture.themeId, ".cache-meta.json"), JSON.stringify({
-      version: 3,
-      svgs: { "idle.svg": { mtime: stat.mtimeMs, size: stat.size } },
-      rasters: {},
-    }), "utf8");
+    fs.writeFileSync(
+      path.join(fixture.themeCacheDir, fixture.themeId, ".cache-meta.json"),
+      JSON.stringify({
+        version: 3,
+        svgs: { "idle.svg": { mtime: stat.mtimeMs, size: stat.size } },
+        rasters: {},
+      }),
+      "utf8"
+    );
 
-    resolveExternalAssetsDir(fixture.themeId, fixture.themeDir, { themeCacheDir: fixture.themeCacheDir });
+    resolveExternalAssetsDir(fixture.themeId, fixture.themeDir, {
+      themeCacheDir: fixture.themeCacheDir,
+    });
 
     const sanitized = fs.readFileSync(path.join(cacheDir, "idle.svg"), "utf8");
     assert.ok(!sanitized.includes("xml-stylesheet"), sanitized);
@@ -142,24 +175,29 @@ describe("theme-assets-cache SVG and raster sync", () => {
 
   it("rejects missing SVG raster dependencies in strict mode", () => {
     const fixture = makeFixture("missing-raster-ref", {
-      "idle.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><image href=\"missing.webp\"/></svg>",
+      "idle.svg": '<svg xmlns="http://www.w3.org/2000/svg"><image href="missing.webp"/></svg>',
     });
     const warn = mock.method(console, "warn", () => {});
 
     assert.throws(
-      () => resolveExternalAssetsDir(fixture.themeId, fixture.themeDir, {
-        themeCacheDir: fixture.themeCacheDir,
-        strict: true,
-      }),
+      () =>
+        resolveExternalAssetsDir(fixture.themeId, fixture.themeDir, {
+          themeCacheDir: fixture.themeCacheDir,
+          strict: true,
+        }),
       /missing raster dependencies: missing\.webp/
     );
-    assert.ok(warn.mock.calls.some((call) => String(call.arguments[0]).includes("Missing raster dependency")));
+    assert.ok(
+      warn.mock.calls.some((call) =>
+        String(call.arguments[0]).includes("Missing raster dependency")
+      )
+    );
   });
 
   it("repairs missing cached rasters and invalidates stale source metadata", () => {
     const fixture = makeFixture("repair-raster-ref", {
       "spritesheet.webp": "old-webp",
-      "idle.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><image href=\"spritesheet.webp\"/></svg>",
+      "idle.svg": '<svg xmlns="http://www.w3.org/2000/svg"><image href="spritesheet.webp"/></svg>',
     });
     const cacheDir = resolveExternalAssetsDir(fixture.themeId, fixture.themeDir, {
       themeCacheDir: fixture.themeCacheDir,
@@ -188,7 +226,7 @@ describe("theme-assets-cache SVG and raster sync", () => {
     const fixture = makeFixture("orphan-raster-ref", {
       "a.webp": "raster-a",
       "b.webp": "raster-b",
-      "idle.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><image href=\"a.webp\"/></svg>",
+      "idle.svg": '<svg xmlns="http://www.w3.org/2000/svg"><image href="a.webp"/></svg>',
     });
     const cacheDir = resolveExternalAssetsDir(fixture.themeId, fixture.themeDir, {
       themeCacheDir: fixture.themeCacheDir,
@@ -200,7 +238,7 @@ describe("theme-assets-cache SVG and raster sync", () => {
     assert.strictEqual(fs.readFileSync(cachedA, "utf8"), "raster-a");
     fs.writeFileSync(
       path.join(fixture.assetsDir, "idle.svg"),
-      "<svg xmlns=\"http://www.w3.org/2000/svg\"><image href=\"b.webp\"/></svg>",
+      '<svg xmlns="http://www.w3.org/2000/svg"><image href="b.webp"/></svg>',
       "utf8"
     );
     resolveExternalAssetsDir(fixture.themeId, fixture.themeDir, {
@@ -219,16 +257,20 @@ describe("theme-assets-cache SVG and raster sync", () => {
     const fixture = makeFixture("legacy-cache-ref", {
       "spritesheet.webp": "legacy-webp",
       "idle.svg": [
-        "<svg xmlns=\"http://www.w3.org/2000/svg\">",
+        '<svg xmlns="http://www.w3.org/2000/svg">',
         "  <script>alert(1)</script>",
-        "  <image href=\"spritesheet.webp\"/>",
+        '  <image href="spritesheet.webp"/>',
         "</svg>",
       ].join(""),
     });
     const cacheRoot = path.join(fixture.themeCacheDir, fixture.themeId);
     const cacheAssetsDir = path.join(cacheRoot, "assets");
     fs.mkdirSync(cacheAssetsDir, { recursive: true });
-    fs.writeFileSync(path.join(cacheAssetsDir, "idle.svg"), "<svg><script>stale()</script></svg>", "utf8");
+    fs.writeFileSync(
+      path.join(cacheAssetsDir, "idle.svg"),
+      "<svg><script>stale()</script></svg>",
+      "utf8"
+    );
     const sourceStat = fs.statSync(path.join(fixture.assetsDir, "idle.svg"));
     fs.writeFileSync(
       path.join(cacheRoot, ".cache-meta.json"),
@@ -249,5 +291,152 @@ describe("theme-assets-cache SVG and raster sync", () => {
     assert.ok(sanitized.includes("<image"));
     assert.ok(!sanitized.includes("<script"));
     assert.ok(!sanitized.includes("stale()"));
+  });
+
+  it("skips reading cached SVGs and parsing XML on warm hits while still syncing rasters", () => {
+    const Module = require("node:module");
+    const htmlparser2 = require("htmlparser2");
+    const fixture = makeFixture("warm-hit-skip-svg-read", {
+      "spritesheet.webp": "warm-webp",
+      "nested/sheet.png": "warm-png",
+      "idle.svg": [
+        '<svg xmlns="http://www.w3.org/2000/svg">',
+        '  <style>.bg { background: url("./nested/sheet.png"); }</style>',
+        '  <image href="spritesheet.webp"/>',
+        "</svg>",
+      ].join(""),
+      "plain.svg": '<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>',
+    });
+
+    const cacheDir = resolveExternalAssetsDir(fixture.themeId, fixture.themeDir, {
+      themeCacheDir: fixture.themeCacheDir,
+      strict: true,
+    });
+    const cacheMetaPath = path.join(fixture.themeCacheDir, fixture.themeId, ".cache-meta.json");
+    const initialMeta = readCacheMeta(fixture.themeCacheDir, fixture.themeId);
+    assert.deepStrictEqual(initialMeta.svgs["idle.svg"].rasters, [
+      "nested/sheet.png",
+      "spritesheet.webp",
+    ]);
+    assert.deepStrictEqual(initialMeta.svgs["plain.svg"].rasters, []);
+
+    const beforeMtime = fs.statSync(cacheMetaPath).mtimeMs;
+    const svgReads = [];
+    const origReadFileSync = fs.readFileSync;
+    mock.method(fs, "readFileSync", function patchedReadFileSync(filePath, ...rest) {
+      if (typeof filePath === "string" && filePath.endsWith(".svg")) {
+        svgReads.push(filePath);
+      }
+      return origReadFileSync.call(this, filePath, ...rest);
+    });
+    let parseCount = 0;
+    const origLoad = Module._load;
+    Module._load = function patchedLoad(request, _parent, _isMain) {
+      if (request === "htmlparser2") {
+        return {
+          ...htmlparser2,
+          parseDocument(...args) {
+            parseCount += 1;
+            return htmlparser2.parseDocument(...args);
+          },
+        };
+      }
+      return origLoad.apply(this, arguments);
+    };
+
+    try {
+      // Steady-state warm hit: no SVG reads, no XML parses, unchanged .cache-meta.json mtime
+      resolveExternalAssetsDir(fixture.themeId, fixture.themeDir, {
+        themeCacheDir: fixture.themeCacheDir,
+        strict: true,
+      });
+      assert.deepStrictEqual(svgReads, []);
+      assert.strictEqual(parseCount, 0);
+      assert.strictEqual(fs.statSync(cacheMetaPath).mtimeMs, beforeMtime);
+
+      // Repair missing cached raster on warm hit without reading or parsing cached SVGs
+      const cachedWebp = path.join(cacheDir, "spritesheet.webp");
+      fs.rmSync(cachedWebp, { force: true });
+      resolveExternalAssetsDir(fixture.themeId, fixture.themeDir, {
+        themeCacheDir: fixture.themeCacheDir,
+        strict: true,
+      });
+      assert.deepStrictEqual(svgReads, []);
+      assert.strictEqual(parseCount, 0);
+      assert.strictEqual(fs.readFileSync(cachedWebp, "utf8"), "warm-webp");
+    } finally {
+      Module._load = origLoad;
+    }
+  });
+
+  it("backfills missing rasters on v4 metadata once and skips SVG reads on subsequent warm hits", () => {
+    const fixture = makeFixture("v4-backfill", {
+      "spritesheet.webp": "backfill-webp",
+      "idle.svg": '<svg xmlns="http://www.w3.org/2000/svg"><image href="spritesheet.webp"/></svg>',
+    });
+
+    resolveExternalAssetsDir(fixture.themeId, fixture.themeDir, {
+      themeCacheDir: fixture.themeCacheDir,
+      strict: true,
+    });
+    const cacheMetaPath = path.join(fixture.themeCacheDir, fixture.themeId, ".cache-meta.json");
+    const meta = readCacheMeta(fixture.themeCacheDir, fixture.themeId);
+    delete meta.svgs["idle.svg"].rasters;
+    fs.writeFileSync(cacheMetaPath, JSON.stringify(meta, null, 2), "utf8");
+
+    const svgReads = [];
+    const origReadFileSync = fs.readFileSync;
+    mock.method(fs, "readFileSync", function patchedReadFileSync(filePath, ...rest) {
+      if (typeof filePath === "string" && filePath.endsWith(".svg")) {
+        svgReads.push(filePath);
+      }
+      return origReadFileSync.call(this, filePath, ...rest);
+    });
+
+    // First call backfills from cached SVG (not source SVG)
+    const cacheDir = resolveExternalAssetsDir(fixture.themeId, fixture.themeDir, {
+      themeCacheDir: fixture.themeCacheDir,
+      strict: true,
+    });
+    assert.deepStrictEqual(svgReads, [path.join(cacheDir, "idle.svg")]);
+    assert.deepStrictEqual(
+      readCacheMeta(fixture.themeCacheDir, fixture.themeId).svgs["idle.svg"].rasters,
+      ["spritesheet.webp"]
+    );
+
+    // Second call skips SVG reads completely
+    svgReads.length = 0;
+    const beforeMtime = fs.statSync(cacheMetaPath).mtimeMs;
+    resolveExternalAssetsDir(fixture.themeId, fixture.themeDir, {
+      themeCacheDir: fixture.themeCacheDir,
+      strict: true,
+    });
+    assert.deepStrictEqual(svgReads, []);
+    assert.strictEqual(fs.statSync(cacheMetaPath).mtimeMs, beforeMtime);
+  });
+
+  it("re-extracts raster refs when cached.rasters contains traversal or invalid entries", () => {
+    const fixture = makeFixture("tampered-rasters", {
+      "spritesheet.webp": "safe-webp",
+      "idle.svg": '<svg xmlns="http://www.w3.org/2000/svg"><image href="spritesheet.webp"/></svg>',
+    });
+
+    resolveExternalAssetsDir(fixture.themeId, fixture.themeDir, {
+      themeCacheDir: fixture.themeCacheDir,
+      strict: true,
+    });
+    const cacheMetaPath = path.join(fixture.themeCacheDir, fixture.themeId, ".cache-meta.json");
+    const meta = readCacheMeta(fixture.themeCacheDir, fixture.themeId);
+    meta.svgs["idle.svg"].rasters = ["../outside.png", "spritesheet.webp"];
+    fs.writeFileSync(cacheMetaPath, JSON.stringify(meta, null, 2), "utf8");
+
+    resolveExternalAssetsDir(fixture.themeId, fixture.themeDir, {
+      themeCacheDir: fixture.themeCacheDir,
+      strict: true,
+    });
+    const repaired = readCacheMeta(fixture.themeCacheDir, fixture.themeId);
+    assert.deepStrictEqual(repaired.svgs["idle.svg"].rasters, ["spritesheet.webp"]);
+    assert.ok(repaired.rasters["spritesheet.webp"]);
+    assert.ok(!repaired.rasters["../outside.png"]);
   });
 });
