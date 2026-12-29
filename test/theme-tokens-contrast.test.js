@@ -345,4 +345,170 @@ describe("shared desktop theme tokens and WCAG AA contrast", () => {
       /\.stale-pill\s*\{[^}]*color:\s*var\(--muted\);[^}]*background:\s*var\(--surface-stale\);[^}]*border:\s*1px dashed var\(--border-stale\);/
     );
   });
+
+  it("defines mirrored stale-surface tokens with forced-colors fallbacks and >= 4.5:1 contrast without container opacity", () => {
+    function parseRgbaAndBlend(rgbaStr, bgHex) {
+      const match = rgbaStr.match(/rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9.]+)\s*\)/i);
+      assert.ok(match, `Expected rgba() color, got ${rgbaStr}`);
+      const fg = [Number(match[1]), Number(match[2]), Number(match[3])];
+      const alpha = Number(match[4]);
+      const bg = hexToRgb(bgHex);
+      const mixed = fg.map((c, i) => Math.round(c * alpha + bg[i] * (1 - alpha)));
+      return `#${mixed.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+    }
+
+    function resolveTokenHex(tokens, fallbackTheme, key) {
+      const raw = tokens[key];
+      assert.ok(raw, `Expected token ${key}`);
+      if (/^#[0-9a-f]{3,6}$/i.test(raw)) return raw;
+      const varMatch = raw.match(/^var\(\s*(--[a-z0-9-]+)(?:\s*,\s*([^)]+))?\s*\)$/i);
+      assert.ok(varMatch, `Expected hex or var() for ${key}, got ${raw}`);
+      const refName = varMatch[1];
+      if (fallbackTheme[refName] && /^#[0-9a-f]{3,6}$/i.test(fallbackTheme[refName])) {
+        return fallbackTheme[refName];
+      }
+      const fallback = varMatch[2] ? varMatch[2].trim() : "";
+      assert.ok(/^#[0-9a-f]{3,6}$/i.test(fallback), `Could not resolve hex for ${key}: ${raw}`);
+      return fallback;
+    }
+
+    const dashboardHtml = fs.readFileSync(path.join(SRC_DIR, "dashboard.html"), "utf8");
+    const pwaCss = fs.readFileSync(path.join(__dirname, "..", "pwa", "style.css"), "utf8");
+
+    const forcedTheme = parseTokenBlock(
+      themeCss,
+      /@media\s*\(forced-colors:\s*active\)\s*\{\s*:root\s*\{([\s\S]*?)\}/
+    );
+    const pwaDark = parseTokenBlock(pwaCss, /:root\s*\{([\s\S]*?)\}/);
+    const pwaLightOverrides = parseTokenBlock(
+      pwaCss,
+      /@media\s*\(prefers-color-scheme:\s*light\)\s*\{\s*:root\s*\{([\s\S]*?)\}/
+    );
+    const pwaLight = { ...pwaDark, ...pwaLightOverrides };
+    const pwaForced = parseTokenBlock(
+      pwaCss,
+      /@media\s*\(forced-colors:\s*active\)\s*\{\s*:root\s*\{([\s\S]*?)\}/
+    );
+
+    // 1. Shared tokens exist in src/theme-tokens.css and are mirrored identically in pwa/style.css
+    const lightSurfaceStale = resolveColor(lightTheme, "--surface-stale");
+    const lightBorderStale = resolveColor(lightTheme, "--border-stale");
+    const darkSurfaceStale = resolveColor(darkTheme, "--surface-stale");
+    const darkBorderStale = resolveColor(darkTheme, "--border-stale");
+
+    assert.strictEqual(resolveColor(pwaLight, "--surface-stale"), lightSurfaceStale);
+    assert.strictEqual(resolveColor(pwaLight, "--border-stale"), lightBorderStale);
+    assert.strictEqual(resolveColor(pwaDark, "--surface-stale"), darkSurfaceStale);
+    assert.strictEqual(resolveColor(pwaDark, "--border-stale"), darkBorderStale);
+
+    // 2. Forced-colors fallbacks declared in both desktop theme-tokens.css and pwa/style.css
+    assert.strictEqual(forcedTheme["--surface-stale"], "Canvas");
+    assert.match(forcedTheme["--border-stale"] || "", /^(ButtonBorder|GrayText)$/);
+    assert.strictEqual(pwaForced["--surface-stale"], forcedTheme["--surface-stale"]);
+    assert.strictEqual(pwaForced["--border-stale"], forcedTheme["--border-stale"]);
+
+    // 3. Desktop Dashboard text and tombstone badge contrast >= 4.5:1 (WCAG 2.2 G18)
+    const dashLight = parseTokenBlock(dashboardHtml, /:root\s*\{([\s\S]*?)\}/);
+    const dashDarkOverrides = parseTokenBlock(
+      dashboardHtml,
+      /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([\s\S]*?)\}/
+    );
+    const dashDark = { ...dashLight, ...dashDarkOverrides };
+
+    for (const [mode, dashTokens, themeTokens, staleSurface] of [
+      ["light", dashLight, lightTheme, lightSurfaceStale],
+      ["dark", dashDark, darkTheme, darkSurfaceStale],
+    ]) {
+      for (const fgKey of ["--text", "--muted", "--subtle"]) {
+        const fg = resolveTokenHex(dashTokens, themeTokens, fgKey);
+        const ratio = contrastRatio(fg, staleSurface);
+        assert.ok(
+          ratio >= 4.5,
+          `Dashboard ${mode} ${fgKey} (${fg}) on --surface-stale (${staleSurface}) contrast ${ratio.toFixed(2)} < 4.5`
+        );
+      }
+
+      // Tombstone shortcut badge: --text on --surface-alt
+      const badgeFg = resolveTokenHex(dashTokens, themeTokens, "--text");
+      const badgeBg = resolveColor(dashTokens, "--surface-alt");
+      const badgeRatio = contrastRatio(badgeFg, badgeBg);
+      assert.ok(
+        badgeRatio >= 4.5,
+        `Dashboard ${mode} tombstone badge ${badgeFg} on ${badgeBg} contrast ${badgeRatio.toFixed(2)} < 4.5`
+      );
+    }
+
+    // 4. PWA stale permission card & stale session card text and badge contrast >= 4.5:1
+    for (const [mode, pwaTokens, staleSurface] of [
+      ["dark", pwaDark, darkSurfaceStale],
+      ["light", pwaLight, lightSurfaceStale],
+    ]) {
+      for (const fgKey of ["--text", "--muted", "--faint", "--subtle"]) {
+        const fg = resolveColor(pwaTokens, fgKey);
+        const ratio = contrastRatio(fg, staleSurface);
+        assert.ok(
+          ratio >= 4.5,
+          `PWA ${mode} ${fgKey} (${fg}) on --surface-stale (${staleSurface}) contrast ${ratio.toFixed(2)} < 4.5`
+        );
+      }
+
+      // Stale readonly badge: --muted on composited --badge-bg over --surface-stale
+      const badgeFg = resolveColor(pwaTokens, "--muted");
+      const badgeBg = parseRgbaAndBlend(pwaTokens["--badge-bg"], staleSurface);
+      const badgeRatio = contrastRatio(badgeFg, badgeBg);
+      assert.ok(
+        badgeRatio >= 4.5,
+        `PWA ${mode} stale readonly badge ${badgeFg} on ${badgeBg} contrast ${badgeRatio.toFixed(2)} < 4.5`
+      );
+    }
+
+    // 5. Stale & tombstone card selectors consume shared tokens and never use container opacity
+    const stalePermRule = pwaCss.match(
+      /\.permission-state-stale\s+\.permission-card\s*\{([^}]*)\}/
+    );
+    assert.ok(
+      stalePermRule,
+      "Expected .permission-state-stale .permission-card rule in pwa/style.css"
+    );
+    assert.match(stalePermRule[1], /background:\s*var\(--surface-stale\)/);
+    assert.match(stalePermRule[1], /border-style:\s*dashed|border:[^;]*dashed/);
+    assert.match(stalePermRule[1], /var\(--border-stale\)/);
+    assert.doesNotMatch(stalePermRule[1], /opacity\s*:/);
+
+    const stalePermBadgeRule = pwaCss.match(
+      /\.permission-state-stale\s+\.permission-readonly-badge\s*\{([^}]*)\}/
+    );
+    assert.ok(
+      stalePermBadgeRule,
+      "Expected .permission-state-stale .permission-readonly-badge rule in pwa/style.css"
+    );
+    assert.match(stalePermBadgeRule[1], /color:\s*var\(--muted\)/);
+    assert.match(stalePermBadgeRule[1], /background:\s*var\(--badge-bg\)/);
+    assert.match(stalePermBadgeRule[1], /border-color:\s*var\(--badge-border\)/);
+
+    const staleSessionRule = pwaCss.match(/\.session-card\.stale\s*\{([^}]*)\}/);
+    assert.ok(staleSessionRule, "Expected .session-card.stale rule in pwa/style.css");
+    assert.match(staleSessionRule[1], /background:\s*var\(--surface-stale\)/);
+    assert.match(staleSessionRule[1], /border-style:\s*dashed|border:[^;]*dashed/);
+    assert.match(staleSessionRule[1], /var\(--border-stale\)/);
+    assert.doesNotMatch(staleSessionRule[1], /opacity\s*:/);
+
+    const tombstoneRule = dashboardHtml.match(/\.card-quick-tombstone\s*\{([^}]*)\}/);
+    assert.ok(tombstoneRule, "Expected .card-quick-tombstone rule in src/dashboard.html");
+    assert.match(tombstoneRule[1], /background:\s*var\(--surface-stale\)/);
+    assert.match(tombstoneRule[1], /border-style:\s*dashed|border:[^;]*dashed/);
+    assert.match(tombstoneRule[1], /var\(--border-stale\)/);
+    assert.doesNotMatch(tombstoneRule[1], /opacity\s*:/);
+
+    const tombstoneBadgeRule = dashboardHtml.match(
+      /\.card-quick-tombstone\s+\.quick-digit-badge\s*\{([^}]*)\}/
+    );
+    assert.ok(
+      tombstoneBadgeRule,
+      "Expected .card-quick-tombstone .quick-digit-badge rule in src/dashboard.html"
+    );
+    assert.match(tombstoneBadgeRule[1], /background:\s*var\(--surface-alt\)/);
+    assert.match(tombstoneBadgeRule[1], /color:\s*var\(--text\)/);
+    assert.match(tombstoneBadgeRule[1], /border:\s*1px\s+solid\s+var\(--border-stale\)/);
+  });
 });
