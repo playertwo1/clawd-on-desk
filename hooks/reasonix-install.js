@@ -397,7 +397,8 @@ function registerReasonixHooks(options = {}) {
   const resolved = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
   const nodeBin = resolved || extractExistingNodeBin(settings, MARKER) || "node";
 
-  const desiredCommand = buildReasonixHookCommand(nodeBin, hookScript, options);
+  const desiredCommand =
+    options.hookCommand || buildReasonixHookCommand(nodeBin, hookScript, options);
 
   let added = 0;
   let skipped = 0;
@@ -459,95 +460,20 @@ function registerReasonixHooks(options = {}) {
 
 async function registerReasonixHooksAsync(options = {}) {
   const settingsPath = selectReasonixSettingsPath(options);
-  if (!settingsPath) {
-    const message =
-      "REASONIX_HOME contains an unresolved variable or expands to an empty path; refusing to register hooks";
-    if (!options.silent) throw new Error(message);
-    console.warn(`Clawd: ${message}`);
-    return {
-      status: "skipped",
-      reason: "reasonix-home-invalid",
-      message,
-      added: 0,
-      skipped: 0,
-      updated: 0,
-    };
-  }
-
-  const reasonixDir = path.dirname(settingsPath);
-  if (!options.settingsPath && !fs.existsSync(reasonixDir)) {
-    if (!options.silent)
-      console.log(`Clawd: ${reasonixDir} not found — skipping Reasonix hook registration`);
-    return { added: 0, skipped: 0, updated: 0 };
+  if (!settingsPath || (!options.settingsPath && !fs.existsSync(path.dirname(settingsPath)))) {
+    return registerReasonixHooks(options);
   }
 
   const hookScript = asarUnpackedPath(
     path.resolve(__dirname, "reasonix-hook.js").replace(/\\/g, "/")
   );
-
-  const settings = readSettingsJson(settingsPath);
-
+  // Finish every slow lookup first. The sync call then reads and writes the
+  // settings in one step, so an edit made meanwhile is never overwritten.
   const resolved = options.nodeBin !== undefined ? options.nodeBin : await resolveNodeBinAsync();
-  const nodeBin = resolved || extractExistingNodeBin(settings, MARKER) || "node";
-
-  const desiredCommand = await buildReasonixHookCommandAsync(nodeBin, hookScript, options);
-
-  let added = 0;
-  let skipped = 0;
-  let updated = 0;
-  let changed = false;
-
-  if (!settings.hooks || typeof settings.hooks !== "object") settings.hooks = {};
-
-  for (const event of REASONIX_HOOK_EVENTS) {
-    if (!Array.isArray(settings.hooks[event])) {
-      settings.hooks[event] = [];
-      changed = true;
-    }
-
-    const arr = settings.hooks[event];
-    const result = normalizeFlatHookEntries(arr, {
-      matchesCommand: (command) => commandMatchesMarker(command, MARKER),
-      buildEntry: () => buildReasonixHookEntry(desiredCommand),
-      normalizeEntry: (entry) => {
-        const cmdChanged = entry.command !== desiredCommand;
-        const timeoutChanged = entry.timeout != null;
-        if (cmdChanged) entry.command = desiredCommand;
-        entry.match = "*";
-        if (timeoutChanged) {
-          delete entry.timeout;
-        }
-        return cmdChanged || timeoutChanged;
-      },
-    });
-    const found = result.matched;
-    const entryChanged = result.changed;
-    if (entryChanged) changed = true;
-
-    if (found) {
-      if (entryChanged) {
-        updated++;
-      } else {
-        skipped++;
-      }
-      continue;
-    }
-
-    arr.push(buildReasonixHookEntry(desiredCommand));
-    added++;
-    changed = true;
-  }
-
-  if (added > 0 || changed) {
-    writeJsonAtomic(settingsPath, settings);
-  }
-
-  if (!options.silent) {
-    console.log(`Clawd Reasonix hooks → ${settingsPath}`);
-    console.log(`  Added: ${added}, updated: ${updated}, skipped: ${skipped}`);
-  }
-
-  return { added, skipped, updated };
+  const nodeBin =
+    resolved || extractExistingNodeBin(readSettingsJson(settingsPath), MARKER) || "node";
+  const hookCommand = await buildReasonixHookCommandAsync(nodeBin, hookScript, options);
+  return registerReasonixHooks({ ...options, nodeBin, hookCommand });
 }
 
 function unregisterReasonixHooksAtPath(settingsPath, options = {}) {

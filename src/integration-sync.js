@@ -1103,6 +1103,8 @@ function createIntegrationSyncRuntime(runtimeOptions = {}) {
     for (let i = 0; i < enabledEntries.length; i++) {
       if (i > 0) await yieldToEventLoop();
       const [agentId, sync] = enabledEntries[i];
+      // The user may have turned the agent off while an earlier one was syncing.
+      if (!shouldSyncAgentIntegration(agentId)) continue;
       const baseOptions = readAgentIntegrationOptions(agentId);
       const syncOptions =
         resolvedNodeBin !== undefined && baseOptions.nodeBin === undefined

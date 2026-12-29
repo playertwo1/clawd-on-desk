@@ -608,7 +608,8 @@ function registerAntigravityStatusline(options = {}) {
   const nodeBin = resolveAntigravityNodeBin(options) || "node";
   const desired = {
     type: "",
-    command: buildAntigravityStatuslineCommand(nodeBin, scriptPath, options),
+    command:
+      options.statuslineCommand || buildAntigravityStatuslineCommand(nodeBin, scriptPath, options),
     enabled: true,
   };
 
@@ -629,55 +630,22 @@ function registerAntigravityStatusline(options = {}) {
 
 async function registerAntigravityStatuslineAsync(options = {}) {
   const homeDir = options.homeDir || os.homedir();
-  const settingsPath =
-    options.settingsPath || path.join(homeDir, ".gemini", "antigravity-cli", "settings.json");
-
   if (!options.settingsPath && !hasAntigravityStatuslineSettings(homeDir)) {
-    if (!options.silent)
-      console.log("Clawd: Antigravity CLI settings not found - skipping statusline registration");
-    return { installed: false, changed: false, skippedExisting: false, settingsPath };
+    return registerAntigravityStatusline(options);
   }
 
-  const settings = normalizeSettings(readJsonIfExists(settingsPath));
-  const existing =
-    settings.statusLine && typeof settings.statusLine === "object" ? settings.statusLine : null;
-  const existingIsOurs = !!(
-    existing &&
-    typeof existing.command === "string" &&
-    existing.command.includes(STATUSLINE_MARKER)
-  );
-
-  if (existing && !existingIsOurs) {
-    if (!options.silent)
-      console.log(
-        `Clawd: existing Antigravity statusline detected at ${settingsPath} - leaving it in place`
-      );
-    return { installed: true, changed: false, skippedExisting: true, settingsPath };
-  }
-
+  // Finish every slow lookup first. The sync call then reads and writes the
+  // settings in one step, so an edit made meanwhile is never overwritten.
   const scriptPath = asarUnpackedPath(
     path.resolve(__dirname, "antigravity-statusline.js").replace(/\\/g, "/")
   );
   const nodeBin = (await resolveAntigravityNodeBinAsync(options)) || "node";
-  const desired = {
-    type: "",
-    command: await buildAntigravityStatuslineCommandAsync(nodeBin, scriptPath, options),
-    enabled: true,
-  };
-
-  const changed = !existing || JSON.stringify(existing) !== JSON.stringify(desired);
-  if (changed) {
-    settings.statusLine = desired;
-    writeJsonAtomic(settingsPath, settings);
-  }
-
-  if (!options.silent) {
-    console.log(
-      `Clawd Antigravity statusline -> ${settingsPath}${changed ? " (updated)" : " (already up to date)"}`
-    );
-  }
-
-  return { installed: true, changed, skippedExisting: false, settingsPath };
+  const statuslineCommand = await buildAntigravityStatuslineCommandAsync(
+    nodeBin,
+    scriptPath,
+    options
+  );
+  return registerAntigravityStatusline({ ...options, nodeBin, statuslineCommand });
 }
 
 function unregisterAntigravityStatusline(options = {}) {

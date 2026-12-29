@@ -246,6 +246,9 @@ function formatCliInstallResult(status, stdout, stderr, pluginDir) {
   };
 }
 
+// A hung CLI must not stall the startup sync of the remaining agents.
+const CLI_INSTALL_TIMEOUT_MS = 60000;
+
 async function installViaCliAsync(options = {}) {
   const spawn = options.spawn || childProcess.spawn;
   const command = options.openclawCommand || "openclaw";
@@ -253,9 +256,11 @@ async function installViaCliAsync(options = {}) {
   const env = options.env || process.env;
   return await new Promise((resolve) => {
     let settled = false;
+    let timer = null;
     const finish = (status, outText, errText) => {
       if (settled) return;
       settled = true;
+      clearTimeout(timer);
       resolve(formatCliInstallResult(status, outText, errText, pluginDir));
     };
     let child;
@@ -289,6 +294,13 @@ async function installViaCliAsync(options = {}) {
     child.on("close", (code) => {
       finish(code, stdout, stderr);
     });
+    const timeoutMs = Number.isFinite(options.installTimeoutMs)
+      ? options.installTimeoutMs
+      : CLI_INSTALL_TIMEOUT_MS;
+    timer = setTimeout(() => {
+      finish(null, "", `openclaw plugins install timed out after ${timeoutMs} ms`);
+      child.kill();
+    }, timeoutMs);
   });
 }
 
