@@ -5105,3 +5105,44 @@ test("PR #1366 follow-up: deploy IPC preserves the original error and additive h
     ipc.dispose();
   }
 });
+
+test("concurrent remoteSsh:authenticate and remoteSsh:open-terminal calls for one profile launch only one terminal", async () => {
+  const ipcMain = mockIpcMain();
+  const { BrowserWindow } = mockBrowserWindow();
+  const settingsController = mockSettingsController([baseProfile]);
+  let releaseTerminal;
+  const terminalGate = new Promise((resolve) => {
+    releaseTerminal = resolve;
+  });
+  const calls = [];
+  const ipc = registerRemoteSshIpc({
+    ipcMain,
+    settingsController,
+    remoteSshRuntime: mockRuntime(),
+    BrowserWindow,
+    platform: "win32",
+    execFile: (cmd, args, opts, callback) => {
+      calls.push({ cmd, args, opts });
+      terminalGate.then(() => callback(null));
+    },
+  });
+  try {
+    const p1 = ipcMain.invoke("remoteSsh:authenticate", "p1");
+    const p2 = ipcMain.invoke("remoteSsh:open-terminal", "p1");
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(calls.length, 1, "concurrent calls for one profile must launch only one terminal");
+    releaseTerminal();
+    const [r1, r2] = await Promise.all([p1, p2]);
+    assert.equal(r1.status, "ok");
+    assert.equal(r2.status, "error");
+    assert.match(r2.message, /already in progress/i);
+    assert.equal(calls.length, 1);
+
+    // After completion, a subsequent call launches a fresh terminal
+    const r3 = await ipcMain.invoke("remoteSsh:open-terminal", "p1");
+    assert.equal(r3.status, "ok");
+    assert.equal(calls.length, 2);
+  } finally {
+    ipc.dispose();
+  }
+});

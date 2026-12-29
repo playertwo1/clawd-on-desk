@@ -11,10 +11,7 @@ const wslUtils = require("./wsl-utils");
 const { SERVER_PORTS, normalizeLocalPort } = require("../hooks/server-config");
 // Shared with src/remote-ssh-deploy.js: WSL and Remote SSH have separate
 // orchestration but one installer result contract.
-const {
-  HERMES_RESULT_SENTINEL,
-  parseHermesInstallerResult,
-} = require("./hermes-installer-result");
+const { HERMES_RESULT_SENTINEL, parseHermesInstallerResult } = require("./hermes-installer-result");
 
 const HERMES_TEMP_SENTINEL = "CLAWD_HERMES_TMP_V1=";
 const HERMES_TEMP_PARENT = "/tmp";
@@ -27,6 +24,10 @@ const HERMES_WSL_FILES = Object.freeze([
   "server-config.js",
   "hermes-plugin/plugin.yaml",
   "hermes-plugin/__init__.py",
+  "hermes-plugin/logging_config.py",
+  "hermes-plugin/transport.py",
+  "hermes-plugin/process_ancestry.py",
+  "hermes-plugin/session_store.py",
 ]);
 
 const AGENT_WSL_OPTIONS = Object.freeze({
@@ -55,11 +56,18 @@ function collectHookFiles(hooksDir) {
 }
 
 function validateDeployRelativePath(value) {
-  if (typeof value !== "string" || !value) throw new Error("deploy path must be a non-empty string");
-  if (value.includes("\0") || value.includes("\\") || value.includes("\r") || value.includes("\n")) {
+  if (typeof value !== "string" || !value)
+    throw new Error("deploy path must be a non-empty string");
+  if (
+    value.includes("\0") ||
+    value.includes("\\") ||
+    value.includes("\r") ||
+    value.includes("\n")
+  ) {
     throw new Error(`invalid deploy path: ${JSON.stringify(value)}`);
   }
-  if (path.posix.isAbsolute(value)) throw new Error(`absolute deploy path is not allowed: ${value}`);
+  if (path.posix.isAbsolute(value))
+    throw new Error(`absolute deploy path is not allowed: ${value}`);
   const parts = value.split("/");
   if (parts.some((part) => !part || part === "." || part === "..")) {
     throw new Error(`unsafe deploy path: ${value}`);
@@ -89,7 +97,8 @@ function collectAgentWslFiles(hooksDir, agentId) {
     try {
       stat = fs.lstatSync(sourcePath);
     } catch (err) {
-      if (err && err.code === "ENOENT") throw new Error(`required WSL deploy file is missing: ${relativePath}`);
+      if (err && err.code === "ENOENT")
+        throw new Error(`required WSL deploy file is missing: ${relativePath}`);
       throw err;
     }
     if (stat.isSymbolicLink() || !stat.isFile()) {
@@ -156,7 +165,8 @@ function getAgentUninstallCommand(agentId) {
 function resolveHooksDir({ isPackaged, resourcesPath } = {}) {
   if (isPackaged) {
     const root = resourcesPath || process.resourcesPath;
-    if (typeof root !== "string" || !root) throw new Error("resourcesPath is required for packaged WSL deploy");
+    if (typeof root !== "string" || !root)
+      throw new Error("resourcesPath is required for packaged WSL deploy");
     return path.join(root, "app.asar.unpacked", "hooks");
   }
   return path.join(__dirname, "..", "hooks");
@@ -167,12 +177,14 @@ function quotePosix(value) {
 }
 
 function isSafeAbsolutePosixPath(value) {
-  return typeof value === "string"
-    && value.startsWith("/")
-    && !value.includes("\0")
-    && !value.includes("\r")
-    && !value.includes("\n")
-    && !value.includes("\\");
+  return (
+    typeof value === "string" &&
+    value.startsWith("/") &&
+    !value.includes("\0") &&
+    !value.includes("\r") &&
+    !value.includes("\n") &&
+    !value.includes("\\")
+  );
 }
 
 function getDependency(options, name, fallback) {
@@ -210,7 +222,9 @@ function splitUstarPath(relativePath) {
     }
     slash = relativePath.lastIndexOf("/", slash - 1);
   }
-  throw new Error(`deploy path exceeds USTAR header limits (name <= 100, prefix <= 155): ${relativePath}`);
+  throw new Error(
+    `deploy path exceeds USTAR header limits (name <= 100, prefix <= 155): ${relativePath}`
+  );
 }
 
 function writeOctalField(header, value, offset, length) {
@@ -237,9 +251,10 @@ function createTarHeader(relativePath, size, options = {}) {
   }
   const { prefix, name } = splitUstarPath(relativePath);
   const mode = normalizeTarFileMode(options.fileMode);
-  const mtime = Number.isInteger(options.mtime) && options.mtime >= 0
-    ? options.mtime
-    : Math.floor(Date.now() / 1000);
+  const mtime =
+    Number.isInteger(options.mtime) && options.mtime >= 0
+      ? options.mtime
+      : Math.floor(Date.now() / 1000);
 
   const header = Buffer.alloc(USTAR_BLOCK_SIZE);
   header.write(name, 0, USTAR_NAME_MAX_BYTES, "utf8");
@@ -278,7 +293,9 @@ function createTarArchive(entries, options = {}) {
       throw new Error("deploy entry must be an object");
     }
     if (entry.isSymbolicLink === true || (entry.type !== undefined && entry.type !== "file")) {
-      throw new Error(`WSL deploy archive only allows regular files: ${entry.relativePath || entry.name || "unknown"}`);
+      throw new Error(
+        `WSL deploy archive only allows regular files: ${entry.relativePath || entry.name || "unknown"}`
+      );
     }
     const relativePath = validateDeployRelativePath(entry.relativePath || entry.name);
     if (seen.has(relativePath)) {
@@ -320,7 +337,11 @@ function pipeEntriesArchiveToWsl(distro, wslDestDir, entries, options = {}) {
     }
     archive = createTarArchive(entries, options);
   } catch (err) {
-    return Promise.resolve({ ok: false, code: null, error: err && err.message ? err.message : String(err) });
+    return Promise.resolve({
+      ok: false,
+      code: null,
+      error: err && err.message ? err.message : String(err),
+    });
   }
 
   return new Promise((resolve) => {
@@ -345,7 +366,9 @@ function pipeEntriesArchiveToWsl(distro, wslDestDir, entries, options = {}) {
     const timer = setTimeout(() => {
       if (done) return;
       done = true;
-      try { child.kill(); } catch {}
+      try {
+        child.kill();
+      } catch {}
       resolve({ ok: false, code: null, error: "timeout" });
     }, options.timeout || 60000);
 
@@ -355,15 +378,20 @@ function pipeEntriesArchiveToWsl(distro, wslDestDir, entries, options = {}) {
       clearTimeout(timer);
       resolve({ ok: false, code: null, error: err && err.message ? err.message : "spawn failed" });
     });
-    if (child.stderr) child.stderr.on("data", (data) => { stderrChunks.push(data); });
+    if (child.stderr)
+      child.stderr.on("data", (data) => {
+        stderrChunks.push(data);
+      });
     child.on("close", (code) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       const stderr = Buffer.concat(stderrChunks).toString("utf8").trim();
-      resolve(code === 0
-        ? { ok: true, copied: entries.length, code: 0, stderr: stderr || null }
-        : { ok: false, code, error: stderr || `exit code ${code}`, stderr: stderr || null });
+      resolve(
+        code === 0
+          ? { ok: true, copied: entries.length, code: 0, stderr: stderr || null }
+          : { ok: false, code, error: stderr || `exit code ${code}`, stderr: stderr || null }
+      );
     });
 
     if (!child.stdin) {
@@ -401,7 +429,11 @@ function pipeFileToWsl(distro, wslDestDir, fileName, content, options = {}) {
         windowsHide: true,
       });
     } catch (err) {
-      resolve({ ok: false, fileName: relativePath, error: err && err.message ? err.message : "spawn failed" });
+      resolve({
+        ok: false,
+        fileName: relativePath,
+        error: err && err.message ? err.message : "spawn failed",
+      });
       return;
     }
 
@@ -410,7 +442,9 @@ function pipeFileToWsl(distro, wslDestDir, fileName, content, options = {}) {
     const timer = setTimeout(() => {
       if (done) return;
       done = true;
-      try { child.kill(); } catch {}
+      try {
+        child.kill();
+      } catch {}
       resolve({ ok: false, fileName: relativePath, error: "timeout" });
     }, options.timeout || 30000);
 
@@ -418,17 +452,26 @@ function pipeFileToWsl(distro, wslDestDir, fileName, content, options = {}) {
       if (done) return;
       done = true;
       clearTimeout(timer);
-      resolve({ ok: false, fileName: relativePath, error: err && err.message ? err.message : "spawn failed" });
+      resolve({
+        ok: false,
+        fileName: relativePath,
+        error: err && err.message ? err.message : "spawn failed",
+      });
     });
-    if (child.stderr) child.stderr.on("data", (data) => { stderrChunks.push(data); });
+    if (child.stderr)
+      child.stderr.on("data", (data) => {
+        stderrChunks.push(data);
+      });
     child.on("close", (code) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       const stderr = Buffer.concat(stderrChunks).toString("utf8").trim();
-      resolve(code === 0
-        ? { ok: true, fileName: relativePath, stderr: stderr || null }
-        : { ok: false, fileName: relativePath, error: stderr || `exit code ${code}` });
+      resolve(
+        code === 0
+          ? { ok: true, fileName: relativePath, stderr: stderr || null }
+          : { ok: false, fileName: relativePath, error: stderr || `exit code ${code}` }
+      );
     });
 
     if (!child.stdin) {
@@ -453,7 +496,8 @@ function parseConnectivityProbe(stdout) {
 
 function parseHermesTempDir(stdout) {
   const text = typeof stdout === "string" ? stdout.trim() : "";
-  if (!text || text.includes("\n") || text.includes("\r") || !text.startsWith(HERMES_TEMP_SENTINEL)) return null;
+  if (!text || text.includes("\n") || text.includes("\r") || !text.startsWith(HERMES_TEMP_SENTINEL))
+    return null;
   const value = text.slice(HERMES_TEMP_SENTINEL.length);
   if (!isSafeAbsolutePosixPath(value)) return null;
   if (path.posix.dirname(value) !== HERMES_TEMP_PARENT) return null;
@@ -471,10 +515,16 @@ async function createHermesTempDir(distro, options = {}) {
   try {
     result = await execInWsl(distro, command, { ...options, timeout: 15000 });
   } catch (err) {
-    return { ok: false, error: err && err.message ? err.message : "Could not create Hermes WSL staging directory" };
+    return {
+      ok: false,
+      error: err && err.message ? err.message : "Could not create Hermes WSL staging directory",
+    };
   }
   if (!result || result.code !== 0) {
-    return { ok: false, error: (result && result.stderr) || "Could not create Hermes WSL staging directory" };
+    return {
+      ok: false,
+      error: (result && result.stderr) || "Could not create Hermes WSL staging directory",
+    };
   }
   const tempDir = parseHermesTempDir(result.stdout);
   if (!tempDir) return { ok: false, error: "WSL returned an unsafe Hermes staging directory" };
@@ -488,13 +538,21 @@ async function cleanupHermesTempDir(distro, tempDir, options = {}) {
   const execInWsl = getDependency(options, "execInWsl", wslUtils.execInWsl);
   let result;
   try {
-    result = await execInWsl(distro, `rm -rf -- ${quotePosix(tempDir)}`, { ...options, timeout: 30000 });
+    result = await execInWsl(distro, `rm -rf -- ${quotePosix(tempDir)}`, {
+      ...options,
+      timeout: 30000,
+    });
   } catch (err) {
     return { ok: false, error: err && err.message ? err.message : "Hermes staging cleanup failed" };
   }
   return result && result.code === 0
     ? { ok: true }
-    : { ok: false, error: (result && (result.stderr || (result.error && result.error.message))) || "Hermes staging cleanup failed" };
+    : {
+        ok: false,
+        error:
+          (result && (result.stderr || (result.error && result.error.message))) ||
+          "Hermes staging cleanup failed",
+      };
 }
 
 function appendWarning(result, warning, field = "warning") {
@@ -506,15 +564,21 @@ function appendWarning(result, warning, field = "warning") {
 function mergeCleanupResult(operation, cleanup) {
   if (cleanup && cleanup.ok) return { ...operation, stagingRemoved: true };
   const warning = `Hermes WSL staging cleanup failed: ${(cleanup && cleanup.error) || "unknown error"}`;
-  if (operation && operation.ok) return { ...appendWarning(operation, warning), stagingRemoved: false };
-  return { ...appendWarning(operation || { ok: false }, warning, "cleanupWarning"), stagingRemoved: false };
+  if (operation && operation.ok)
+    return { ...appendWarning(operation, warning), stagingRemoved: false };
+  return {
+    ...appendWarning(operation || { ok: false }, warning, "cleanupWarning"),
+    stagingRemoved: false,
+  };
 }
 
 function isTarCommandUnavailable(result) {
   if (!result || result.ok) return false;
   if (result.code === 127) return true;
   const text = `${result.error || ""} ${result.stderr || ""}`;
-  return /\btar:\s*(?:command )?not found\b/i.test(text) || /command not found.*\btar\b/i.test(text);
+  return (
+    /\btar:\s*(?:command )?not found\b/i.test(text) || /command not found.*\btar\b/i.test(text)
+  );
 }
 
 async function copyEntriesPerFileToWsl(distro, targetDir, entries, options, emit, upload) {
@@ -526,11 +590,19 @@ async function copyEntriesPerFileToWsl(distro, targetDir, entries, options, emit
     try {
       result = await upload(distro, targetDir, relativePath, entry.content, options);
     } catch (err) {
-      result = { ok: false, fileName: relativePath, error: err && err.message ? err.message : String(err) };
+      result = {
+        ok: false,
+        fileName: relativePath,
+        error: err && err.message ? err.message : String(err),
+      };
     }
     if (result && result.ok) {
       copied++;
-      if (result.stderr) emit("copy-files", "stderr", null, { fileName: relativePath, stderr: result.stderr.slice(0, 200) });
+      if (result.stderr)
+        emit("copy-files", "stderr", null, {
+          fileName: relativePath,
+          stderr: result.stderr.slice(0, 200),
+        });
     } else {
       errors.push(result || { fileName: relativePath, error: "upload failed" });
     }
@@ -559,12 +631,19 @@ async function copyEntriesToWsl(distro, targetDir, entries, options, emit) {
   try {
     archiveResult = await archiveUpload(distro, targetDir, entries, opts);
   } catch (err) {
-    archiveResult = { ok: false, code: null, error: err && err.message ? err.message : String(err) };
+    archiveResult = {
+      ok: false,
+      code: null,
+      error: err && err.message ? err.message : String(err),
+    };
   }
 
   if (archiveResult && archiveResult.ok) {
     if (archiveResult.stderr) {
-      emit("copy-files", "stderr", null, { fileName: null, stderr: archiveResult.stderr.slice(0, 200) });
+      emit("copy-files", "stderr", null, {
+        fileName: null,
+        stderr: archiveResult.stderr.slice(0, 200),
+      });
     }
     const copied = typeof archiveResult.copied === "number" ? archiveResult.copied : entries.length;
     emit("copy-files", "ok", null, { copied, total: entries.length });
@@ -605,7 +684,8 @@ async function deployHermesToWsl(distro, hooksDir, entries, options, emit) {
   const escapedDir = quotePosix(tempDir);
   let operation;
   try {
-    const copyOptions = options && options.fileMode !== undefined ? options : { ...options, fileMode: 0o600 };
+    const copyOptions =
+      options && options.fileMode !== undefined ? options : { ...options, fileMode: 0o600 };
     const copied = await copyEntriesToWsl(distro, tempDir, entries, copyOptions, emit);
     if (!copied.ok) {
       operation = { ok: false, step: "copy-files", message: copied.message, errors: copied.errors };
@@ -620,11 +700,15 @@ async function deployHermesToWsl(distro, hooksDir, entries, options, emit) {
       if (!parsed.ok || !runResult || runResult.code !== 0 || parsed.result.status === "error") {
         const message = parsed.ok
           ? parsed.result.message
-          : (parsed.error || (runResult && runResult.stderr) || "Hermes installer failed");
+          : parsed.error || (runResult && runResult.stderr) || "Hermes installer failed";
         emit("run-install", "fail", message);
         operation = { ok: false, step: "run-install", message };
       } else {
-        emit("run-install", parsed.result.status === "warning" ? "warn" : "ok", parsed.result.message);
+        emit(
+          "run-install",
+          parsed.result.status === "warning" ? "warn" : "ok",
+          parsed.result.message
+        );
         emit("verify-connectivity", "start");
         const probeResult = await execInWsl(
           distro,
@@ -632,8 +716,14 @@ async function deployHermesToWsl(distro, hooksDir, entries, options, emit) {
           { ...options, shell: "bash", shellFlags: ["-l", "-i", "-c"], timeout: 20000 }
         );
         const connectivity = parseConnectivityProbe(probeResult && probeResult.stdout);
-        if (connectivity.reachable === true) emit("verify-connectivity", "ok", null, { port: connectivity.port });
-        else if (connectivity.reachable === false) emit("verify-connectivity", "warn", "Clawd HTTP server unreachable from WSL (NAT networking?)");
+        if (connectivity.reachable === true)
+          emit("verify-connectivity", "ok", null, { port: connectivity.port });
+        else if (connectivity.reachable === false)
+          emit(
+            "verify-connectivity",
+            "warn",
+            "Clawd HTTP server unreachable from WSL (NAT networking?)"
+          );
         else emit("verify-connectivity", "skip", (probeResult && probeResult.stderr) || null);
 
         operation = {
@@ -652,7 +742,11 @@ async function deployHermesToWsl(distro, hooksDir, entries, options, emit) {
       }
     }
   } catch (err) {
-    operation = { ok: false, step: "exception", message: err && err.message ? err.message : String(err) };
+    operation = {
+      ok: false,
+      step: "exception",
+      message: err && err.message ? err.message : String(err),
+    };
   }
 
   const cleanup = await cleanupHermesTempDir(distro, tempDir, options);
@@ -679,7 +773,8 @@ async function deployPersistentToWsl(distro, agentId, installScript, entries, op
   emit("prepare-dir", "ok", null, { hooksTargetDir });
 
   const copied = await copyEntriesToWsl(distro, hooksTargetDir, entries, options, emit);
-  if (!copied.ok) return { ok: false, step: "copy-files", message: copied.message, errors: copied.errors };
+  if (!copied.ok)
+    return { ok: false, step: "copy-files", message: copied.message, errors: copied.errors };
 
   emit("run-install", "start");
   const distroEscaped = distro.replace(/'/g, "'\\''");
@@ -703,8 +798,10 @@ async function deployPersistentToWsl(distro, agentId, installScript, entries, op
     { ...options, shell: "bash", shellFlags: ["-l", "-i", "-c"], timeout: 20000 }
   );
   const connectivity = parseConnectivityProbe(probeResult && probeResult.stdout);
-  if (connectivity.reachable === true) emit("verify-connectivity", "ok", null, { port: connectivity.port });
-  else if (connectivity.reachable === false) emit("verify-connectivity", "warn", "Clawd HTTP server unreachable from WSL (NAT networking?)");
+  if (connectivity.reachable === true)
+    emit("verify-connectivity", "ok", null, { port: connectivity.port });
+  else if (connectivity.reachable === false)
+    emit("verify-connectivity", "warn", "Clawd HTTP server unreachable from WSL (NAT networking?)");
   else emit("verify-connectivity", "skip", (probeResult && probeResult.stderr) || null);
 
   return {
@@ -719,17 +816,26 @@ async function deployPersistentToWsl(distro, agentId, installScript, entries, op
 }
 
 async function deployToWsl(distro, options = {}) {
-  if (!isWindowsFor(options)) return { ok: false, step: "platform", message: "WSL deploy only runs on Windows" };
+  if (!isWindowsFor(options))
+    return { ok: false, step: "platform", message: "WSL deploy only runs on Windows" };
   if (!distro) return { ok: false, step: "args", message: "distro name is required" };
 
   const localPort = normalizeLocalPort(options.localServerPort);
   if (localPort && !SERVER_PORTS.includes(localPort)) {
-    return { ok: false, step: "dynamic-local-port", message:
-      `Clawd is listening on dynamic port ${localPort}. WSL integrations with a separate Linux home cannot read the Windows runtime file and only discover ports 23333–23337. Pair cannot connect in this mode; this is a port-discovery limitation, not a NAT setting error.` };
+    return {
+      ok: false,
+      step: "dynamic-local-port",
+      message: `Clawd is listening on dynamic port ${localPort}. WSL integrations with a separate Linux home cannot read the Windows runtime file and only discover ports 23333–23337. Pair cannot connect in this mode; this is a port-discovery limitation, not a NAT setting error.`,
+    };
   }
   const agentId = options.agentId || "claude-code";
   const installScript = getInstallScript(agentId);
-  if (!installScript) return { ok: false, step: "unsupported", message: `WSL deploy is not supported for ${agentId}` };
+  if (!installScript)
+    return {
+      ok: false,
+      step: "unsupported",
+      message: `WSL deploy is not supported for ${agentId}`,
+    };
 
   const emit = progressEmitter(distro, options);
   emit("verify-files", "start");
@@ -744,7 +850,9 @@ async function deployToWsl(distro, options = {}) {
     return { ok: false, step: "verify-files", message };
   }
   if (!entries.length || !entries.some((entry) => entry.relativePath === installScript)) {
-    const message = !entries.length ? `No hook files found in ${hooksDir}` : `Install script ${installScript} not found in ${hooksDir}`;
+    const message = !entries.length
+      ? `No hook files found in ${hooksDir}`
+      : `Install script ${installScript} not found in ${hooksDir}`;
     emit("verify-files", "fail", message);
     return { ok: false, step: "verify-files", message };
   }
@@ -779,7 +887,8 @@ async function removeHermesFromWsl(distro, options, emit) {
   const tempDir = prepared.tempDir;
   let operation;
   try {
-    const copyOptions = options && options.fileMode !== undefined ? options : { ...options, fileMode: 0o600 };
+    const copyOptions =
+      options && options.fileMode !== undefined ? options : { ...options, fileMode: 0o600 };
     const copied = await copyEntriesToWsl(distro, tempDir, entries, copyOptions, emit);
     if (!copied.ok) {
       operation = { ok: false, step: "copy-files", message: copied.message, errors: copied.errors };
@@ -793,7 +902,9 @@ async function removeHermesFromWsl(distro, options, emit) {
       );
       const parsed = parseHermesInstallerResult(result && result.stdout, "uninstall");
       if (!parsed.ok || !result || result.code !== 0 || parsed.result.status === "error") {
-        const message = parsed.ok ? parsed.result.message : (parsed.error || (result && result.stderr) || "Hermes uninstaller failed");
+        const message = parsed.ok
+          ? parsed.result.message
+          : parsed.error || (result && result.stderr) || "Hermes uninstaller failed";
         emit("remove", "fail", message);
         operation = { ok: false, step: "remove", message };
       } else {
@@ -812,7 +923,11 @@ async function removeHermesFromWsl(distro, options, emit) {
       }
     }
   } catch (err) {
-    operation = { ok: false, step: "exception", message: err && err.message ? err.message : String(err) };
+    operation = {
+      ok: false,
+      step: "exception",
+      message: err && err.message ? err.message : String(err),
+    };
   }
   const cleanup = await cleanupHermesTempDir(distro, tempDir, options);
   return mergeCleanupResult(operation, cleanup);
@@ -822,7 +937,8 @@ async function removePersistentFromWsl(distro, options, emit) {
   const getWslHomeDir = getDependency(options, "getWslHomeDir", wslUtils.getWslHomeDir);
   const execInWsl = getDependency(options, "execInWsl", wslUtils.execInWsl);
   const wslHome = await getWslHomeDir(distro, options);
-  if (!wslHome) return { ok: false, step: "home", message: `Could not resolve $HOME in WSL ${distro}` };
+  if (!wslHome)
+    return { ok: false, step: "home", message: `Could not resolve $HOME in WSL ${distro}` };
 
   const hooksDir = `${wslHome}/.claude/hooks`;
   const agentId = options.agentId || "claude-code";
@@ -840,7 +956,10 @@ async function removePersistentFromWsl(distro, options, emit) {
   }
 
   if (options.removeFiles === true) {
-    const rmResult = await execInWsl(distro, `rm -rf ${quotePosix(hooksDir)}`, { ...options, timeout: 30000 });
+    const rmResult = await execInWsl(distro, `rm -rf ${quotePosix(hooksDir)}`, {
+      ...options,
+      timeout: 30000,
+    });
     if (!rmResult || rmResult.code !== 0) {
       const message = (rmResult && rmResult.stderr) || "rm failed";
       emit("remove", "fail", message);
@@ -852,7 +971,8 @@ async function removePersistentFromWsl(distro, options, emit) {
 }
 
 async function removeFromWsl(distro, options = {}) {
-  if (!isWindowsFor(options)) return { ok: false, step: "platform", message: "WSL remove only runs on Windows" };
+  if (!isWindowsFor(options))
+    return { ok: false, step: "platform", message: "WSL remove only runs on Windows" };
   if (!distro) return { ok: false, step: "args", message: "distro name is required" };
   const agentId = options.agentId || "claude-code";
   const emit = progressEmitter(distro, options);
