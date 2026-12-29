@@ -297,12 +297,12 @@ const versionEl = document.getElementById("version");
 const detailEl = document.getElementById("detail");
 const actionsEl = document.getElementById("actions");
 
-function modeLabel(payload, mode) {
+function resolvePillText(payload, mode) {
   if (payload && typeof payload.modeLabel === "string" && payload.modeLabel.trim()) {
-    return payload.modeLabel;
+    return payload.modeLabel.trim();
   }
-  const text = String(mode || "").trim();
-  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
+  const fallback = String(mode || "").trim();
+  return fallback ? fallback.charAt(0).toUpperCase() + fallback.slice(1) : "";
 }
 
 function reportHeight() {
@@ -351,8 +351,8 @@ function syncDocumentLang(lang) {
 
 function show(payload) {
   const mode = payload.mode || "checking";
-  const activeLang = syncDocumentLang(payload.lang || "en");
-  const pillText = modeLabel(payload, mode);
+  syncDocumentLang(payload.lang || "en");
+  const pillText = resolvePillText(payload, mode);
 
   titleEl.textContent = payload.title || "Software Update";
   messageEl.textContent = payload.message || "";

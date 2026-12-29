@@ -4,20 +4,20 @@ const { keepOutOfTaskbar } = require("./taskbar");
 const { clampTextScale, scaleWidth, scaleHeight, applyZoomToWindow } = require("./text-scale");
 const { i18n } = require("./i18n");
 
-const UPDATE_MODE_I18N_KEYS = {
+const UPDATE_BUBBLE_MODE_KEYS = Object.freeze({
   checking: "updateBubbleModeChecking",
   available: "updateBubbleModeAvailable",
   downloading: "updateBubbleModeDownloading",
   ready: "updateBubbleModeReady",
   "up-to-date": "updateBubbleModeUpToDate",
   error: "updateBubbleModeError",
-};
+});
 
-function resolveUpdateModeLabel(mode, lang) {
-  const key = UPDATE_MODE_I18N_KEYS[mode];
+function resolveUpdateBubbleModeLabel(mode, lang) {
+  const key = UPDATE_BUBBLE_MODE_KEYS[mode];
   if (!key) return mode || "";
   const dict = (lang && i18n[lang]) || i18n.en;
-  return (dict && dict[key]) || (i18n.en && i18n.en[key]) || mode;
+  return (dict && dict[key]) || (i18n.en && i18n.en[key]) || mode || "";
 }
 
 const isLinux = process.platform === "linux";
@@ -580,8 +580,24 @@ module.exports = function initUpdateBubble(ctx) {
   }
 
   function showUpdateBubble(payload) {
+    const resolvedPayload =
+      payload && typeof payload === "object"
+        ? {
+            ...payload,
+            modeLabel:
+              typeof payload.modeLabel === "string" && payload.modeLabel.trim()
+                ? payload.modeLabel
+                : resolveUpdateBubbleModeLabel(
+                    payload.mode || "checking",
+                    payload.lang || ctx.lang || "en"
+                  ),
+          }
+        : payload;
     const policy = getPolicy(ctx);
-    const fallback = payload && payload.defaultAction != null ? payload.defaultAction : null;
+    const fallback =
+      resolvedPayload && resolvedPayload.defaultAction != null
+        ? resolvedPayload.defaultAction
+        : null;
     if (hideTimer) {
       clearTimeout(hideTimer);
       hideTimer = null;
@@ -590,15 +606,7 @@ module.exports = function initUpdateBubble(ctx) {
     if (resolveAction) {
       settlePrevious(fallback, "closed");
     }
-    const enrichedPayload =
-      payload && typeof payload === "object"
-        ? {
-            ...payload,
-            modeLabel:
-              payload.modeLabel || resolveUpdateModeLabel(payload.mode || "checking", payload.lang),
-          }
-        : payload;
-    activePayload = enrichedPayload;
+    activePayload = resolvedPayload;
     visibilityRestorePending = fullscreenSuppressed;
     autoCloseElapsedVisibleMs = 0;
     visibleSince = 0;
@@ -613,7 +621,7 @@ module.exports = function initUpdateBubble(ctx) {
       measuredHeight = 0;
       repositionUpdateBubble();
       if (win && !win.isDestroyed()) {
-        win.webContents.send("update-bubble-show", enrichedPayload);
+        win.webContents.send("update-bubble-show", resolvedPayload);
         syncVisibility();
         notifyOrbitGeometryChanged();
       }
@@ -625,7 +633,7 @@ module.exports = function initUpdateBubble(ctx) {
       send();
     }
 
-    if (!payload.requireAction) {
+    if (!resolvedPayload.requireAction) {
       resolveAction = null;
       return Promise.resolve({ action: fallback, source: "autoClose" });
     }
