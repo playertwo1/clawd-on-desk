@@ -739,4 +739,274 @@ describe("PWA interactive semantics and connection states", () => {
     settings.updateNotifications(notifier);
     assert.equal(statusEl.textContent, "Enabled");
   });
+
+  it("traps Tab focus in #repair-modal, marks background landmarks inert, manages aria-busy/aria-invalid, and restores focus", () => {
+    const overlayFocusHelper = require(path.join(ROOT, "src", "overlay-focus-helper"));
+    const byId = new Map();
+    const docListeners = {};
+    const makeTrackedEl = (tag, id) => {
+      const el = fakeElement(tag);
+      el.id = id || "";
+      el.isConnected = true;
+      el.contains = (node) => node === el || el.children.includes(node);
+      el.focus = () => {
+        if (el.inert) return;
+        doc.activeElement = el;
+      };
+      return el;
+    };
+
+    const topBar = makeTrackedEl("header", "top-bar");
+    const mainContent = makeTrackedEl("main", "main-content");
+    const bottomNav = makeTrackedEl("footer", "bottom-nav-shell");
+    const repairModal = makeTrackedEl("div", "repair-modal");
+    repairModal.classList.add("hidden");
+    const repairForm = makeTrackedEl("form", "repair-modal-form");
+    const repairInput = makeTrackedEl("input", "repair-code-input");
+    repairInput.value = "";
+    const repairStatus = makeTrackedEl("p", "repair-modal-status");
+    const repairCancel = makeTrackedEl("button", "repair-cancel-btn");
+    const repairSubmit = makeTrackedEl("button", "repair-submit-btn");
+    const customTrigger = makeTrackedEl("button", "custom-repair-trigger");
+    const fallbackTrigger = makeTrackedEl("button", "btn-settings-repair");
+
+    repairModal.children.push(repairForm, repairInput, repairCancel, repairSubmit);
+    repairModal.querySelectorAll = () => [repairInput, repairCancel, repairSubmit];
+
+    for (const el of [
+      topBar,
+      mainContent,
+      repairModal,
+      repairForm,
+      repairInput,
+      repairStatus,
+      repairCancel,
+      repairSubmit,
+      customTrigger,
+      fallbackTrigger,
+    ]) {
+      byId.set(el.id, el);
+    }
+
+    const doc = {
+      readyState: "loading",
+      visibilityState: "visible",
+      activeElement: customTrigger,
+      createElement: (tag) => makeTrackedEl(tag),
+      getElementById: (id) => {
+        if (!byId.has(id)) byId.set(id, makeTrackedEl("div", id));
+        return byId.get(id);
+      },
+      querySelector: (sel) => {
+        if (sel === "#top-bar") return topBar;
+        if (sel === "#main-content") return mainContent;
+        if (sel === ".bottom-nav-shell") return bottomNav;
+        if (sel === "#btn-settings-repair") return fallbackTrigger;
+        return null;
+      },
+      querySelectorAll: () => [],
+      addEventListener: (type, fn) => {
+        if (!docListeners[type]) docListeners[type] = [];
+        docListeners[type].push(fn);
+      },
+      removeEventListener: (type, fn) => {
+        if (!docListeners[type]) return;
+        docListeners[type] = docListeners[type].filter((f) => f !== fn);
+      },
+      dispatchKeydown: (event) => {
+        for (const fn of [...(docListeners.keydown || [])]) fn(event);
+      },
+    };
+
+    const testApi = {};
+    const win = {
+      __CLAWD_MOBILE_TEST__: testApi,
+      __CLAWD_I18N__: resolveStrings("en"),
+      ClawdOverlayFocus: overlayFocusHelper,
+      crypto: webcrypto,
+      btoa,
+      location: {
+        hostname: "127.0.0.1",
+        port: "23334",
+        protocol: "http:",
+        pathname: "/mobile/",
+        search: "",
+      },
+      addEventListener() {},
+    };
+
+    vm.runInNewContext(
+      APP_SOURCE,
+      {
+        window: win,
+        document: doc,
+        navigator: {},
+        WebSocket: class {
+          close() {}
+        },
+        URLSearchParams,
+        Uint8Array,
+        localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+        history: { replaceState() {} },
+        setTimeout,
+        clearTimeout,
+        setInterval: () => 0,
+        clearInterval() {},
+        console,
+      },
+      { filename: "pwa/app.js" }
+    );
+
+    let probeCallbacks = null;
+    let probeCancelled = false;
+    const app = Object.create(testApi.exports.App.prototype);
+    app.connection = {
+      verifyAndSwapPairing: (_code, cbs) => {
+        probeCallbacks = cbs;
+        return {
+          cancel: () => {
+            probeCancelled = true;
+          },
+        };
+      },
+    };
+    app._renderSettings = () => {};
+
+    // Open modal from customTrigger
+    doc.activeElement = customTrigger;
+    app._openRepairModal();
+
+    assert.equal(repairModal.classList.contains("hidden"), false);
+    assert.equal(topBar.inert, true);
+    assert.equal(topBar.getAttribute("aria-hidden"), "true");
+    assert.equal(mainContent.inert, true);
+    assert.equal(mainContent.getAttribute("aria-hidden"), "true");
+    assert.equal(bottomNav.inert, true);
+    assert.equal(bottomNav.getAttribute("aria-hidden"), "true");
+    assert.equal(doc.activeElement, repairInput);
+
+    // Tab wraps from last enabled control to first
+    doc.activeElement = repairSubmit;
+    let prevented = false;
+    doc.dispatchKeydown({
+      key: "Tab",
+      shiftKey: false,
+      preventDefault: () => {
+        prevented = true;
+      },
+    });
+    assert.equal(prevented, true);
+    assert.equal(doc.activeElement, repairInput);
+
+    // Shift+Tab wraps from first enabled control to last
+    prevented = false;
+    doc.dispatchKeydown({
+      key: "Tab",
+      shiftKey: true,
+      preventDefault: () => {
+        prevented = true;
+      },
+    });
+    assert.equal(prevented, true);
+    assert.equal(doc.activeElement, repairSubmit);
+
+    // Whitespace submit sets aria-invalid, aria-describedby, pairEmpty, focuses input
+    repairInput.value = "   ";
+    repairForm.dispatch("submit", { preventDefault() {} });
+    assert.equal(repairInput.getAttribute("aria-invalid"), "true");
+    assert.equal(repairInput.getAttribute("aria-describedby"), "repair-modal-status");
+    assert.equal(repairStatus.textContent, resolveStrings("en").pairEmpty);
+    assert.equal(repairStatus.classList.contains("error"), true);
+    assert.equal(doc.activeElement, repairInput);
+    assert.equal(probeCallbacks, null);
+
+    // Typing clears aria-invalid
+    repairInput.dispatch("input");
+    assert.equal(repairInput.getAttribute("aria-invalid"), null);
+
+    // Valid submit sets aria-busy and disables input/submit while keeping cancel focusable
+    repairInput.value = "K7Q2-9MXA";
+    repairForm.dispatch("submit", { preventDefault() {} });
+    assert.equal(repairInput.disabled, true);
+    assert.equal(repairSubmit.disabled, true);
+    assert.equal(repairSubmit.getAttribute("aria-busy"), "true");
+    assert.equal(repairForm.getAttribute("aria-busy"), "true");
+    assert.equal(repairStatus.textContent, resolveStrings("en").repairVerifying);
+
+    // Tab during verification keeps focus on enabled cancel button
+    doc.activeElement = repairCancel;
+    prevented = false;
+    doc.dispatchKeydown({
+      key: "Tab",
+      shiftKey: false,
+      preventDefault: () => {
+        prevented = true;
+      },
+    });
+    assert.equal(prevented, true);
+    assert.equal(doc.activeElement, repairCancel);
+
+    // Error callback clears aria-busy and sets aria-invalid
+    probeCallbacks.onError("Invalid pairing code");
+    assert.equal(repairSubmit.getAttribute("aria-busy"), null);
+    assert.equal(repairForm.getAttribute("aria-busy"), null);
+    assert.equal(repairInput.getAttribute("aria-invalid"), "true");
+    assert.equal(repairStatus.textContent, "Invalid pairing code");
+    assert.equal(doc.activeElement, repairInput);
+
+    // Escape closes modal, clears inert/aria-hidden, restores focus to original trigger
+    doc.dispatchKeydown({ key: "Escape", preventDefault() {} });
+    assert.equal(repairModal.classList.contains("hidden"), true);
+    assert.equal(topBar.inert, false);
+    assert.equal(topBar.getAttribute("aria-hidden"), null);
+    assert.equal(mainContent.inert, false);
+    assert.equal(bottomNav.inert, false);
+    assert.equal(doc.activeElement, customTrigger);
+
+    // Reopen with detached trigger -> fallback restores focus to #btn-settings-repair
+    customTrigger.isConnected = false;
+    doc.activeElement = customTrigger;
+    app._openRepairModal();
+    repairInput.value = "ABCD-1234";
+    repairForm.dispatch("submit", { preventDefault() {} });
+    repairCancel.dispatch("click");
+    assert.equal(probeCancelled, true);
+    assert.equal(doc.activeElement, fallbackTrigger);
+  });
+
+  it("validates whitespace-only input in #pair-form with aria-invalid and pairEmpty inline message", () => {
+    const h = loadPwa();
+    const pairForm = h.document.getElementById("pair-form");
+    const pairInput = h.document.getElementById("pair-code");
+    const pairHint = h.document.getElementById("pair-hint");
+    let rePairCalled = false;
+
+    const app = Object.create(h.classes.App.prototype);
+    app.connection = {
+      start() {},
+      rePair() {
+        rePairCalled = true;
+      },
+    };
+    app._autoConnect();
+
+    pairInput.value = "   ";
+    pairForm.dispatch("submit", { preventDefault() {} });
+    assert.equal(rePairCalled, false);
+    assert.equal(pairInput.getAttribute("aria-invalid"), "true");
+    assert.equal(pairInput.getAttribute("aria-describedby"), "pair-hint");
+    assert.equal(pairHint.textContent, resolveStrings("en").pairEmpty);
+    assert.equal(pairHint.classList.contains("error"), true);
+    assert.equal(pairInput.isFocused(), true);
+
+    // Editing clears aria-invalid
+    pairInput.dispatch("input");
+    assert.equal(pairInput.getAttribute("aria-invalid"), null);
+    assert.equal(pairHint.classList.contains("error"), false);
+
+    // Valid code submits
+    pairInput.value = "K7Q2-9MXA";
+    pairForm.dispatch("submit", { preventDefault() {} });
+    assert.equal(rePairCalled, true);
+  });
 });

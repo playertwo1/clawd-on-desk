@@ -28,17 +28,36 @@ describe("listIdleVisualOptions", () => {
   it("keeps every shipped theme's candidate list unchanged without the new field", () => {
     const expected = {
       calico: ["calico-idle-follow.svg", "calico-idle.apng"],
-      clawd: ["clawd-idle-follow.svg", "clawd-idle-look.svg", "clawd-idle-bubble.svg", "clawd-idle-reading.svg"],
+      clawd: [
+        "clawd-idle-follow.svg",
+        "clawd-idle-look.svg",
+        "clawd-idle-bubble.svg",
+        "clawd-idle-reading.svg",
+        "clawd-dev-fishing.svg",
+        "clawd-dev-umbrella.svg",
+        "clawd-dev-plant.svg",
+        "clawd-dev-clockout.svg",
+        "clawd-dev-box.svg",
+      ],
       cloudling: ["cloudling-idle.svg", "cloudling-idle-reading.svg"],
       template: ["idle-follow.svg", "idle-look.gif"],
     };
     const themesDir = path.join(__dirname, "..", "themes");
-    assert.deepStrictEqual(fs.readdirSync(themesDir).filter((id) =>
-      fs.existsSync(path.join(themesDir, id, "theme.json"))).sort(), Object.keys(expected).sort());
+    assert.deepStrictEqual(
+      fs
+        .readdirSync(themesDir)
+        .filter((id) => fs.existsSync(path.join(themesDir, id, "theme.json")))
+        .sort(),
+      Object.keys(expected).sort()
+    );
     for (const [id, files] of Object.entries(expected)) {
       const theme = JSON.parse(fs.readFileSync(path.join(themesDir, id, "theme.json"), "utf8"));
       assert.strictEqual(Object.hasOwn(theme, "idleVisualOptions"), false, id);
-      assert.deepStrictEqual(listIdleVisualOptions(theme).map((entry) => entry.file), files, id);
+      assert.deepStrictEqual(
+        listIdleVisualOptions(theme).map((entry) => entry.file),
+        files,
+        id
+      );
     }
   });
 
@@ -53,12 +72,23 @@ describe("listIdleVisualOptions", () => {
   });
 
   it("includes extra states.idle files and dedupes pool repeats", () => {
-    const options = listIdleVisualOptions(makeTheme({
-      states: { idle: ["a.svg", "b.svg"] },
-      idleAnimations: [{ file: "b.svg", duration: 1000 }, { file: "c.svg", duration: 1000 }],
-    }));
-    assert.deepStrictEqual(options.map((o) => o.file), ["a.svg", "b.svg", "c.svg"]);
-    assert.deepStrictEqual(options.map((o) => o.isThemeDefault), [true, false, false]);
+    const options = listIdleVisualOptions(
+      makeTheme({
+        states: { idle: ["a.svg", "b.svg"] },
+        idleAnimations: [
+          { file: "b.svg", duration: 1000 },
+          { file: "c.svg", duration: 1000 },
+        ],
+      })
+    );
+    assert.deepStrictEqual(
+      options.map((o) => o.file),
+      ["a.svg", "b.svg", "c.svg"]
+    );
+    assert.deepStrictEqual(
+      options.map((o) => o.isThemeDefault),
+      [true, false, false]
+    );
   });
 
   it("appends selectable-only files after idle animations and dedupes all sources", () => {
@@ -79,22 +109,31 @@ describe("listIdleVisualOptions", () => {
   it("skips malformed entries and tolerates missing collections", () => {
     assert.deepStrictEqual(listIdleVisualOptions(null), []);
     assert.deepStrictEqual(listIdleVisualOptions({}), []);
-    const options = listIdleVisualOptions(makeTheme({
-      idleAnimations: [null, { file: "" }, { duration: 5 }, { file: "ok.svg" }],
-    }));
-    assert.deepStrictEqual(options.map((o) => o.file), ["clawd-idle-follow.svg", "ok.svg"]);
+    const options = listIdleVisualOptions(
+      makeTheme({
+        idleAnimations: [null, { file: "" }, { duration: 5 }, { file: "ok.svg" }],
+      })
+    );
+    assert.deepStrictEqual(
+      options.map((o) => o.file),
+      ["clawd-idle-follow.svg", "ok.svg"]
+    );
   });
 
   it("does not expose conditional easter eggs as persistent idle choices", () => {
-    const options = listIdleVisualOptions(makeTheme({
-      idleEasterEggs: [{
-        file: "clawd-outlaw-bender.svg",
-        duration: 15000,
-        chance: 0.05,
-        cooldownMs: 1800000,
-        requiresAccessories: { head: "cowboy-hat", mouth: "cigarette" },
-      }],
-    }));
+    const options = listIdleVisualOptions(
+      makeTheme({
+        idleEasterEggs: [
+          {
+            file: "clawd-outlaw-bender.svg",
+            duration: 15000,
+            chance: 0.05,
+            cooldownMs: 1800000,
+            requiresAccessories: { head: "cowboy-hat", mouth: "cigarette" },
+          },
+        ],
+      })
+    );
     assert.ok(!options.some((option) => option.file === "clawd-outlaw-bender.svg"));
   });
 });
@@ -131,7 +170,10 @@ describe("resolveIdleVisualChoice", () => {
 describe("humanizeIdleVisualLabel", () => {
   it("strips theme prefix and extension, title-cases the rest", () => {
     assert.strictEqual(humanizeIdleVisualLabel("clawd-idle-reading.svg", "clawd"), "Idle Reading");
-    assert.strictEqual(humanizeIdleVisualLabel("calico-idle-stretch.svg", "calico"), "Idle Stretch");
+    assert.strictEqual(
+      humanizeIdleVisualLabel("calico-idle-stretch.svg", "calico"),
+      "Idle Stretch"
+    );
   });
 
   it("handles files without the theme prefix and odd separators", () => {

@@ -76,9 +76,14 @@ describe("theme variant resolution", () => {
 describe("theme variant patching", () => {
   it("replaces selectable-only idle options for a variant", () => {
     const raw = baseTheme({ idleVisualOptions: [{ file: "base.apng" }] });
-    const patched = applyVariantPatch(raw, {
-      idleVisualOptions: [{ file: "variant.apng" }],
-    }, "demo", "chill");
+    const patched = applyVariantPatch(
+      raw,
+      {
+        idleVisualOptions: [{ file: "variant.apng" }],
+      },
+      "demo",
+      "chill"
+    );
     assert.deepStrictEqual(patched.idleVisualOptions, [{ file: "variant.apng" }]);
     assert.deepStrictEqual(raw.idleVisualOptions, [{ file: "base.apng" }]);
   });
@@ -92,18 +97,23 @@ describe("theme variant patching", () => {
       displayHintMap: { old: "old.svg" },
     });
 
-    const patched = applyVariantPatch(raw, {
-      name: "Chill",
-      garbageField: true,
-      timings: { minDisplay: { thinking: 222 } },
-      objectScale: { widthRatio: 1.4 },
-      workingTiers: [{ minSessions: 5, file: "solo.svg" }],
-      displayHintMap: { new: "new.svg" },
-      fileHitBoxes: {
-        "../idle.svg": { x: 9, y: 8, w: 7, h: 6 },
-        "bad.svg": { x: 1, y: 1, w: 0, h: 1 },
+    const patched = applyVariantPatch(
+      raw,
+      {
+        name: "Chill",
+        garbageField: true,
+        timings: { minDisplay: { thinking: 222 } },
+        objectScale: { widthRatio: 1.4 },
+        workingTiers: [{ minSessions: 5, file: "solo.svg" }],
+        displayHintMap: { new: "new.svg" },
+        fileHitBoxes: {
+          "../idle.svg": { x: 9, y: 8, w: 7, h: 6 },
+          "bad.svg": { x: 1, y: 1, w: 0, h: 1 },
+        },
       },
-    }, "demo", "chill");
+      "demo",
+      "chill"
+    );
 
     assert.deepStrictEqual(patched.timings, {
       minDisplay: { working: 1000, thinking: 222 },
@@ -203,7 +213,10 @@ describe("theme user override patching", () => {
       { minSessions: 1, file: "custom-typing.svg", files: ["custom-typing.svg", "typing-b.svg"] },
     ]);
     assert.deepStrictEqual(patched.transitions, { "custom-pool.svg": { in: 10 } });
-    assert.deepStrictEqual(raw.workingTiers[0], { minSessions: 2, files: ["pool-a.svg", "pool-b.svg"] });
+    assert.deepStrictEqual(raw.workingTiers[0], {
+      minSessions: 2,
+      files: ["pool-a.svg", "pool-b.svg"],
+    });
   });
 
   it("returns the raw object for invalid override payloads", () => {
@@ -215,12 +228,14 @@ describe("theme user override patching", () => {
 
 describe("theme binding metadata for multi-file tiers", () => {
   it("keys a tier by file when declared, else by the first file of its pool", () => {
-    const metadata = buildBaseBindingMetadata(baseTheme({
-      workingTiers: [
-        { minSessions: 2, files: ["../pool-a.svg", "pool-b.svg"] },
-        { minSessions: 1, file: "typing.svg", files: ["typing-b.svg", "typing.svg"] },
-      ],
-    }));
+    const metadata = buildBaseBindingMetadata(
+      baseTheme({
+        workingTiers: [
+          { minSessions: 2, files: ["../pool-a.svg", "pool-b.svg"] },
+          { minSessions: 1, file: "typing.svg", files: ["typing-b.svg", "typing.svg"] },
+        ],
+      })
+    );
     assert.deepStrictEqual(metadata.workingTiers, [
       { minSessions: 2, originalFile: "pool-a.svg" },
       { minSessions: 1, originalFile: "typing.svg" },
@@ -254,5 +269,68 @@ describe("theme binding metadata", () => {
     assert.deepStrictEqual(metadata.displayHintMap, {
       "tool.svg": "hint.svg",
     });
+  });
+});
+
+describe("pool-level animation overrides (pinSingle and files)", () => {
+  it("pins a multi-file state, tier, and reaction to a 1-element files array when pinSingle is true", () => {
+    const raw = baseTheme({
+      states: {
+        thinking: ["think-a.svg", "think-b.svg"],
+      },
+      workingTiers: [{ minSessions: 1, files: ["work-a.svg", "work-b.svg", "work-c.svg"] }],
+      reactions: {
+        double: { files: ["double-a.svg", "double-b.svg", "double-c.svg"], duration: 2000 },
+      },
+    });
+    const patched = applyUserOverridesPatch(raw, {
+      states: {
+        thinking: { file: "custom-think.svg", pinSingle: true },
+      },
+      tiers: {
+        workingTiers: {
+          "work-a.svg": { file: "custom-work.svg", pinSingle: true },
+        },
+      },
+      reactions: {
+        double: { file: "custom-double.svg", pinSingle: true },
+      },
+    });
+    assert.deepStrictEqual(patched.states.thinking, ["custom-think.svg"]);
+    assert.deepStrictEqual(patched.workingTiers[0].files, ["custom-work.svg"]);
+    assert.strictEqual(patched.workingTiers[0].file, "custom-work.svg");
+    assert.deepStrictEqual(patched.reactions.double.files, ["custom-double.svg"]);
+  });
+
+  it("replaces or filters a multi-file pool when files array is provided in Rotate pool mode", () => {
+    const raw = baseTheme({
+      states: {
+        thinking: ["think-a.svg", "think-b.svg", "think-c.svg"],
+      },
+      workingTiers: [{ minSessions: 1, files: ["work-a.svg", "work-b.svg", "work-c.svg"] }],
+      reactions: {
+        double: { files: ["double-a.svg", "double-b.svg", "double-c.svg"], duration: 2000 },
+      },
+    });
+    const patched = applyUserOverridesPatch(raw, {
+      states: {
+        thinking: { files: ["think-a.svg", "think-c.svg"] },
+      },
+      tiers: {
+        workingTiers: {
+          "work-a.svg": { files: ["work-a.svg", "custom-b.svg", "work-c.svg"] },
+        },
+      },
+      reactions: {
+        double: { files: ["double-b.svg"] },
+      },
+    });
+    assert.deepStrictEqual(patched.states.thinking, ["think-a.svg", "think-c.svg"]);
+    assert.deepStrictEqual(patched.workingTiers[0].files, [
+      "work-a.svg",
+      "custom-b.svg",
+      "work-c.svg",
+    ]);
+    assert.deepStrictEqual(patched.reactions.double.files, ["double-b.svg"]);
   });
 });
