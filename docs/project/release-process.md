@@ -110,6 +110,12 @@ Record platform, architecture, package hash and result for each check. Use NOT_R
 - [ ] Upgrade from fork v1.10.0 on an existing profile and check that preferences, the pet and the HUD survive.
 - [ ] Turn on the system reduced-motion setting and check that the pet animations pause.
 - [ ] Install or repair the Hermes hooks and check that the plugin loads with its new modules.
+- [ ] In Settings, type an ntfy server and topic, save, reopen Settings and check that both values persist. Check that enabling full output for Slack and ntfy asks for confirmation.
+- [ ] Edit one member of an animation pool, pin it and switch back to rotation. Check that **Restore theme defaults** asks for confirmation.
+- [ ] Open a session from the Dashboard and the HUD, then repeat with its window closed and check that the error gives the reason and the session stays unread.
+- [ ] Start with several agents enabled and check that the pet responds during startup sync and that a disabled agent stays uninstalled.
+- [ ] Pair the Mobile PWA, submit an empty code and check the inline error, then pair again with the desktop unreachable and check the 10-second timeout.
+- [ ] Deploy to a Remote SSH host and check that the hooks install and the buttons lock while it runs.
 
 ### v1.10.0 Draft Smoke Checklist
 

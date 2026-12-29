@@ -2,9 +2,10 @@
 
 ## v1.11.0
 
-- Controle de movimento reduzido nas animações, foco visível e validação de pareamento no PWA.
-- Sessões e configurações do PWA não estouram mais a largura em telas estreitas.
-- Workflows do GitHub Actions fixados por commit, com Dependabot.
+- Cada animação de um grupo sorteado pode ser editada ou fixada, e as animações param com o movimento reduzido.
+- Área de passeio marcada sem arrastar, mais contraste e erros de pareamento no próprio campo do PWA.
+- Abertura e leitura do histórico do Codex sem travar o Clawd; Painel oculto e anel de cota mais leves.
+- ntfy volta a salvar o endereço e o tópico digitados; ações que apagam personalizações pedem confirmação.
 
 [Notas completas da v1.11.0](docs/releases/release-v1.11.0.md)
 
