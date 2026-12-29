@@ -63,6 +63,7 @@ function handleCodexPermission(routeCtx) {
     shouldBypassCodexBubble,
     shouldClaimCodexPermissionForAutomation,
     shouldInterceptCodexPermission,
+    shouldInterceptCodexPermissionAsync,
     shouldMuteCodexNativeNotificationSound,
   } = deps;
 
@@ -257,6 +258,18 @@ function handleCodexPermission(routeCtx) {
   };
 
   let codexAutomationClaim = false;
+  let preReviewInterceptMemo = null;
+  let reviewInvoked = false;
+
+  const readCodexPermissionMode = () =>
+    typeof ctx.getCodexPermissionMode === "function" ? ctx.getCodexPermissionMode() : null;
+  const checkCodexInterception = () => {
+    const interceptFn =
+      typeof shouldInterceptCodexPermissionAsync === "function"
+        ? shouldInterceptCodexPermissionAsync
+        : shouldInterceptCodexPermission;
+    return interceptFn(ctx, data, codexProfile);
+  };
 
   return runBlockingPermissionPipeline(routeCtx, {
     runPreReviewGates() {
@@ -285,29 +298,38 @@ function handleCodexPermission(routeCtx) {
 
       const codexBubbleBypass = shouldBypassCodexBubble(ctx);
       const codexClaimShape = isCodexAutomationClaimShape(ctx, data);
-      if (
-        !shouldInterceptCodexPermission(ctx, data, codexProfile) &&
-        (!codexClaimShape || codexBubbleBypass)
-      ) {
-        sendCodexNativePermissionFallback("native permission mode");
-        return false;
+      const modeBeforeCheck = readCodexPermissionMode();
+      const finalizePreReviewGates = (shouldIntercept) => {
+        if (modeBeforeCheck !== null && readCodexPermissionMode() === modeBeforeCheck) {
+          preReviewInterceptMemo = { mode: modeBeforeCheck, intercept: !!shouldIntercept };
+        }
+        if (!shouldIntercept && (!codexClaimShape || codexBubbleBypass)) {
+          sendCodexNativePermissionFallback("native permission mode");
+          return false;
+        }
+        if (codexBubbleBypass) {
+          recordRequestHookEvent.accepted();
+          const reason = !arePermissionBubblesEnabled(ctx)
+            ? "permission bubbles disabled"
+            : "codex bubbles disabled";
+          ctx.permLog(`${reason} -> no decision, native prompt fallback (tool=${toolName})`);
+          sendPermissionNoDecision(res);
+          return false;
+        }
+        return true;
+      };
+      const interceptResult = checkCodexInterception();
+      if (interceptResult && typeof interceptResult.then === "function") {
+        return interceptResult.then(finalizePreReviewGates);
       }
-      if (codexBubbleBypass) {
-        recordRequestHookEvent.accepted();
-        const reason = !arePermissionBubblesEnabled(ctx)
-          ? "permission bubbles disabled"
-          : "codex bubbles disabled";
-        ctx.permLog(`${reason} -> no decision, native prompt fallback (tool=${toolName})`);
-        sendPermissionNoDecision(res);
-        return false;
-      }
-      return true;
+      return finalizePreReviewGates(interceptResult);
     },
 
     // Optional external review (#995). A held request must not be claimed
     // for a bubble-less automatic allow: wouldAutoAllowPermission() sees
     // the frozen stamp and answers false, so Codex keeps its native prompt.
     getReviewOptions() {
+      reviewInvoked = true;
       return {
         agentId: "codex",
         sessionId,
@@ -352,27 +374,46 @@ function handleCodexPermission(routeCtx) {
         codexInteractiveSubagent: isCodexSubagent,
         headless: data.headless === true,
       });
+      const finalizeAfterReview = (shouldIntercept) => {
+        if (!codexAutomationClaim && !shouldIntercept) {
+          sendCodexNativePermissionFallback("native permission mode");
+          return false;
+        }
+
+        if (shouldBypassCodexBubble(ctx)) {
+          recordRequestHookEvent.accepted();
+          const reason = !arePermissionBubblesEnabled(ctx)
+            ? "permission bubbles disabled"
+            : "codex bubbles disabled";
+          ctx.permLog(`${reason} -> no decision, native prompt fallback (tool=${toolName})`);
+          sendPermissionNoDecision(res);
+          return false;
+        }
+
+        codexSessionOptions = resolveCodexSessionProcessMetadata();
+        return true;
+      };
+
       if (codexAutomationClaim) {
         ctx.permLog(
           `codex auto mode: global automation claims delegated request (tool=${toolName})`
         );
-      } else if (!shouldInterceptCodexPermission(ctx, data, codexProfile)) {
-        sendCodexNativePermissionFallback("native permission mode");
-        return false;
+        return finalizeAfterReview(true);
       }
 
-      if (shouldBypassCodexBubble(ctx)) {
-        recordRequestHookEvent.accepted();
-        const reason = !arePermissionBubblesEnabled(ctx)
-          ? "permission bubbles disabled"
-          : "codex bubbles disabled";
-        ctx.permLog(`${reason} -> no decision, native prompt fallback (tool=${toolName})`);
-        sendPermissionNoDecision(res);
-        return false;
+      if (
+        !reviewInvoked &&
+        preReviewInterceptMemo !== null &&
+        readCodexPermissionMode() === preReviewInterceptMemo.mode
+      ) {
+        return finalizeAfterReview(preReviewInterceptMemo.intercept);
       }
 
-      codexSessionOptions = resolveCodexSessionProcessMetadata();
-      return true;
+      const interceptResult = checkCodexInterception();
+      if (interceptResult && typeof interceptResult.then === "function") {
+        return interceptResult.then(finalizeAfterReview);
+      }
+      return finalizeAfterReview(interceptResult);
     },
 
     prepareEntry(permissionReview) {
