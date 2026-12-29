@@ -523,7 +523,7 @@ describe("package build config", () => {
       const releaseGate = sliceWorkflowBlock(
         workflow,
         "      - name: Assert macOS release files before draft creation",
-        "      - uses: softprops/action-gh-release@v2"
+        "      - uses: softprops/action-gh-release@"
       );
       for (const filename of [
         "Clawd-on-Desk-$version-x64.dmg",
@@ -543,7 +543,7 @@ describe("package build config", () => {
       const installerUpload = sliceWorkflowBlock(
         workflow,
         "          name: mac-installer",
-        "      - uses: actions/upload-artifact@v4"
+        "      - uses: actions/upload-artifact@"
       );
       assert.match(installerUpload, /dist\/\*\.dmg/);
       assert.match(installerUpload, /dist\/\*\.zip$/m);
@@ -876,7 +876,7 @@ describe("package build config", () => {
       );
       const releaseIndex = findWorkflowJobIndex(workflow, "release");
       assert.ok(releaseIndex >= 0, "workflow should define a release job");
-      const actionIndex = workflow.indexOf("softprops/action-gh-release@v2", releaseIndex);
+      const actionIndex = workflow.indexOf("softprops/action-gh-release@", releaseIndex);
       const draftIndex = workflow.indexOf("draft: true", actionIndex);
       const prereleaseIndex = workflow.indexOf(
         "prerelease: ${{ contains(github.ref_name, '-') }}",
@@ -916,7 +916,8 @@ describe("package build config", () => {
           typeof step.uses === "string" && step.uses.startsWith("actions/attest-build-provenance@")
       );
       const releaseIdx = releaseJob.steps.findIndex(
-        (step) => step.uses === "softprops/action-gh-release@v2"
+        (step) =>
+          typeof step.uses === "string" && step.uses.startsWith("softprops/action-gh-release@")
       );
 
       assert.ok(macCheckIdx >= 0, "macOS 7-file check should exist");
