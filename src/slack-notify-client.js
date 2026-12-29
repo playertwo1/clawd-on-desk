@@ -264,7 +264,7 @@ function createSlackNotifyClient({
     if (!doFetch) return { ok: false, errorClass: "no-transport" };
     let controller = null;
     let timer = null;
-    if (typeof AbortController === "function" && Number.isFinite(timeoutMs) && timeoutMs > 0) {
+    if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
       controller = new AbortController();
       timer = setTimeout(() => {
         try {

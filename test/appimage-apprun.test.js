@@ -65,10 +65,7 @@ test("rejects the vulnerable electron-builder 26.8.1 AppRun assignments", () => 
 });
 
 test("rejects a relative literal path component", () => {
-  const changed = SAFE_FIXTURE.replace(
-    "${APPDIR}/usr/share/",
-    "./share/"
-  );
+  const changed = SAFE_FIXTURE.replace("${APPDIR}/usr/share/", "./share/");
   assert.throws(() => validateAppRunContent(changed), /non-absolute/);
 });
 
@@ -122,25 +119,34 @@ test("rejects a fifth unreviewed top-level export without a colon", () => {
 
 test("release and Wayland workflows gate the final AppImage before artifact handoff", () => {
   const release = fs.readFileSync(path.join(ROOT, ".github", "workflows", "build.yml"), "utf8");
-  const wayland = fs.readFileSync(path.join(ROOT, ".github", "workflows", "wayland-smoke.yml"), "utf8");
+  const wayland = fs.readFileSync(
+    path.join(ROOT, ".github", "workflows", "wayland-smoke.yml"),
+    "utf8"
+  );
   const releaseLinux = workflowJob(release, "build-linux");
   const releaseJob = workflowJob(release, "release");
   const waylandBuild = workflowJob(wayland, "build-appimage");
   const gateCommand = "node scripts/verify-appimage-apprun.js --artifact dist/*.AppImage";
-  const uploadAction = "uses: actions/upload-artifact@v4";
+  const uploadAction = "uses: actions/upload-artifact@";
 
   assertAppearsBefore(releaseLinux, gateCommand, uploadAction, "build-linux");
   assertAppearsBefore(waylandBuild, gateCommand, uploadAction, "build-appimage");
-  assert.match(releaseLinux, /uses: actions\/upload-artifact@v4\n\s+if: always\(\)/);
+  assert.match(
+    releaseLinux,
+    /uses: actions\/upload-artifact@[0-9a-f]{40}[^\n]*\n\s+if: always\(\)/
+  );
   assert.doesNotMatch(waylandBuild, /^\s+if: always\(\)\s*$/m);
   assert.match(
     releaseJob,
-    /needs: \[build-windows, build-mac, build-linux, native-package-audit\]/,
+    /needs: \[build-windows, build-mac, build-linux, native-package-audit\]/
   );
 });
 
 test("Wayland smoke PR paths cover the hook closure by pattern instead of a drifting hand list", () => {
-  const wayland = fs.readFileSync(path.join(ROOT, ".github", "workflows", "wayland-smoke.yml"), "utf8");
+  const wayland = fs.readFileSync(
+    path.join(ROOT, ".github", "workflows", "wayland-smoke.yml"),
+    "utf8"
+  );
   const start = wayland.indexOf("  pull_request:");
   const end = wayland.indexOf("\npermissions:");
   assert.ok(start !== -1 && end > start, "pull_request paths block present");
@@ -159,24 +165,38 @@ test("Wayland smoke PR paths cover the hook closure by pattern instead of a drif
     assert.ok(pathsBlock.includes(`- ${required}`), `${required} must trigger the packaged gate`);
   }
   // A hand-enumerated hook file would silently miss a newly added dependency.
-  assert.doesNotMatch(pathsBlock, /- hooks\/[^/*\s]+\.js/, "hook files must be covered by hooks/**");
+  assert.doesNotMatch(
+    pathsBlock,
+    /- hooks\/[^/*\s]+\.js/,
+    "hook files must be covered by hooks/**"
+  );
 });
-
 
 test("packaged launcher keeps reviewed exports and hands off before mounted paths enter the environment", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-apprun-stage-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const context = {
-    electronPlatformName: "linux", appOutDir: root,
-    packager: { config: { linux: {} }, executableName: "clawd-on-desk",
-      appInfo: { productName: "Clawd on Desk", productFilename: "Clawd on Desk" } },
+    electronPlatformName: "linux",
+    appOutDir: root,
+    packager: {
+      config: { linux: {} },
+      executableName: "clawd-on-desk",
+      appInfo: { productName: "Clawd on Desk", productFilename: "Clawd on Desk" },
+    },
   };
   prepareAppImageLauncher(context);
   const content = fs.readFileSync(path.join(root, "AppRun"), "utf8");
   validateAppRunContent(content);
-  assertAppearsBefore(content, "clawd-appimage-supervisor", "export LD_LIBRARY_PATH=", "protected AppRun");
-  assert.equal(fs.readFileSync(path.join(root, "clawd-appimage-launcher.sh"), "utf8"),
-    fs.readFileSync(path.join(ROOT, "build/appimage-launcher.sh"), "utf8"));
+  assertAppearsBefore(
+    content,
+    "clawd-appimage-supervisor",
+    "export LD_LIBRARY_PATH=",
+    "protected AppRun"
+  );
+  assert.equal(
+    fs.readFileSync(path.join(root, "clawd-appimage-launcher.sh"), "utf8"),
+    fs.readFileSync(path.join(ROOT, "build/appimage-launcher.sh"), "utf8")
+  );
   assert.equal(prepareAppImageLauncher({ electronPlatformName: "darwin" }), null);
   assert.equal(prepareAppImageLauncher({ electronPlatformName: "win32" }), null);
 });
@@ -198,9 +218,9 @@ function commandInterceptor() {
     '    printf \'ARG %s\\n\' "$@" >> "$TEST_STAT_LOG"',
     '    [[ -z "${FAKE_STAT_FAIL:-}" ]] || return 1',
     '    if [[ "$*" == *%T* ]]; then',
-    '      printf \'%s\\n\' "${FAKE_FSTYPE_NAME:-ext2/ext3}"',
+    "      printf '%s\\n' \"${FAKE_FSTYPE_NAME:-ext2/ext3}\"",
     "    else",
-    '      printf \'%s\\n\' "${FAKE_FSTYPE_MAGIC:-ef53}"',
+    "      printf '%s\\n' \"${FAKE_FSTYPE_MAGIC:-ef53}\"",
     "    fi",
     "    return 0",
     "  fi",
@@ -210,7 +230,11 @@ function commandInterceptor() {
 }
 
 function parseStatArgs(file) {
-  return fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => line.slice("ARG ".length));
+  return fs
+    .readFileSync(file, "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => line.slice("ARG ".length));
 }
 
 function parseLaunch(text) {
@@ -246,7 +270,7 @@ function runGuard(t, options = {}) {
     "set -e",
     commandInterceptor(),
     PREFIX,
-    'printf \'fallthrough\\n\' > "$TEST_FALLTHROUGH"',
+    "printf 'fallthrough\\n' > \"$TEST_FALLTHROUGH\"",
   ].join("\n");
 
   const env = {
@@ -293,20 +317,31 @@ function assertFallthrough(harness) {
   assert.equal(fs.existsSync(harness.fallthrough), true, "the guard must fall through");
 }
 
-test("issue #1048: guard takes over for coreutils >= 9.6 reporting the FUSE type as fuse", guard, (t) => {
-  const args = ["--flag", "a b", ""];
-  const harness = runGuard(t, { name: "fuse", magic: FUSE_SUPER_MAGIC, args });
-  assertSupervisor(t, harness, args);
-});
+test(
+  "issue #1048: guard takes over for coreutils >= 9.6 reporting the FUSE type as fuse",
+  guard,
+  (t) => {
+    const args = ["--flag", "a b", ""];
+    const harness = runGuard(t, { name: "fuse", magic: FUSE_SUPER_MAGIC, args });
+    assertSupervisor(t, harness, args);
+  }
+);
 
-test("issue #1048: guard takes over for coreutils <= 9.4 reporting the FUSE type as fuseblk", guard, (t) => {
-  const args = ["--flag", "a b"];
-  const harness = runGuard(t, { name: "fuseblk", magic: FUSE_SUPER_MAGIC, args });
-  assertSupervisor(t, harness, args);
-});
+test(
+  "issue #1048: guard takes over for coreutils <= 9.4 reporting the FUSE type as fuseblk",
+  guard,
+  (t) => {
+    const args = ["--flag", "a b"];
+    const harness = runGuard(t, { name: "fuseblk", magic: FUSE_SUPER_MAGIC, args });
+    assertSupervisor(t, harness, args);
+  }
+);
 
 test("issue #1048: guard falls through for non-FUSE filesystems", guard, (t) => {
-  for (const [name, magic] of [["ext2/ext3", "ef53"], ["tmpfs", "1021994"]]) {
+  for (const [name, magic] of [
+    ["ext2/ext3", "ef53"],
+    ["tmpfs", "1021994"],
+  ]) {
     const harness = runGuard(t, { name, magic });
     assertFallthrough(harness);
   }
@@ -317,19 +352,27 @@ test("issue #1048: guard falls through for fusectl, which is not a FUSE data mou
   assertFallthrough(harness);
 });
 
-test("issue #1048: guard does not inspect anything when APPIMAGE or APPDIR is absent", guard, (t) => {
-  const missingImage = runGuard(t, { appimage: null, name: "fuse", magic: FUSE_SUPER_MAGIC });
-  assertFallthrough(missingImage);
-  assert.equal(fs.existsSync(missingImage.statLog), false, "stat must not run without APPIMAGE");
-  const missingAppDir = runGuard(t, { appDir: null, name: "fuse", magic: FUSE_SUPER_MAGIC });
-  assertFallthrough(missingAppDir);
-  assert.equal(fs.existsSync(missingAppDir.statLog), false, "stat must not run without APPDIR");
-});
+test(
+  "issue #1048: guard does not inspect anything when APPIMAGE or APPDIR is absent",
+  guard,
+  (t) => {
+    const missingImage = runGuard(t, { appimage: null, name: "fuse", magic: FUSE_SUPER_MAGIC });
+    assertFallthrough(missingImage);
+    assert.equal(fs.existsSync(missingImage.statLog), false, "stat must not run without APPIMAGE");
+    const missingAppDir = runGuard(t, { appDir: null, name: "fuse", magic: FUSE_SUPER_MAGIC });
+    assertFallthrough(missingAppDir);
+    assert.equal(fs.existsSync(missingAppDir.statLog), false, "stat must not run without APPDIR");
+  }
+);
 
-test("issue #1048: guard inspects APPDIR with stat -f -c %t and keeps it one argument", guard, (t) => {
-  const harness = runGuard(t, { name: "fuse", magic: FUSE_SUPER_MAGIC });
-  assert.deepEqual(parseStatArgs(harness.statLog), ["-f", "-c", "%t", "--", harness.appDir]);
-});
+test(
+  "issue #1048: guard inspects APPDIR with stat -f -c %t and keeps it one argument",
+  guard,
+  (t) => {
+    const harness = runGuard(t, { name: "fuse", magic: FUSE_SUPER_MAGIC });
+    assert.deepEqual(parseStatArgs(harness.statLog), ["-f", "-c", "%t", "--", harness.appDir]);
+  }
+);
 
 test("issue #1048: guard exits when the stat call fails", guard, (t) => {
   const harness = runGuard(t, { name: "fuse", magic: FUSE_SUPER_MAGIC, statFail: true });
@@ -359,28 +402,33 @@ function makeStagedArtifact(t, mutate) {
     fs.writeFileSync(appRunPath, mutate(fs.readFileSync(appRunPath, "utf8")));
   }
   const artifact = path.join(root, "clawd-test.AppImage");
-  fs.writeFileSync(artifact, [
-    "#!/bin/bash",
-    'name=""',
-    'if [[ "${1-}" == "--appimage-extract" ]]; then name="${2-}"; fi',
-    "mkdir -p squashfs-root",
-    `cp -- '${stage}'/"$name" "squashfs-root/$name"`,
-  ].join("\n"), { mode: 0o755 });
+  fs.writeFileSync(
+    artifact,
+    [
+      "#!/bin/bash",
+      'name=""',
+      'if [[ "${1-}" == "--appimage-extract" ]]; then name="${2-}"; fi',
+      "mkdir -p squashfs-root",
+      `cp -- '${stage}'/"$name" "squashfs-root/$name"`,
+    ].join("\n"),
+    { mode: 0o755 }
+  );
   return { artifact };
 }
 
 const disableGuard = (content) =>
   content.replace('if [[ -n "${APPIMAGE:-}" && -n "${APPDIR:-}" ]]; then', "if false; then");
-const legacyGuard = (content) => content.replace(
-  [
-    'clawd_fs_magic=$(command -p stat -f -c %t -- "$APPDIR") || exit 1',
-    '  if [[ "$clawd_fs_magic" == 65735546 ]]; then',
-  ].join("\n"),
-  [
-    'clawd_fs_type=$(command -p stat -f -c %T -- "$APPDIR") || exit 1',
-    '  if [[ "$clawd_fs_type" == fuseblk ]]; then',
-  ].join("\n")
-);
+const legacyGuard = (content) =>
+  content.replace(
+    [
+      'clawd_fs_magic=$(command -p stat -f -c %t -- "$APPDIR") || exit 1',
+      '  if [[ "$clawd_fs_magic" == 65735546 ]]; then',
+    ].join("\n"),
+    [
+      'clawd_fs_type=$(command -p stat -f -c %T -- "$APPDIR") || exit 1',
+      '  if [[ "$clawd_fs_type" == fuseblk ]]; then',
+    ].join("\n")
+  );
 const removeGuard = (content) => content.replace(PREFIX, "");
 const moveGuardAfterExports = (content) => `${removeGuard(content)}\n${PREFIX}`;
 
@@ -396,14 +444,22 @@ test("issue #1048: verifier rejects disabled, legacy, moved or removed guards", 
   }
 });
 
-test("issue #1048: verifier CLI accepts the clean guard and rejects the legacy guard", guard, (t) => {
-  const cli = path.join(ROOT, "scripts", "verify-appimage-apprun.js");
-  const accepted = makeStagedArtifact(t);
-  const acceptedRun = spawnSync(process.execPath, [cli, "--artifact", accepted.artifact], { encoding: "utf8" });
-  assert.strictEqual(acceptedRun.status, 0, acceptedRun.stderr);
-  assert.doesNotMatch(acceptedRun.stderr, /circular dependency/);
-  const legacy = makeStagedArtifact(t, legacyGuard);
-  const legacyRun = spawnSync(process.execPath, [cli, "--artifact", legacy.artifact], { encoding: "utf8" });
-  assert.notStrictEqual(legacyRun.status, 0, legacyRun.stdout);
-  assert.match(legacyRun.stderr, /lifetime guard/);
-});
+test(
+  "issue #1048: verifier CLI accepts the clean guard and rejects the legacy guard",
+  guard,
+  (t) => {
+    const cli = path.join(ROOT, "scripts", "verify-appimage-apprun.js");
+    const accepted = makeStagedArtifact(t);
+    const acceptedRun = spawnSync(process.execPath, [cli, "--artifact", accepted.artifact], {
+      encoding: "utf8",
+    });
+    assert.strictEqual(acceptedRun.status, 0, acceptedRun.stderr);
+    assert.doesNotMatch(acceptedRun.stderr, /circular dependency/);
+    const legacy = makeStagedArtifact(t, legacyGuard);
+    const legacyRun = spawnSync(process.execPath, [cli, "--artifact", legacy.artifact], {
+      encoding: "utf8",
+    });
+    assert.notStrictEqual(legacyRun.status, 0, legacyRun.stdout);
+    assert.match(legacyRun.stderr, /lifetime guard/);
+  }
+);

@@ -22,6 +22,7 @@
 // revision, and `dismissed` carries the revision of the round it ended.
 
 const createOriginFocus = require("./quick-select-origin-focus");
+const { isLiveWindow } = require("./window-utils");
 
 const QUICK_PLATFORMS = new Set(["darwin", "win32"]);
 
@@ -34,15 +35,6 @@ const FOREGROUND_RETURNING_REASONS = new Set(["navigation", "load-failed", "page
 
 function isSupportedQuickPlatform(platform) {
   return QUICK_PLATFORMS.has(platform);
-}
-
-function isLiveWindow(win) {
-  if (!win) return false;
-  try {
-    return typeof win.isDestroyed !== "function" || !win.isDestroyed();
-  } catch {
-    return false;
-  }
 }
 
 function callSafe(target, method, ...args) {

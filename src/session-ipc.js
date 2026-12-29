@@ -95,40 +95,81 @@ function registerSessionIpc(options = {}) {
     const rejected = rejectUntrustedDashboardEvent(event);
     return rejected || refreshKimiQuota();
   });
-  async function invokeFocusSession(sessionId, requestSource) {
+  const POSITIVE_FOCUS_REASONS = new Set([
+    "submitted",
+    "queued",
+    "linux-command-submitted",
+    "opened",
+    "launched",
+    "app-activation-submitted",
+    "codex-process-window",
+    "codebuddy-app-activated",
+    "legacy-conhost-window",
+    "orca-window",
+    "parent-direct",
+    "parent-direct-no-title",
+    "editor-parent-title-match",
+    "wt-parent-title-match",
+    "wt-title-match",
+  ]);
+
+  async function invokeFocusSession(channel, sessionId, requestSource) {
     if (typeof sessionId !== "string" || !sessionId) {
-      return { ok: false, reason: "invalid-session-id" };
+      return {
+        status: "error",
+        reason: "invalid-session-id",
+        message: `${channel} requires a sessionId string`,
+      };
     }
     try {
       const result = await focusSession(sessionId, { requestSource });
-      if (result && typeof result === "object") {
-        if (result.ok === true) return result;
-        if (result.ok === false) {
-          return {
-            ok: false,
-            reason: result.reason || "focus-failed",
-            ...(result.error ? { error: result.error } : {}),
-          };
-        }
-        if (result.submitted === true) {
-          return { ok: true, reason: result.reason || "submitted" };
-        }
-        if (result.status === "ok") return { ok: true };
-        return { ok: false, reason: result.reason || "focus-failed" };
+      if (
+        result &&
+        typeof result === "object" &&
+        (result.status === "ok" || result.status === "error")
+      ) {
+        return result;
       }
-      if (result === true) return { ok: true };
-      return { ok: false, reason: "focus-failed" };
+      if (result === true) return { status: "ok" };
+      if (result === false || result == null) {
+        return { status: "error", reason: "window-not-found" };
+      }
+      if (result.ok === true) {
+        return result.reason ? { status: "ok", reason: result.reason } : { status: "ok" };
+      }
+      if (result.ok === false) {
+        const message = result.message || result.error;
+        return {
+          status: "error",
+          reason: result.reason || "focus-failed",
+          ...(message ? { message } : {}),
+        };
+      }
+      if (
+        result.confirmed === true ||
+        result.submitted === true ||
+        result.status === "confirmed" ||
+        POSITIVE_FOCUS_REASONS.has(String(result.reason || ""))
+      ) {
+        return result.reason ? { status: "ok", reason: result.reason } : { status: "ok" };
+      }
+      const message = result.message || result.error;
+      return {
+        status: "error",
+        reason: result.reason || "focus-failed",
+        ...(message ? { message } : {}),
+      };
     } catch (err) {
       return {
-        ok: false,
-        reason: "focus-error",
-        error: err && err.message ? err.message : String(err),
+        status: "error",
+        reason: "focus-threw",
+        message: err && err.message ? err.message : String(err),
       };
     }
   }
 
   handle("dashboard:focus-session", (_event, sessionId) =>
-    invokeFocusSession(sessionId, "dashboard")
+    invokeFocusSession("dashboard:focus-session", sessionId, "dashboard")
   );
   handle("dashboard:hide-session", (_event, sessionId) => hideSession(sessionId));
   if (typeof options.openSessionInTerminal === "function") {
@@ -267,7 +308,9 @@ function registerSessionIpc(options = {}) {
     }
     return openSessionFolder(sessionId);
   });
-  handle("session-hud:focus-session", (_event, sessionId) => invokeFocusSession(sessionId, "hud"));
+  handle("session-hud:focus-session", (_event, sessionId) =>
+    invokeFocusSession("session-hud:focus-session", sessionId, "hud")
+  );
   on("session-hud:open-dashboard", () => showDashboard({ source: "hud" }));
   on("session-hud:set-pinned", (_event, value) => setSessionHudPinned(!!value));
 

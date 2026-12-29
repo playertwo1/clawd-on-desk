@@ -46,14 +46,24 @@ function session(id) {
 }
 
 class ClassList {
-  constructor(el) { this.el = el; this.items = new Set(); }
-  add(...names) { for (const n of names) this.items.add(n); }
-  remove(...names) { for (const n of names) this.items.delete(n); }
+  constructor(el) {
+    this.el = el;
+    this.items = new Set();
+  }
+  add(...names) {
+    for (const n of names) this.items.add(n);
+  }
+  remove(...names) {
+    for (const n of names) this.items.delete(n);
+  }
   toggle(name, force) {
     const on = force === undefined ? !this.items.has(name) : !!force;
-    if (on) this.items.add(name); else this.items.delete(name);
+    if (on) this.items.add(name);
+    else this.items.delete(name);
   }
-  contains(name) { return this.items.has(name); }
+  contains(name) {
+    return this.items.has(name);
+  }
 }
 
 class Element {
@@ -69,16 +79,27 @@ class Element {
     this.className = "";
     this.classList = new ClassList(this);
   }
-  setAttribute(name, value) { this.attributes[name] = value; }
-  appendChild(child) { this.children.push(child); return child; }
-  replaceChildren(child) { this.children = child ? [...child.children] : []; }
+  setAttribute(name, value) {
+    this.attributes[name] = value;
+  }
+  appendChild(child) {
+    this.children.push(child);
+    return child;
+  }
+  replaceChildren(child) {
+    this.children = child ? [...child.children] : [];
+  }
   addEventListener(name, fn) {
     const list = this.listeners.get(name) || [];
     list.push(fn);
     this.listeners.set(name, list);
   }
-  removeEventListener(name) { this.listeners.delete(name); }
-  contains() { return true; }
+  removeEventListener(name) {
+    this.listeners.delete(name);
+  }
+  contains() {
+    return true;
+  }
   focus() {}
   select() {}
   dispatch(name, event = {}) {
@@ -96,7 +117,9 @@ class ScrollerElement extends Element {
     this.clientHeight = 501;
     this.writes = [];
   }
-  get scrollTop() { return this._scrollTop; }
+  get scrollTop() {
+    return this._scrollTop;
+  }
   set scrollTop(value) {
     const max = Math.max(0, this.scrollHeight - this.clientHeight);
     this._scrollTop = Math.max(0, Math.min(value, max));
@@ -135,7 +158,9 @@ async function renderer(options = {}) {
     getI18n: async () => ({ lang: "en", translations: i18n.en }),
     getKimiQuotaStatus: async () => null,
     refreshKimiQuota: async () => ({ status: "ok" }),
-    focusSession: () => { throw new Error("focusSession must not be used by the numeric path"); },
+    focusSession: () => {
+      throw new Error("focusSession must not be used by the numeric path");
+    },
     hideSession: async () => ({ status: "ok" }),
     openSessionFolder: async () => ({ status: "ok" }),
     setSessionAlias: async () => ({ status: "ok" }),
@@ -181,15 +206,28 @@ async function renderer(options = {}) {
         focusUnavailableReasonKey: () => "sessionFocusUnavailableRemote",
       },
     },
-    ResizeObserver: options.noResizeObserver ? undefined : class {
-      constructor(callback) { this.callback = callback; observers.push(this); }
-      observe(target) { this.target = target; }
-      disconnect() {}
-    },
+    ResizeObserver: options.noResizeObserver
+      ? undefined
+      : class {
+          constructor(callback) {
+            this.callback = callback;
+            observers.push(this);
+          }
+          observe(target) {
+            this.target = target;
+          }
+          disconnect() {}
+        },
     setTimeout: () => 1,
     clearTimeout: () => {},
-    setInterval: (fn) => { intervalFn = fn; return 1; },
-    requestAnimationFrame: (fn) => { fn(); return 1; },
+    setInterval: (fn) => {
+      intervalFn = fn;
+      return 1;
+    },
+    requestAnimationFrame: (fn) => {
+      fn();
+      return 1;
+    },
     Intl,
     Date,
     console,
@@ -198,6 +236,10 @@ async function renderer(options = {}) {
   sandbox.globalThis.document = document;
 
   const context = vm.createContext(sandbox);
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "src", "document-lang.js"), "utf8"),
+    context
+  );
   vm.runInContext(
     fs.readFileSync(path.join(__dirname, "..", "src", "language-picker.js"), "utf8"),
     context
@@ -211,7 +253,9 @@ async function renderer(options = {}) {
     content,
     calls,
     document,
-    tick: () => { if (intervalFn) intervalFn(); },
+    tick: () => {
+      if (intervalFn) intervalFn();
+    },
     // The user parks the page somewhere: a real gesture, then the offset moves.
     userScroll(top) {
       content.dispatch("wheel", {});

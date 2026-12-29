@@ -156,6 +156,8 @@ function makeRenderer() {
   };
   sandbox.globalThis = sandbox;
 
+  const docLangSrc = fs.readFileSync(path.join(__dirname, "..", "src", "document-lang.js"), "utf8");
+  vm.runInNewContext(docLangSrc, sandbox, { filename: "document-lang.js" });
   vm.runInNewContext(RENDERER_SRC, sandbox, { filename: "bubble-renderer.js" });
   assert.strictEqual(
     typeof captured.show,

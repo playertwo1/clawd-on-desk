@@ -53,7 +53,10 @@ describe("package build config", () => {
         workflow.concurrency["cancel-in-progress"],
         "${{ github.event_name == 'pull_request' }}"
       );
-      assert.match(workflow.concurrency.group, /github\.ref/);
+      assert.match(
+        workflow.concurrency.group,
+        /github\.event\.pull_request\.number \|\| github\.ref/
+      );
 
       const job = workflow.jobs.test;
       assert.ok(job, "Test workflow should contain the test job");
@@ -523,7 +526,7 @@ describe("package build config", () => {
       const releaseGate = sliceWorkflowBlock(
         workflow,
         "      - name: Assert macOS release files before draft creation",
-        "      - uses: softprops/action-gh-release@v2"
+        "      - uses: softprops/action-gh-release@"
       );
       for (const filename of [
         "Clawd-on-Desk-$version-x64.dmg",
@@ -543,7 +546,7 @@ describe("package build config", () => {
       const installerUpload = sliceWorkflowBlock(
         workflow,
         "          name: mac-installer",
-        "      - uses: actions/upload-artifact@v4"
+        "      - uses: actions/upload-artifact@"
       );
       assert.match(installerUpload, /dist\/\*\.dmg/);
       assert.match(installerUpload, /dist\/\*\.zip$/m);
@@ -876,7 +879,7 @@ describe("package build config", () => {
       );
       const releaseIndex = findWorkflowJobIndex(workflow, "release");
       assert.ok(releaseIndex >= 0, "workflow should define a release job");
-      const actionIndex = workflow.indexOf("softprops/action-gh-release@v2", releaseIndex);
+      const actionIndex = workflow.indexOf("softprops/action-gh-release@", releaseIndex);
       const draftIndex = workflow.indexOf("draft: true", actionIndex);
       const prereleaseIndex = workflow.indexOf(
         "prerelease: ${{ contains(github.ref_name, '-') }}",
@@ -916,7 +919,8 @@ describe("package build config", () => {
           typeof step.uses === "string" && step.uses.startsWith("actions/attest-build-provenance@")
       );
       const releaseIdx = releaseJob.steps.findIndex(
-        (step) => step.uses === "softprops/action-gh-release@v2"
+        (step) =>
+          typeof step.uses === "string" && step.uses.startsWith("softprops/action-gh-release@")
       );
 
       assert.ok(macCheckIdx >= 0, "macOS 7-file check should exist");
@@ -934,39 +938,47 @@ describe("package build config", () => {
     });
 
     it("enforces PR-scoped concurrency and explicit timeouts across PR workflows", () => {
-      for (const file of [
-        "test.yml",
-        "telegram-retirement-package-audit.yml",
-        "cursor-hook-compatibility.yml",
-        "repository-asset-audit.yml",
-      ]) {
+      const expectedWorkflows = [
+        { file: "test.yml", jobs: ["lint", "test"] },
+        { file: "telegram-retirement-package-audit.yml", jobs: ["unit", "package"] },
+        { file: "cursor-hook-compatibility.yml", jobs: ["compatibility"] },
+        { file: "repository-asset-audit.yml", jobs: ["audit"] },
+      ];
+      const seenGroups = new Set();
+
+      for (const { file, jobs } of expectedWorkflows) {
         const workflow = loadWorkflow(file);
         assert.ok(workflow.concurrency, `${file} should declare top-level concurrency`);
+        assert.strictEqual(
+          typeof workflow.concurrency.group,
+          "string",
+          `${file} concurrency.group should be a string`
+        );
         assert.match(
           workflow.concurrency.group,
           /github\.event\.pull_request\.number \|\| github\.ref/,
           `${file} concurrency group should scope by PR number or ref`
         );
+        assert.ok(
+          !seenGroups.has(workflow.concurrency.group),
+          `${file} concurrency.group must be distinct across workflows`
+        );
+        seenGroups.add(workflow.concurrency.group);
         assert.strictEqual(
           workflow.concurrency["cancel-in-progress"],
           "${{ github.event_name == 'pull_request' }}",
           `${file} should cancel in-progress runs only on pull_request`
         );
+
+        for (const jobName of jobs) {
+          const job = workflow.jobs && workflow.jobs[jobName];
+          assert.ok(job, `${file} should define job "${jobName}"`);
+          assert.ok(
+            Number.isInteger(job["timeout-minutes"]) && job["timeout-minutes"] > 0,
+            `${file} jobs.${jobName} should declare a positive integer timeout-minutes`
+          );
+        }
       }
-
-      const assetAudit = loadWorkflow("repository-asset-audit.yml");
-      assert.ok(
-        Number.isInteger(assetAudit.jobs.audit["timeout-minutes"]) &&
-          assetAudit.jobs.audit["timeout-minutes"] > 0,
-        "repository-asset-audit.yml jobs.audit should declare timeout-minutes"
-      );
-
-      const packageAudit = loadWorkflow("telegram-retirement-package-audit.yml");
-      assert.ok(
-        Number.isInteger(packageAudit.jobs.unit["timeout-minutes"]) &&
-          packageAudit.jobs.unit["timeout-minutes"] > 0,
-        "telegram-retirement-package-audit.yml jobs.unit should declare timeout-minutes"
-      );
     });
   });
 });

@@ -533,6 +533,13 @@ function initMobilePreviewServer(ctx) {
     return typeof lang === "string" && lang ? lang : "en";
   }
 
+  function escapeHtml(value) {
+    return String(value == null ? "" : value).replace(
+      /[&<>"']/g,
+      (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]
+    );
+  }
+
   function renderIndexHtml(source) {
     const lang = currentLang();
     const strings = resolveStrings(lang);
@@ -540,16 +547,16 @@ function initMobilePreviewServer(ctx) {
     const stringsJson = JSON.stringify(strings).replaceAll("<", "\\u003c");
     const agentLabelsJson = JSON.stringify(getAgentLabelMap()).replaceAll("<", "\\u003c");
     return source
-      .replaceAll("__CLAWD_APP_VERSION__", APP_VERSION)
-      .replaceAll("__CLAWD_LANG__", lang)
-      .replaceAll("__CLAWD_STRINGS_JSON__", stringsJson)
-      .replaceAll("__CLAWD_AGENT_LABELS_JSON__", agentLabelsJson)
-      .replaceAll("__CLAWD_T_PAIR_LABEL__", strings.pairLabel)
-      .replaceAll("__CLAWD_T_PAIR_SUBMIT__", strings.pairSubmit)
-      .replaceAll("__CLAWD_T_NAV_SESSIONS__", strings.navSessions)
-      .replaceAll("__CLAWD_T_NAV_SETTINGS__", strings.navSettings)
-      .replaceAll("__CLAWD_T_NAV_PRIMARY__", strings.navPrimaryLabel)
-      .replaceAll("__CLAWD_T_APP_TITLE__", strings.navAppTitle);
+      .replaceAll("__CLAWD_APP_VERSION__", () => escapeHtml(APP_VERSION))
+      .replaceAll("__CLAWD_LANG__", () => escapeHtml(lang))
+      .replaceAll("__CLAWD_STRINGS_JSON__", () => stringsJson)
+      .replaceAll("__CLAWD_AGENT_LABELS_JSON__", () => agentLabelsJson)
+      .replaceAll("__CLAWD_T_PAIR_LABEL__", () => escapeHtml(strings.pairLabel))
+      .replaceAll("__CLAWD_T_PAIR_SUBMIT__", () => escapeHtml(strings.pairSubmit))
+      .replaceAll("__CLAWD_T_NAV_SESSIONS__", () => escapeHtml(strings.navSessions))
+      .replaceAll("__CLAWD_T_NAV_SETTINGS__", () => escapeHtml(strings.navSettings))
+      .replaceAll("__CLAWD_T_NAV_PRIMARY__", () => escapeHtml(strings.navPrimaryLabel))
+      .replaceAll("__CLAWD_T_APP_TITLE__", () => escapeHtml(strings.navAppTitle));
   }
 
   function serveStatic(req, res) {

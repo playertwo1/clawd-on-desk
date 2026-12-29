@@ -265,6 +265,7 @@ function makeServer(overrides = {}) {
       syncTraeCodeHooksImpl: () => syncCalls.push("traecode"),
       syncQwenWorkHooksImpl: () => syncCalls.push("qwenwork"),
       syncMinimaxHooksImpl: () => syncCalls.push("minimax"),
+      resolveNodeBinAsyncImpl: async () => undefined,
       ...ctxOverrides,
     },
     syncCalls
@@ -308,18 +309,25 @@ function healthyClaudeSettingsWithThirdPartyHook() {
   };
 }
 
+async function flushStartupSync() {
+  for (let i = 0; i < 40; i += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
 describe("server Claude hook management", () => {
   afterEach(() => {
     const missing = missingFakeImpls.splice(0);
     assert.deepStrictEqual(missing, []);
   });
 
-  it("startup syncs Claude hooks and starts watcher when automatic management is enabled", () => {
+  it("startup syncs Claude hooks and starts watcher when automatic management is enabled", async () => {
     const { api, syncCalls, getWatcher } = makeServer({
       manageClaudeHooksAutomatically: true,
     });
 
     api.startHttpServer();
+    await flushStartupSync();
 
     assert.deepStrictEqual(syncCalls, [
       "claude",
@@ -355,7 +363,7 @@ describe("server Claude hook management", () => {
     assert.ok(getWatcher(), "watcher should start when management is enabled");
   });
 
-  it("startup skips Hermes plugin sync quietly when Hermes is not installed", () => {
+  it("startup skips Hermes plugin sync quietly when Hermes is not installed", async () => {
     const warnings = [];
     const originalWarn = console.warn;
     console.warn = (...args) => warnings.push(args.join(" "));
@@ -367,6 +375,7 @@ describe("server Claude hook management", () => {
       });
 
       api.startHttpServer();
+      await flushStartupSync();
 
       assert.deepStrictEqual(syncCalls, [
         "claude",
@@ -408,12 +417,13 @@ describe("server Claude hook management", () => {
     }
   });
 
-  it("startup skips Claude sync/watcher but still syncs other agents when automatic management is disabled", () => {
+  it("startup skips Claude sync/watcher but still syncs other agents when automatic management is disabled", async () => {
     const { api, syncCalls, getWatcher } = makeServer({
       manageClaudeHooksAutomatically: false,
     });
 
     api.startHttpServer();
+    await flushStartupSync();
 
     assert.deepStrictEqual(syncCalls, [
       "gemini",
@@ -448,7 +458,7 @@ describe("server Claude hook management", () => {
     assert.strictEqual(getWatcher(), null);
   });
 
-  it("startup skips automatic hook/plugin sync for disabled agents", () => {
+  it("startup skips automatic hook/plugin sync for disabled agents", async () => {
     const disabled = new Set([
       "gemini-cli",
       "antigravity-cli",
@@ -463,6 +473,7 @@ describe("server Claude hook management", () => {
     });
 
     api.startHttpServer();
+    await flushStartupSync();
 
     assert.deepStrictEqual(syncCalls, [
       "claude",
@@ -491,12 +502,13 @@ describe("server Claude hook management", () => {
     assert.ok(getWatcher(), "Claude watcher should still start when Claude is enabled");
   });
 
-  it("startup skips Claude hook sync and watcher when Claude Code is disabled", () => {
+  it("startup skips Claude hook sync and watcher when Claude Code is disabled", async () => {
     const { api, syncCalls, getWatcher } = makeServer({
       isAgentEnabled: (agentId) => agentId !== "claude-code",
     });
 
     api.startHttpServer();
+    await flushStartupSync();
 
     assert.deepStrictEqual(syncCalls, [
       "gemini",
@@ -795,13 +807,15 @@ describe("server Claude hook management", () => {
     );
   });
 
-  it("disconnect-style restart does not reinstall Claude hooks when management stays disabled", () => {
+  it("disconnect-style restart does not reinstall Claude hooks when management stays disabled", async () => {
     const first = makeServer({ manageClaudeHooksAutomatically: false });
     first.api.startHttpServer();
+    await flushStartupSync();
     first.api.cleanup();
 
     const second = makeServer({ manageClaudeHooksAutomatically: false });
     second.api.startHttpServer();
+    await flushStartupSync();
 
     assert.deepStrictEqual(first.syncCalls, [
       "gemini",

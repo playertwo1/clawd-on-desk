@@ -296,8 +296,33 @@
           descKey: "slackNotifyOutputModeDesc",
           value: cfg.outputMode === "full",
           pending: slackView.configPending,
-          onToggle: (value) =>
-            saveSlackConfig({ ...currentSlackConfig(), outputMode: value ? "full" : "off" }),
+          onToggle: (value) => {
+            if (value) {
+              return helpers
+                .showSettingsConfirmModal({
+                  title: t("slackNotifyOutputModeFullConfirmTitle"),
+                  detail: t("slackNotifyOutputModeFullConfirm"),
+                  actions: [
+                    {
+                      id: "cancel",
+                      label: t("telegramApprovalCancel"),
+                      tone: "neutral",
+                      defaultFocus: true,
+                    },
+                    {
+                      id: "confirm",
+                      label: t("slackNotifyOutputModeFullConfirmAction"),
+                      tone: "danger",
+                    },
+                  ],
+                })
+                .then((actionId) => {
+                  if (actionId !== "confirm") return false;
+                  return saveSlackConfig({ ...currentSlackConfig(), outputMode: "full" });
+                });
+            }
+            return saveSlackConfig({ ...currentSlackConfig(), outputMode: "off" });
+          },
         }),
       ];
       // Slack shows the privacy warning on the stored-credential note, so the

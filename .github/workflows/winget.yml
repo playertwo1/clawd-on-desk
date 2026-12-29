@@ -2,10 +2,13 @@ name: Publish WinGet manifest
 
 # Prepare and, when explicitly enabled, submit a WinGet manifest PR.
 #
-# The prepare job never receives the long-lived submission token. It validates
-# both Komac's inputs and its generated YAML, normalizes the locale metadata, and
-# publishes the exact four-file tree as an artifact. The submit job is disabled
-# unless WINGET_AUTO_SUBMIT is the string "true"; only its final step receives
+# The prepare job never receives the long-lived submission token. Automatic
+# release runs are disabled unless WINGET_AUTO_PREPARE is the string "true",
+# while manual workflow_dispatch runs remain active. It checks that the package
+# already exists in microsoft/winget-pkgs, validates both Komac's inputs and
+# its generated YAML, normalizes the locale metadata, and publishes the exact
+# four-file tree as an artifact. The submit job is disabled unless
+# WINGET_AUTO_SUBMIT is the string "true"; only its final step receives
 # WINGET_TOKEN and copies those already-verified files into a winget-pkgs fork.
 #
 # Historical background: a third-party release-tracking bot originally owned
@@ -68,7 +71,9 @@ jobs:
     # `released` never fires for drafts or prereleases, but it DOES fire when an
     # already-published prerelease is edited into a release, and
     # workflow_dispatch can target any tag. The tag-shape check below closes both.
-    if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
+    # Automatic release runs also require WINGET_AUTO_PREPARE == 'true' so the
+    # workflow can remain enabled before the initial manifest is registered.
+    if: github.event_name == 'workflow_dispatch' || (github.event.release.prerelease == false && vars.WINGET_AUTO_PREPARE == 'true')
     steps:
       - name: Resolve release tag
         id: release
@@ -105,11 +110,11 @@ jobs:
         # actions/checkout takes the ref that triggered the run — for a release
         # event that is the tag, which for older releases does not contain this
         # tooling at all. The build config is read from the tag separately below.
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -156,6 +161,36 @@ jobs:
             --installers-regex "$INSTALLERS_REGEX" \
             --require-architectures "$REQUIRED_ARCHITECTURES" \
             --output winget-arch-contract.json
+
+      - name: Verify package exists in winget-pkgs
+        # `komac update` requires an existing manifest under this package
+        # identifier. Fail fast before installing komac or downloading ~258 MB
+        # of installers when the package has not been registered yet.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          endpoint="repos/microsoft/winget-pkgs/contents/manifests/p/playertwo1/clawd-on-desk"
+          set +e
+          response="$(gh api --include "$endpoint" 2>&1)"
+          exit_code=$?
+          set -e
+          if [ "$exit_code" -eq 0 ]; then
+            echo "Confirmed playertwo1.clawd-on-desk exists in microsoft/winget-pkgs."
+            exit 0
+          fi
+          http_status="$(printf '%s\n' "$response" | tr -d '\r' | awk 'toupper($1) ~ /^HTTP\// { status = $2 } END { print status }')"
+          if [ -z "$http_status" ]; then
+            http_status="$(printf '%s\n' "$response" | tr -d '\r' | sed -nE 's/.*\(HTTP ([0-9]{3})\).*/\1/p' | tail -n 1)"
+          fi
+          if [ "$http_status" = "404" ]; then
+            echo "Package playertwo1.clawd-on-desk is not yet registered in microsoft/winget-pkgs (HTTP 404 for $endpoint)." >&2
+            echo "Submit an initial manifest PR for playertwo1.clawd-on-desk before running komac update or enabling WINGET_AUTO_PREPARE." >&2
+            exit 1
+          fi
+          echo "Failed to verify playertwo1.clawd-on-desk in microsoft/winget-pkgs (exit $exit_code, HTTP ${http_status:-unknown})." >&2
+          printf '%s\n' "$response" >&2
+          exit 1
 
       - name: Install komac
         # Into the runner's temp dir, not /usr/local/bin: GitHub-hosted runners
@@ -217,13 +252,13 @@ jobs:
           find generated -name '*installer.yaml' -exec cat {} + >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && hashFiles('winget-arch-contract.json') != ''
         with:
           name: winget-arch-contract
           path: winget-arch-contract.json
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: success() && hashFiles('generated/**') != ''
         with:
           name: winget-generated-manifest
@@ -239,11 +274,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check out submission tooling
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -252,13 +287,13 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Download validated manifest
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: winget-generated-manifest
           path: validated-artifact
 
       - name: Download architecture contract
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: winget-arch-contract
           path: evidence

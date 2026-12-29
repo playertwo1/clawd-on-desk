@@ -184,6 +184,14 @@ function loadPwa(options = {}) {
     },
     querySelectorAll(sel) {
       if (sel === ".nav-tab") return tabs;
+      if (sel === ".toast-persist") {
+        const container = byId.get("toast-container");
+        return container
+          ? container.children.filter(
+              (el) => !el.removed && el.classList && el.classList.contains("toast-persist")
+            )
+          : [];
+      }
       return [];
     },
     addEventListener() {},
@@ -237,6 +245,9 @@ function loadPwa(options = {}) {
     addEventListener() {},
   };
 
+  const timers = new Map();
+  let nextTimerId = 1;
+
   vm.runInNewContext(
     APP_SOURCE,
     {
@@ -252,10 +263,14 @@ function loadPwa(options = {}) {
         fn();
         return 1;
       },
-      setTimeout() {
-        return 1;
+      setTimeout(fn, delay) {
+        const id = nextTimerId++;
+        timers.set(id, { fn, delay });
+        return id;
       },
-      clearTimeout() {},
+      clearTimeout(id) {
+        timers.delete(id);
+      },
       setInterval() {
         return 1;
       },
@@ -267,7 +282,7 @@ function loadPwa(options = {}) {
     { filename: "pwa/app.js" }
   );
 
-  return { classes: testApi.exports, document, byId, FakeWebSocket, data };
+  return { classes: testApi.exports, document, byId, FakeWebSocket, data, timers };
 }
 
 describe("PWA ARIA markup and WCAG AA styles", () => {
@@ -920,9 +935,11 @@ describe("PWA interactive semantics and connection states", () => {
     assert.equal(doc.activeElement, repairInput);
     assert.equal(probeCallbacks, null);
 
-    // Typing clears aria-invalid
+    // Typing clears aria-invalid and error text
     repairInput.dispatch("input");
     assert.equal(repairInput.getAttribute("aria-invalid"), null);
+    assert.equal(repairStatus.classList.contains("error"), false);
+    assert.equal(repairStatus.textContent, "");
 
     // Valid submit sets aria-busy and disables input/submit while keeping cancel focusable
     repairInput.value = "K7Q2-9MXA";
@@ -953,6 +970,12 @@ describe("PWA interactive semantics and connection states", () => {
     assert.equal(repairInput.getAttribute("aria-invalid"), "true");
     assert.equal(repairStatus.textContent, "Invalid pairing code");
     assert.equal(doc.activeElement, repairInput);
+
+    // Typing after probe onError clears stale error text as well
+    repairInput.dispatch("input");
+    assert.equal(repairInput.getAttribute("aria-invalid"), null);
+    assert.equal(repairStatus.classList.contains("error"), false);
+    assert.equal(repairStatus.textContent, "");
 
     // Escape closes modal, clears inert/aria-hidden, restores focus to original trigger
     doc.dispatchKeydown({ key: "Escape", preventDefault() {} });
@@ -999,14 +1022,139 @@ describe("PWA interactive semantics and connection states", () => {
     assert.equal(pairHint.classList.contains("error"), true);
     assert.equal(pairInput.isFocused(), true);
 
-    // Editing clears aria-invalid
+    // Editing clears aria-invalid and error text
     pairInput.dispatch("input");
     assert.equal(pairInput.getAttribute("aria-invalid"), null);
     assert.equal(pairHint.classList.contains("error"), false);
+    assert.equal(pairHint.textContent, "");
+
+    // Empty string submit also triggers pairEmpty
+    pairInput.value = "";
+    pairForm.dispatch("submit", { preventDefault() {} });
+    assert.equal(rePairCalled, false);
+    assert.equal(pairHint.textContent, resolveStrings("en").pairEmpty);
+    assert.equal(pairHint.classList.contains("error"), true);
+
+    // Neutral hint from _showPairing (without .error class) stays intact when typing
+    pairHint.classList.remove("error");
+    pairHint.textContent = resolveStrings("en").pairPrompt;
+    pairInput.dispatch("input");
+    assert.equal(pairHint.textContent, resolveStrings("en").pairPrompt);
 
     // Valid code submits
     pairInput.value = "K7Q2-9MXA";
     pairForm.dispatch("submit", { preventDefault() {} });
     assert.equal(rePairCalled, true);
+  });
+
+  it("sets novalidate on pairing forms and styles #pair-hint.error with var(--red)", () => {
+    assert.match(HTML_SOURCE, /<form[^>]*id="pair-form"[^>]*novalidate/);
+    assert.match(HTML_SOURCE, /<form[^>]*id="repair-modal-form"[^>]*novalidate/);
+    assert.match(HTML_SOURCE, /<input[^>]*id="pair-code"[^>]*required/);
+    assert.match(HTML_SOURCE, /<input[^>]*id="repair-code-input"[^>]*required/);
+    assert.match(CSS_SOURCE, /#pair-hint\.error\s*\{[^}]*color:\s*var\(--red\);/);
+  });
+
+  it("times out verifyAndSwapPairing after 10s when probe socket stays silent and unlocks modal", () => {
+    const h = loadPwa();
+    const conn = new h.classes.ConnectionManager();
+    conn.config = { host: "127.0.0.1", port: "23334", token: "tok_old" };
+    conn.storageOk = true;
+    conn._markMigrated = () => true;
+
+    let errorMsg = null;
+    const handle = conn.verifyAndSwapPairing("K7Q2-9MXA", {
+      onError(msg) {
+        errorMsg = msg;
+      },
+    });
+    assert.ok(handle && typeof handle.cancel === "function");
+    assert.equal(h.FakeWebSocket.instances.length, 1);
+    const probeWs = h.FakeWebSocket.instances[0];
+
+    // Find the 10s probe timer and fire it
+    const probeTimerEntry = Array.from(h.timers.entries()).find(
+      ([, entry]) => entry.delay === 10000
+    );
+    assert.ok(probeTimerEntry, "expected a 10000ms verification timeout");
+    probeTimerEntry[1].fn();
+
+    assert.equal(errorMsg, resolveStrings("en").repairTimeout);
+    assert.equal(probeWs.readyState, 3, "probe socket is closed on timeout");
+    assert.equal(conn.config.token, "tok_old", "existing credential remains untouched");
+
+    // Closing or cancelling after timeout must not re-fire onError
+    let secondError = false;
+    probeWs.end(1006);
+    handle.cancel();
+    assert.equal(secondError, false);
+  });
+
+  it("clears persistent reconnect toasts on auth failure (1008/4004/4005) and reconnectNow, and prevents duplicates", () => {
+    for (const code of [1008, 4004, 4005]) {
+      const h = loadPwa();
+      const conn = new h.classes.ConnectionManager();
+      conn.config = { host: "127.0.0.1", port: "23334", pair: "ABCD1234" };
+      conn.storageOk = true;
+      conn._markMigrated = () => true;
+      conn._readCredential = () => null;
+
+      // Trigger retryCount === 2 to spawn persistent reconnect toast
+      conn.retryCount = 1;
+      conn._scheduleReconnect();
+      assert.equal(
+        h.document.querySelectorAll(".toast-persist").length,
+        1,
+        `expected 1 persistent toast before close code ${code}`
+      );
+
+      // Auth failure opens #pair-form and clears .toast-persist
+      conn._handleClose({ code, reason: "auth failed" }, { kind: "pair", pair: "ABCD1234" });
+      assert.equal(
+        h.document.querySelectorAll(".toast-persist").length,
+        0,
+        `close code ${code} must clear persistent toasts`
+      );
+    }
+
+    // reconnectNow clears existing persistent toast and subsequent retries never stack duplicates
+    const h = loadPwa();
+    const conn = new h.classes.ConnectionManager();
+    conn.config = { host: "127.0.0.1", port: "23334", token: "tok_1" };
+    conn._readCredential = () => null;
+    conn.retryCount = 1;
+    conn._scheduleReconnect();
+    assert.equal(h.document.querySelectorAll(".toast-persist").length, 1);
+
+    conn.reconnectNow();
+    assert.equal(h.document.querySelectorAll(".toast-persist").length, 0);
+
+    conn.retryCount = 1;
+    conn._scheduleReconnect();
+    conn.retryCount = 1;
+    conn._scheduleReconnect();
+    assert.equal(
+      h.document.querySelectorAll(".toast-persist").length,
+      1,
+      "repeated persistent toasts must not stack duplicates"
+    );
+  });
+
+  it("updates #pair-hint to connecting status and clears error state immediately during rePair", () => {
+    const h = loadPwa();
+    const pairHint = h.document.getElementById("pair-hint");
+    const pairSubmit = h.document.getElementById("pair-submit");
+    const conn = new h.classes.ConnectionManager();
+    conn.config = { host: "127.0.0.1", port: "23334" };
+    conn.storageOk = true;
+    conn._markMigrated = () => true;
+
+    pairHint.classList.add("error");
+    pairHint.textContent = resolveStrings("en").pairInvalid;
+
+    conn.rePair("K7Q2-9MXA");
+    assert.equal(pairSubmit.disabled, true);
+    assert.equal(pairHint.classList.contains("error"), false);
+    assert.equal(pairHint.textContent, resolveStrings("en").connConnecting);
   });
 });

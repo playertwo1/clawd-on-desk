@@ -168,9 +168,9 @@ function createNtfyNotifyClient({
       headers.Authorization = `Bearer ${delivery.token}`;
     }
 
-    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const controller = new AbortController();
     const timer =
-      controller && timeoutMs > 0
+      timeoutMs > 0
         ? setTimeout(() => {
             try {
               controller.abort();
@@ -183,7 +183,7 @@ function createNtfyNotifyClient({
         method: "POST",
         headers,
         body: message.body,
-        ...(controller ? { signal: controller.signal } : {}),
+        signal: controller.signal,
       });
       if (response && response.ok) {
         return { ok: true, status: response.status };

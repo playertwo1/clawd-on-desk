@@ -216,6 +216,43 @@ describe("accessibility static contracts", () => {
     assert.doesNotMatch(dashHtml, /\.session-title-input\s*\{[^}]*height:\s*22px/);
     assert.match(dashRenderer, /input\.classList\.add\("a11y-target"\)/);
   });
+
+  it("applies shared a11y target helpers and row-scoped disclosure labels in Settings", () => {
+    const primitives = fs.readFileSync(path.join(SRC_DIR, "settings-ui-primitives.js"), "utf8");
+    const animOverrides = fs.readFileSync(
+      path.join(SRC_DIR, "settings-tab-anim-overrides.js"),
+      "utf8"
+    );
+    const settingsCss = fs.readFileSync(path.join(SRC_DIR, "settings.css"), "utf8");
+    const settingsI18n = fs.readFileSync(path.join(SRC_DIR, "settings-i18n.js"), "utf8");
+
+    assert.match(primitives, /toggle\.className\s*=\s*"row-desc-toggle a11y-target-hit"/);
+    assert.match(primitives, /t\("rowDescToggleFor"\)/);
+    assert.match(primitives, /toggle\.removeAttribute\("aria-describedby"\)/);
+
+    const rowDescToggleForMatches = settingsI18n.match(
+      /rowDescToggleFor:\s*"[^"]*\{label\}[^"]*"/g
+    );
+    assert.equal(
+      rowDescToggleForMatches ? rowDescToggleForMatches.length : 0,
+      7,
+      "all 7 locales in src/settings-i18n.js must define rowDescToggleFor with {label}"
+    );
+
+    assert.match(animOverrides, /badge\.className\s*=\s*"anim-override-reset-chip a11y-target"/);
+    assert.match(
+      settingsCss,
+      /\.anim-override-reset-chip\s*\{[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;/
+    );
+    assert.match(
+      settingsCss,
+      /\.anim-override-slider-row input\[type="range"\]\s*\{[^}]*height:\s*var\(--a11y-target-min,\s*24px\)/
+    );
+    assert.doesNotMatch(
+      settingsCss,
+      /\.anim-override-slider-row input\[type="range"\]\s*\{[^}]*height:\s*22px/
+    );
+  });
 });
 
 describe("Playwright + axe-core accessibility audit", () => {
@@ -259,6 +296,7 @@ describe("Playwright + axe-core accessibility audit", () => {
     "settings.html",
     "dashboard.html",
     "permission-automation-confirmation.html",
+    "resume-session-dialog.html",
   ];
 
   it("reports zero structural axe-core violations across all desktop windows", async (t) => {
@@ -1084,6 +1122,400 @@ describe("Playwright + axe-core accessibility audit", () => {
       await page.close();
     } finally {
       await context.close();
+    }
+  });
+
+  it("enforces >= 24x24px targets and row-scoped disclosure labels in Settings", async (t) => {
+    if (!browser) return t.skip("No Chromium/Chrome executable found");
+    const context = await browser.newContext({
+      bypassCSP: true,
+      viewport: { width: 1080, height: 820 },
+    });
+    try {
+      const page = await context.newPage();
+      await page.addInitScript(() => {
+        const snapshot = {
+          lang: "en",
+          reducedMotion: false,
+          textScale: 100,
+          size: "P:9",
+          soundMuted: false,
+          soundVolume: 0.75,
+          theme: "clawd",
+          themeOverrides: {},
+          permissionAutomationMode: "off",
+        };
+        const animCard = {
+          id: "state:idle",
+          slotType: "state",
+          stateKey: "idle",
+          triggerKind: "idle",
+          label: "Idle",
+          currentFile: "clawd-idle.svg",
+          defaultFile: "clawd-idle.svg",
+          supportsAutoReturn: true,
+          supportsDuration: true,
+          autoReturnMs: 3000,
+          durationMs: 4000,
+          suggestedDurationMs: 3000,
+          transition: { in: 200, out: 150 },
+          wideHitboxEnabled: true,
+          wideHitboxOverridden: true,
+          wideHitboxThemeDefault: false,
+        };
+        window.settingsAPI = {
+          getSnapshot: () => Promise.resolve({ prefs: snapshot, version: "1.8.0" }),
+          getTextScaleContext: () => Promise.resolve({ percent: 100, min: 80, max: 200, step: 5 }),
+          getSizeContext: () => Promise.resolve({ ui: 30, synced: true, overMax: false }),
+          getPreviewSoundUrl: () => Promise.resolve(null),
+          getAnimationOverridesData: () =>
+            Promise.resolve({
+              theme: { id: "clawd", name: "Clawd" },
+              assets: [],
+              sections: [{ id: "idle", cards: [animCard] }],
+              cards: [animCard],
+              sounds: [],
+            }),
+          onTextScaleContextChanged: () => () => {},
+          onSizeContextChanged: () => () => {},
+          onChanged: () => () => {},
+          command: () => Promise.resolve({ status: "ok" }),
+          update: () => Promise.resolve({ status: "ok" }),
+        };
+      });
+
+      await page.goto(`${baseUrl}/src/settings.html`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("#content h1", { timeout: 5000 });
+
+      // Permissions tab: check description disclosure target hit area, row-scoped label, and conditional aria-describedby
+      await page.evaluate(() => {
+        window.ClawdSettingsCore.ops.selectTab("permissions");
+      });
+      await page.waitForSelector(".row-desc-toggle", { timeout: 5000 });
+
+      const disclosureCheck = await page.evaluate(() => {
+        const toggles = Array.from(document.querySelectorAll(".row-desc-toggle"));
+        return toggles.map((btn) => {
+          const rect = btn.getBoundingClientRect();
+          const afterStyle = getComputedStyle(btn, "::after");
+          const afterW = Math.max(parseFloat(afterStyle.minWidth) || 0, rect.width);
+          const afterH = Math.max(parseFloat(afterStyle.minHeight) || 0, rect.height);
+          const hitRect = {
+            left: rect.left + rect.width / 2 - afterW / 2,
+            right: rect.left + rect.width / 2 + afterW / 2,
+            top: rect.top + rect.height / 2 - afterH / 2,
+            bottom: rect.top + rect.height / 2 + afterH / 2,
+          };
+          const row = btn.closest(".row");
+          const siblingControls = row
+            ? Array.from(row.querySelectorAll("button, input, select, a, [role='switch']")).filter(
+                (el) => el !== btn
+              )
+            : [];
+          const overlapsSibling = siblingControls.some((el) => {
+            const sr = el.getBoundingClientRect();
+            return !(
+              hitRect.right <= sr.left + 0.5 ||
+              sr.right <= hitRect.left + 0.5 ||
+              hitRect.bottom <= sr.top + 0.5 ||
+              sr.bottom <= hitRect.top + 0.5
+            );
+          });
+          return {
+            hasHitClass: btn.classList.contains("a11y-target-hit"),
+            afterW,
+            afterH,
+            ariaLabel: btn.getAttribute("aria-label"),
+            ariaExpanded: btn.getAttribute("aria-expanded"),
+            ariaDescribedBy: btn.getAttribute("aria-describedby"),
+            ariaControls: btn.getAttribute("aria-controls"),
+            overlapsSibling,
+          };
+        });
+      });
+
+      assert.ok(disclosureCheck.length >= 1, "expected at least one .row-desc-toggle");
+      for (const item of disclosureCheck) {
+        assert.equal(item.hasHitClass, true, ".row-desc-toggle must have .a11y-target-hit");
+        assert.ok(
+          item.afterW >= 24 && item.afterH >= 24,
+          `hit area too small: ${item.afterW}x${item.afterH}`
+        );
+        assert.equal(
+          item.overlapsSibling,
+          false,
+          "disclosure hit area must not overlap sibling controls"
+        );
+        assert.ok(
+          item.ariaLabel && item.ariaLabel !== "Details" && item.ariaLabel.endsWith(" details"),
+          `expected row-scoped aria-label, got "${item.ariaLabel}"`
+        );
+        assert.equal(item.ariaExpanded, "false");
+        assert.equal(item.ariaDescribedBy, null, "aria-describedby must be omitted when collapsed");
+      }
+
+      // Click first disclosure to expand and verify aria-describedby sync
+      await page.click(".row-desc-toggle");
+      const expandedState = await page.evaluate(() => {
+        const btn = document.querySelector(".row-desc-toggle");
+        return {
+          ariaExpanded: btn.getAttribute("aria-expanded"),
+          ariaDescribedBy: btn.getAttribute("aria-describedby"),
+          ariaControls: btn.getAttribute("aria-controls"),
+        };
+      });
+      assert.equal(expandedState.ariaExpanded, "true");
+      assert.ok(
+        expandedState.ariaDescribedBy &&
+          expandedState.ariaControls.split(/\s+/).includes(expandedState.ariaDescribedBy),
+        "aria-describedby must reference the expanded description"
+      );
+
+      // Animation Overrides tab: check reset chip and timing range sliders >= 24px tall
+      await page.evaluate(() => {
+        const core = window.ClawdSettingsCore;
+        core.runtime.animOverridesSubtab = "animations";
+        core.runtime.expandedOverrideRowIds.add("state:idle");
+        core.ops.selectTab("animOverrides");
+      });
+      await page.waitForSelector(".anim-override-reset-chip:not([hidden])", { timeout: 5000 });
+      await page.waitForSelector('.anim-override-slider-row input[type="range"]', {
+        timeout: 5000,
+      });
+
+      const animMetrics = await page.evaluate(() => {
+        const chip = document.querySelector(".anim-override-reset-chip");
+        const chipRect = chip.getBoundingClientRect();
+        const sliders = Array.from(
+          document.querySelectorAll('.anim-override-slider-row input[type="range"]')
+        ).map((el) => {
+          const r = el.getBoundingClientRect();
+          return { width: r.width, height: r.height };
+        });
+        return {
+          chipHasTargetClass: chip.classList.contains("a11y-target"),
+          chipWidth: chipRect.width,
+          chipHeight: chipRect.height,
+          sliders,
+        };
+      });
+
+      assert.equal(animMetrics.chipHasTargetClass, true, "reset chip must have .a11y-target");
+      assert.ok(
+        animMetrics.chipWidth >= 24 && animMetrics.chipHeight >= 24,
+        `reset chip target too small: ${animMetrics.chipWidth}x${animMetrics.chipHeight}`
+      );
+      assert.equal(animMetrics.sliders.length, 4);
+      for (const s of animMetrics.sliders) {
+        assert.ok(s.height >= 24, `timing slider height too small: ${s.height}px`);
+      }
+
+      await page.close();
+    } finally {
+      await context.close();
+    }
+  });
+
+  it("ensures resume-session-dialog.html satisfies dialog ARIA, contrast, focus-visible, text scaling, and document-level Escape", async (t) => {
+    if (!browser) return t.skip("No Chromium/Chrome executable found");
+
+    for (const colorScheme of ["light", "dark"]) {
+      const context = await browser.newContext({
+        bypassCSP: true,
+        colorScheme,
+        viewport: { width: 420, height: 216 },
+      });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript(() => {
+          window.__submitted = [];
+          window.resumeSessionAPI = {
+            async getConfig() {
+              return {
+                lang: "en",
+                title: "Resume Session",
+                hint: "Enter Session ID",
+                confirmLabel: "Confirm",
+                cancelLabel: "Cancel",
+              };
+            },
+            submit(val) {
+              window.__submitted.push(val);
+            },
+            cancel() {
+              window.__submitted.push(null);
+            },
+          };
+        });
+
+        await page.goto(`${baseUrl}/src/resume-session-dialog.html`, {
+          waitUntil: "domcontentloaded",
+        });
+        await page.waitForFunction(
+          () => document.getElementById("confirmBtn").textContent.trim() === "Confirm"
+        );
+
+        const semantics = await page.evaluate(() => {
+          const dialog = document.getElementById("dialog");
+          const heading = document.getElementById("resumeTitle");
+          const label = document.querySelector('label[for="sid"]');
+          const input = document.getElementById("sid");
+          const cancelBtn = document.getElementById("cancelBtn");
+          const okBtn = document.getElementById("confirmBtn");
+          return {
+            title: document.title,
+            lang: document.documentElement.lang,
+            role: dialog.getAttribute("role"),
+            ariaModal: dialog.getAttribute("aria-modal"),
+            ariaLabelledby: dialog.getAttribute("aria-labelledby"),
+            headingTag: heading.tagName,
+            headingText: heading.textContent.trim(),
+            labelText: label ? label.textContent.trim() : "",
+            activeId: document.activeElement ? document.activeElement.id : null,
+            cancelRect: cancelBtn.getBoundingClientRect(),
+            okRect: okBtn.getBoundingClientRect(),
+            inputRect: input.getBoundingClientRect(),
+          };
+        });
+
+        assert.equal(semantics.title, "Resume Session");
+        assert.equal(semantics.lang, "en");
+        assert.equal(semantics.role, "dialog");
+        assert.equal(semantics.ariaModal, "true");
+        assert.equal(semantics.ariaLabelledby, "resumeTitle");
+        assert.equal(semantics.headingTag, "H1");
+        assert.equal(semantics.headingText, "Resume Session");
+        assert.equal(semantics.labelText, "Enter Session ID");
+        assert.equal(semantics.activeId, "sid", "Input #sid must receive initial focus");
+        assert.ok(
+          semantics.cancelRect.width >= 24 && semantics.cancelRect.height >= 24,
+          `[${colorScheme}] #cancelBtn button below 24x24px minimum target`
+        );
+        assert.ok(
+          semantics.okRect.width >= 24 && semantics.okRect.height >= 24,
+          `[${colorScheme}] #confirmBtn button below 24x24px minimum target`
+        );
+
+        // Axe-core contrast and label audit in light and dark schemes
+        const axeResults = await runAxeAudit(page, ["color-contrast", "label"]);
+        assert.deepEqual(
+          axeResults.violations.map((v) => ({
+            id: v.id,
+            nodes: v.nodes.map((n) => ({ html: n.html, failureSummary: n.failureSummary })),
+          })),
+          [],
+          `[${colorScheme}] resume-session-dialog.html axe-core violations: ${JSON.stringify(axeResults.violations, null, 2)}`
+        );
+
+        // Verify :focus-visible outline and two-color ring on #sid, #cancelBtn, and #confirmBtn via keyboard Tab
+        const checkFocusVisible = async (expectedId) => {
+          const info = await page.evaluate(() => {
+            const el = document.activeElement;
+            const style = getComputedStyle(el);
+            return {
+              id: el ? el.id : null,
+              matchesFocusVisible: el ? el.matches(":focus-visible") : false,
+              outlineStyle: style.outlineStyle,
+              outlineWidth: style.outlineWidth,
+              boxShadow: style.boxShadow,
+            };
+          });
+          assert.equal(info.id, expectedId, `[${colorScheme}] expected focus on #${expectedId}`);
+          assert.equal(
+            info.matchesFocusVisible,
+            true,
+            `[${colorScheme}] #${expectedId} must match :focus-visible`
+          );
+          assert.notEqual(
+            info.outlineStyle,
+            "none",
+            `[${colorScheme}] #${expectedId} must have a visible outline`
+          );
+          assert.notEqual(
+            info.outlineWidth,
+            "0px",
+            `[${colorScheme}] #${expectedId} outline width must be > 0px`
+          );
+          assert.notEqual(
+            info.boxShadow,
+            "none",
+            `[${colorScheme}] #${expectedId} must apply inner halo box-shadow`
+          );
+        };
+
+        // Initial focus is on #sid; verify focus-visible and document-level Escape from #sid
+        await checkFocusVisible("sid");
+        await page.keyboard.press("Escape");
+
+        // Tab to #cancelBtn; verify focus-visible and document-level Escape from #cancelBtn
+        await page.keyboard.press("Tab");
+        await checkFocusVisible("cancelBtn");
+        await page.keyboard.press("Escape");
+
+        // Tab to #confirmBtn; verify focus-visible and document-level Escape from #confirmBtn
+        await page.keyboard.press("Tab");
+        await checkFocusVisible("confirmBtn");
+        await page.keyboard.press("Escape");
+
+        // Enter on #sid submits the input value
+        await page.focus("#sid");
+        await page.fill("#sid", "session-abc-123");
+        await page.keyboard.press("Enter");
+
+        const submitted = await page.evaluate(() => window.__submitted);
+        assert.deepEqual(
+          submitted,
+          [null, null, null, "session-abc-123"],
+          `[${colorScheme}] Escape from #sid/#cancelBtn/#confirmBtn must cancel and Enter on #sid must submit value`
+        );
+
+        await page.close();
+      } finally {
+        await context.close();
+      }
+    }
+
+    // Verify zero clipping across text scales 0.8 to 2.0
+    for (const scale of [0.8, 1.0, 2.0]) {
+      const width = Math.round(420 * scale);
+      const height = Math.ceil(216 * scale);
+      const context = await browser.newContext({
+        bypassCSP: true,
+        viewport: { width, height },
+      });
+      try {
+        const page = await context.newPage();
+        await page.goto(`${baseUrl}/src/resume-session-dialog.html`, {
+          waitUntil: "domcontentloaded",
+        });
+        await page.addStyleTag({
+          content: `:root { zoom: ${scale} !important; --clawd-text-zoom: ${scale}; }`,
+        });
+        const layout = await page.evaluate(() => {
+          const dialog = document.getElementById("dialog");
+          const okRect = document.getElementById("confirmBtn").getBoundingClientRect();
+          const labelRect = document.getElementById("resumeLabel").getBoundingClientRect();
+          const dialogRect = dialog.getBoundingClientRect();
+          return {
+            overflowY: dialog.scrollHeight > dialog.clientHeight + 1,
+            overflowX: dialog.scrollWidth > dialog.clientWidth + 1,
+            okBottom: okRect.bottom,
+            dialogBottom: dialogRect.bottom,
+            labelTop: labelRect.top,
+            dialogTop: dialogRect.top,
+          };
+        });
+        assert.equal(layout.overflowY, false, `Dialog clipped vertically at scale ${scale}`);
+        assert.equal(layout.overflowX, false, `Dialog clipped horizontally at scale ${scale}`);
+        assert.ok(
+          layout.okBottom <= layout.dialogBottom + 1,
+          `OK button clipped at scale ${scale}`
+        );
+        assert.ok(layout.labelTop >= layout.dialogTop, `Label clipped at scale ${scale}`);
+        await page.close();
+      } finally {
+        await context.close();
+      }
     }
   });
 });

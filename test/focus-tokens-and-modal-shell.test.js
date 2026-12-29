@@ -498,6 +498,9 @@ describe("shared focus tokens and :focus-visible contracts", () => {
   it("defines light, dark, and forced-colors tokens in src/focus-tokens.css", () => {
     const css = fs.readFileSync(FOCUS_TOKENS_CSS, "utf8");
     assert.match(css, /--control-border:\s*#76767e;/);
+    assert.match(css, /--control-border-hover:\s*#52525b;/);
+    assert.match(css, /--control-border-accent:\s*#ad4321;/);
+    assert.match(css, /--control-border-danger:\s*#b91c1c;/);
     assert.match(css, /--control-track:\s*#76767e;/);
     assert.match(css, /--focus-ring-color:\s*#c2410c;/);
     assert.match(css, /--focus-ring-inner:\s*#ffffff;/);
@@ -505,11 +508,11 @@ describe("shared focus tokens and :focus-visible contracts", () => {
     assert.match(css, /--focus-ring-offset:\s*2px;/);
     assert.match(
       css,
-      /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*--control-border:\s*#7e7e88;[\s\S]*--control-track:\s*#7e7e88;[\s\S]*--focus-ring-color:\s*#f08c69;[\s\S]*--focus-ring-inner:\s*#18181b;/
+      /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*--control-border:\s*#7e7e88;[\s\S]*--control-border-hover:\s*#a1a1aa;[\s\S]*--control-border-accent:\s*#d97757;[\s\S]*--control-border-danger:\s*#f87171;[\s\S]*--control-track:\s*#7e7e88;[\s\S]*--focus-ring-color:\s*#f08c69;[\s\S]*--focus-ring-inner:\s*#18181b;/
     );
     assert.match(
       css,
-      /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--control-border:\s*ButtonBorder;[\s\S]*--control-track:\s*ButtonBorder;[\s\S]*--focus-ring-color:\s*Highlight;[\s\S]*--focus-ring-inner:\s*Canvas;/
+      /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*--control-border:\s*ButtonBorder;[\s\S]*--control-border-hover:\s*Highlight;[\s\S]*--control-border-accent:\s*Highlight;[\s\S]*--control-border-danger:\s*Highlight;[\s\S]*--control-track:\s*ButtonBorder;[\s\S]*--focus-ring-color:\s*Highlight;[\s\S]*--focus-ring-inner:\s*Canvas;/
     );
   });
 
@@ -702,9 +705,11 @@ describe("non-text contrast tokens, mirror parity, and WCAG 2.2 luminance ratios
     }
   });
 
-  it("achieves >= 3.0:1 WCAG 2.2 contrast for --control-border, --control-track, and --focus-ring-color against all surfaces and switch knobs", () => {
+  it("achieves >= 3.0:1 WCAG 2.2 contrast for --control-border*, --control-track, and --focus-ring-color against all surfaces and switch knobs", () => {
     const tokens = extractRootTokenScopes(fs.readFileSync(FOCUS_TOKENS_CSS, "utf8"));
     const settings = extractRootTokenScopes(fs.readFileSync(SETTINGS_CSS, "utf8"));
+    const tutorial = extractRootTokenScopes(fs.readFileSync(TUTORIAL_HTML, "utf8"));
+    const dashboard = extractRootTokenScopes(fs.readFileSync(DASHBOARD_HTML, "utf8"));
     const bubble = extractRootTokenScopes(fs.readFileSync(BUBBLE_CSS, "utf8"));
     const updateBubble = extractRootTokenScopes(fs.readFileSync(UPDATE_BUBBLE_HTML, "utf8"));
     const pwa = extractRootTokenScopes(fs.readFileSync(PWA_STYLE_CSS, "utf8"));
@@ -712,6 +717,12 @@ describe("non-text contrast tokens, mirror parity, and WCAG 2.2 luminance ratios
     const lightSurfaces = [
       ["settings --panel-bg", settings.base.get("--panel-bg")],
       ["settings --bg", settings.base.get("--bg")],
+      ["tutorial --surface", tutorial.base.get("--surface")],
+      ["tutorial --surface-alt", tutorial.base.get("--surface-alt")],
+      ["tutorial --bg", tutorial.base.get("--bg")],
+      ["dashboard --surface", dashboard.base.get("--surface")],
+      ["dashboard --surface-alt", dashboard.base.get("--surface-alt")],
+      ["dashboard --bg", dashboard.base.get("--bg")],
       ["bubble --card-bg", bubble.base.get("--card-bg")],
       ["bubble --cmd-bg", bubble.base.get("--cmd-bg")],
       ["update-bubble --card-bg", updateBubble.base.get("--card-bg")],
@@ -719,6 +730,12 @@ describe("non-text contrast tokens, mirror parity, and WCAG 2.2 luminance ratios
     const darkSurfaces = [
       ["settings --panel-bg", settings.dark.get("--panel-bg")],
       ["settings --bg", settings.dark.get("--bg")],
+      ["tutorial --surface", tutorial.dark.get("--surface")],
+      ["tutorial --surface-alt", tutorial.dark.get("--surface-alt")],
+      ["tutorial --bg", tutorial.dark.get("--bg")],
+      ["dashboard --surface", dashboard.dark.get("--surface")],
+      ["dashboard --surface-alt", dashboard.dark.get("--surface-alt")],
+      ["dashboard --bg", dashboard.dark.get("--bg")],
       ["bubble --card-bg", bubble.dark.get("--card-bg")],
       ["bubble --cmd-bg", bubble.dark.get("--cmd-bg")],
       ["update-bubble --card-bg", updateBubble.dark.get("--card-bg")],
@@ -726,7 +743,14 @@ describe("non-text contrast tokens, mirror parity, and WCAG 2.2 luminance ratios
       ["pwa --bg", pwa.base.get("--bg")],
     ];
 
-    for (const token of ["--control-border", "--control-track", "--focus-ring-color"]) {
+    for (const token of [
+      "--control-border",
+      "--control-border-hover",
+      "--control-border-accent",
+      "--control-border-danger",
+      "--control-track",
+      "--focus-ring-color",
+    ]) {
       const lightHex = tokens.base.get(token);
       for (const [surfaceName, surfaceHex] of lightSurfaces) {
         const ratio = contrastRatio(lightHex, surfaceHex);
@@ -832,6 +856,67 @@ describe("non-text contrast tokens, mirror parity, and WCAG 2.2 luminance ratios
     assert.match(
       settingsCss,
       /\.remote-ssh-field select\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+
+    // Semantic control border tokens across Settings (9 selectors), Tutorial (2), and Dashboard (4)
+    const tutorialHtml = fs.readFileSync(TUTORIAL_HTML, "utf8");
+    const dashboardHtml = fs.readFileSync(DASHBOARD_HTML, "utf8");
+
+    assert.match(
+      settingsCss,
+      /\.custom-tool-wsl-scan\s+\.agent-instance-scan-btn\s*\{[^}]*border-color:\s*var\(--control-border\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.theme-customize-btn\s*\{[^}]*border:\s*1px solid var\(--control-border-accent\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.soft-btn\.accent\s*\{[^}]*border-color:\s*var\(--control-border-accent\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.settings-text-input:hover:not\(:disabled\):not\(\.invalid\)\s*\{[^}]*border-color:\s*var\(--control-border-hover\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.soft-btn\.danger\s*\{[^}]*border-color:\s*var\(--control-border-danger\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.anim-override-reset-chip\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.settings-confirm-checkbox input\s*\{[^}]*border:\s*1\.5px solid var\(--control-border\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.doctor-close\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.theme-official-showcase-btn\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+
+    assert.match(tutorialHtml, /\.sc-btn\s*\{[^}]*border:\s*1px solid var\(--control-border\);/);
+    assert.match(tutorialHtml, /\.btn\s*\{[^}]*border:\s*1px solid var\(--control-border\);/);
+
+    assert.match(
+      dashboardHtml,
+      /\.session-history-toggle\s*\{[^}]*border-color:\s*var\(--control-border\);/
+    );
+    assert.match(
+      dashboardHtml,
+      /\.session-action-feedback-dismiss\s*\{[^}]*border:\s*1px solid var\(--control-border\);/
+    );
+    assert.match(
+      dashboardHtml,
+      /\.open-folder-button\s*\{[^}]*border-color:\s*var\(--control-border\);/
+    );
+    assert.match(
+      dashboardHtml,
+      /\.mark-read-button\s*\{[^}]*border-color:\s*var\(--control-border\);/
     );
 
     // Language Picker: trigger border + shared two-color focus ring
@@ -1247,7 +1332,7 @@ describe("settings-doctor-modal persistent shell and focus safety", () => {
     assert.strictEqual(document.activeElement, trigger);
   });
 
-  it("moves focus to the confirmation action when startFixAction requires confirmation and safely recovers focus on confirm", async () => {
+  it("moves focus to Cancel by default when startFixAction requires confirmation, restores focus on Cancel, and safely recovers focus on confirm", async () => {
     const repairDeferred = createDeferred();
     const result = sampleDoctorResult();
     const harness = loadSettingsCoreAndDoctor({
@@ -1271,17 +1356,34 @@ describe("settings-doctor-modal persistent shell and focus safety", () => {
     fixBtn.focus();
     fixBtn.click();
 
+    const cancelBtn = dialog.querySelector('[data-action="cancel-fix-confirm"]');
     const confirmBtn = dialog.querySelector('[data-action="confirm-fix"]');
+    assert.ok(cancelBtn, "cancel confirmation action should render in place");
     assert.ok(confirmBtn, "confirmation action should render in place");
     assert.strictEqual(
       modalRoot.querySelector(".doctor-modal"),
       dialog,
       "showing confirm must not replace dialog root"
     );
-    assert.strictEqual(document.activeElement, confirmBtn, "focus moves to confirmation action");
+    assert.strictEqual(
+      document.activeElement,
+      cancelBtn,
+      "focus moves to neutral Cancel action by default"
+    );
 
-    // Clicking confirm starts repair (confirm slot hides, fix buttons become disabled) -> focus stays safely inside modal
-    confirmBtn.click();
+    // Clicking Cancel clears confirmation and restores focus to triggering Fix button
+    cancelBtn.click();
+    assert.strictEqual(dialog.querySelector('[data-action="confirm-fix"]'), null);
+    assert.strictEqual(
+      document.activeElement,
+      fixBtn,
+      "canceling confirmation restores focus to triggering Fix button"
+    );
+
+    // Trigger again and confirm
+    fixBtn.click();
+    const confirmBtn2 = dialog.querySelector('[data-action="confirm-fix"]');
+    confirmBtn2.click();
     assert.strictEqual(dialog.querySelector('[data-action="confirm-fix"]'), null);
     assert.ok(
       dialog.contains(document.activeElement),
@@ -1296,6 +1398,109 @@ describe("settings-doctor-modal persistent shell and focus safety", () => {
 
     document.dispatchKeyDown("Escape");
     assert.strictEqual(document.activeElement, trigger);
+  });
+
+  it("never remounts Doctor modal if dismissed before an in-flight scan resolves or rejects", async () => {
+    const scanDeferred = createDeferred();
+    let runChecksImpl = () => scanDeferred.promise;
+    const harness = loadSettingsCoreAndDoctor({
+      doctorApi: {
+        runChecks: () => runChecksImpl(),
+      },
+    });
+    const { document, modalRoot, core, doctorModal } = harness;
+
+    const openPromise = doctorModal.open(core);
+    assert.ok(modalRoot.querySelector(".doctor-modal"), "modal opens immediately");
+
+    // Dismiss via Escape while scan is still pending
+    document.dispatchKeyDown("Escape");
+    assert.strictEqual(modalRoot.querySelector(".doctor-modal"), null);
+
+    // Scan resolves after dismissal -> modal must remain closed
+    scanDeferred.resolve(sampleDoctorResult());
+    await openPromise;
+    assert.strictEqual(
+      modalRoot.querySelector(".doctor-modal"),
+      null,
+      "resolving scan must not remount dismissed modal"
+    );
+
+    // Repeat for a failing scan
+    const failDeferred = createDeferred();
+    runChecksImpl = () => failDeferred.promise;
+    const openFailPromise = doctorModal.open(core);
+    assert.ok(modalRoot.querySelector(".doctor-modal"));
+    document.dispatchKeyDown("Escape");
+    assert.strictEqual(modalRoot.querySelector(".doctor-modal"), null);
+
+    failDeferred.reject(new Error("scan timeout"));
+    await openFailPromise;
+    assert.strictEqual(
+      modalRoot.querySelector(".doctor-modal"),
+      null,
+      "rejecting scan must not remount dismissed modal"
+    );
+  });
+
+  it("preserves repair success feedback and shows a separate warning notice when post-repair runChecks fails", async () => {
+    const result = sampleDoctorResult();
+    let checkCalls = 0;
+    const harness = loadSettingsCoreAndDoctor({
+      doctorApi: {
+        runChecks: async () => {
+          checkCalls += 1;
+          if (checkCalls === 1) return result;
+          throw new Error("refresh failed");
+        },
+      },
+      commandImpl: async () => ({ status: "ok", message: "Repaired cleanly" }),
+    });
+    const { modalRoot, core, doctorModal } = harness;
+
+    await doctorModal.open(core);
+    const dialog = modalRoot.querySelector(".doctor-modal");
+    dialog.querySelector('[data-action="fix"]').click();
+    dialog.querySelector('[data-action="confirm-fix"]').click();
+
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+
+    const summaryOk = dialog.querySelector(".doctor-repair-summary.ok");
+    const feedbackOk = dialog.querySelector(".doctor-repair-feedback.ok");
+    const warnNotice = dialog.querySelector(".doctor-action-notice.warning");
+    assert.ok(summaryOk, "repair summary stays in ok state");
+    assert.ok(feedbackOk, "inline repair feedback stays in ok state");
+    assert.strictEqual(dialog.querySelector(".doctor-repair-summary.error"), null);
+    assert.ok(warnNotice, "separate warning notice renders for refresh failure");
+    assert.match(warnNotice.textContent, /Repair succeeded/i);
+  });
+
+  it("enforces Animation Overrides pool drawer contrast, target size, and :focus-visible contracts", () => {
+    const settingsCss = fs.readFileSync(path.join(__dirname, "..", "src", "settings.css"), "utf8");
+    assert.match(settingsCss, /\.anim-override-pool-badge\s*\{[^}]*background:\s*var\(--bg\);/);
+    assert.match(
+      settingsCss,
+      /\.anim-override-pool-badge\.pinned\s*\{[^}]*color:\s*var\(--accent-text\);[^}]*border-color:\s*var\(--accent-text\);/
+    );
+    assert.doesNotMatch(settingsCss, /\.anim-override-pool-member\.disabled\s*\{[^}]*opacity\s*:/);
+    assert.match(
+      settingsCss,
+      /\.anim-override-pool-member\.disabled\s*\{[^}]*background:\s*var\(--surface-stale\);[^}]*border-style:\s*dashed;/
+    );
+    assert.match(
+      settingsCss,
+      /\.anim-override-pool-mode-btn\s*\{[^}]*min-height:\s*var\(--a11y-target-min,\s*24px\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.anim-override-pool-mode-btn:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);[^}]*box-shadow:\s*0\s+0\s+0\s+var\(--focus-ring-offset\)\s+var\(--focus-ring-inner\);/
+    );
+    assert.match(
+      settingsCss,
+      /\.anim-override-pool-member-thumb:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring-width\)\s+solid\s+var\(--focus-ring-color\);[^}]*box-shadow:\s*0\s+0\s+0\s+var\(--focus-ring-offset\)\s+var\(--focus-ring-inner\);/
+    );
   });
 });
 
